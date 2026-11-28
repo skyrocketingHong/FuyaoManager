@@ -187,8 +187,11 @@ public fixtures, consumed identically by the Go validator and the theme's
 Node tooling).
 
 The console shell owns session-aware navigation, the operation bar and route
-error boundaries. Pages own their workspace and edit state, while shared
-controls render the interaction patterns described in the [console UI guide](./docs/UI_REFERENCE.md).
+error boundaries. Pages own their workspace and edit state. See the
+[Management Console UI and Interaction Guide](./docs/ADMIN_UI_GUIDE.md) for shared
+design rules and the [FuyaoManager console reference](./docs/UI_REFERENCE.md) for
+the implementation and project-specific choices.
+
 Backend HTTP registration follows the same ownership rule: platform, accounts,
 sites, site content and publishing declare their own route groups in
 [`backend/internal/httpapi/`](./backend/internal/httpapi/routes.go). The central
