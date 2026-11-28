@@ -81,7 +81,7 @@
 }
 
 .shell-content[data-workspace='console'][data-scroll-fade-bottom],
-.data-table .ant-table-content[data-scroll-fade-bottom] {
+.data-table :is(.ant-table-content, .ant-table-body)[data-scroll-fade-bottom] {
 	--scroll-bottom: transparent;
 }
 

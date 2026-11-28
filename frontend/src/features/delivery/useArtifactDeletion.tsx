@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Alert, App, Button, Space, type TableProps } from 'antd';
-import { Trash2 } from 'lucide-react';
+import { Alert, Button, Space, type TableProps } from 'antd';
+import { useConfirmDialog } from '../../lib/ui/confirmation';
+import { useFeedback } from '../../lib/ui/feedback';
+import Icon from '../../components/icons/Icon';
 import StatusTag from '../../components/StatusTag';
 import { deleteArtifacts, type ArtifactKind, type ArtifactState } from '../../lib/api/artifacts';
 import { t, type MessageKey } from '../../lib/i18n';
@@ -31,12 +33,13 @@ export function useArtifactDeletion<Row extends Artifact>(
 	rows: readonly Row[],
 	reload: () => Promise<void>
 ) {
-	const { modal, message } = App.useApp();
+	const confirmDialog = useConfirmDialog();
+	const feedback = useFeedback();
 	const session = useSyncExternalStore(subscribeSession, sessionSnapshot);
 	const scope = `${currentAuthGeneration()}:${siteId ?? ''}`;
 	const activeScope = useRef(scope);
 	activeScope.current = scope;
-	const busyRef = useRef<string>();
+	const busyRef = useRef<string | undefined>(undefined);
 	const mounted = useRef(false);
 	useEffect(() => {
 		mounted.current = true;
@@ -71,7 +74,7 @@ export function useArtifactDeletion<Row extends Artifact>(
 			mounted.current &&
 			activeScope.current === scope &&
 			scope.startsWith(`${currentAuthGeneration()}:`);
-		modal.confirm({
+		void confirmDialog({
 			title: t('artifacts.confirm', { count: idsToDelete.length }),
 			content: t(
 				kind === 'builds' ? 'artifacts.buildsConsequences' : 'artifacts.releasesConsequences'
@@ -79,7 +82,6 @@ export function useArtifactDeletion<Row extends Artifact>(
 			okText: t('artifacts.delete'),
 			okButtonProps: { danger: true },
 			cancelText: t('common.cancel'),
-			focusable: { autoFocusButton: 'cancel' },
 			afterClose: () => {
 				if (busyRef.current === scope) busyRef.current = undefined;
 			},
@@ -91,7 +93,7 @@ export function useArtifactDeletion<Row extends Artifact>(
 					await deleteArtifacts(siteId, kind, idsToDelete);
 					if (!current()) return;
 					setSelection(undefined);
-					void message.success(t('artifacts.deletedCount', { count: idsToDelete.length }));
+					feedback.success(t('artifacts.deletedCount', { count: idsToDelete.length }));
 				} catch (cause) {
 					if (current()) setError({ scope, key: apiErrorKey(cause) ?? 'error.generic' });
 				} finally {
@@ -112,7 +114,7 @@ export function useArtifactDeletion<Row extends Artifact>(
 					'aria-label': t('artifacts.select', { id: row.id })
 				}),
 				onChange: (keys) => {
-					if (keys.length > 100) void message.warning(t('artifacts.limit'));
+					if (keys.length > 100) feedback.warning(t('artifacts.limit'));
 					setSelection({ scope, ids: keys.slice(0, 100).map(String) });
 				}
 			}
@@ -125,7 +127,7 @@ export function useArtifactDeletion<Row extends Artifact>(
 				<Button onClick={() => setSelection(undefined)} disabled={busy}>
 					{t('artifacts.clear')}
 				</Button>
-				<Button danger icon={<Trash2 size={15} />} loading={busy} onClick={() => confirm(ids)}>
+				<Button danger icon={<Icon name="trash2" size={15} />} loading={busy} onClick={() => confirm(ids)}>
 					{t('artifacts.deleteSelected', { count: ids.length })}
 				</Button>
 			</Space>
@@ -135,8 +137,7 @@ export function useArtifactDeletion<Row extends Artifact>(
 				type="error"
 				showIcon
 				title={t(error.key)}
-				closable
-				onClose={() => setError(undefined)}
+				closable={{ onClose: () => setError(undefined) }}
 			/>
 		),
 		rowAction: (row: Row) =>

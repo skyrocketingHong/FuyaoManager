@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, App, Button, Empty, Input, Select, Space } from 'antd';
-import { LayoutGrid, List, PanelsTopLeft, Search, Upload as UploadIcon } from 'lucide-react';
+import { Alert, Button, Empty, Input, Select, Space } from 'antd';
+import { useConfirmDialog } from '../../lib/ui/confirmation';
+import { useFeedback } from '../../lib/ui/feedback';
+import Icon from '../../components/icons/Icon';
 import { RetryButton } from '../../components/ActionButton';
 import { useContentScope } from '../../components/ContentScopeProvider';
 import PageLoading from '../../components/PageLoading';
@@ -50,7 +52,8 @@ export default function AlbumsPage() {
 }
 
 function AlbumWorkspace({ target, canEdit }: { target?: ContentTarget; canEdit?: boolean }) {
-	const { modal, message } = App.useApp();
+	const confirmDialog = useConfirmDialog();
+	const feedback = useFeedback();
 	const [params, setParams] = usePageQuery();
 	const view = queryChoice(params, 'view', ['grid', 'gallery', 'list'], 'grid');
 	const search = (queryValue(params, 'q') ?? '').slice(0, 150);
@@ -88,7 +91,7 @@ function AlbumWorkspace({ target, canEdit }: { target?: ContentTarget; canEdit?:
 	const [dialog, setDialog] = useState<AlbumDialog | null>(null);
 	const [progress, setProgress] = useState({ done: 0, total: 0 });
 	const fileInput = useRef<HTMLInputElement>(null);
-	const activeRead = useRef<AbortController>();
+	const activeRead = useRef<AbortController | undefined>(undefined);
 	const writing = useRef(false);
 	const mounted = useRef(true);
 	const needsRefresh = useRef(false);
@@ -235,7 +238,7 @@ function AlbumWorkspace({ target, canEdit }: { target?: ContentTarget; canEdit?:
 			}
 			if (rejected.length > 0)
 				setWriteError(t('albums.uploadFailed', { files: rejected.join(', ') }));
-			else void message.success(t('albums.queuedCount', { count: accepted }));
+			else feedback.success(t('albums.queuedCount', { count: accepted }));
 		});
 	}
 
@@ -289,7 +292,7 @@ function AlbumWorkspace({ target, canEdit }: { target?: ContentTarget; canEdit?:
 				setSnapshot({ key: year, data });
 				setDraft(undefined);
 				setConflict(false);
-				void message.success(t('albums.saved'));
+				feedback.success(t('albums.saved'));
 			}
 		});
 	}
@@ -310,7 +313,7 @@ function AlbumWorkspace({ target, canEdit }: { target?: ContentTarget; canEdit?:
 	function confirmRemoval(photo: AlbumPhotoEntry, mode: PhotoRemoval) {
 		if (!saved || !target || dirty || !editable || busy || conflict || confirming) return;
 		setConfirming(true);
-		modal.confirm({
+		void confirmDialog({
 			afterClose: () => setConfirming(false),
 			title: t(mode === 'detach' ? 'albums.detach' : 'albums.deletePhoto'),
 			content: (
@@ -322,7 +325,6 @@ function AlbumWorkspace({ target, canEdit }: { target?: ContentTarget; canEdit?:
 			okText: t(mode === 'detach' ? 'albums.detach' : 'albums.deletePhoto'),
 			okButtonProps: { danger: mode === 'delete' },
 			cancelText: t('common.cancel'),
-			focusable: { autoFocusButton: 'cancel' },
 			onOk: () =>
 				runWrite('remove', async () => {
 					if (!mounted.current || currentYear.current !== year) return;
@@ -330,7 +332,7 @@ function AlbumWorkspace({ target, canEdit }: { target?: ContentTarget; canEdit?:
 					if (!mounted.current || currentYear.current !== year) return;
 					index.reload();
 					await loadYear(year);
-					void message.success(t(mode === 'detach' ? 'albums.detached' : 'albums.deleted'));
+					feedback.success(t(mode === 'detach' ? 'albums.detached' : 'albums.deleted'));
 				})
 		});
 	}
@@ -362,7 +364,7 @@ function AlbumWorkspace({ target, canEdit }: { target?: ContentTarget; canEdit?:
 				<>
 					<Input
 						className="album-search"
-						prefix={<Search size={15} aria-hidden="true" />}
+						prefix={<Icon name="search" size={15} />}
 						aria-label={t('albums.search')}
 						placeholder={t('albums.search')}
 						allowClear
@@ -378,7 +380,7 @@ function AlbumWorkspace({ target, canEdit }: { target?: ContentTarget; canEdit?:
 								value: 'grid',
 								label: (
 									<span className="album-view-label">
-										<LayoutGrid size={14} />
+										<Icon name="layoutGrid" size={14} />
 										{t('albums.grid')}
 									</span>
 								)
@@ -387,7 +389,7 @@ function AlbumWorkspace({ target, canEdit }: { target?: ContentTarget; canEdit?:
 								value: 'gallery',
 								label: (
 									<span className="album-view-label">
-										<PanelsTopLeft size={14} />
+										<Icon name="panelsTopLeft" size={14} />
 										{t('albums.gallery')}
 									</span>
 								)
@@ -396,7 +398,7 @@ function AlbumWorkspace({ target, canEdit }: { target?: ContentTarget; canEdit?:
 								value: 'list',
 								label: (
 									<span className="album-view-label">
-										<List size={15} />
+										<Icon name="list" size={15} />
 										{t('albums.list')}
 									</span>
 								)
@@ -426,7 +428,7 @@ function AlbumWorkspace({ target, canEdit }: { target?: ContentTarget; canEdit?:
 				/>
 				<Button
 					type={dirty ? 'default' : 'primary'}
-					icon={<UploadIcon size={15} />}
+					icon={<Icon name="upload" size={15} />}
 					loading={write === 'upload'}
 					disabled={busy}
 					onClick={() => fileInput.current?.click()}

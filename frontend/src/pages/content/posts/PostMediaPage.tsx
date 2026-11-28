@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Button, Input, Space, Typography, message } from 'antd';
-import { Copy, FolderUp, Upload } from 'lucide-react';
+import { Alert, Button, Input, Space, Typography } from 'antd';
+import { useFeedback } from '../../../lib/ui/feedback';
+import Icon from '../../../components/icons/Icon';
 import { useContentScope } from '../../../components/ContentScopeProvider';
 import DataTable from '../../../components/DataTable';
 import { usePageHeader } from '../../../components/PageHeader';
@@ -32,7 +33,7 @@ function legacyPath(file: File): string | undefined {
 export default function PostMediaPage() {
 	const scope = useContentScope();
 	const target = scope.target;
-	const [messageApi, contextHolder] = message.useMessage();
+	const feedback = useFeedback();
 	const [data, setData] = useState<PostMediaList | null>(null);
 	const [query, setQuery] = useState('');
 	const [error, setError] = useState<MessageKey | null>(null);
@@ -101,7 +102,7 @@ export default function PostMediaPage() {
 		if (epoch !== scopeEpoch.current) return;
 		setProgress(null);
 		setFailures(failed);
-		void messageApi.info(
+		feedback.info(
 			t('media.importResult', { success: files.length - failed.length, failed: failed.length })
 		);
 		load();
@@ -111,14 +112,14 @@ export default function PostMediaPage() {
 	const actions = (
 		<Space wrap>
 			<Button
-				icon={<Upload size={16} />}
+				icon={<Icon name="upload" size={16} />}
 				disabled={!editable || progress !== null}
 				onClick={() => input.current?.click()}
 			>
 				{t('media.importFiles')}
 			</Button>
 			<Button
-				icon={<FolderUp size={16} />}
+				icon={<Icon name="folderUp" size={16} />}
 				disabled={!editable || progress !== null}
 				onClick={() => folder.current?.click()}
 			>
@@ -142,7 +143,6 @@ export default function PostMediaPage() {
 
 	return (
 		<div className="page-stack page-stack--fill post-media-page">
-			{contextHolder}
 			{!header ? (
 				<Space wrap>
 					{tabs}
@@ -240,13 +240,13 @@ export default function PostMediaPage() {
 							render: (_, item) => (
 								<Button
 									size="small"
-									icon={<Copy size={14} />}
+									icon={<Icon name="copy" size={14} />}
 									onClick={async () => {
 										try {
 											await navigator.clipboard.writeText(item.path);
-											void messageApi.success(t('media.copied'));
+											feedback.success(t('media.copied'));
 										} catch {
-											void messageApi.warning(t('media.copyFailed'));
+											feedback.warning(t('media.copyFailed'));
 										}
 									}}
 								>

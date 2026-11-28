@@ -3,7 +3,8 @@ import { ArtifactStatus, useArtifactDeletion } from '../../features/delivery/use
 import { queryValue, usePageQuery } from '../../lib/navigation/query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Alert, Button, Modal, Select, Space, Typography, message } from 'antd';
+import { Alert, Button, Modal, Select, Space, Typography } from 'antd';
+import { useFeedback } from '../../lib/ui/feedback';
 import DataTable from '../../components/DataTable';
 import ActionButton, { RetryButton } from '../../components/ActionButton';
 import Trans from '../../components/i18n/Trans';
@@ -91,7 +92,7 @@ export default function ReleasesPage() {
 	const [publishing, setPublishing] = useState(false);
 	const [rollbackTarget, setRollbackTarget] = useState<Release | null>(null);
 	const [rollingBack, setRollingBack] = useState(false);
-	const [messageApi, contextHolder] = message.useMessage();
+	const feedback = useFeedback();
 	const [edge, setEdge] = useState<EdgeFacts>({ kind: 'loading' });
 	// The latest route param, readable from async handlers: a closure captured
 	// before a site switch still holds the old siteId.
@@ -216,7 +217,7 @@ export default function ReleasesPage() {
 			// history so the attempt is visible.
 			const failed = failedReleaseOf(err);
 			if (failed && failed.failure) {
-				void messageApi.error(
+				feedback.error(
 					t('releases.publishFailed', { detail: releaseFailureDetail(failed.failure) })
 				);
 			} else {
@@ -227,7 +228,7 @@ export default function ReleasesPage() {
 					return;
 				}
 				// Unknown errors still get an explicit fallback message.
-				void messageApi.error(key !== null ? t(key) : t('error.generic'));
+				feedback.error(key !== null ? t(key) : t('error.generic'));
 			}
 			await refresh();
 		} finally {
@@ -247,7 +248,7 @@ export default function ReleasesPage() {
 		} catch (err) {
 			if (generation.current !== myGen) return;
 			const key = apiErrorKey(err);
-			if (key !== null) void messageApi.warning(t(key));
+			if (key !== null) feedback.warning(t(key));
 		} finally {
 			setRollingBack(false);
 		}
@@ -352,7 +353,6 @@ export default function ReleasesPage() {
 
 	return (
 		<div className="page-stack page-stack--fill">
-			{contextHolder}
 			{deletion.error}
 			{!headerActive ? (
 				<div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>{headerActions}</div>
@@ -398,7 +398,7 @@ export default function ReleasesPage() {
 					<TablePanel
 						className="fill-height"
 						title={t('releases.title')}
-						tools={!headerActive ? tabs : undefined}
+						actions={!headerActive ? tabs : undefined}
 					>
 						<DataTable<Release>
 							scrollLabel={t('nav.releases')}

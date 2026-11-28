@@ -22,3 +22,21 @@ it('cycles ascending, descending and the original order for local rows', () => {
 	expect(header.getAttribute('aria-sort')).toBeNull();
 	expect(names()).toEqual(['Beta', 'Alpha']);
 });
+
+it('moves the accessible scroll region from the table content to its fixed body', () => {
+	const rows = [{ id: 'a', name: 'Alpha' }];
+	const columns = [{ title: 'Name', dataIndex: 'name' }];
+	const { rerender } = render(
+		<DataTable rowKey="id" scrollLabel="Records" pagination={false} dataSource={rows} columns={columns} />
+	);
+	const content = screen.getByRole('region', { name: 'Records' });
+	expect(content.classList.contains('ant-table-content')).toBe(true);
+	expect(content.tabIndex).toBe(0);
+	rerender(
+		<DataTable rowKey="id" scrollLabel="Records" pagination={false} dataSource={rows} columns={columns} scroll={{ y: 120 }} />
+	);
+	const body = screen.getByRole('region', { name: 'Records' });
+	expect(body.classList.contains('ant-table-body')).toBe(true);
+	expect(body.tabIndex).toBe(0);
+	expect(content.hasAttribute('role')).toBe(false);
+});

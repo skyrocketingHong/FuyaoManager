@@ -606,35 +606,31 @@ describe('unsaved-changes navigation', () => {
 	}, 15000);
 });
 
-it('plays sidebar motion on icon hover and replays on a current-page menu click', async () => {
+it('replays layered sidebar icons on a current-page menu click and respects reduced motion', async () => {
 	useNarrowViewport(false);
 	authenticated();
 	renderAt('/content/posts');
 	expect(await screen.findByText('page-posts')).toBeDefined();
 	const entry = screen.getByRole('menuitem', { name: zh['nav.posts'] });
-	const icon = entry.querySelector<SVGSVGElement>('svg[data-sidebar-motion-icon="posts"]')!;
-	const area = icon.parentElement!;
+	const icon = entry.querySelector<SVGSVGElement>('svg[data-icon="posts"]')!;
 	const label = entry.querySelector('.ant-menu-title-content')!;
-	const animate = vi.fn();
 	const cancel = vi.fn();
-	Object.assign(icon, { animate, getAnimations: () => [] });
-	for (const layer of icon.querySelectorAll('[data-motion-layer]')) {
-		let running = false;
-		Object.assign(layer, {
-			animate: () => { running = true; animate(); },
-			getAnimations: () => running ? [{ cancel }] : []
-		});
-	}
+	const animate = vi.fn(() => ({ cancel }));
+	const layers = icon.querySelectorAll('[data-icon-motion]');
+	expect(layers).toHaveLength(3);
+	for (const layer of layers) Object.assign(layer, { animate });
 
-	fireEvent.pointerOver(label, { pointerType: 'mouse' });
-	fireEvent.pointerOver(area, { pointerType: 'touch' });
-	expect(animate).not.toHaveBeenCalled();
-	fireEvent.pointerOver(area, { pointerType: 'mouse' });
+	fireEvent.click(label);
 	expect(animate).toHaveBeenCalledTimes(3);
 	fireEvent.click(label);
 	expect(cancel).toHaveBeenCalledTimes(3);
 	expect(animate).toHaveBeenCalledTimes(6);
-	fireEvent.pointerOut(area, { pointerType: 'mouse', relatedTarget: label });
+
+	const matchMedia = window.matchMedia;
+	window.matchMedia = (query) => query === '(prefers-reduced-motion: reduce)'
+		? { ...matchMedia(query), matches: true }
+		: matchMedia(query);
+	fireEvent.click(label);
 	expect(animate).toHaveBeenCalledTimes(6);
 	expect(screen.getByText('page-posts').closest('#workspace')).not.toBeNull();
 });

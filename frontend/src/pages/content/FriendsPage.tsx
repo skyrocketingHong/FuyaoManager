@@ -8,8 +8,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useSyncExternalStore } from 'react';
-import { Alert, Button, Input, Popconfirm, Space, message } from 'antd';
-import { ArrowDown, ArrowUp, GripVertical, X } from 'lucide-react';
+import { Alert, Button, Input, Popconfirm, Space } from 'antd';
+import { useFeedback } from '../../lib/ui/feedback';
+import Icon from '../../components/icons/Icon';
 import Trans from '../../components/i18n/Trans';
 import { usePageHeader } from '../../components/PageHeader';
 import PageLoading from '../../components/PageLoading';
@@ -108,7 +109,7 @@ function FriendsList({
 											aria-label={t('friends.reorderHandle', { name })}
 											{...handleProps(name)}
 										>
-											<GripVertical size={14} aria-hidden="true" />
+											<Icon name="gripVertical" size={14} />
 										</Button>
 									) : null}
 									<Button
@@ -117,7 +118,7 @@ function FriendsList({
 										aria-label={t('common.moveUp')}
 										onClick={() => move(index, -1)}
 									>
-										<ArrowUp size={14} aria-hidden="true" />
+										<Icon name="arrowUp" size={14} />
 									</Button>
 									<Button
 										size="small"
@@ -125,11 +126,11 @@ function FriendsList({
 										aria-label={t('common.moveDown')}
 										onClick={() => move(index, 1)}
 									>
-										<ArrowDown size={14} aria-hidden="true" />
+										<Icon name="arrowDown" size={14} />
 									</Button>
 									<Popconfirm title={t('friends.removeConfirm')} onConfirm={() => onRemove(index)}>
 										<Button size="small" type="text" danger aria-label={t('common.remove')}>
-											<X size={14} aria-hidden="true" />
+											<Icon name="x" size={14} />
 										</Button>
 									</Popconfirm>
 								</Space>
@@ -159,7 +160,7 @@ export default function FriendsPage() {
 	const navigate = useNavigate();
 	const [site, setSite] = useState<Site | null>(null);
 	const [errorKey, setErrorKey] = useState<MessageKey | null>(null);
-	const [messageApi, contextHolder] = message.useMessage();
+	const feedback = useFeedback();
 	// A fresh store per site keeps data and error state from surviving a
 	// switch between sites; the epoch guards late responses against that
 	// same switch.
@@ -266,14 +267,14 @@ export default function FriendsPage() {
 		try {
 			const saved = await putFriends(target, snapshot, state.etag);
 			editor.resolveSave(identifyRows(saved.friends, snapshot), saved.digest);
-			void messageApi.success(t('friends.saved'));
+			feedback.success(t('friends.saved'));
 		} catch (err) {
 			if (apiErrorKey(err) === 'error.conflict') {
 				editor.rejectSave(true);
 			} else {
 				editor.rejectSave(false);
 				const key = apiErrorKey(err);
-				if (key !== null) void messageApi.warning(t(key));
+				if (key !== null) feedback.warning(t(key));
 			}
 		}
 	}
@@ -287,10 +288,10 @@ export default function FriendsPage() {
 			const { friends, digest } = await getFriends(target);
 			if (my !== epoch.current) return;
 			editor.syncAfterConflict(identifyRows(friends), digest);
-			void messageApi.info(t('friends.conflictSynced'));
+			feedback.info(t('friends.conflictSynced'));
 		} catch (err) {
 			const key = apiErrorKey(err);
-			if (key !== null) void messageApi.warning(t(key));
+			if (key !== null) feedback.warning(t(key));
 		}
 	}
 
@@ -357,7 +358,6 @@ export default function FriendsPage() {
 
 	return (
 		<div className="page-stack page-stack--fill">
-			{contextHolder}
 			{!headerActive ? (
 				<div style={{ display: 'flex', justifyContent: 'flex-end' }}>{headerActions}</div>
 			) : null}

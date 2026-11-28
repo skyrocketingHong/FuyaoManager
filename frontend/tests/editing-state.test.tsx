@@ -7,6 +7,7 @@
  * late list responses from another site never land in the current page.
  */
 import React from 'react';
+import { App as AntApp } from 'antd';
 import { beforeAll, beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { render, screen, fireEvent, waitFor, cleanup, act, within } from '@testing-library/react';
@@ -123,7 +124,7 @@ function mount(element: React.ReactElement, section: string, siteId = site.siteI
 		],
 		{ initialEntries: [`/sites/${siteId}/${section}`] }
 	);
-	render(<RouterProvider router={router} />);
+	render(<AntApp><RouterProvider router={router} /></AntApp>);
 }
 
 async function mountReorderableFriends() {
@@ -449,11 +450,13 @@ describe('editing state (R5)', () => {
 			});
 
 		const { unmount } = render(
-			<RouterProvider
-				router={createMemoryRouter([{ path: '/sites/:siteId/friends', element: <FriendsPage /> }], {
-					initialEntries: [`/sites/${site.siteId}/friends`]
-				})}
-			/>
+			<AntApp>
+				<RouterProvider
+					router={createMemoryRouter([{ path: '/sites/:siteId/friends', element: <FriendsPage /> }], {
+						initialEntries: [`/sites/${site.siteId}/friends`]
+					})}
+				/>
+			</AntApp>
 		);
 		// The user leaves the page (site switch / unmount) before the slow
 		// response for the old site arrives.

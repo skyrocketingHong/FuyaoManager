@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Button, Input, Modal, Popconfirm, Space, message } from 'antd';
+import { Alert, Button, Input, Modal, Popconfirm, Space } from 'antd';
+import { useFeedback } from '../../../lib/ui/feedback';
+import { discardDraftOptions, useConfirmDialog } from '../../../lib/ui/confirmation';
 import { useContentScope } from '../../../components/ContentScopeProvider';
 import DataTable from '../../../components/DataTable';
 import { usePageHeader } from '../../../components/PageHeader';
@@ -57,8 +59,8 @@ function fallbackGroups(taxonomy: PostTaxonomy): CategoryGroup[] {
 export default function PostVocabularyPage({ kind }: { kind: 'categories' | 'tags' }) {
 	const scope = useContentScope();
 	const target = scope.target;
-	const [messageApi, contextHolder] = message.useMessage();
-	const [modal, modalContext] = Modal.useModal();
+	const feedback = useFeedback();
+	const confirmDialog = useConfirmDialog(`${currentAuthGeneration()}:${scope.key}:${kind}`);
 	const [query, setQuery] = useState('');
 	const [input, setInput] = useState('');
 	const [directory, setDirectory] = useState<DirectoryDraft | null>(null);
@@ -135,12 +137,12 @@ export default function PostVocabularyPage({ kind }: { kind: 'categories' | 'tag
 			setVocabulary(saved.vocabulary);
 			setEtag(saved.etag);
 			if (clearInput) setInput('');
-			void messageApi.success(t('taxonomy.saved'));
+			feedback.success(t('taxonomy.saved'));
 			load();
 		} catch (err) {
 			if (current !== scopeEpoch.current) return;
 			const key = apiErrorKey(err) ?? 'error.generic';
-			void messageApi.warning(t(key));
+			feedback.warning(t(key));
 			if (key === 'error.conflict') load();
 		} finally {
 			if (current === scopeEpoch.current) setSaving(false);
@@ -154,7 +156,7 @@ export default function PostVocabularyPage({ kind }: { kind: 'categories' | 'tag
 			kind === 'tags' &&
 			names.some((name) => taxonomy?.tags.some((term) => term.name === name))
 		) {
-			void messageApi.warning(t('taxonomy.exists'));
+			feedback.warning(t('taxonomy.exists'));
 			return;
 		}
 		const existing = vocabulary[kind];
@@ -162,7 +164,7 @@ export default function PostVocabularyPage({ kind }: { kind: 'categories' | 'tag
 			? existing.filter((entry) => !names.includes(entry))
 			: Array.from(new Set([...existing, ...names]));
 		if (!remove && next.length === existing.length) {
-			void messageApi.warning(t('taxonomy.exists'));
+			feedback.warning(t('taxonomy.exists'));
 			return;
 		}
 		void saveTerms(
@@ -186,13 +188,13 @@ export default function PostVocabularyPage({ kind }: { kind: 'categories' | 'tag
 			if (!isCurrent()) return;
 			setVocabulary({ ...result.vocabulary, digest: result.digest, canEdit: vocabulary.canEdit });
 			setEtag(nextEtag);
-			void messageApi.success(t('taxonomy.tagUpdated', { count: result.changed }));
+			feedback.success(t('taxonomy.tagUpdated', { count: result.changed }));
 			setTagDraft(null);
 			load();
 		} catch (err) {
 			if (isCurrent()) {
 				const key = apiErrorKey(err);
-				void messageApi.warning(t(key === 'error.contentExists' ? 'taxonomy.exists' : key === 'error.conflict' ? 'taxonomy.revisionConflict' : key ?? 'error.generic'));
+				feedback.warning(t(key === 'error.contentExists' ? 'taxonomy.exists' : key === 'error.conflict' ? 'taxonomy.revisionConflict' : key ?? 'error.generic'));
 				load();
 			}
 		} finally {
@@ -208,10 +210,10 @@ export default function PostVocabularyPage({ kind }: { kind: 'categories' | 'tag
 			return;
 		}
 		if (taxonomy?.tags.some((tag) => tag.name === name)) {
-			void messageApi.warning(t('taxonomy.exists'));
+			feedback.warning(t('taxonomy.exists'));
 			return;
 		}
-		modal.confirm({
+		void confirmDialog({
 			title: t('taxonomy.tagRenameConfirm'),
 			okText: t('common.save'),
 			cancelText: t('admin.cancel'),
@@ -235,7 +237,7 @@ export default function PostVocabularyPage({ kind }: { kind: 'categories' | 'tag
 				});
 		} catch (err) {
 			if (current === scopeEpoch.current)
-				void messageApi.warning(t(apiErrorKey(err) ?? 'error.generic'));
+				feedback.warning(t(apiErrorKey(err) ?? 'error.generic'));
 		} finally {
 			if (current === scopeEpoch.current) setSaving(false);
 		}
@@ -246,12 +248,12 @@ export default function PostVocabularyPage({ kind }: { kind: 'categories' | 'tag
 		const slug = directory.slug.trim();
 		const title = directory.title.trim();
 		if (!/^[a-z0-9][a-z0-9-]{0,62}$/.test(slug)) {
-			void messageApi.warning(t('taxonomy.invalidCategory'));
+			feedback.warning(t('taxonomy.invalidCategory'));
 			return;
 		}
 		if (!title) return;
 		if (directory.creating && taxonomy?.directories.some((entry) => entry.slug === slug)) {
-			void messageApi.warning(t('taxonomy.directoryExists'));
+			feedback.warning(t('taxonomy.directoryExists'));
 			return;
 		}
 		const current = scopeEpoch.current;
@@ -262,7 +264,7 @@ export default function PostVocabularyPage({ kind }: { kind: 'categories' | 'tag
 				const latest = await getPostDirectory(target, slug);
 				if (current !== scopeEpoch.current) return;
 				if (latest.directory.digest !== EMPTY_CONTENT_DIGEST) {
-					void messageApi.warning(t('taxonomy.directoryExists'));
+					feedback.warning(t('taxonomy.directoryExists'));
 					load();
 					return;
 				}
@@ -271,12 +273,12 @@ export default function PostVocabularyPage({ kind }: { kind: 'categories' | 'tag
 			await putPostDirectory(target, slug, title, currentETag);
 			if (current !== scopeEpoch.current) return;
 			setDirectory(null);
-			void messageApi.success(t('taxonomy.directorySaved'));
+			feedback.success(t('taxonomy.directorySaved'));
 			load();
 		} catch (err) {
 			if (current !== scopeEpoch.current) return;
 			const key = apiErrorKey(err) ?? 'error.generic';
-			void messageApi.warning(t(key === 'error.contentExists' ? 'taxonomy.directoryExists' : key));
+			feedback.warning(t(key === 'error.contentExists' ? 'taxonomy.directoryExists' : key));
 			if (key === 'error.conflict' && !directory.creating) {
 				try {
 					const latest = await getPostDirectory(target, slug);
@@ -303,17 +305,17 @@ export default function PostVocabularyPage({ kind }: { kind: 'categories' | 'tag
 			const latest = await getPostDirectory(target, slug);
 			if (current !== scopeEpoch.current) return;
 			if (latest.directory.title !== expectedTitle) {
-				void messageApi.warning(t('taxonomy.categoryChanged'));
+				feedback.warning(t('taxonomy.categoryChanged'));
 				load();
 				return;
 			}
 			await deletePostCategory(target, slug, latest.etag);
 			if (current !== scopeEpoch.current) return;
-			void messageApi.success(t('taxonomy.categoryRemoved'));
+			feedback.success(t('taxonomy.categoryRemoved'));
 			load();
 		} catch (err) {
 			if (current === scopeEpoch.current) {
-				void messageApi.warning(t(apiErrorKey(err) ?? 'error.generic'));
+				feedback.warning(t(apiErrorKey(err) ?? 'error.generic'));
 				load();
 			}
 		} finally {
@@ -327,12 +329,8 @@ export default function PostVocabularyPage({ kind }: { kind: 'categories' | 'tag
 			setDirectory(null);
 			return;
 		}
-		modal.confirm({
-			title: t('draft.leaveTitle'),
-			okText: t('posts.discardLocal'),
-			cancelText: t('draft.leaveCancel'),
-			okButtonProps: { danger: true },
-			onOk: () => setDirectory(null)
+		void confirmDialog({ ...discardDraftOptions(), okText: t('posts.discardLocal') }).then((confirmed) => {
+			if (confirmed) setDirectory(null);
 		});
 	}
 
@@ -342,12 +340,8 @@ export default function PostVocabularyPage({ kind }: { kind: 'categories' | 'tag
 			setTagDraft(null);
 			return;
 		}
-		modal.confirm({
-			title: t('draft.leaveTitle'),
-			okText: t('posts.discardLocal'),
-			cancelText: t('draft.leaveCancel'),
-			okButtonProps: { danger: true },
-			onOk: () => setTagDraft(null)
+		void confirmDialog({ ...discardDraftOptions(), okText: t('posts.discardLocal') }).then((confirmed) => {
+			if (confirmed) setTagDraft(null);
 		});
 	}
 
@@ -413,8 +407,6 @@ export default function PostVocabularyPage({ kind }: { kind: 'categories' | 'tag
 
 	return (
 		<div className="page-stack page-stack--fill">
-			{contextHolder}
-			{modalContext}
 			{!header ? (
 				<Space wrap>
 					{tabs}

@@ -10,6 +10,34 @@ Paths identify primary pages and site scopes. Query parameters identify tabs and
 
 Each route slot is wrapped by `PageBoundary`. A page that fails to render reports the error inside the workspace with a retry, while the sidebar, operation bar and session stay mounted; the failure clears when the location changes.
 
+## Component selection and usage
+
+The entry point uses `StyleProvider layer` for CSS cascade order. `AppearanceProvider` supplies the same palette to `ConfigProvider` and CSS variables. Ant Design `App` provides feedback and confirmation in the active theme. The Ant Design radius tokens are 4, 8 and 12px, and shared surface contours use 6, 12 and 20px. Text, primary fills, selection and focus use separate semantic roles. Status colors are independent of the accent. An overflowing operation bar exposes a named, focusable scroll region. Reduced transparency and forced colors use a solid surface.
+
+| Use case | Component usage |
+| --- | --- |
+| Page filters, tabs and actions | Call `usePageHeader({ leading, content, actions }, enabled)` unconditionally. Use `PageTabs` with `usePageQuery`. For a standalone page, use the hook's return value to determine whether to render local controls |
+| Information, forms and loading | `Panel` provides a heading, status, actions and section loading. Use Ant Design `Form.Item`, `Input` and `Select` for fields. Use `PageLoading` for the initial page load. Keep loaded data and selection during refresh |
+| Compare records by common fields | `TablePanel` owns the heading, actions and outer frame. `DataTable` owns the header, columns and scrolling. Use a stable business ID for `rowKey`, keep pagination or load-more in the same panel, and sort before server-side pagination |
+| Browse and edit a flat list | Social links use Ant Design `Listy`, with stable draft row keys so input and focus survive edits. Use `DataTable` for record comparison |
+| Results and destructive confirmation | `useFeedback()` routes brief results to `Message`, and errors or persistent results to `Notification`. Use an ID to update the same operation. State the object, impact and reversibility of destructive actions, and use `useConfirmDialog` to focus Cancel by default |
+| Status, readings and machine identifiers | Use `StatusTag` for labelled states, `NumericReadout` for readings and missing values, and `VersionText` or `VersionBadge` for versions and identifiers. Use `VersionPopover` for the persistent version control in the operation bar |
+| Functional icons | Use `<Icon name="refreshCw" size={16} />` from `components/icons/Icon`. The owning control supplies the accessible name. Hover and keyboard focus trigger layered motion that fits the glyph. Reduced motion uses a static outline |
+
+The console's 66 functional icons follow the Kubai Icons layered design workflow and render through project-owned SVG and CSS. Ant Design maintains its internal semantic glyphs. Brand marks use Simple Icons and project assets.
+
+Shared frontend dependencies follow the declaration baseline from robot-platform `12d9e487` and retain compatible version ranges.
+
+| Dependency | Declaration baseline |
+| --- | --- |
+| Ant Design | `^6.7.2` |
+| React and React DOM | `^19.2.8` |
+| Simple Icons | `^16.36.0` |
+| Vite and its React plugin | `^8.2.2`, `^6.0.2` |
+| TypeScript and Node.js | `^5.9.3`, `>=22.13.0` |
+
+## Source mapping
+
 | robot-platform implementation | FuyaoManager implementation |
 | --- | --- |
 | `docs/架构规范/前端页面布局规范.md` (`b1db1edd`) and `libraries/ui/styles/panel.css` | Responsive 12-column grid, ordinary panels and standalone lists in `styles/pages.css` |
@@ -17,6 +45,7 @@ Each route slot is wrapped by `PageBoundary`. A page that fails to render report
 | `frontend/lib/workspaceNavigation.ts`, commit `4d5a679e` | Page-owned and validated query parameters in `lib/navigation/query.ts` |
 | `modules/frontend-updates/ui/src/PlatformComponentsPage.tsx`, commit `c838b03f` | Shared maintenance tables for application and GitHub theme updates, organized by product version |
 | `frontend/components/platform/operationbar/TopBar.tsx`, `useToolbarScroll.ts` and `libraries/ui/operationbar/operationbar.css` | `TopBar`, `useToolbarScroll` and `styles/statusbar/statusbar.css`: the single-row operation bar; `PlatformVersion` opens the running service version and commit |
+| `libraries/ui/styles/progressive-blur.css` | Layered blur and a solid fallback at the operation-bar edge |
 | `libraries/ui-sdk/src/scrollFade.ts` and `scroll-fade.css` | Scroll edge calculations and fades in `lib/ui/scrollFade.ts` and `styles/shell.css` |
 | `libraries/ui-sdk/src/status.css` and `loading.css` | Status tag and loading state specs in `styles/base.css` |
 | `libraries/ui/styles/base.css` and `controls.css` | Interface heading scale, button press feedback and the ActionButton hint in `styles/base.css` and `styles/pages.css` |
@@ -30,7 +59,7 @@ Each route slot is wrapped by `PageBoundary`. A page that fails to render report
 
 ## Adaptation boundary
 
-This sync reviews the robot platform's local `dev` through `12d9e487` (2026-11-28). The table above lists the resulting capsule motion and list surfaces. The trigger keeps elliptical ends, and the version popover measures the placement resolved by Ant Design. Connecting shapes, pulses and progress rings are part of the robot platform's device controls and status.
+The component and visual baseline comes from the robot platform's local `dev` at `12d9e487` (2026-11-28). The trigger keeps elliptical ends, and the version popover measures the placement resolved by Ant Design. Connecting shapes, pulses and progress rings serve the robot platform's device controls and status.
 
 The HTTP registry follows domain ownership from `43f0f670`, `2b49c132` and `b5223cb8`, keeping shared runtime state in the same Go package and preserving the OpenAPI contract. The robot platform's account presets and workspace archive fallback in `bd11ea24` and `12d9e487` depend on its workspace and package model. FuyaoManager controls access through platform roles, site memberships and workspace capabilities. See [Architecture](../README.md#architecture) for responsibilities and data flow.
 

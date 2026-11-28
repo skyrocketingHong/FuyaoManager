@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button, Dropdown, type MenuProps } from 'antd';
-import { ArrowDown, ArrowUp, Ellipsis, ImageOff } from 'lucide-react';
+import Icon from '../../components/icons/Icon';
 import DataTable, { compareTableValues } from '../../components/DataTable';
 import { TablePanel } from '../../components/Panel';
 import StatusTag from '../../components/StatusTag';
@@ -45,7 +45,7 @@ export function AlbumThumbnail({
 				/>
 			) : (
 				<span className="album-thumbnail-empty" title={t('albums.noPreview')}>
-					<ImageOff size={size === 'row' ? 16 : 24} aria-hidden="true" />
+					<Icon name="imageOff" size={size === 'row' ? 16 : 24} />
 					{size === 'detail' && t('albums.noPreview')}
 				</span>
 			)}
@@ -161,7 +161,7 @@ export default function AlbumPhotos({
 				<Button
 					type="text"
 					className="album-icon-action"
-					icon={<Ellipsis size={18} />}
+					icon={<Icon name="ellipsis" size={18} />}
 					aria-label={t('albums.photoActions', { photo: photo.title || photo.filename })}
 				/>
 			</Dropdown>
@@ -259,7 +259,7 @@ export default function AlbumPhotos({
 												<Button
 													type="text"
 													className="album-icon-action"
-													icon={<ArrowUp size={16} />}
+													icon={<Icon name="arrowUp" size={16} />}
 													aria-label={t('common.moveUp')}
 													title={t('common.moveUp')}
 													disabled={busy || position <= 0}
@@ -268,7 +268,7 @@ export default function AlbumPhotos({
 												<Button
 													type="text"
 													className="album-icon-action"
-													icon={<ArrowDown size={16} />}
+													icon={<Icon name="arrowDown" size={16} />}
 													aria-label={t('common.moveDown')}
 													title={t('common.moveDown')}
 													disabled={busy || position < 0 || position === order.length - 1}

@@ -12,26 +12,7 @@ import {
 } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Button, Drawer, Layout, type MenuProps } from 'antd';
-import {
-	ArrowLeft,
-	ChevronRight,
-	Globe,
-	Hammer,
-	LayoutDashboard,
-	Link2,
-	Menu as MenuIcon,
-	Palette,
-	PanelLeftClose,
-	PanelLeftDashed,
-	PanelLeftOpen,
-	Rocket,
-	Settings,
-	UserRound,
-	UsersRound,
-	ScrollText,
-	Code2,
-	type LucideIcon
-} from 'lucide-react';
+import Icon, { replayIcon, type IconName } from '../icons/Icon';
 import { i18nSnapshot, subscribeI18n, t } from '../../lib/i18n';
 import { sessionSnapshot, subscribeSession } from '../../lib/session';
 import { currentAuthGeneration } from '../../lib/api/client';
@@ -52,7 +33,6 @@ import TopBar from './TopBar';
 import CaddyIcon from '../CaddyIcon';
 import DesktopSidebar from './DesktopSidebar';
 import { changeSidebarMode, readSidebarMode } from './sidebarMode';
-import SidebarMotionIcon, { replaySidebarMotionIcon, type SidebarMotionIconName } from './SidebarMotionIcon';
 import { allowSitePage } from '../../lib/navigation/workspace';
 
 /**
@@ -63,24 +43,20 @@ import { allowSitePage } from '../../lib/navigation/workspace';
 export const NARROW_MEDIA_QUERY = '(max-width: 991px)';
 
 type MenuItem = Required<MenuProps>['items'][number];
-const navIcons: Record<string, LucideIcon> = {
-	api: Code2,
-	'site.caddy': Settings,
-	themes: Palette,
-	appearance: Palette,
-	users: UsersRound,
-	logs: ScrollText,
-	updates: Rocket,
-	'site.settings': Settings,
-	'site.config': UserRound,
-	'site.theme': Palette,
-	'site.theme-config': Palette,
-	'site.sources': Link2,
-	'site.builds': Hammer,
-	'site.releases': Rocket
-};
-
-const contentIcons: Partial<Record<string, SidebarMotionIconName>> = {
+const navIcons: Partial<Record<string, IconName>> = {
+	api: 'code2',
+	themes: 'palette',
+	appearance: 'palette',
+	users: 'usersRound',
+	logs: 'scrollText',
+	updates: 'rocket',
+	'site.settings': 'settings',
+	'site.config': 'userRound',
+	'site.theme': 'palette',
+	'site.theme-config': 'palette',
+	'site.sources': 'link2',
+	'site.builds': 'hammer',
+	'site.releases': 'rocket',
 	'site.posts': 'posts',
 	'site.albums': 'albums',
 	'site.footprints': 'footprints',
@@ -91,32 +67,15 @@ function menuEntry(itemId: string, siteId: string | null, compact: boolean): Men
 	const item = navItems.find((entry) => entry.id === itemId);
 	if (!item) throw new Error(`unknown navigation item ${itemId}`);
 	const iconId = item.id.replace(/^content\./, 'site.');
-	const motionIcon = contentIcons[iconId];
+	const icon = navIcons[iconId];
 	// The icon rail hides the label node, so the item keeps its name through
 	// aria-label and gains a native tooltip only while the rail is shown.
 	const label = t(item.titleKey);
-	const entry = {
-		key: itemPath(item, siteId),
-		label,
-		'aria-label': label,
-		title: compact ? label : undefined
-	};
-	if (motionIcon) {
-		return {
-			...entry,
-			icon: <SidebarMotionIcon name={motionIcon} />,
-			onClick: ({ domEvent }) => replaySidebarMotionIcon(domEvent.currentTarget, motionIcon)
-		};
-	}
-	const Icon = navIcons[iconId];
+	const entry = { key: itemPath(item, siteId), label, 'aria-label': label, title: compact ? label : undefined };
 	return {
 		...entry,
-		icon:
-			item.id === 'site.caddy' ? (
-				<CaddyIcon />
-			) : Icon ? (
-				<Icon size={15} strokeWidth={1.8} />
-			) : undefined
+		icon: item.id === 'site.caddy' ? <CaddyIcon /> : icon ? <Icon name={icon} size={20} /> : undefined,
+		onClick: icon ? ({ domEvent }) => replayIcon(domEvent.currentTarget) : undefined
 	};
 }
 
@@ -155,8 +114,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
 			: sidebarMode === 'icons'
 				? t('app.hideSidebar')
 				: t('app.collapseSidebar');
-	const SidebarGlyph =
-		sidebarMode === 'hidden' ? PanelLeftOpen : sidebarMode === 'icons' ? PanelLeftDashed : PanelLeftClose;
+	const sidebarGlyph =
+		sidebarMode === 'hidden' ? 'panelLeftOpen' : sidebarMode === 'icons' ? 'panelLeftDashed' : 'panelLeftClose';
 	const sidebarButton = (
 		<button
 			ref={sidebarButtonRef}
@@ -169,7 +128,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
 				setSidebarMode(changeSidebarMode(sidebarMode));
 			}}
 		>
-			<SidebarGlyph size={18} strokeWidth={1.8} />
+			<Icon name={sidebarGlyph} size={18} />
 		</button>
 	);
 
@@ -237,8 +196,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
 		{
 			key: 'platform-home',
 			label: t(siteId ? 'nav.returnPlatform' : 'nav.platformHome'),
-			icon: siteId ? <ArrowLeft size={16} /> : <LayoutDashboard size={16} strokeWidth={1.8} />,
-			trailing: siteId ? undefined : <ChevronRight size={14} />,
+			icon: siteId ? <Icon name="arrowLeft" size={20} /> : <Icon name="layoutDashboard" size={20} />,
+			trailing: siteId ? undefined : <Icon name="chevronRight" size={14} />,
 			active: pathname === '/sites',
 			onClick: () => navigateWorkspace('/sites')
 		}
@@ -247,7 +206,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
 		actions.push({
 			key: 'site-overview',
 			label: t('nav.overview'),
-			icon: <Globe size={16} strokeWidth={1.8} />,
+			icon: <Icon name="globe" size={20} />,
 			active: match?.item.id === 'site.overview',
 			onClick: () => navigateWorkspace(`/sites/${siteId}`)
 		});
@@ -295,7 +254,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
 		<Button
 			className="topbar-icon"
 			type="text"
-			icon={<MenuIcon size={16} strokeWidth={1.8} />}
+			icon={<Icon name="menu" size={16} />}
 			aria-label={t('app.openNavigation')}
 			aria-haspopup="dialog"
 			aria-expanded={navOpen}

@@ -4,8 +4,7 @@
  * hand-written shell styles never drift apart. The mode comes from the
  * persisted day/night store; locale feeds the antd locale pack.
  */
-import { useLayoutEffect, useMemo, type ReactNode } from 'react';
-import { useSyncExternalStore } from 'react';
+import { useLayoutEffect, useMemo, useSyncExternalStore, type ReactNode } from 'react';
 import { App as AntApp, ConfigProvider } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
 import enUS from 'antd/locale/en_US';
@@ -27,7 +26,7 @@ export default function AppearanceProvider({ children }: { children: ReactNode }
 		root.classList.toggle('dark', mode === 'dark');
 		root.style.colorScheme = mode;
 		for (const [name, value] of Object.entries(appearance.variables)) {
-			root.style.setProperty(name, value);
+			if (root.style.getPropertyValue(name) !== value) root.style.setProperty(name, value);
 		}
 	}, [appearance, mode]);
 

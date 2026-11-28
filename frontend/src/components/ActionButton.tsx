@@ -1,6 +1,6 @@
 import { Button, Tooltip, type ButtonProps } from 'antd';
 import { useId } from 'react';
-import { RefreshCw } from 'lucide-react';
+import Icon from './icons/Icon';
 import { t } from '../lib/i18n';
 
 // robot-platform/libraries/ui/ActionButton.tsx.
@@ -40,7 +40,7 @@ export function RefreshButton(props: StandardActionProps) {
 		<ActionButton
 			{...props}
 			aria-label={props['aria-label'] ?? t('common.refresh')}
-			icon={<RefreshCw size={16} aria-hidden="true" />}
+			icon={<Icon name="refreshCw" size={16} />}
 		>
 			{t('common.refresh')}
 		</ActionButton>
@@ -52,7 +52,7 @@ export function RetryButton(props: StandardActionProps) {
 		<ActionButton
 			{...props}
 			aria-label={props['aria-label'] ?? t('common.retry')}
-			icon={<RefreshCw size={16} aria-hidden="true" />}
+			icon={<Icon name="refreshCw" size={16} />}
 		>
 			{t('common.retry')}
 		</ActionButton>

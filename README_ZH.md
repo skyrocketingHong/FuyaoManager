@@ -6,7 +6,7 @@
 
 [![License](https://img.shields.io/badge/license-AGPL--3.0--only-blue.svg)](./LICENSE)
 [![Go](https://img.shields.io/badge/Go-1.27-00ADD8.svg)](https://go.dev/)
-[![React](https://img.shields.io/badge/React-18-61DAFB.svg)](https://react.dev/)
+[![React](https://img.shields.io/badge/React-19-61DAFB.svg)](https://react.dev/)
 [![Ant Design](https://img.shields.io/badge/Ant_Design-6-1677ff.svg)](https://ant.design/)
 
 </div>
@@ -39,21 +39,21 @@ FuyaoManager 是自托管的站点与内容管理平台：管理站点、内容�
 - **受管边缘**：由数据库状态渲染 Caddy 片段，逐站公开/私有与显式接口绑定，经固定运维命令应用并支持最后良好状态回退。默认运行隔离：`FUYAO_ADMIN_DEPLOYMENT_ENABLED` 关闭（默认）时不应用边缘，部署类 API 返回 `503 deployment_disabled`。
 - **账号设置**：从账号下拉自行修改用户名（`PATCH /api/v1/account/profile`）；改名后通行密钥与登录码继续有效。
 - **登录页**：连续极光背景，可暂停；系统要求减少动态时保持静止。
-- **管理台**：React 18 + 官方 Ant Design 6，中英文、日夜主题、桌面应用式分组外壳（侧栏分展开、图标栏和隐藏三档并承载站点作用域，单行操作栏与顶栏页面插槽）。
+- **管理台**：React 19 + 官方 Ant Design 6，支持中英文、明暗主题、空心动态图标、三档分组侧栏和顶栏页面插槽。
 
 ## 技术栈
 
 | 层     | 选型                                                     |
 | ------ | -------------------------------------------------------- |
 | 后端   | Go 1.27、PostgreSQL 18（pgx）、JSON Schema draft 2020-12 |
-| 管理台 | TypeScript、React 18、Vite、Ant Design 6、Simple Icons   |
+| 管理台 | TypeScript、React 19、Vite 8、Ant Design 6、空心动态图标、Simple Icons |
 | 契约   | OpenAPI 3.0（管理 API）、JSON Schema（主题契约）         |
 | 边缘   | Caddy（受管片段，仅渲染——绝不执行用户输入）              |
 
 ## 环境要求
 
 - Go 1.27+
-- Node.js 22+（管理台构建）
+- Node.js 22.13 或更高版本（管理台构建）
 - PostgreSQL 18（本地或远程；迁移由 CLI 应用）
 - 一个待登记的主题项目（如已安装依赖的 FuyaoHomepage 检出）——平台自身在没有主题时正常启动并显示空主题目录。
 

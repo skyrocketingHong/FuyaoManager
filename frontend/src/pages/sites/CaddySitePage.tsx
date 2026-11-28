@@ -1,6 +1,8 @@
 import { queryChoice, usePageQuery } from '../../lib/navigation/query';
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Alert, App, Button, Descriptions, Select, Space, Typography } from 'antd';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { Alert, Button, Descriptions, Select, Space, Typography } from 'antd';
+import { discardDraftOptions, useConfirmDialog } from '../../lib/ui/confirmation';
+import { useFeedback } from '../../lib/ui/feedback';
 import { useParams } from 'react-router-dom';
 import { Panel, TablePanel } from '../../components/Panel';
 import DataTable from '../../components/DataTable';
@@ -47,9 +49,8 @@ function CaddySiteEditor({ siteId }: { siteId: string }) {
 	const site = useCurrentSite();
 	const session = useSyncExternalStore(subscribeSession, sessionSnapshot);
 	const scope = `${currentAuthGeneration()}:${siteId}`;
-	const { modal, message } = App.useApp();
-	const confirmation = useRef<{ destroy: () => void } | null>(null);
-	useEffect(() => () => confirmation.current?.destroy(), []);
+	const confirmDialog = useConfirmDialog(scope);
+	const feedback = useFeedback();
 	const load = useCallback((signal: AbortSignal) => getCaddyConfig(siteId, signal), [siteId]);
 	const query = useAdminQuery(load);
 	const mutation = useAdminMutation();
@@ -117,12 +118,12 @@ function CaddySiteEditor({ siteId }: { siteId: string }) {
 				),
 			(saved) => {
 				install(saved);
-				void message.success(t('common.saved'));
+				feedback.success(t('common.saved'));
 			}
 		);
 	}
 	function confirm(action: 'convert' | 'deploy' | 'rollback', revision?: number) {
-		confirmation.current = modal.confirm({
+		void confirmDialog({
 			title: t(
 				action === 'convert'
 					? 'caddy.convertTitle'
@@ -153,12 +154,8 @@ function CaddySiteEditor({ siteId }: { siteId: string }) {
 			query.reload();
 		};
 		if (dirty)
-			confirmation.current = modal.confirm({
-				title: t('draft.leaveTitle'),
-				content: t('draft.leaveBody'),
-				okText: t('draft.leaveConfirm'),
-				cancelText: t('draft.leaveCancel'),
-				onOk: reload
+			void confirmDialog(discardDraftOptions()).then((confirmed) => {
+				if (confirmed) reload();
 			});
 		else reload();
 	}

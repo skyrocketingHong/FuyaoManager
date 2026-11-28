@@ -218,7 +218,7 @@
 	padding: var(--space-2);
 }
 
-.data-table .ant-table-content[role='region']:focus-visible {
+.data-table :is(.ant-table-content, .ant-table-body)[role='region']:focus-visible {
 	outline-offset: -2px;
 }
 
@@ -248,33 +248,18 @@
 	overflow: visible;
 }
 
-.panel > .ant-card-head {
-	min-height: 48px;
+.panel > .panel-card-head {
+	min-height: 0;
 	border-bottom: 1px solid var(--border);
-	padding: 0 var(--space-5);
+	padding: var(--space-3) var(--space-5);
 }
 
-.panel > .ant-card-head .ant-card-head-wrapper {
-	gap: var(--space-3);
-	align-items: center;
-	flex-wrap: wrap;
-	padding-block: var(--space-2);
-}
-
-.panel > .ant-card-head .ant-card-head-title {
+.panel .panel-card-title {
 	white-space: normal;
-	overflow-wrap: anywhere;
-	font-size: var(--text-title);
-	font-weight: 600;
-	padding-block: 0;
+	overflow: visible;
 }
 
-.panel .ant-card-extra {
-	max-width: 100%;
-	margin-inline-start: auto;
-}
-
-.panel > .ant-card-body {
+.panel > .panel-card-body {
 	padding: 0;
 	display: flow-root;
 }
@@ -283,7 +268,6 @@
 	padding: var(--space-5);
 }
 
-.panel--flush > .ant-card-body,
 .panel-body--flush {
 	padding: 0;
 }
@@ -333,24 +317,35 @@
 	display: none;
 }
 
+.panel-heading,
 .table-panel-header {
 	display: flex;
 	align-items: center;
 	flex-wrap: wrap;
-	justify-content: space-between;
 	gap: var(--space-3);
+}
+
+.table-panel > .panel-heading,
+.table-panel-header {
 	margin-bottom: var(--space-3);
 }
 
+.table-panel-header {
+	justify-content: space-between;
+}
+
+.panel-heading h2,
 .table-panel-header h2 {
 	margin: 0;
 	font-size: var(--text-title);
 	font-weight: 600;
+	overflow-wrap: anywhere;
 }
 
-.table-panel-header .table-panel-tools {
+.panel-actions {
 	display: flex;
 	align-items: center;
+	flex-wrap: wrap;
 	gap: var(--space-2);
 	margin-inline-start: auto;
 }
@@ -413,49 +408,38 @@
 	font-size: var(--text-caption);
 }
 
-/* Control density: inputs and selects share one comfortable height with the
-   reference console; affix wrappers keep a single border. Borders come from
-   the antd colorBorder token so hover/focus states keep working. */
-.ant-input,
-.ant-select-selector {
-	font-size: var(--text-body);
-	min-height: max(44px, calc(1.5em + 12px));
-	height: auto;
-	line-height: 1.5;
-	border-radius: var(--radius);
-	background: var(--card);
-	color: var(--foreground);
+/* Ant Design 6 applies input styling to the Select root. Measure the
+   actual field surface, including the wrapper for affixed inputs. */
+:root {
+	--field-min-height: 44px;
 }
 
-.ant-input-affix-wrapper .ant-input {
-	min-height: 0;
-	border: none;
-	border-radius: 0;
-	background: transparent;
-	box-shadow: none;
-}
-
-.ant-input::placeholder {
-	color: var(--muted-foreground);
-	opacity: 0.8;
-}
-
-.ant-input:disabled,
-.ant-input-affix-wrapper-disabled,
-.ant-select-disabled .ant-select-selector {
-	background: var(--muted);
-	color: var(--muted-foreground);
-	cursor: not-allowed;
-}
-
-/* Desktop density from robot-platform's libraries/ui/styles/stage.css: the
-   comfortable touch height stays below 992px; from there inputs and selects
-   tighten to 34px. The top bar keeps its own 32px controls. */
 @media (min-width: 992px) {
-	.ant-input,
-	.ant-select-selector {
-		min-height: 34px;
+	:root {
+		--field-min-height: 34px;
 	}
+}
+
+:is(
+	.ant-input:not(:where(.ant-input-affix-wrapper .ant-input)),
+	.ant-input-affix-wrapper, .ant-input-number, .ant-picker, .ant-select
+) {
+	min-height: var(--field-min-height);
+}
+
+.ant-select-single {
+	align-items: center;
+}
+
+.ant-input-search-btn.ant-btn-icon-only {
+	min-inline-size: var(--field-min-height);
+}
+
+:is(
+	.ant-input-search-btn,
+	.ant-space-compact:has(> :is(.ant-input, .ant-input-affix-wrapper, .ant-input-number, .ant-picker, .ant-select)) > .ant-btn-compact-item
+) {
+	min-height: var(--field-min-height);
 }
 
 /* Form rows (robot-platform's libraries/ui/styles/forms.css): the track
@@ -521,8 +505,10 @@
 	box-shadow: none;
 }
 
-.ant-btn-primary:active {
-	transform: scale(0.98);
+@media (prefers-reduced-motion: no-preference) {
+	.ant-btn-primary:active {
+		transform: scale(0.98);
+	}
 }
 
 .ant-btn svg {
@@ -586,6 +572,20 @@
 	font-size: var(--text-secondary);
 	font-weight: 600;
 	overflow-wrap: anywhere;
+}
+
+.fact-grid .numeric-readout {
+	font-variant-numeric: tabular-nums;
+}
+
+.footprint-coordinate {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-2);
+}
+
+.footprint-coordinate .ant-input-number {
+	inline-size: 8rem;
 }
 
 .repository-table:not(.themes-table) .ant-table-content > table {

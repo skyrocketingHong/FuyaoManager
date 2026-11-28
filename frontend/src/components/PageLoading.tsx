@@ -20,8 +20,6 @@ export default function PageLoading({
 		<div
 			className={`page-loading page-loading--${spec}`}
 			role="status"
-			aria-live="polite"
-			aria-busy="true"
 		>
 			<Spin size={spec === 'page' ? 'large' : 'medium'} aria-hidden="true" />
 			<span className="page-loading-label">{label ?? t('common.loading')}</span>

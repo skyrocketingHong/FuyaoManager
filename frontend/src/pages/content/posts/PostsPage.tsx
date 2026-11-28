@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Alert, Button, Input, Popconfirm, Select, Space, Typography, message, type TableRef } from 'antd';
+import { Alert, Button, Input, Popconfirm, Select, Space, Typography, type TableRef } from 'antd';
+import { useFeedback } from '../../../lib/ui/feedback';
 import Trans from '../../../components/i18n/Trans';
 import { usePageHeader } from '../../../components/PageHeader';
 import DataTable, { tableScrollContent } from '../../../components/DataTable';
@@ -43,7 +44,7 @@ export default function PostsPage() {
 	const [errorKey, setErrorKey] = useState<MessageKey | null>(null);
 	const [failedPage, setFailedPage] = useState(1);
 	const [loading, setLoading] = useState(false);
-	const [messageApi, contextHolder] = message.useMessage();
+	const feedback = useFeedback();
 	const tableRef = useRef<TableRef>(null);
 	const epoch = useRef(0);
 	const scopeEpoch = useRef(0);
@@ -144,7 +145,7 @@ export default function PostsPage() {
 		} catch (err) {
 			if (currentScope !== scopeEpoch.current) return;
 			const key = apiErrorKey(err);
-			if (key) void messageApi.warning(t(key));
+			if (key) feedback.warning(t(key));
 		}
 	}
 
@@ -200,7 +201,6 @@ export default function PostsPage() {
 
 	return (
 		<div className="page-stack page-stack--fill">
-			{contextHolder}
 			{!headerActive ? (
 				<Space wrap style={{ width: '100%' }}>
 					{headerTabs}

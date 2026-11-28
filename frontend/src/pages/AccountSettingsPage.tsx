@@ -9,7 +9,8 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { useSyncExternalStore } from 'react';
-import { Button, Form, Input, Typography, message } from 'antd';
+import { Button, Form, Input, Typography } from 'antd';
+import { useFeedback } from '../lib/ui/feedback';
 import Trans from '../components/i18n/Trans';
 import { usePageHeader } from '../components/PageHeader';
 import PageLoading from '../components/PageLoading';
@@ -22,7 +23,7 @@ import { useUnsavedGuard } from '../lib/editing/useUnsavedGuard';
 
 export default function AccountSettingsPage() {
 	const session = useSyncExternalStore(subscribeSession, sessionSnapshot);
-	const [messageApi, contextHolder] = message.useMessage();
+	const feedback = useFeedback();
 	const [saving, setSaving] = useState(false);
 	const [username, setUsername] = useState<string | null>(null);
 	// The latest logged-in account id, readable from async handlers.
@@ -60,12 +61,12 @@ export default function AccountSettingsPage() {
 			// The store double-checks the stable id on its side.
 			renameCurrentUser(targetId, updated.username);
 			setUsername(updated.username);
-			void messageApi.success(t('account.saved'));
+			feedback.success(t('account.saved'));
 		} catch (err) {
 			if (generation.current !== myGen || userIdRef.current !== targetId) return;
 			// The failure keeps the draft in the form for another attempt.
 			const key = apiErrorKey(err);
-			void messageApi.warning(key !== null ? t(key) : t('error.generic'));
+			feedback.warning(key !== null ? t(key) : t('error.generic'));
 		} finally {
 			setSaving(false);
 		}
@@ -81,7 +82,6 @@ export default function AccountSettingsPage() {
 	if (user === null) {
 		return (
 			<div className="page-stack">
-				{contextHolder}
 				<PageLoading spec="page" label={t('common.loading')} />
 			</div>
 		);
@@ -89,7 +89,6 @@ export default function AccountSettingsPage() {
 
 	return (
 		<div className="page-stack">
-			{contextHolder}
 			{!headerActive ? (
 				<div style={{ display: 'flex', justifyContent: 'flex-end' }}>{headerActions}</div>
 			) : null}

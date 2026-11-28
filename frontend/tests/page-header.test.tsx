@@ -78,6 +78,23 @@ describe('PageHeader slots', () => {
 		expect(screen.getByText('action-a')).toBeDefined();
 	});
 
+	it('keeps unrelated slots from another publisher', () => {
+		function Actions() {
+			usePageHeader({ actions: <button>secondary-action</button> });
+			return null;
+		}
+		render(
+			<PageHeaderProvider scope="u1:/sites">
+				<Slot />
+				<Publisher tag="a" />
+				<Actions />
+			</PageHeaderProvider>
+		);
+		expect(screen.getByText('content-a')).toBeDefined();
+		expect(screen.getByText('back-a')).toBeDefined();
+		expect(screen.getByText('secondary-action')).toBeDefined();
+	});
+
 	it('removes the entry when the publishing page unmounts', async () => {
 		function Switcher() {
 			const [page, setPage] = useState('a');

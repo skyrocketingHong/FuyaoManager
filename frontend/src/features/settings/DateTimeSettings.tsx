@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
 import { Button, Form, Input, Select, Space, Tooltip } from 'antd';
-import { Info } from 'lucide-react';
+import Icon from '../../components/icons/Icon';
 import { i18nSnapshot, subscribeI18n, t } from '../../lib/i18n';
 import {
 	displayTimezone,
@@ -83,7 +83,7 @@ export default function DateTimeSettings() {
 										<Button
 											type="text"
 											size="small"
-											icon={<Info size={16} aria-hidden="true" />}
+											icon={<Icon name="info" size={16} />}
 											aria-label={t('datetime.formatHint')}
 										/>
 									</Tooltip>

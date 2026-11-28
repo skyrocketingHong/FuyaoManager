@@ -6,7 +6,7 @@
 
 [![License](https://img.shields.io/badge/license-AGPL--3.0--only-blue.svg)](./LICENSE)
 [![Go](https://img.shields.io/badge/Go-1.27-00ADD8.svg)](https://go.dev/)
-[![React](https://img.shields.io/badge/React-18-61DAFB.svg)](https://react.dev/)
+[![React](https://img.shields.io/badge/React-19-61DAFB.svg)](https://react.dev/)
 [![Ant Design](https://img.shields.io/badge/Ant_Design-6-1677ff.svg)](https://ant.design/)
 
 </div>
@@ -81,7 +81,7 @@ platform development history preserved; see
   working across the rename.
 - **Sign-in pages**: a continuous aurora background with a pause control; it
   stays still under reduced motion.
-- **Console**: React 18 + official Ant Design 6, zh-CN/en-US, day/night
+- **Console**: React 19 + official Ant Design 6, zh-CN/en-US, day/night
   themes, grouped desktop-app shell (expandable, icon-rail or hidden sidebar
   with site scopes, a single-row operation bar with top-bar page slots).
 
@@ -90,14 +90,14 @@ platform development history preserved; see
 | Layer     | Choice                                                             |
 | --------- | ------------------------------------------------------------------ |
 | Backend   | Go 1.27, PostgreSQL 18 (pgx), JSON Schema draft 2020-12            |
-| Console   | TypeScript, React 18, Vite, Ant Design 6, Simple Icons             |
+| Console   | TypeScript, React 19, Vite 8, Ant Design 6, animated outline icons, Simple Icons |
 | Contracts | OpenAPI 3.0 (management API), JSON Schema (theme contracts)        |
 | Edge      | Caddy (managed snippet, rendered — never executed from user input) |
 
 ## Requirements
 
 - Go 1.27+
-- Node.js 22+ (console build)
+- Node.js 22.13 or later (console build)
 - PostgreSQL 18 (local or remote; migrations applied by the CLI)
 - A theme project to register (e.g. a FuyaoHomepage checkout with
   dependencies installed) — the platform itself starts and reports an empty

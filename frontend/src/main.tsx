@@ -7,6 +7,7 @@ import AppearanceProvider from './components/AppearanceProvider';
 import RouteErrorPage from './components/RouteErrorPage';
 import { withPageTransitions } from './lib/navigation/pageTransition';
 import './styles/base.css';
+import './styles/surface-geometry.css';
 import './styles/shell.css';
 import './styles/sidebar/sidebar.css';
 import './styles/statusbar/statusbar.css';

@@ -15,7 +15,7 @@ import {
 	themeSnapshot,
 	toggleTheme
 } from '../src/lib/theme';
-import { appearanceTheme, contrastRatio } from '../src/lib/theme/appearance';
+import { appearanceTheme, contrastRatio, mixColor, readableColor } from '../src/lib/theme/appearance';
 
 let stop: (() => void) | undefined;
 let dark = false;
@@ -76,11 +76,11 @@ it('validates, persists and applies the personal content background', async () =
 	expect(normalizeAppearance({ contentBackground: '#1C6E67' }).contentBackground).toBe('#1c6e67');
 	expect(normalizeAppearance({ contentBackground: 'url(example)' }).contentBackground).toBeNull();
 	expect(normalizeAppearance({ contentBackground: '#fff' }).contentBackground).toBeNull();
-	expect(appearanceTheme('light').variables['--content-surface']).toBe('var(--background)');
-	expect(appearanceTheme('dark', '#1677ff', 'not-a-color').variables['--content-surface']).toBe(
-		'var(--background)'
-	);
-	const tinted = 'color-mix(in srgb, var(--background) 90%, #1c6e67)';
+	const light = appearanceTheme('light').variables;
+	expect(light['--content-surface']).toBe(light['--background']);
+	const invalidTint = appearanceTheme('dark', '#1677ff', 'not-a-color').variables;
+	expect(invalidTint['--content-surface']).toBe(invalidTint['--background']);
+	const tinted = mixColor(light['--background'], '#1c6e67', 0.1);
 	expect(appearanceTheme('light', '#1677ff', '#1C6E67').variables['--content-surface']).toBe(tinted);
 
 	setAppearance({ contentBackground: '#1c6e67' });
@@ -109,7 +109,7 @@ it('validates, persists and applies the personal content background', async () =
 	expect(follow.disabled).toBe(false);
 	fireEvent.click(follow);
 	await waitFor(() => expect(themeSnapshot().contentBackground).toBeNull());
-	expect(document.documentElement.style.getPropertyValue('--content-surface')).toBe('var(--background)');
+	expect(document.documentElement.style.getPropertyValue('--content-surface')).toBe(light['--background']);
 	// With no tint the control has nothing to follow besides the theme.
 	expect((screen.getByRole('button', { name: 'Follow theme' }) as HTMLButtonElement).disabled).toBe(true);
 
@@ -150,9 +150,16 @@ it('tracks system changes, preserves accent on quick toggles, and synchronizes o
 it('keeps preset and extreme custom colors readable on both palettes without changing status colors', () => {
 	for (const mode of ['light', 'dark'] as const)
 		for (const accent of [...accentPresets.map((p) => p.color), '#ffffff', '#000000', '#eeeeee', '#ff00ff']) {
-			const { variables: vars, config } = appearanceTheme(mode, accent);
-			for (const surface of ['--card', '--surface', '--muted', '--sidebar-bg', '--accent']) {
+			const tint = mode === 'dark' ? '#ffffff' : '#000000';
+			const { variables: vars, config } = appearanceTheme(mode, accent, tint);
+			const surfaces = [
+				'--background', '--content-surface', '--card', '--surface', '--surface-elevated',
+				'--muted', '--sidebar-bg', '--accent'
+			];
+			for (const surface of surfaces) {
 				expect(contrastRatio(vars['--primary'], vars[surface])).toBeGreaterThanOrEqual(4.5);
+				expect(contrastRatio(vars['--primary-border'], vars[surface])).toBeGreaterThanOrEqual(3);
+				expect(contrastRatio(vars['--control-border'], vars[surface])).toBeGreaterThanOrEqual(3);
 			}
 			for (const ink of ['--sidebar-icon-detail', '--sidebar-icon-body']) {
 				for (const surface of ['--sidebar-bg', '--muted', '--accent']) {
@@ -160,11 +167,25 @@ it('keeps preset and extreme custom colors readable on both palettes without cha
 				}
 			}
 			expect(contrastRatio(vars['--sidebar-icon-detail'], vars['--sidebar-icon-body'])).toBeGreaterThanOrEqual(2);
-			expect(contrastRatio(String(config.token?.colorPrimary), '#ffffff')).toBeGreaterThanOrEqual(
-				4.5
-			);
-			expect(vars['--status-danger']).toBe(appearanceTheme(mode).variables['--status-danger']);
+			for (const fill of ['--primary-fill', '--primary-fill-hover']) {
+				expect(contrastRatio(vars[fill], vars['--primary-fill-foreground'])).toBeGreaterThanOrEqual(4.5);
+			}
+			expect(config.token?.colorPrimary).toBe(vars['--primary-fill']);
+			expect(config.token?.colorPrimaryHover).toBe(vars['--primary-fill-hover']);
+			expect(config.token?.colorPrimaryBorder).toBe(vars['--primary-border']);
+			expect(config.token?.colorBorder).toBe(vars['--control-border']);
+			expect(config.token?.colorInfoText).toBe(vars['--status-info']);
+			for (const status of ['success', 'warning', 'danger', 'info', 'neutral']) {
+				const key = `--status-${status}`;
+				expect(vars[key]).toBe(appearanceTheme(mode).variables[key]);
+				expect(contrastRatio(vars[key], mixColor(vars['--card'], vars[key], 0.06))).toBeGreaterThanOrEqual(4.5);
+			}
 		}
+});
+
+it('moves colors on middle-tone backgrounds toward the reachable contrast extreme', () => {
+	const background = '#888888';
+	expect(contrastRatio(readableColor('#777777', background), background)).toBeGreaterThanOrEqual(4.5);
 });
 
 it('applies the real mode and palette controls to both antd and CSS and resets them', async () => {
@@ -177,6 +198,7 @@ it('applies the real mode and palette controls to both antd and CSS and resets t
 	);
 	fireEvent.click(screen.getByRole('radio', { name: 'Dark' }));
 	await waitFor(() => expect(document.documentElement.classList.contains('dark')).toBe(true));
+	expect(document.documentElement.style.colorScheme).toBe('dark');
 	fireEvent.click(screen.getByRole('button', { name: 'Purple' }));
 	await waitFor(() => expect(themeSnapshot().accent).toBe('#722ed1'));
 	expect(document.documentElement.style.getPropertyValue('--accent')).toBe(
@@ -189,4 +211,5 @@ it('applies the real mode and palette controls to both antd and CSS and resets t
 	fireEvent.click(screen.getByRole('button', { name: 'Reset appearance' }));
 	await waitFor(() => expect(themeSnapshot()).toEqual({ ...defaultAppearance, dark: false }));
 	expect(document.documentElement.classList.contains('dark')).toBe(false);
+	expect(document.documentElement.style.colorScheme).toBe('light');
 });

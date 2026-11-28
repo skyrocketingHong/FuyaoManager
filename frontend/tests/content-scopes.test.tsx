@@ -345,7 +345,13 @@ it('preserves source choices through conflict sync and saves against the new bas
 		data: { sources: { ...independent, posts: 'platform' }, revision: 4 },
 		etag: '"sources-4"'
 	});
-	fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+	const save = await waitFor(() => {
+		const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Save' });
+		expect(button.disabled).toBe(false);
+		expect(button.classList.contains('ant-btn-loading')).toBe(false);
+		return button;
+	});
+	fireEvent.click(save);
 	await waitFor(() =>
 		expect(service.putContentSources).toHaveBeenLastCalledWith(
 			'site',

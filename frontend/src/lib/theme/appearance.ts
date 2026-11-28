@@ -2,8 +2,8 @@
  * Semantic appearance tokens for the console: the day/night palettes, the
  * color math that derives readable primary ramps from the accent, and the
  * single place that produces both the antd ThemeConfig and the CSS custom
- * properties. Adapted from the reference platform's appearance model with
- * FuyaoManager's own accent and naming.
+ * properties. Adapted from robot-platform's libraries/ui/appearance.ts
+ * and libraries/ui/PlatformTheme.tsx.
  */
 import { theme as antdTheme } from 'antd';
 import type { ThemeConfig } from 'antd';
@@ -94,7 +94,7 @@ export function mixColor(a: string, b: string, ratio: number): string {
 function luminance(hex: string): number {
 	const [r, g, b] = channels(hex).map((v) => {
 		const c = v / 255;
-		return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+		return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
 	});
 	return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
@@ -108,17 +108,19 @@ export function contrastRatio(a: string, b: string): number {
 
 /**
  * Finds the closest color to `target` that still reads at `minRatio` against
- * `background`, walking the target toward the background's opposite extreme
- * in 1% steps. Keeps accent-derived text readable on every surface.
+ * `background`, walking the target toward the higher-contrast extreme in
+ * 1% steps.
  */
 export function readableColor(target: string, background: string, minRatio = 4.5): string {
 	if (contrastRatio(target, background) >= minRatio) return target;
-	const dark = luminance(background) > 0.5 ? '#000000' : '#ffffff';
+	const extreme = contrastRatio('#ffffff', background) > contrastRatio('#000000', background)
+		? '#ffffff'
+		: '#000000';
 	for (let step = 1; step <= 100; step++) {
-		const candidate = mixColor(target, dark, step / 100);
+		const candidate = mixColor(target, extreme, step / 100);
 		if (contrastRatio(candidate, background) >= minRatio) return candidate;
 	}
-	return dark;
+	return extreme;
 }
 
 // ---------------------------------------------------------------------------
@@ -145,11 +147,19 @@ export function appearanceTheme(
 		: null;
 	const p = palettes[mode];
 	const selected = mixColor(p.card, accentColor, mode === 'dark' ? 0.16 : 0.1);
-	const primaryText = [selected, p.card, p.surface, p.muted, p.sidebar].reduce(
-		(color, bg) => readableColor(color, bg),
-		accentColor
+	const contentSurface = contentTint ? mixColor(p.background, contentTint, 0.1) : p.background;
+	const surfaces = [selected, p.card, p.surface, p.elevated, p.muted, p.sidebar, p.background, contentSurface];
+	const onSurfaces = (ink: string, minimum: number) => surfaces.reduce(
+		(color, background) => readableColor(color, background, minimum),
+		ink
 	);
+	const primaryText = onSurfaces(accentColor, 4.5);
+	const primaryBorder = onSurfaces(accentColor, 3);
+	const controlBorder = onSurfaces(p.controlBorder, 3);
 	const primary = readableColor(accentColor, '#ffffff');
+	const primaryHover = readableColor(mixColor(primary, '#ffffff', 0.12), '#ffffff');
+	const fontFamily = "'PingFang SC', 'Microsoft YaHei', sans-serif";
+	const fieldColors = { hoverBorderColor: primaryBorder, activeBorderColor: primaryText };
 	const onSidebar = (ink: string) => [p.sidebar, p.muted, selected].reduce(
 		(color, background) => readableColor(color, background, 3),
 		ink
@@ -163,58 +173,45 @@ export function appearanceTheme(
 
 	const variables: Record<string, string> = {
 		'--background': p.background,
-		'--content-surface': contentTint
-			? `color-mix(in srgb, var(--background) 90%, ${contentTint})`
-			: 'var(--background)',
+		'--content-surface': contentSurface,
 		'--foreground': p.foreground,
 		'--card': p.card,
 		'--surface': p.surface,
+		'--surface-elevated': p.elevated,
 		'--muted': p.muted,
 		'--muted-foreground': p.secondary,
 		'--border': p.border,
-		'--control-border': p.controlBorder,
+		'--control-border': controlBorder,
 		'--sidebar-bg': p.sidebar,
 		'--sidebar-icon-detail': sidebarDetail,
 		'--sidebar-icon-body': sidebarBody,
 		'--primary': primaryText,
 		'--primary-foreground': mode === 'dark' ? palettes.dark.background : '#ffffff',
+		'--primary-fill': primary,
+		'--primary-fill-hover': primaryHover,
+		'--primary-fill-foreground': '#ffffff',
+		'--primary-border': primaryBorder,
 		'--accent': selected,
 		'--status-success': p.good,
 		'--status-warning': p.warning,
 		'--status-danger': p.danger,
 		'--status-info': p.info,
 		'--status-neutral': p.secondary,
-		'--font-sans': "'PingFang SC', 'Microsoft YaHei', sans-serif",
-		'--font-mono': "Menlo, 'SFMono-Regular', Consolas, monospace",
-		'--space-1': '4px',
-		'--space-2': '8px',
-		'--space-3': '10px',
-		'--space-4': '12px',
-		'--space-5': '16px',
-		'--text-caption': '12px',
-		'--text-secondary': '13px',
-		'--text-body': '14px',
-		'--text-title': '16px',
-		'--text-page': '20px',
-		'--motion-fast': '100ms',
-		'--motion-mid': '200ms',
-		'--motion-slow': '300ms',
-		'--topbar-height': '44px',
-		'--topbar-control-height': '32px'
+		'--font-sans': fontFamily
 	};
 
 	const config: ThemeConfig = {
 		algorithm: mode === 'dark' ? antdTheme.darkAlgorithm : antdTheme.defaultAlgorithm,
 		token: {
 			colorPrimary: primary,
-			colorPrimaryHover: readableColor(mixColor(primary, '#ffffff', 0.12), '#ffffff'),
+			colorPrimaryHover: primaryHover,
 			colorPrimaryActive: mixColor(primary, '#000000', 0.18),
 			colorPrimaryText: primaryText,
 			colorPrimaryTextHover: primaryText,
 			colorPrimaryTextActive: primaryText,
 			colorPrimaryBg: selected,
 			colorPrimaryBgHover: selected,
-			colorPrimaryBorder: readableColor(accentColor, p.card, 3),
+			colorPrimaryBorder: primaryBorder,
 			colorLink: primaryText,
 			colorLinkHover: primaryText,
 			colorLinkActive: primaryText,
@@ -230,7 +227,7 @@ export function appearanceTheme(
 			colorTextPlaceholder: p.secondary,
 			colorTextDisabled: p.secondary,
 			colorBgContainerDisabled: p.muted,
-			colorBorder: p.controlBorder,
+			colorBorder: controlBorder,
 			colorBorderSecondary: p.border,
 			colorSuccess: p.good,
 			colorWarning: p.warning,
@@ -238,13 +235,13 @@ export function appearanceTheme(
 			colorSuccessText: p.good,
 			colorWarningText: p.warning,
 			colorErrorText: p.danger,
-			colorInfo: primary,
-			colorInfoText: primaryText,
+			colorInfo: p.info,
+			colorInfoText: p.info,
 			colorPrimaryBorderHover: primaryText,
-			borderRadius: 12,
-			borderRadiusSM: 6,
-			borderRadiusLG: 20,
-			fontFamily: "'PingFang SC', 'Microsoft YaHei', sans-serif",
+			borderRadius: 8,
+			borderRadiusSM: 4,
+			borderRadiusLG: 12,
+			fontFamily,
 			fontSize: 14
 		},
 		components: {
@@ -262,13 +259,17 @@ export function appearanceTheme(
 				itemHoverBg: p.muted
 			},
 			Card: { headerBg: p.card },
+			Input: fieldColors,
+			InputNumber: fieldColors,
+			DatePicker: fieldColors,
+			Select: fieldColors,
 			Segmented: {
 				trackBg: p.muted,
 				itemSelectedBg: selected,
 				itemSelectedColor: primaryText
 			},
 			Table: { headerBg: p.surface, borderColor: p.border, rowHoverBg: p.surface },
-			Button: { primaryColor: '#ffffff', primaryShadow: 'none' }
+			Button: { primaryColor: variables['--primary-fill-foreground'], primaryShadow: 'none' }
 		}
 	};
 

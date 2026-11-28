@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { useSyncExternalStore } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button, ConfigProvider, Dropdown, Tooltip } from 'antd';
-import { ChevronsUpDown, Languages, Moon, Sun } from 'lucide-react';
+import Icon from '../icons/Icon';
 import PlatformVersion from './PlatformVersion';
 import { usePageHeaderContent } from '../PageHeader';
 import { i18nSnapshot, setLocale, subscribeI18n, t, type Locale } from '../../lib/i18n';
@@ -19,6 +19,7 @@ export default function TopBar({ navigationSlot }: { navigationSlot?: ReactNode 
 	const navigate = useNavigate();
 	const header = usePageHeaderContent();
 	const toolbar = useToolbarScroll();
+	const pageControlsOverflow = toolbar.left || toolbar.right;
 	const other: Locale = locale === 'zh-CN' ? 'en-US' : 'zh-CN';
 	const themeLabel = dark ? t('app.theme.light') : t('app.theme.dark');
 	const user = session.status === 'authenticated' ? session.user : null;
@@ -41,7 +42,13 @@ export default function TopBar({ navigationSlot }: { navigationSlot?: ReactNode 
 					data-fade-left={toolbar.left ? '' : undefined}
 					data-fade-right={toolbar.right ? '' : undefined}
 				>
-					<div className="topbar-main" ref={toolbar.scroll}>
+					<div
+						className="topbar-main"
+						ref={toolbar.scroll}
+						role={pageControlsOverflow ? 'region' : undefined}
+						aria-label={pageControlsOverflow ? t('app.pageControls') : undefined}
+						tabIndex={pageControlsOverflow ? 0 : undefined}
+					>
 						<div className="topbar-items" ref={toolbar.content}>
 							{header?.leading && <div className="topbar-page-leading">{header.leading}</div>}
 							{header?.actions && <div className="topbar-page-actions">{header.actions}</div>}
@@ -55,7 +62,7 @@ export default function TopBar({ navigationSlot }: { navigationSlot?: ReactNode 
 						<Button
 							className="topbar-icon"
 							type="text"
-							icon={<Languages size={16} />}
+							icon={<Icon name="languages" size={16} />}
 							aria-label={other}
 							onClick={() => setLocale(other)}
 						/>
@@ -64,7 +71,7 @@ export default function TopBar({ navigationSlot }: { navigationSlot?: ReactNode 
 						<Button
 							className="topbar-icon"
 							type="text"
-							icon={dark ? <Sun size={16} /> : <Moon size={16} />}
+							icon={dark ? <Icon name="sun" size={16} /> : <Icon name="moon" size={16} />}
 							aria-label={themeLabel}
 							onClick={toggleTheme}
 						/>
@@ -123,7 +130,7 @@ export default function TopBar({ navigationSlot }: { navigationSlot?: ReactNode 
 									{Array.from(user.displayName || user.username)[0]}
 								</span>
 								<span className="operator-name">{user.username}</span>
-								<ChevronsUpDown size={13} />
+								<Icon name="chevronsUpDown" size={13} />
 							</Button>
 						</Dropdown>
 					)}

@@ -22,7 +22,7 @@ import {
 	isInaccessible
 } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
-import { ConfigProvider } from 'antd';
+import { App as AntApp, ConfigProvider } from 'antd';
 import { ApiError } from '../src/lib/api/client';
 import type { BuildTask, Site } from '../src/lib/api/management';
 import zh from '../src/lib/i18n/locales/zh-CN.json';
@@ -114,13 +114,15 @@ function NavBridge() {
 function mountAt(initialSite: string) {
 	return render(
 		<ConfigProvider theme={{ token: { motion: false } }}>
-			<MemoryRouter initialEntries={[`/sites/${initialSite}/builds`]}>
-				<NavBridge />
-				<Routes>
-					<Route path="/sites/:siteId/builds" element={<BuildsPage />} />
-					<Route path="/login" element={<div>login</div>} />
-				</Routes>
-			</MemoryRouter>
+			<AntApp>
+				<MemoryRouter initialEntries={[`/sites/${initialSite}/builds`]}>
+					<NavBridge />
+					<Routes>
+						<Route path="/sites/:siteId/builds" element={<BuildsPage />} />
+						<Route path="/login" element={<div>login</div>} />
+					</Routes>
+				</MemoryRouter>
+			</AntApp>
 		</ConfigProvider>
 	);
 }

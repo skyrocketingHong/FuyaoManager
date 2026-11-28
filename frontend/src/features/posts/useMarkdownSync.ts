@@ -95,8 +95,8 @@ function measureSource(textarea: HTMLTextAreaElement, source: string, offsets: n
 
 export function useMarkdownSync({ textarea, preview, cursor, source, rendered, enabled }: {
 	textarea: () => HTMLTextAreaElement | null;
-	preview: RefObject<HTMLElement>;
-	cursor: RefObject<HTMLElement>;
+	preview: RefObject<HTMLElement | null>;
+	cursor: RefObject<HTMLElement | null>;
 	source: string;
 	rendered: string;
 	enabled: boolean;

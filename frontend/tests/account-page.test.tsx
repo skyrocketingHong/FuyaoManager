@@ -7,7 +7,7 @@
 import { describe, expect, it, vi, beforeAll, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, cleanup, fireEvent, act } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
-import { ConfigProvider } from 'antd';
+import { App as AntApp, ConfigProvider } from 'antd';
 import { ApiError } from '../src/lib/api/client';
 import type { User } from '../src/lib/api/management';
 import zh from '../src/lib/i18n/locales/zh-CN.json';
@@ -88,7 +88,9 @@ function mount() {
 	});
 	return render(
 		<ConfigProvider>
-			<RouterProvider router={router} />
+			<AntApp>
+				<RouterProvider router={router} />
+			</AntApp>
 		</ConfigProvider>
 	);
 }

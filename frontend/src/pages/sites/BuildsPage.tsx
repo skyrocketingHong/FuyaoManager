@@ -2,7 +2,8 @@ import { useArtifactFilter } from '../../features/delivery/useArtifactFilter';
 import { ArtifactStatus, useArtifactDeletion } from '../../features/delivery/useArtifactDeletion';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Alert, Button, Popconfirm, Space, Typography, message } from 'antd';
+import { Alert, Button, Popconfirm, Space, Typography } from 'antd';
+import { useFeedback } from '../../lib/ui/feedback';
 import DataTable from '../../components/DataTable';
 import Trans from '../../components/i18n/Trans';
 import { usePageHeader } from '../../components/PageHeader';
@@ -56,7 +57,7 @@ export default function BuildsPage() {
 	const [creating, setCreating] = useState(false);
 	const [closing, setClosing] = useState<string | null>(null);
 	const [opening, setOpening] = useState<string | null>(null);
-	const [messageApi, contextHolder] = message.useMessage();
+	const feedback = useFeedback();
 	// Request epoch: every refresh bumps it; a response applies only while it
 	// is still the newest. Route changes and unmount bump it too, so a late
 	// answer for a previous site (or after leaving the page) can never
@@ -183,7 +184,7 @@ export default function BuildsPage() {
 		if (!win) {
 			openingPreviews.current.delete(windowKey);
 			setOpening(null);
-			void messageApi.warning(t('builds.previewBlocked'));
+			feedback.warning(t('builds.previewBlocked'));
 			return;
 		}
 		win.opener = null;
@@ -213,7 +214,7 @@ export default function BuildsPage() {
 				return;
 			// Unknown failures still surface: silence would leave a blank
 			// window closing with no explanation.
-			void messageApi.warning(t(apiErrorKey(err) ?? 'error.generic'));
+			feedback.warning(t(apiErrorKey(err) ?? 'error.generic'));
 		} finally {
 			openingPreviews.current.delete(windowKey);
 			if (generation.current === myGen)
@@ -241,13 +242,13 @@ export default function BuildsPage() {
 			if (win && !win.closed) win.close();
 			previewWindows.current.delete(windowKey);
 			if (generation.current !== myGen) return;
-			void messageApi.success(t('builds.previewClosed'));
+			feedback.success(t('builds.previewClosed'));
 			await refresh();
 		} catch (err) {
 			if (generation.current !== myGen) return;
 			// The window and the live state stay untouched; the failure is
 			// always reported, even for unmapped error codes.
-			void messageApi.warning(t(apiErrorKey(err) ?? 'error.generic'));
+			feedback.warning(t(apiErrorKey(err) ?? 'error.generic'));
 		} finally {
 			closingPreviews.current.delete(windowKey);
 			if (generation.current === myGen)
@@ -269,7 +270,6 @@ export default function BuildsPage() {
 
 	return (
 		<div className="page-stack page-stack--fill">
-			{contextHolder}
 			{deletion.error}
 			{!headerActive ? (
 				<div className="table-panel-header">{tabs}{deletion.actions}{createButton}</div>

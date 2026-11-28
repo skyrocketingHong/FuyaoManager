@@ -1,33 +1,9 @@
-/* Base layer: pre-JS fallback tokens (light palette, replaced at runtime by
-   AppearanceProvider), document scaffolding, focus, motion, and the small
-   shared primitives (status tags, version text, loading, auth screens).
-   Spacing steps 4/8/10/12/16, radii 6/12/20, weights 400/600.
-   Only tokens consumed in CSS are declared here; the antd layer takes its
-   colors from the palette object directly. */
+/* Shared document, typography and motion. AppearanceProvider supplies the
+   semantic palette to CSS and Ant Design at the same time. */
 
 :root {
-	--background: #f2f5fa;
-	--foreground: #1e293b;
-	--card: #ffffff;
-	--surface: #f6f8fc;
-	--muted: #e9eef5;
-	--muted-foreground: #526176;
-	--border: #d8e1ee;
-	--control-border: #7b8a9e;
-	--sidebar-bg: #f9fbff;
-	--primary: #1677ff;
-	--primary-foreground: #ffffff;
-	--accent: #e6f4ff;
-	--status-success: #237b4b;
-	--status-warning: #946200;
-	--status-danger: #c63742;
-	--status-info: #1668dc;
-	--status-neutral: #526176;
-	--font-sans: 'PingFang SC', 'Microsoft YaHei', sans-serif;
+	color-scheme: light dark;
 	--font-mono: Menlo, 'SFMono-Regular', Consolas, monospace;
-	--radius-sm: 6px;
-	--radius: 12px;
-	--radius-lg: 20px;
 	--space-1: 4px;
 	--space-2: 8px;
 	--space-3: 10px;
@@ -45,12 +21,6 @@
 	--topbar-control-height: 32px;
 }
 
-/* The browser keeps the radius where continuous corners are unavailable. */
-:where(.ant-card, .ant-modal-container, .ant-popover-container, .ant-dropdown-menu,
-	.ant-select-dropdown, .table-panel-content, .status-tag) {
-	corner-shape: superellipse(2);
-}
-
 html,
 body,
 #root,
@@ -60,9 +30,9 @@ body,
 
 body {
 	margin: 0;
-	background: var(--background);
-	color: var(--foreground);
-	font-family: var(--font-sans);
+	background: var(--background, Canvas);
+	color: var(--foreground, CanvasText);
+	font-family: var(--font-sans, sans-serif);
 	font-size: var(--text-body);
 	-webkit-font-smoothing: antialiased;
 }
@@ -78,9 +48,29 @@ svg {
 	flex-shrink: 0;
 }
 
-*:focus-visible {
-	outline: 2px solid var(--primary);
+:focus-visible {
+	outline: 2px solid var(--focus-ring, var(--primary-border, Highlight));
 	outline-offset: 2px;
+}
+
+@supports selector(:has(:focus-visible)) {
+	:where(.ant-input-affix-wrapper, .ant-input-number, .ant-picker, .ant-select):has(:is(input, textarea):focus-visible) {
+		outline: 2px solid var(--focus-ring, var(--primary-border, Highlight));
+		outline-offset: 2px;
+	}
+	:where(.ant-input-affix-wrapper, .ant-input-number, .ant-picker, .ant-select) :is(input, textarea):focus-visible {
+		outline: none;
+	}
+}
+
+@media (forced-colors: active) {
+	:root {
+		--focus-ring: Highlight;
+	}
+	:where(.ant-menu-item-selected, .ant-segmented-item-selected, .ant-select-item-option-selected) {
+		outline: 1px solid Highlight;
+		outline-offset: -1px;
+	}
 }
 
 code,
@@ -224,6 +214,12 @@ code,
 	background: color-mix(in srgb, var(--card) 60%, transparent);
 }
 
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+	.page-loading--fill {
+		background: var(--card);
+	}
+}
+
 /* Auth screens (login, passkey binding, session error). */
 .auth-screen {
 	min-height: 100vh;
@@ -358,9 +354,9 @@ code,
 	*,
 	*::before,
 	*::after {
-		animation-duration: 0.01ms !important;
+		animation-duration: 1ms !important;
 		animation-iteration-count: 1 !important;
-		transition-duration: 0.01ms !important;
+		transition-duration: 1ms !important;
 		scroll-behavior: auto !important;
 	}
 }

@@ -10,43 +10,67 @@
 import { useId } from 'react';
 import type { ReactNode } from 'react';
 import { Card } from 'antd';
+import PageLoading from './PageLoading';
+
+type PanelHeadingProps = {
+	title?: ReactNode;
+	tags?: ReactNode;
+	actions?: ReactNode;
+};
+
+function PanelHeading({ title, titleId, tags, actions }: PanelHeadingProps & { titleId: string }) {
+	if (!title && !tags && !actions) return null;
+	return (
+		<div className="panel-heading">
+			{title && <h2 id={titleId}>{title}</h2>}
+			{tags && <span className="panel-tags">{tags}</span>}
+			{actions && <div className="panel-actions">{actions}</div>}
+		</div>
+	);
+}
 
 export function Panel({
 	title,
 	tags,
+	actions,
 	flush,
+	loading,
 	className,
 	children
-}: {
-	title?: ReactNode;
-	tags?: ReactNode;
+}: PanelHeadingProps & {
 	/** Flush bodies skip the default padding (tables, code blocks). */
 	flush?: boolean;
+	loading?: boolean;
 	className?: string;
 	children: ReactNode;
 }) {
+	const titleId = useId();
+	const body = loading ? <PageLoading spec="section" /> : children;
 	return (
 		<Card
 			className={['panel', flush ? 'panel--flush' : '', className ?? ''].filter(Boolean).join(' ')}
-			title={title}
-			extra={tags ? <span className="panel-tags">{tags}</span> : undefined}
+			classNames={{ header: 'panel-card-head', title: 'panel-card-title', body: 'panel-card-body' }}
+			title={
+				title || tags || actions ? (
+					<PanelHeading title={title} titleId={titleId} tags={tags} actions={actions} />
+				) : undefined
+			}
+			role={title ? 'region' : undefined}
+			aria-labelledby={title ? titleId : undefined}
 			variant="outlined"
 		>
-			{flush ? children : <div className="panel-body">{children}</div>}
+			{flush ? body : <div className="panel-body">{body}</div>}
 		</Card>
 	);
 }
 
 export function TablePanel({
 	title,
-	tools,
+	actions,
 	tags,
 	className,
 	children
-}: {
-	title?: ReactNode;
-	tools?: ReactNode;
-	tags?: ReactNode;
+}: PanelHeadingProps & {
 	className?: string;
 	children: ReactNode;
 }) {
@@ -57,13 +81,7 @@ export function TablePanel({
 			data-card-template="table"
 			aria-labelledby={title ? titleId : undefined}
 		>
-			{title || tools || tags ? (
-				<header className="table-panel-header">
-					{title ? <h2 id={title ? titleId : undefined}>{title}</h2> : null}
-					{tools ? <div className="table-panel-tools">{tools}</div> : null}
-					{tags ? <span className="panel-tags">{tags}</span> : null}
-				</header>
-			) : null}
+			<PanelHeading title={title} titleId={titleId} tags={tags} actions={actions} />
 			<div className="table-panel-content">{children}</div>
 		</section>
 	);

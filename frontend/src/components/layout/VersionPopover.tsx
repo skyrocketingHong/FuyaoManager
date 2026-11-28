@@ -78,12 +78,6 @@ export default function VersionPopover({
 		};
 	}, [cancel]);
 
-	// React 18 writes `inert="false"` as a present attribute, so the property
-	// is set here before the measurement effect can move focus into the panel.
-	useLayoutEffect(() => {
-		if (panel) panel.inert = !open;
-	}, [open, panel]);
-
 	useLayoutEffect(() => {
 		if (!open || !panel || !surface || !popup) return;
 		let previousLayout: PillBounds | undefined;
@@ -192,6 +186,7 @@ export default function VersionPopover({
 					ref={setPanel}
 					role="dialog"
 					tabIndex={-1}
+					inert={!open}
 					className="version-popover-content"
 					id={id}
 					aria-label={label}

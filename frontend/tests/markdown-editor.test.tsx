@@ -94,7 +94,7 @@ it('exposes all heading levels directly and groups the table of contents control
 	for (let level = 1; level <= 6; level++) {
 		body.setSelectionRange(0, body.value.length);
 		const button = screen.getByRole('button', { name: `Heading ${level}` });
-		expect(button.querySelector(`.lucide-heading-${level}`)).not.toBeNull();
+		expect(button.querySelector(`svg[data-icon="heading${level}"]`)).not.toBeNull();
 		fireEvent.click(button);
 		expect(body.value).toBe(`${'#'.repeat(level)} hello`);
 	}

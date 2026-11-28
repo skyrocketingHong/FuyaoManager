@@ -11,30 +11,16 @@
  */
 import { useCallback, useEffect, useRef } from 'react';
 import { useBlocker, type Location } from 'react-router-dom';
-import { App } from 'antd';
-import { t } from '../i18n';
+import { discardDraftOptions, useConfirmDialog } from '../ui/confirmation';
 import { registerLeaveGuard } from './leaveGuard';
 
 export function useUnsavedGuard(
 	dirty: boolean,
 	allowNavigation?: (current: Location, next: Location) => boolean
 ): void {
-	const { modal } = App.useApp();
+	const confirmDialog = useConfirmDialog();
 	const proceedOnce = useRef(false);
-
-	const askLeave = useCallback(
-		(onConfirm: () => void, onCancel: () => void) => {
-			modal.confirm({
-				title: t('draft.leaveTitle'),
-				content: t('draft.leaveBody'),
-				okText: t('draft.leaveConfirm'),
-				cancelText: t('draft.leaveCancel'),
-				onOk: onConfirm,
-				onCancel
-			});
-		},
-		[modal]
-	);
+	const askLeave = useCallback(() => confirmDialog(discardDraftOptions()), [confirmDialog]);
 
 	useEffect(() => {
 		if (!dirty) return;
@@ -48,16 +34,11 @@ export function useUnsavedGuard(
 	useEffect(() => {
 		if (!dirty) return;
 		return registerLeaveGuard({
-			confirm: () =>
-				new Promise<boolean>((resolve) => {
-					askLeave(
-						() => {
-							proceedOnce.current = true;
-							resolve(true);
-						},
-						() => resolve(false)
-					);
-				}),
+			confirm: async () => {
+				const confirmed = await askLeave();
+				if (confirmed) proceedOnce.current = true;
+				return confirmed;
+			},
 			revoke: () => {
 				proceedOnce.current = false;
 			}
@@ -75,9 +56,12 @@ export function useUnsavedGuard(
 
 	useEffect(() => {
 		if (blocker.state !== 'blocked') return;
-		askLeave(
-			() => blocker.proceed(),
-			() => blocker.reset()
-		);
+		let active = true;
+		void askLeave().then((confirmed) => {
+			if (!active) return;
+			if (confirmed) blocker.proceed();
+			else blocker.reset();
+		});
+		return () => { active = false; };
 	}, [blocker, askLeave]);
 }

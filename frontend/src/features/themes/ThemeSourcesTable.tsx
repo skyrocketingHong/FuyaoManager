@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Alert, App, Button, Empty, Space } from 'antd';
+import { Alert, Button, Empty, Space } from 'antd';
+import { useConfirmDialog } from '../../lib/ui/confirmation';
 import DataTable from '../../components/DataTable';
 import { TablePanel } from '../../components/Panel';
 import StatusTag from '../../components/StatusTag';
@@ -19,7 +20,7 @@ import { t, type MessageKey } from '../../lib/i18n';
 import { apiErrorKey } from '../../lib/i18n/errors';
 
 export default function ThemeSourcesTable({ onInstalled }: { onInstalled: () => void }) {
-	const { modal } = App.useApp();
+	const confirmDialog = useConfirmDialog();
 	const query = useAdminQuery(readThemeSources);
 	const generation = currentAuthGeneration();
 	const [inspection, setInspection] = useState<Record<string, ThemeCandidate>>({});
@@ -76,12 +77,11 @@ export default function ThemeSourcesTable({ onInstalled }: { onInstalled: () => 
 	}
 
 	function confirm(source: ThemeSource, candidate: ThemeCandidate) {
-		modal.confirm({
+		void confirmDialog({
 			title: t('themeSources.confirm', { version: candidate.version }),
 			content: t('themeSources.installEffect', { repo: source.url }),
 			okText: t('themeSources.install'),
 			cancelText: t('common.cancel'),
-			focusable: { autoFocusButton: 'cancel' },
 			onOk: () => run(source.id, candidate)
 		});
 	}

@@ -9,7 +9,7 @@ export type LoadMoreControls = {
 };
 
 type LoadMoreProps = LoadMoreControls & {
-	tableRef: RefObject<TableRef>;
+	tableRef: RefObject<TableRef | null>;
 	rows: readonly object[] | undefined;
 };
 

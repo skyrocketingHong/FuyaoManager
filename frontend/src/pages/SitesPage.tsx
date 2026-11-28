@@ -349,7 +349,7 @@ export default function SitesPage() {
 				confirmLoading={creating}
 				onOk={() => form.submit()}
 				okText={t('sites.createConfirm')}
-				destroyOnClose
+				destroyOnHidden
 			>
 				{createError ? (
 					<Alert type="error" showIcon title={t(createError)} style={{ marginBottom: 16 }} />

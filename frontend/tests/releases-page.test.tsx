@@ -9,7 +9,7 @@ import { describe, expect, it, vi, beforeAll, beforeEach, afterEach } from 'vite
 import { render, screen, act, waitFor, cleanup, isInaccessible } from '@testing-library/react';
 import { fireEvent } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
-import { ConfigProvider } from 'antd';
+import { App as AntApp, ConfigProvider } from 'antd';
 import { ApiError } from '../src/lib/api/client';
 import type { BuildTask, Release, Site, SiteEdgeState } from '../src/lib/api/management';
 
@@ -114,12 +114,14 @@ async function settled(rounds = 12): Promise<void> {
 function mount() {
 	return render(
 		<ConfigProvider theme={{ token: { motion: false } }}>
-			<MemoryRouter initialEntries={[`/sites/${SITE}/releases`]}>
-				<Routes>
-					<Route path="/sites/:siteId/releases" element={<ReleasesPage />} />
-					<Route path="/login" element={<div>login</div>} />
-				</Routes>
-			</MemoryRouter>
+			<AntApp>
+				<MemoryRouter initialEntries={[`/sites/${SITE}/releases`]}>
+					<Routes>
+						<Route path="/sites/:siteId/releases" element={<ReleasesPage />} />
+						<Route path="/login" element={<div>login</div>} />
+					</Routes>
+				</MemoryRouter>
+			</AntApp>
 		</ConfigProvider>
 	);
 }
@@ -250,7 +252,7 @@ describe('ReleasesPage publish feedback and candidate binding', () => {
 		await waitFor(() => {
 			expect(vi.mocked(listBuilds)).toHaveBeenCalled();
 		});
-		await settled();
+		await waitFor(() => expect(findButton(zh['releases.publish'] as string).disabled).toBe(false));
 		const before = vi.mocked(listReleases).mock.calls.length;
 
 		await act(async () => {
@@ -258,11 +260,9 @@ describe('ReleasesPage publish feedback and candidate binding', () => {
 		});
 		await settled();
 
-		// Structured failure text is visible: the stage uses the mapped label
-		// inside the composed failure toast...
-		expect(
-			screen.getByText(new RegExp(zh['releases.failureStage.artifacts'] as string))
-		).toBeDefined();
+		const failureNotice = await screen.findByText(new RegExp(zh['releases.failureStage.artifacts'] as string));
+		expect(failureNotice.closest('.ant-notification')).not.toBeNull();
+		expect(failureNotice.closest('[role="alert"]')).not.toBeNull();
 		expect(screen.getByText(/sitemap\.xml/)).toBeDefined();
 		// ...and the history was refreshed so the attempt is listed.
 		expect(vi.mocked(listReleases).mock.calls.length).toBeGreaterThan(before);
@@ -379,13 +379,15 @@ describe('ReleasesPage isolation facts', () => {
 
 		render(
 			<ConfigProvider theme={{ token: { motion: false } }}>
-				<MemoryRouter initialEntries={[`/sites/${SITE}/releases`]}>
-					<NavBridge />
-					<Routes>
-						<Route path="/sites/:siteId/releases" element={<ReleasesPage />} />
-						<Route path="/login" element={<div>login</div>} />
-					</Routes>
-				</MemoryRouter>
+				<AntApp>
+					<MemoryRouter initialEntries={[`/sites/${SITE}/releases`]}>
+						<NavBridge />
+						<Routes>
+							<Route path="/sites/:siteId/releases" element={<ReleasesPage />} />
+							<Route path="/login" element={<div>login</div>} />
+						</Routes>
+					</MemoryRouter>
+				</AntApp>
 			</ConfigProvider>
 		);
 		await waitFor(() => expect(vi.mocked(listReleases)).toHaveBeenCalledWith(SITE));
@@ -446,13 +448,15 @@ describe('ReleasesPage cross-site action guards', () => {
 
 		render(
 			<ConfigProvider theme={{ token: { motion: false } }}>
-				<MemoryRouter initialEntries={[`/sites/${SITE}/releases`]}>
-					<NavBridge />
-					<Routes>
-						<Route path="/sites/:siteId/releases" element={<ReleasesPage />} />
-						<Route path="/login" element={<div>login</div>} />
-					</Routes>
-				</MemoryRouter>
+				<AntApp>
+					<MemoryRouter initialEntries={[`/sites/${SITE}/releases`]}>
+						<NavBridge />
+						<Routes>
+							<Route path="/sites/:siteId/releases" element={<ReleasesPage />} />
+							<Route path="/login" element={<div>login</div>} />
+						</Routes>
+					</MemoryRouter>
+				</AntApp>
 			</ConfigProvider>
 		);
 		await waitFor(() => expect(findButton(zh['releases.publish'] as string).disabled).toBe(false));

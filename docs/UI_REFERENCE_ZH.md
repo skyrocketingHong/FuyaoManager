@@ -10,6 +10,34 @@ FuyaoManager 采用机器人平台的桌面外壳：侧栏有 208px 展开、52p
 
 每个路由槽位由 `PageBoundary` 包裹。页面渲染异常时在工作区内报错并提供重试，侧栏、操作栏和会话保持挂载；位置变化后清除错误状态。
 
+## 组件选用与调用
+
+应用在入口用 `StyleProvider layer` 管理 CSS 级联，通过 `AppearanceProvider` 把同一套配色送入 `ConfigProvider` 和 CSS 变量，Ant Design `App` 提供当前主题下的反馈与确认。Ant Design 基础圆角为 4、8、12px，共享表面轮廓为 6、12、20px。普通文字、主操作填充、选中态和焦点分别使用各自的语义色，状态色独立于强调色。操作栏内容溢出时提供具名的可聚焦滚动区，减少透明度及强制配色使用实色表面。
+
+| 场景 | 调用方式 |
+| --- | --- |
+| 页头筛选、页签和操作 | 始终调用 `usePageHeader({ leading, content, actions }, enabled)`。页签使用 `PageTabs` 和 `usePageQuery`。若单独挂载页面，可依 Hook 的返回值渲染本地操作栏 |
+| 信息区、表单和加载 | `Panel` 提供标题、状态、操作和区块加载。字段采用 Ant Design `Form.Item`、`Input` 或 `Select`。页面首载使用 `PageLoading`，刷新时保留已加载的数据与当前选择 |
+| 比较同一组字段 | `TablePanel` 管理标题、操作和外框，`DataTable` 管理表头、列及滚动。以稳定业务 ID 作 `rowKey`，分页与续载放在同一面板内。排序在服务端分页前完成 |
+| 浏览和编辑一维条目 | 社交链接采用 Ant Design `Listy`，以稳定的草稿行键保持输入和焦点。记录比较用 `DataTable` |
+| 请求结果和危险确认 | `useFeedback()` 将短反馈交给 `Message`，将错误或持久反馈交给 `Notification`。同一操作可用 ID 更新结果。破坏性操作写明对象、影响及能否恢复，复用 `useConfirmDialog` 让取消按钮优先获焦 |
+| 状态、读数和机器标识 | 使用 `StatusTag` 表达有文字的状态，用 `NumericReadout` 保留读数和缺测的区别，用 `VersionText`、`VersionBadge` 表达版本和标识。顶栏仅为需要持续保留的版本入口使用 `VersionPopover` |
+| 功能图标 | 从 `components/icons/Icon` 使用 `<Icon name="refreshCw" size={16} />`，由所在控件提供可访问名称。鼠标悬停和键盘聚焦触发与图形含义相符的分层动效，减少动态时显示静态轮廓 |
+
+管理台的 66 个功能图标按 Kubai Icons 的分层设计方式制作，运行时使用项目内的 SVG 及 CSS。Ant Design 内部的控件语义图标由组件维护，Simple Icons 和项目资源用于品牌标识。
+
+共有的前端依赖按机器人平台 `12d9e487` 的声明基线同步，继续使用兼容版本范围。
+
+| 依赖 | 声明基线 |
+| --- | --- |
+| Ant Design | `^6.7.2` |
+| React、React DOM | `^19.2.8` |
+| Simple Icons | `^16.36.0` |
+| Vite、React 插件 | `^8.2.2`、`^6.0.2` |
+| TypeScript、Node.js | `^5.9.3`、`>=22.13.0` |
+
+## 源码对应关系
+
 | 来自 robot-platform 的实现 | FuyaoManager 中的落点 |
 | --- | --- |
 | `docs/架构规范/前端页面布局规范.md`（`b1db1edd`）与 `libraries/ui/styles/panel.css` | `styles/pages.css` 的响应式 12 列网格、常规面板与独立列表 |
@@ -17,6 +45,7 @@ FuyaoManager 采用机器人平台的桌面外壳：侧栏有 208px 展开、52p
 | `frontend/lib/workspaceNavigation.ts`（`4d5a679e`） | `lib/navigation/query.ts`，由页面校验并更新查询参数 |
 | `modules/frontend-updates/ui/src/PlatformComponentsPage.tsx`（`c838b03f`） | 平台更新和 GitHub 主题来源复用维护表格，用应用版本作为主显示 |
 | `frontend/components/platform/operationbar/TopBar.tsx`、`useToolbarScroll.ts` 与 `libraries/ui/operationbar/operationbar.css` | `TopBar`、`useToolbarScroll` 与 `styles/statusbar/statusbar.css` 的单行操作栏；`PlatformVersion` 展开查看运行服务版本和提交 |
+| `libraries/ui/styles/progressive-blur.css` | 操作栏的边缘分层模糊、实色回退 |
 | `libraries/ui-sdk/src/scrollFade.ts` 与 `scroll-fade.css` | `lib/ui/scrollFade.ts` 与 `styles/shell.css` 的滚动边缘计算和渐隐 |
 | `libraries/ui-sdk/src/status.css` 与 `loading.css` | `styles/base.css` 的状态标签和加载状态规格 |
 | `libraries/ui/styles/base.css` 与 `controls.css` | `styles/base.css` 与 `styles/pages.css` 的界面标题排版、按钮按压反馈和操作按钮禁用提示 |
@@ -30,7 +59,7 @@ FuyaoManager 采用机器人平台的桌面外壳：侧栏有 208px 展开、52p
 
 ## 适配边界
 
-本轮核对 robot-platform 本地 `dev` 至 `12d9e487`（2026-11-28）。上表列出本仓落地的胶囊动效和列表规范。胶囊端部保持椭圆，版本详情依 Ant Design 的实际位置测量。设备胶囊的连接填充、脉冲和进度环属于其控制与状态界面。
+组件和视觉基线核对至 robot-platform 本地 `dev` 的 `12d9e487`（2026-11-28）。胶囊端部保持椭圆，版本详情依 Ant Design 的实际位置测量。设备胶囊的连接填充、脉冲和进度环用于机器人平台的控制与状态界面。
 
 后端参考 `43f0f670`、`2b49c132`、`b5223cb8` 按业务归属整理 HTTP 登记，保留同包的运行状态和现有 OpenAPI 契约。源项目的账号授权预设和工作区归档回退（`bd11ea24`、`12d9e487`）基于其工作区及归档模型。FuyaoManager 由平台角色、站点成员角色和工作区能力共同控制访问。整体职责与数据走向见[架构](../README_ZH.md#架构)。
 

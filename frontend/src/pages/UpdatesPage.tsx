@@ -1,7 +1,9 @@
 // Maintenance table and exact-build confirmation adapted from
 // robot-platform/modules/frontend-updates/ui/src/PlatformComponentsPage.tsx.
 import { useEffect, useRef, useState } from 'react';
-import { Alert, App, Button, Descriptions, Empty, Input, Select, Space, Switch } from 'antd';
+import { Alert, Button, Descriptions, Empty, Input, Select, Space, Switch } from 'antd';
+import { useConfirmDialog } from '../lib/ui/confirmation';
+import { useFeedback } from '../lib/ui/feedback';
 import { RefreshButton, RetryButton } from '../components/ActionButton';
 import DataTable from '../components/DataTable';
 import { Panel, TablePanel } from '../components/Panel';
@@ -46,7 +48,8 @@ function BuildDetails({
 }
 
 export default function UpdatesPage() {
-	const { modal, message } = App.useApp();
+	const confirmDialog = useConfirmDialog();
+	const feedback = useFeedback();
 	const manager = useUpdateManager();
 	const { data, busy, fresh } = manager;
 	const [params, setParams] = usePageQuery();
@@ -61,8 +64,8 @@ export default function UpdatesPage() {
 		}
 		if (lastNotice.current === manager.note) return;
 		lastNotice.current = manager.note;
-		void message.open({ type: manager.note.type, content: manager.note.text });
-	}, [manager.note, message]);
+		feedback.open({ id: 'updates-operation', type: manager.note.type, content: manager.note.text });
+	}, [manager.note, feedback]);
 	useEffect(() => setToken(''), [data?.repository, data?.channel, tab]);
 
 	const disabled =
@@ -84,7 +87,7 @@ export default function UpdatesPage() {
 		setConfirmationError('');
 		const source = data?.channel;
 		const commit = data?.current.commit;
-		modal.confirm({
+		void confirmDialog({
 			title: t(action.action === 'rollback' ? 'updates.confirmRollback' : 'updates.confirmDeploy'),
 			content: (
 				<div className="version-facts">
@@ -95,7 +98,6 @@ export default function UpdatesPage() {
 			),
 			okText: t('updates.confirm'),
 			cancelText: t('common.cancel'),
-			focusable: { autoFocusButton: 'cancel' },
 			onOk: async () => {
 				const current = await manager.refresh();
 				if (
@@ -246,10 +248,9 @@ export default function UpdatesPage() {
 								onChange={(on) => {
 									if (!on) void manager.run({ action: 'auto', on });
 									else
-										modal.confirm({
+										void confirmDialog({
 											title: t('updates.auto'),
 											content: t('updates.autoNotice'),
-											focusable: { autoFocusButton: 'cancel' },
 											okText: t('updates.confirm'),
 											cancelText: t('common.cancel'),
 											onOk: () => manager.run({ action: 'auto', on }).then(() => undefined)
@@ -279,7 +280,7 @@ export default function UpdatesPage() {
 					<TablePanel
 						className="fill-height"
 						title={t('updates.versions')}
-						tools={
+						actions={
 							<Button
 								danger
 								size="small"

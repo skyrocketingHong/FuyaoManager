@@ -6,7 +6,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useSyncExternalStore } from 'react';
-import { Alert, Button, Space, Switch, Typography, message } from 'antd';
+import { Alert, Button, Space, Switch, Typography } from 'antd';
+import { useFeedback } from '../../lib/ui/feedback';
 import { SiteDetail } from '../../lib/sites/site-detail';
 import {
 	canEditSite,
@@ -43,7 +44,7 @@ export default function SiteDetailPage() {
 	const { siteId } = useParams<{ siteId: string }>();
 	const boundarySite = useCurrentSite();
 	useSyncExternalStore(subscribeI18n, i18nSnapshot);
-	const [messageApi, contextHolder] = message.useMessage();
+	const feedback = useFeedback();
 	const [switching, setSwitching] = useState(false);
 	const [retrying, setRetrying] = useState(false);
 	const [edge, setEdge] = useState<EdgeFacts>({ kind: 'loading' });
@@ -138,11 +139,11 @@ export default function SiteDetailPage() {
 		try {
 			await reapplySiteEdge(siteId);
 			if (generation.current !== myGen) return;
-			void messageApi.success(t('edge.applied'));
+			feedback.success(t('edge.applied'));
 		} catch (err) {
 			if (generation.current !== myGen) return;
 			const key = apiErrorKey(err);
-			if (key !== null) void messageApi.warning(t(key));
+			if (key !== null) feedback.warning(t(key));
 		} finally {
 			await refreshEdge();
 			setReapplying(false);
@@ -163,7 +164,7 @@ export default function SiteDetailPage() {
 		} catch (err) {
 			if (generation.current !== myGen) return;
 			const key = apiErrorKey(err);
-			if (key !== null) void messageApi.warning(t(key));
+			if (key !== null) feedback.warning(t(key));
 		} finally {
 			setSwitching(false);
 		}
@@ -182,7 +183,7 @@ export default function SiteDetailPage() {
 		} catch (err) {
 			if (generation.current !== myGen) return;
 			const key = apiErrorKey(err);
-			if (key !== null) void messageApi.warning(t(key));
+			if (key !== null) feedback.warning(t(key));
 		} finally {
 			setRetrying(false);
 		}
@@ -198,7 +199,6 @@ export default function SiteDetailPage() {
 
 	return (
 		<div className="page-stack">
-			{contextHolder}
 			<Panel title={t('overview.stateTitle')}>
 				<dl className="fact-grid">
 					<div>

@@ -7,8 +7,9 @@ import { queryChoice, usePageQuery } from '../../lib/navigation/query';
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Alert, Button, Empty, Input, Space, Tooltip, Typography, message } from 'antd';
-import { Info, Plus, X } from 'lucide-react';
+import { Alert, Button, Empty, Input, Listy, Space, Tooltip, Typography } from 'antd';
+import { useFeedback } from '../../lib/ui/feedback';
+import Icon from '../../components/icons/Icon';
 import Trans from '../../components/i18n/Trans';
 import { PageTabs, usePageHeader } from '../../components/PageHeader';
 import { useUnsavedGuard } from '../../lib/editing/useUnsavedGuard';
@@ -17,6 +18,7 @@ import { Panel } from '../../components/Panel';
 import {
 	getSite,
 	getSiteConfig,
+	getSocialLinks,
 	putSiteConfig,
 	putSocialLinks,
 	type Site,
@@ -57,12 +59,15 @@ interface ConfigForm {
 	amapSecurityCode: string;
 }
 
+type SocialLinkDraft = { id: number; link: SocialLink };
+
 export default function SiteConfigPage() {
 	const { siteId } = useParams<{ siteId: string }>();
 	const navigate = useNavigate();
 	const [site, setSite] = useState<Site | null>(null);
 	const [config, setConfig] = useState<SiteConfig | null>(null);
-	const [links, setLinks] = useState<SocialLink[]>([]);
+	const [links, setLinks] = useState<SocialLinkDraft[]>([]);
+	const lastLinkId = useRef(0);
 	const [linksDigest, setLinksDigest] = useState('');
 	const [digest, setDigest] = useState('');
 	const [securitySet, setSecuritySet] = useState(false);
@@ -75,7 +80,7 @@ export default function SiteConfigPage() {
 	const [conflict, setConflict] = useState(false);
 	const [errorKey, setErrorKey] = useState<MessageKey | null>(null);
 	const [validationError, setValidationError] = useState<MessageKey | null>(null);
-	const [messageApi, contextHolder] = message.useMessage();
+	const feedback = useFeedback();
 	const epoch = useRef(0);
 
 	const toForm = (cfg: SiteConfig): ConfigForm => ({
@@ -114,7 +119,7 @@ export default function SiteConfigPage() {
 		try {
 			const [cfgEnv, linkEnv] = await Promise.all([
 				getSiteConfig(siteId),
-				(async () => (await import('../../lib/api/management')).getSocialLinks(siteId))()
+				getSocialLinks(siteId)
 			]);
 			if (my !== epoch.current) return;
 			setConfig(cfgEnv.config);
@@ -122,7 +127,7 @@ export default function SiteConfigPage() {
 			setSecuritySet(cfgEnv.amapSecurityCodeSet);
 			setEffectiveOrigin(cfgEnv.effectiveOrigin);
 			setForm(toForm(cfgEnv.config));
-			setLinks(linkEnv.links);
+			setLinks(linkEnv.links.map((link) => ({ id: ++lastLinkId.current, link })));
 			setLinksDigest(linkEnv.digest);
 			setDirty(false);
 			setLinksDirty(false);
@@ -287,14 +292,14 @@ export default function SiteConfigPage() {
 			setSecurityInput('');
 			setDirty(false);
 			setConflict(false);
-			void messageApi.success(t('config.saved'));
+			feedback.success(t('config.saved'));
 		} catch (err) {
 			if (requestEpoch !== epoch.current) return;
 			if (apiErrorKey(err) === 'error.conflict') {
 				setConflict(true);
 			} else {
 				const key = apiErrorKey(err);
-				if (key !== null) void messageApi.warning(t(key));
+				if (key !== null) feedback.warning(t(key));
 			}
 		} finally {
 			if (requestEpoch === epoch.current) setSaving(false);
@@ -306,16 +311,16 @@ export default function SiteConfigPage() {
 		const requestEpoch = epoch.current;
 		setSaving(true);
 		try {
-			const saved = await putSocialLinks(siteId, links, linksDigest);
+			const saved = await putSocialLinks(siteId, links.map(({ link }) => link), linksDigest);
 			if (requestEpoch !== epoch.current) return;
 			setLinksDigest(saved.digest);
-			setLinks(saved.links);
+			setLinks(saved.links.map((link, index) => ({ id: links[index]?.id ?? ++lastLinkId.current, link })));
 			setLinksDirty(false);
-			void messageApi.success(t('config.saved'));
+			feedback.success(t('config.saved'));
 		} catch (err) {
 			if (requestEpoch !== epoch.current) return;
 			const key = apiErrorKey(err);
-			if (key !== null) void messageApi.warning(t(key));
+			if (key !== null) feedback.warning(t(key));
 		} finally {
 			if (requestEpoch === epoch.current) setSaving(false);
 		}
@@ -323,6 +328,10 @@ export default function SiteConfigPage() {
 
 	const [params, setParams] = usePageQuery();
 	const tab = queryChoice(params, 'tab', ['general', 'services', 'links'], 'general');
+	function editLink(id: number, patch: Partial<SocialLink>) {
+		setLinks((current) => current.map((item) => item.id === id ? { id, link: { ...item.link, ...patch } } : item));
+		setLinksDirty(true);
+	}
 	const tabs = (
 		<PageTabs
 			value={tab}
@@ -364,7 +373,6 @@ export default function SiteConfigPage() {
 	if (form === null) {
 		return (
 			<div className="page-stack">
-				{contextHolder}
 				{errorKey ? (
 					<Alert
 						type="error"
@@ -381,7 +389,6 @@ export default function SiteConfigPage() {
 
 	return (
 		<div className="page-stack">
-			{contextHolder}
 			{!headerActive ? (
 				<div className="table-panel-header">
 					{tabs}
@@ -417,7 +424,7 @@ export default function SiteConfigPage() {
 										<Button
 											type="text"
 											size="small"
-											icon={<Info size={14} />}
+											icon={<Icon name="info" size={14} />}
 											aria-label={t('config.originSection')}
 										/>
 									</Tooltip>
@@ -489,15 +496,16 @@ export default function SiteConfigPage() {
 			{tab === 'links' && (
 				<Panel
 					title={t('config.socialSection')}
-					tags={
+					actions={
 						editable ? (
 							<Space>
 								<Button
 									size="small"
-									icon={<Plus size={15} />}
+									icon={<Icon name="plus" size={15} />}
 									disabled={saving}
 									onClick={() => {
-										setLinks([...links, { name: '', href: '' }]);
+										const id = ++lastLinkId.current;
+										setLinks((current) => [...current, { id, link: { name: '', href: '' } }]);
 										setLinksDirty(true);
 									}}
 								>
@@ -509,67 +517,58 @@ export default function SiteConfigPage() {
 				>
 					{links.length === 0 ? (
 						<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('config.noLinks')} />
-					) : null}
-					{links.map((link, index) => (
-						<div key={index} className="social-link-row">
-							<Input
-								size="small"
-								aria-label={`${t('friends.fieldName')} ${index + 1}`}
-								placeholder={t('friends.fieldName')}
-								value={link.name}
-								disabled={!editable || saving}
-								onChange={(e) => {
-									const next = links.map((l, i) =>
-										i === index ? { ...l, name: e.target.value } : l
-									);
-									setLinks(next);
-									setLinksDirty(true);
-								}}
+					) : (
+						<div role="list" aria-label={t('config.socialSection')}>
+							<Listy
+								items={links}
+								rowKey="id"
+								virtual={false}
+								rowHoverable={false}
+								itemRender={({ id, link }, index) => (
+									<div role="listitem" className="social-link-row">
+										<Input
+											size="small"
+											aria-label={`${t('friends.fieldName')} ${index + 1}`}
+											placeholder={t('friends.fieldName')}
+											value={link.name}
+											disabled={!editable || saving}
+											onChange={(e) => editLink(id, { name: e.target.value })}
+										/>
+										<Input
+											size="small"
+											aria-label={`${t('config.linkUrl')} ${index + 1}`}
+											placeholder="https://… / mailto:…"
+											value={link.href}
+											disabled={!editable || saving}
+											onChange={(e) => editLink(id, { href: e.target.value })}
+										/>
+										<Input
+											size="small"
+											aria-label={`${t('config.linkIcon')} ${index + 1}`}
+											placeholder="icon"
+											value={link.icon ?? ''}
+											disabled={!editable || saving}
+											onChange={(e) => editLink(id, { icon: e.target.value })}
+										/>
+										{editable && (
+											<Button
+												size="small"
+												type="text"
+												danger
+												disabled={saving}
+												aria-label={`${t('common.delete')} ${link.name || index + 1}`}
+												icon={<Icon name="x" size={15} />}
+												onClick={() => {
+													setLinks((current) => current.filter((item) => item.id !== id));
+													setLinksDirty(true);
+												}}
+											/>
+										)}
+									</div>
+								)}
 							/>
-							<Input
-								size="small"
-								aria-label={`${t('config.linkUrl')} ${index + 1}`}
-								placeholder="https://… / mailto:…"
-								value={link.href}
-								disabled={!editable || saving}
-								onChange={(e) => {
-									const next = links.map((l, i) =>
-										i === index ? { ...l, href: e.target.value } : l
-									);
-									setLinks(next);
-									setLinksDirty(true);
-								}}
-							/>
-							<Input
-								size="small"
-								aria-label={`${t('config.linkIcon')} ${index + 1}`}
-								placeholder="icon"
-								value={link.icon ?? ''}
-								disabled={!editable || saving}
-								onChange={(e) => {
-									const next = links.map((l, i) =>
-										i === index ? { ...l, icon: e.target.value } : l
-									);
-									setLinks(next);
-									setLinksDirty(true);
-								}}
-							/>
-							{editable ? (
-								<Button
-									size="small"
-									type="text"
-									danger
-									disabled={saving}
-									aria-label={`${t('common.delete')} ${link.name || index + 1}`}
-									icon={<X size={15} />}
-									onClick={() => {
-										setLinks(links.filter((_, i) => i !== index));
-										setLinksDirty(true);
-									}}
-								/>
-							) : null}
 						</div>
-					))}
+					)}
 				</Panel>
 			)}
 		</div>

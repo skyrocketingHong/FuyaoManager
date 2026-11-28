@@ -124,6 +124,7 @@ describe('operation bar', () => {
 		// Nothing is hidden before the region can scroll.
 		expect(region()!.hasAttribute('data-fade-left')).toBe(false);
 		expect(region()!.hasAttribute('data-fade-right')).toBe(false);
+		expect(scroller()!.hasAttribute('tabindex')).toBe(false);
 	});
 
 	it('marks each edge that still hides content', () => {
@@ -132,6 +133,8 @@ describe('operation bar', () => {
 		fireEvent.scroll(scroller()!);
 		expect(region()!.hasAttribute('data-fade-left')).toBe(false);
 		expect(region()!.hasAttribute('data-fade-right')).toBe(true);
+		expect(screen.getByRole('region', { name: /^(页面操作|Page controls)$/ })).toBe(scroller());
+		expect(scroller()!.tabIndex).toBe(0);
 
 		geometry.left = 120;
 		fireEvent.scroll(scroller()!);

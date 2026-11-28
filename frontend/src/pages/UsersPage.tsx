@@ -1,8 +1,9 @@
 import { queryChoice, queryValue, usePageQuery } from '../lib/navigation/query';
 // Table, editor lifecycle and request guards adapted from the reference UsersPage.
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Alert, App, Button, Empty, Input, Modal, Select, Space, Typography } from 'antd';
-import { UserPlus } from 'lucide-react';
+import { Alert, Button, Empty, Input, Modal, Select, Space, Typography } from 'antd';
+import { discardDraftOptions, useConfirmDialog } from '../lib/ui/confirmation';
+import Icon from '../components/icons/Icon';
 import { RefreshButton, RetryButton } from '../components/ActionButton';
 import DataTable from '../components/DataTable';
 import UserDrawer from '../components/admin/UserDrawer';
@@ -24,7 +25,7 @@ const usersOf = (data: service.AdminUserPage) => data.users;
 const userKey = (user: service.AdminUser) => user.id;
 
 export default function UsersPage() {
-	const { modal } = App.useApp();
+	const confirmDialog = useConfirmDialog();
 	useSyncExternalStore(subscribeSession, sessionSnapshot);
 	const generation = currentAuthGeneration();
 	const [params, setParams] = usePageQuery();
@@ -97,12 +98,8 @@ export default function UsersPage() {
 			mutation.clearError();
 		};
 		if (createDirty)
-			modal.confirm({
-				title: t('draft.leaveTitle'),
-				content: t('draft.leaveBody'),
-				okText: t('draft.leaveConfirm'),
-				cancelText: t('draft.leaveCancel'),
-				onOk: close
+			void confirmDialog(discardDraftOptions()).then((confirmed) => {
+				if (confirmed) close();
 			});
 		else close();
 	};
@@ -161,7 +158,7 @@ export default function UsersPage() {
 			<RefreshButton onClick={query.reload} loading={query.loading} disabled={mutation.busy} />
 			<Button
 				type="primary"
-				icon={<UserPlus size={16} />}
+				icon={<Icon name="userPlus" size={16} />}
 				disabled={mutation.busy}
 				onClick={() => {
 					mutation.clearError();

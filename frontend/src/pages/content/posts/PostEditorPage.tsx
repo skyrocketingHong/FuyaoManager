@@ -18,10 +18,10 @@ import {
 	Select,
 	Space,
 	Switch,
-	Typography,
-	message
+	Typography
 } from 'antd';
-import { ArrowLeft } from 'lucide-react';
+import { useFeedback } from '../../../lib/ui/feedback';
+import Icon from '../../../components/icons/Icon';
 import type { TextAreaRef } from 'antd/es/input/TextArea';
 import { PageTabs, usePageHeader } from '../../../components/PageHeader';
 import { useContentScope } from '../../../components/ContentScopeProvider';
@@ -114,7 +114,7 @@ export default function PostEditorPage({ mode }: { mode: 'new' | 'edit' }) {
 	const bodyTextarea = useCallback(() => bodyRef.current?.resizableTextArea?.textArea ?? null, []);
 	const bodyId = useId();
 	const [titleInvalid, setTitleInvalid] = useState(false);
-	const [messageApi, contextHolder] = message.useMessage();
+	const feedback = useFeedback();
 	const [site, setSite] = useState<Site | null>(null);
 	const [editing, setEditing] = useState<Post | null>(null);
 	const [baseline, setBaseline] = useState<PostForm | null>(null);
@@ -138,7 +138,7 @@ export default function PostEditorPage({ mode }: { mode: 'new' | 'edit' }) {
 		setDraft(form.getFieldsValue(true) as PostForm);
 		touched.current.add('body');
 	}, [form]);
-	const emptyToc = useCallback(() => void messageApi.info(t('posts.tocEmpty')), [messageApi]);
+	const emptyToc = useCallback(() => feedback.info(t('posts.tocEmpty')), [feedback]);
 	const dirty = !!baseline && !!draft && !sameForm(baseline, draft);
 	const previewBody = useDeferredValue(draft?.body ?? '');
 	useMarkdownSync({
@@ -273,15 +273,15 @@ export default function PostEditorPage({ mode }: { mode: 'new' | 'edit' }) {
 			form.setFieldsValue(next);
 			setDraft(next);
 			touched.current = new Set(newerFields);
-			if (newerFields.length) void messageApi.info(t('posts.newerEditsKept'));
+			if (newerFields.length) feedback.info(t('posts.newerEditsKept'));
 			if (!editing) createdPath.current = saved.path;
-			void messageApi.success(t('posts.saved'));
+			feedback.success(t('posts.saved'));
 			if (epoch === editorEpoch.current) loadTaxonomy();
 		} catch (err) {
 			if (epoch !== editorEpoch.current) return;
 			const key = apiErrorKey(err);
 			if (key === 'error.conflict') setConflict(true);
-			else void messageApi.warning(t(key === 'error.contentExists' ? 'posts.identifierExists' : key ?? 'error.generic'));
+			else feedback.warning(t(key === 'error.contentExists' ? 'posts.identifierExists' : key ?? 'error.generic'));
 		} finally {
 			if (epoch === editorEpoch.current) setSaving(false);
 		}
@@ -313,10 +313,10 @@ export default function PostEditorPage({ mode }: { mode: 'new' | 'edit' }) {
 			form.setFieldsValue(merged);
 			setDraft(merged);
 			setConflict(false);
-			void messageApi.info(t(keepChanges ? 'posts.conflictSynced' : 'posts.conflictDiscarded'));
+			feedback.info(t(keepChanges ? 'posts.conflictSynced' : 'posts.conflictDiscarded'));
 		} catch (err) {
 			if (epoch === editorEpoch.current)
-				void messageApi.warning(t(apiErrorKey(err) ?? 'error.generic'));
+				feedback.warning(t(apiErrorKey(err) ?? 'error.generic'));
 		} finally {
 			if (epoch === editorEpoch.current) setSaving(false);
 		}
@@ -324,7 +324,7 @@ export default function PostEditorPage({ mode }: { mode: 'new' | 'edit' }) {
 
 	const headerContent = (
 		<Space wrap>
-			<Button type="text" icon={<ArrowLeft size={16} />} onClick={() => navigate(basePath)}>
+			<Button type="text" icon={<Icon name="arrowLeft" size={16} />} onClick={() => navigate(basePath)}>
 				{t('posts.back')}
 			</Button>
 			<Input
@@ -393,7 +393,6 @@ export default function PostEditorPage({ mode }: { mode: 'new' | 'edit' }) {
 
 	return (
 		<div className="page-stack page-stack--fill post-editor-page">
-			{contextHolder}
 			{!headerActive ? (
 				<div className="post-editor-fallback">
 					{headerContent}
@@ -444,7 +443,7 @@ export default function PostEditorPage({ mode }: { mode: 'new' | 'edit' }) {
 				onFinishFailed={({ errorFields }) => {
 					if (errorFields.some((field) => field.name[0] === 'title')) {
 						setTitleInvalid(true);
-						void messageApi.warning(t('posts.titleRequired'));
+						feedback.warning(t('posts.titleRequired'));
 					}
 				}}
 				onValuesChange={(changed) => {

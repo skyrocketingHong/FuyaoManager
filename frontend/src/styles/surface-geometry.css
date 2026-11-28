@@ -1,0 +1,115 @@
+/* Continuous surfaces and popup timing follow robot-platform's
+   libraries/ui/styles/surface-geometry.css. Browsers without corner-shape
+   keep the same radius and use their standard arc. */
+:root {
+	--surface-corner-shape: superellipse(2);
+	--radius-sm: 6px;
+	--radius: 12px;
+	--radius-lg: 20px;
+	--popup-enter-duration: 360ms;
+	--popup-exit-duration: 130ms;
+	--popup-enter-easing: cubic-bezier(0.22, 1.08, 0.36, 1);
+	--popup-exit-easing: cubic-bezier(0.4, 0, 1, 1);
+}
+
+:is(.status-tag, .ant-tag) {
+	border-radius: var(--radius-sm);
+	corner-shape: var(--surface-corner-shape);
+}
+
+:is(
+	.ant-btn:not(:where(.ant-btn-circle, .ant-btn-round, .ant-btn-compact-item, .topbar-version)),
+	.ant-input:not(:where(.ant-input-affix-wrapper .ant-input, .ant-input-compact-item)),
+	.ant-input-affix-wrapper:not(:where(.ant-input-compact-item, .ant-input-affix-wrapper-compact-item)),
+	.ant-input-number:not(:where(.ant-input-number-compact-item)),
+	.ant-picker:not(:where(.ant-picker-compact-item)),
+	.ant-select:not(:where(.ant-select-compact-item)),
+	.ant-alert, .ant-tooltip-container, .ant-tooltip-unique-container, .action-button-hint
+) {
+	border-radius: var(--control-radius, var(--radius));
+	corner-shape: var(--surface-corner-shape);
+}
+
+:is(.ant-btn-sm, .ant-input-sm, .ant-input-affix-wrapper-sm, .ant-input-number-sm, .ant-picker-small, .ant-select-sm) {
+	--control-radius: var(--radius-sm);
+}
+
+:is(.ant-btn-lg, .ant-input-lg, .ant-input-affix-wrapper-lg, .ant-input-number-lg, .ant-picker-large, .ant-select-lg) {
+	--control-radius: var(--radius-lg);
+}
+
+:is(
+	.ant-card, .table-panel-content, .ant-modal-container, .ant-popover-container:not(:where(.status-popover-surface)),
+	.ant-dropdown-menu, .ant-select-dropdown, .ant-picker-panel-container, .ant-message-notice-content,
+	.ant-notification-notice
+) {
+	border-radius: var(--radius-lg);
+	corner-shape: var(--surface-corner-shape);
+}
+
+:where(.ant-card) > .ant-card-head {
+	--surface-inset: 0px;
+	border-start-start-radius: calc(var(--radius-lg) - var(--surface-inset));
+	border-start-end-radius: calc(var(--radius-lg) - var(--surface-inset));
+	corner-shape: var(--surface-corner-shape);
+}
+
+:where(.ant-card-bordered, .panel) > .ant-card-head {
+	--surface-inset: 1px;
+}
+
+.ant-segmented:not(.ant-segmented-shape-round) {
+	--surface-radius: var(--radius);
+	--surface-inset: 2px;
+	padding: var(--surface-inset);
+	border-radius: var(--surface-radius);
+	corner-shape: var(--surface-corner-shape);
+}
+
+.ant-segmented-sm:not(.ant-segmented-shape-round) {
+	--surface-radius: var(--radius-sm);
+}
+
+.ant-segmented-lg:not(.ant-segmented-shape-round) {
+	--surface-radius: var(--radius-lg);
+}
+
+.ant-segmented:not(.ant-segmented-shape-round) :is(.ant-segmented-item, .ant-segmented-thumb) {
+	border-radius: max(0px, calc(var(--surface-radius) - var(--surface-inset)));
+	corner-shape: var(--surface-corner-shape);
+}
+
+:is(.ant-select-dropdown, .ant-dropdown-menu):not(:empty) {
+	--surface-inset: 4px;
+	padding: var(--surface-inset);
+}
+
+:is(.ant-select-dropdown .ant-select-item-option, .ant-dropdown-menu :is(.ant-dropdown-menu-item, .ant-dropdown-menu-submenu-title)) {
+	border-radius: max(0px, calc(var(--radius-lg) - var(--surface-inset, 4px)));
+	corner-shape: var(--surface-corner-shape);
+}
+
+/* Ant Design owns placement-specific keyframes, transform origins and motion
+   lifecycle. The active phases share timing; the reduced-motion override in
+   base.css shortens them without losing the completion event. */
+:is(.ant-modal, .ant-popover, .ant-tooltip, .ant-dropdown, .ant-dropdown-menu-submenu, .ant-select-dropdown, .ant-picker-dropdown):is(
+	.ant-zoom-appear-active, .ant-zoom-enter-active,
+	.ant-zoom-big-appear-active, .ant-zoom-big-enter-active,
+	.ant-zoom-big-fast-appear-active, .ant-zoom-big-fast-enter-active,
+	.ant-slide-up-appear-active, .ant-slide-up-enter-active,
+	.ant-slide-down-appear-active, .ant-slide-down-enter-active,
+	.ant-slide-left-appear-active, .ant-slide-left-enter-active,
+	.ant-slide-right-appear-active, .ant-slide-right-enter-active
+) {
+	animation-duration: var(--popup-enter-duration);
+	animation-timing-function: var(--popup-enter-easing);
+}
+
+:is(.ant-modal, .ant-popover, .ant-tooltip, .ant-dropdown, .ant-dropdown-menu-submenu, .ant-select-dropdown, .ant-picker-dropdown):is(
+	.ant-zoom-leave-active, .ant-zoom-big-leave-active, .ant-zoom-big-fast-leave-active,
+	.ant-slide-up-leave-active, .ant-slide-down-leave-active,
+	.ant-slide-left-leave-active, .ant-slide-right-leave-active
+) {
+	animation-duration: var(--popup-exit-duration);
+	animation-timing-function: var(--popup-exit-easing);
+}

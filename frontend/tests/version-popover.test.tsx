@@ -220,7 +220,7 @@ describe('VersionPopover', () => {
 		expect(animations[2].options).toMatchObject({ duration: 300, easing: 'ease-in-out', fill: 'both' });
 		expect(animations[0].cancel).toHaveBeenCalled();
 		expect(dialog()).not.toBeNull();
-		expect(dialog()!.inert).toBe(true);
+		expect(dialog()!.hasAttribute('inert')).toBe(true);
 
 		await act(async () => {
 			animations[2].finish();
@@ -235,7 +235,7 @@ describe('VersionPopover', () => {
 		const nativeFocus = HTMLElement.prototype.focus;
 		vi.spyOn(HTMLElement.prototype, 'focus').mockImplementation(function (this: HTMLElement, options) {
 			// jsdom does not enforce inert when focus() is called.
-			if (!this.inert) nativeFocus.call(this, options);
+			if (!this.closest('[inert]')) nativeFocus.call(this, options);
 		});
 		render(<Harness />);
 		fireEvent.click(capsule());
@@ -249,7 +249,7 @@ describe('VersionPopover', () => {
 		expect(animations[3].keyframes[0]).toMatchObject({
 			transform: 'translate(48px, -20px) scale(0.75, 0.75)'
 		});
-		expect(dialog()!.inert).toBe(false);
+		expect(dialog()!.hasAttribute('inert')).toBe(false);
 		expect(document.activeElement).toBe(dialog());
 		await act(async () => {
 			animations[2].finish();

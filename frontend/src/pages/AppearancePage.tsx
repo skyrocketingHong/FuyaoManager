@@ -1,7 +1,7 @@
 // Adapted from robot-platform's modules/frontend-appearance/ui/src/AppearancePage.tsx.
 import { useSyncExternalStore } from 'react';
 import { Button, ColorPicker, Radio } from 'antd';
-import { Check, Monitor, Moon, Sun } from 'lucide-react';
+import Icon from '../components/icons/Icon';
 import { Panel } from '../components/Panel';
 import StatusTag from '../components/StatusTag';
 import DateTimeSettings from '../features/settings/DateTimeSettings';
@@ -59,15 +59,15 @@ export default function AppearancePage() {
 							aria-labelledby="appearance-mode-title"
 						>
 							<Radio.Button value="light">
-								<Sun size={16} />
+								<Icon name="sun" size={16} />
 								{t('appearance.light')}
 							</Radio.Button>
 							<Radio.Button value="dark">
-								<Moon size={16} />
+								<Icon name="moon" size={16} />
 								{t('appearance.dark')}
 							</Radio.Button>
 							<Radio.Button value="system">
-								<Monitor size={16} />
+								<Icon name="monitor" size={16} />
 								{t('appearance.system')}
 							</Radio.Button>
 						</Radio.Group>
@@ -92,7 +92,7 @@ export default function AppearancePage() {
 										aria-hidden="true"
 									/>
 									<span>{t(`appearance.color.${preset.name}` as MessageKey)}</span>
-									{selected?.color === preset.color && <Check size={16} aria-hidden="true" />}
+									{selected?.color === preset.color && <Icon name="check" size={16} />}
 								</Button>
 							))}
 						</div>

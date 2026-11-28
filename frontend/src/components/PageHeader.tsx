@@ -9,6 +9,7 @@
  */
 import {
 	createContext,
+	useCallback,
 	useContext,
 	useId,
 	useLayoutEffect,
@@ -34,25 +35,34 @@ const ContentContext = createContext<PageHeaderContent | undefined>(undefined);
 
 export function PageHeaderProvider({ scope, children }: { scope: string; children: ReactNode }) {
 	const [records, setRecords] = useState(
-		new Map<string, { scope: string; value: PageHeaderContent }>()
+		() => new Map<string, { scope: string; value: PageHeaderContent }>()
 	);
 
-	const publish = (owner: string, expectedScope: string, value: PageHeaderContent) => {
-		setRecords((current) => new Map(current).set(owner, { scope: expectedScope, value }));
+	const publish = useCallback((owner: string, expectedScope: string, value: PageHeaderContent) => {
+		const record = { scope: expectedScope, value };
+		setRecords((current) => new Map(current).set(owner, record));
 		return () => {
 			setRecords((current) => {
-				if (current.get(owner)?.scope !== expectedScope) return current;
+				if (current.get(owner) !== record) return current;
 				const next = new Map(current);
 				next.delete(owner);
 				return next;
 			});
 		};
-	};
+	}, []);
 
-	const registration = useMemo(() => ({ scope, publish }), [scope]);
-	const value = [...records.values()]
-		.filter((record) => record.scope === scope)
-		.reduce<PageHeaderContent>((result, record) => ({ ...result, ...record.value }), {});
+	const registration = useMemo(() => ({ scope, publish }), [scope, publish]);
+	const value = useMemo(() => {
+		const slots: PageHeaderContent = {};
+		for (const record of records.values()) {
+			if (record.scope !== scope) continue;
+			const { leading, content, actions } = record.value;
+			if (leading !== undefined) slots.leading = leading;
+			if (content !== undefined) slots.content = content;
+			if (actions !== undefined) slots.actions = actions;
+		}
+		return slots;
+	}, [records, scope]);
 
 	return (
 		<RegistrationContext.Provider value={registration}>
@@ -92,12 +102,12 @@ export function PageTabs({
 	options: { label: ReactNode; value: string; disabled?: boolean }[];
 	onChange: (value: string) => void;
 	disabled?: boolean;
-	ariaLabel?: string;
+	ariaLabel: string;
 }) {
 	return (
 		<Segmented
 			className="topbar-tabs"
-			aria-label={ariaLabel ?? 'tabs'}
+			aria-label={ariaLabel}
 			value={value}
 			options={options}
 			disabled={disabled}

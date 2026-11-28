@@ -7,7 +7,7 @@ type SortableTableProps<Row extends object> = TableProps<Row> & {
 	manualSorting?: boolean;
 	scrollLabel?: string;
 	scrollFade?: boolean;
-	tableRef?: RefObject<TableRef>;
+	tableRef?: RefObject<TableRef | null>;
 	loadMore?: LoadMoreControls & { scrollLabel: string };
 };
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
@@ -41,7 +41,7 @@ function sortableColumns<Row extends object>(columns: NonNullable<TableProps<Row
 }
 
 export function tableScrollContent(table: TableRef | null) {
-	return table?.nativeElement.querySelector<HTMLDivElement>('.ant-table-content');
+	return table?.nativeElement.querySelector<HTMLDivElement>('.ant-table-content, .ant-table-body');
 }
 
 // robot-platform's libraries/ui/DataTable.tsx uses small tables and a shared surface.
@@ -61,6 +61,7 @@ export default function DataTable<Row extends object>(props: SortableTableProps<
 	const ref = tableRef ?? internalRef;
 	const scrollLabel = label ?? loadMore?.scrollLabel;
 	const showScrollFade = scrollFade && Boolean(label);
+	const fixedBody = Boolean(tableProps.scroll?.y);
 	useEffect(() => {
 		if (!scrollLabel) return;
 		const content = tableScrollContent(ref.current);
@@ -76,7 +77,7 @@ export default function DataTable<Row extends object>(props: SortableTableProps<
 			content.removeAttribute('role');
 			content.removeAttribute('aria-label');
 		};
-	}, [ref, scrollLabel, showScrollFade]);
+	}, [ref, scrollLabel, showScrollFade, fixedBody]);
 
 	return (
 		<>

@@ -18,9 +18,9 @@ import {
 	Input,
 	InputNumber,
 	Popconfirm,
-	Space,
-	message
+	Space
 } from 'antd';
+import { useFeedback } from '../../lib/ui/feedback';
 import Trans from '../../components/i18n/Trans';
 import { usePageHeader } from '../../components/PageHeader';
 import PageLoading from '../../components/PageLoading';
@@ -119,7 +119,7 @@ export default function FootprintsPage() {
 		cityIndex: number;
 		placeIndex?: number;
 	} | null>(null);
-	const [messageApi, contextHolder] = message.useMessage();
+	const feedback = useFeedback();
 	const mapHostRef = useRef<HTMLDivElement | null>(null);
 	const mapRef = useRef<AMapInstance | null>(null);
 	const epoch = useRef(0);
@@ -285,14 +285,14 @@ export default function FootprintsPage() {
 		try {
 			const saved = await putFootprints(target, snapshot, state.etag);
 			editor.resolveSave(saved.footprints, saved.digest);
-			void messageApi.success(t('footprints.saved'));
+			feedback.success(t('footprints.saved'));
 		} catch (err) {
 			if (apiErrorKey(err) === 'error.conflict') {
 				editor.rejectSave(true);
 			} else {
 				editor.rejectSave(false);
 				const key = apiErrorKey(err);
-				if (key !== null) void messageApi.warning(t(key));
+				if (key !== null) feedback.warning(t(key));
 			}
 		}
 	}
@@ -305,7 +305,7 @@ export default function FootprintsPage() {
 			const env = await getFootprints(target);
 			if (my !== epoch.current) return;
 			editor.syncAfterConflict(env.footprints, env.digest);
-			void messageApi.info(t('posts.conflictSynced'));
+			feedback.info(t('posts.conflictSynced'));
 		} catch {
 			// keep the banner
 		}
@@ -322,24 +322,16 @@ export default function FootprintsPage() {
 	) {
 		return (
 			<Space wrap>
-				<InputNumber
-					size="small"
-					style={{ width: 130 }}
-					addonBefore="lng"
-					value={value.lng}
-					disabled={!editable}
-					step={0.000001}
-					onChange={(v) => onChange({ ...value, lng: Number(v) })}
-				/>
-				<InputNumber
-					size="small"
-					style={{ width: 130 }}
-					addonBefore="lat"
-					value={value.lat}
-					disabled={!editable}
-					step={0.000001}
-					onChange={(v) => onChange({ ...value, lat: Number(v) })}
-				/>
+				<label className="footprint-coordinate">
+					<span>{t('footprints.longitude')}</span>
+					<InputNumber size="small" value={value.lng} disabled={!editable} step={0.000001}
+						onChange={(v) => onChange({ ...value, lng: Number(v) })} />
+				</label>
+				<label className="footprint-coordinate">
+					<span>{t('footprints.latitude')}</span>
+					<InputNumber size="small" value={value.lat} disabled={!editable} step={0.000001}
+						onChange={(v) => onChange({ ...value, lat: Number(v) })} />
+				</label>
 				{editable ? (
 					<Button
 						size="small"
@@ -384,7 +376,6 @@ export default function FootprintsPage() {
 
 	return (
 		<div className="page-stack page-stack--fill">
-			{contextHolder}
 			{!headerActive ? (
 				<div style={{ display: 'flex', justifyContent: 'flex-end' }}>{headerActions}</div>
 			) : null}

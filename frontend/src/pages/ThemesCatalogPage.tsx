@@ -109,7 +109,7 @@ export default function ThemesCatalogPage() {
 			{catalog.error === null ? (
 				<TablePanel
 					className="fill-height"
-					tools={
+					actions={
 						<Tooltip title={t('themes.registerHint')}>
 							<Typography.Text type="secondary" className="version-text text-caption">
 								{t('themes.registerHintShort')}

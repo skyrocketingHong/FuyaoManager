@@ -10,6 +10,7 @@ import { allowSitePage, siteWorkspace } from '../../lib/navigation/workspace';
 import { t } from '../../lib/i18n';
 import SiteDetailPage from './SiteDetailPage';
 import ContentStatistics from '../../components/ContentStatistics';
+import NumericReadout from '../../components/NumericReadout';
 import CaddySitePage from './CaddySitePage';
 import StatusTag from '../../components/StatusTag';
 import { getCurrentRelease } from '../../lib/api/management';
@@ -44,18 +45,9 @@ function TrafficStatistics({
 		>
 			{latest ? (
 				<dl className="fact-grid">
-					<div>
-						<dt>{t('overview.pageViews')}</dt>
-						<dd>{latest.pageViews}</dd>
-					</div>
-					<div>
-						<dt>{t('overview.requests')}</dt>
-						<dd>{latest.requests}</dd>
-					</div>
-					<div>
-						<dt>{t('overview.uniques')}</dt>
-						<dd>{latest.uniques}</dd>
-					</div>
+					<NumericReadout label={t('overview.pageViews')} value={latest.pageViews} />
+					<NumericReadout label={t('overview.requests')} value={latest.requests} />
+					<NumericReadout label={t('overview.uniques')} value={latest.uniques} />
 				</dl>
 			) : (
 				<Alert
@@ -156,14 +148,9 @@ export default function SiteOverviewPage() {
 				/>
 			)}
 			<div className="workspace-grid">
-				<Panel title={t('overview.content')} className={overview ? 'workspace-main' : undefined}>
-					{!overview ? (
-						query.loading ? (
-							<PageLoading />
-						) : null
-					) : (
-						<ContentStatistics counts={overview.counts} />
-					)}
+				<Panel title={t('overview.content')} className={overview ? 'workspace-main' : undefined}
+					loading={!overview && query.loading}>
+					{overview && <ContentStatistics counts={overview.counts} />}
 				</Panel>
 				{overview && (
 					<Panel title={t('overview.themePanel')} className="workspace-side">

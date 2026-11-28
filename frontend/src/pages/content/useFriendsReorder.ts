@@ -42,10 +42,10 @@ function position(drag: Drag, offset: number) {
 
 export function useFriendsReorder(enabled: boolean, onMove: (from: number, to: number) => void) {
 	const listRef = useRef<HTMLDivElement>(null);
-	const active = useRef<Drag>();
+	const active = useRef<Drag>(undefined);
 	const instructionsId = useId();
 	const [announcement, setAnnouncement] = useState('');
-	const announcementTimer = useRef<number>();
+	const announcementTimer = useRef<number>(undefined);
 
 	function announce(message: string, afterFocus = false) {
 		window.clearTimeout(announcementTimer.current);

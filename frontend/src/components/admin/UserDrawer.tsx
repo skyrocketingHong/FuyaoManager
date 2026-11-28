@@ -1,7 +1,9 @@
 // The reference UsersPage's editor, lifecycle confirmations and session
 // controls, adapted to passkeys and per-site memberships.
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Alert, App, Button, Drawer, Input, Select, Space, Tooltip } from 'antd';
+import { Alert, Button, Drawer, Input, Select, Space, Tooltip } from 'antd';
+import { useConfirmDialog } from '../../lib/ui/confirmation';
+import { useFeedback } from '../../lib/ui/feedback';
 import DataTable from '../DataTable';
 import PageLoading from '../PageLoading';
 import StatusTag from '../StatusTag';
@@ -29,7 +31,8 @@ export default function UserDrawer({
 	onCode,
 	onDirtyChange
 }: Props) {
-	const { modal, message } = App.useApp();
+	const confirmDialog = useConfirmDialog(id);
+	const feedback = useFeedback();
 	const session = useSyncExternalStore(subscribeSession, sessionSnapshot);
 	const load = useCallback((signal: AbortSignal) => service.getUser(id, signal), [id]);
 	const query = useAdminQuery(load);
@@ -61,7 +64,7 @@ export default function UserDrawer({
 	const changed = async (refreshSession = false) => {
 		query.reload();
 		onChanged();
-		void message.success(t('common.saved'));
+		feedback.success(t('common.saved'));
 		if (refreshSession) await loadSession();
 	};
 	function confirm(
@@ -71,20 +74,20 @@ export default function UserDrawer({
 		refreshSession = false,
 		close = false
 	) {
-		modal.confirm({
+		let completed = false;
+		void confirmDialog({
 			title: `${t(title)} · ${user?.username ?? ''}`,
 			content: t(content),
 			okText: t('admin.confirm'),
 			cancelText: t('admin.cancel'),
 			okButtonProps: { danger: true },
 			onOk: async () => {
-				await mutation.run(task, async () => {
-					if (close) {
-						onClose(true);
-						onChanged();
-					} else await changed(refreshSession);
-				});
+				completed = await mutation.run(task, close ? undefined : () => changed(refreshSession));
 			}
+		}).then((confirmed) => {
+			if (!confirmed || !completed || !close) return;
+			onClose(true);
+			onChanged();
 		});
 	}
 	return (
@@ -342,7 +345,7 @@ export default function UserDrawer({
 						</TablePanel>
 						<TablePanel
 							title={t('admin.sessions')}
-							tools={
+							actions={
 								<Button
 									danger
 									disabled={unavailable || data.access.sessions.length === 0}

@@ -13,7 +13,8 @@ vi.mock('../src/lib/api/management', async (original) => ({
 	getSite: vi.fn(),
 	getSiteConfig: vi.fn(),
 	putSiteConfig: vi.fn(),
-	getSocialLinks: vi.fn()
+	getSocialLinks: vi.fn(),
+	putSocialLinks: vi.fn()
 }));
 
 const site: management.Site = {
@@ -70,7 +71,7 @@ function Shell() {
 	);
 }
 
-function mount() {
+function mount(search = '') {
 	const router = createMemoryRouter(
 		[
 			{
@@ -79,7 +80,7 @@ function mount() {
 				children: [{ path: '/sites/:siteId/config', element: <SiteConfigPage /> }]
 			}
 		],
-		{ initialEntries: [`/sites/${site.siteId}/config`] }
+		{ initialEntries: [`/sites/${site.siteId}/config${search}`] }
 	);
 	render(
 		<ConfigProvider>
@@ -124,6 +125,22 @@ it('keeps hooks and the real header registration stable from loading to ready', 
 	expect(await screen.findByDisplayValue('Alice')).toBeDefined();
 	expect(screen.queryByTestId('route-crash')).toBeNull();
 	expect(within(screen.getByTestId('topbar')).getByRole('button', { name: 'Save' })).toBeDefined();
+});
+
+it('keeps the next social draft field mounted when removing a row and only saves link data', async () => {
+	const first = { name: 'First', href: 'https://first.example' };
+	const second = { name: 'Second', href: 'https://second.example' };
+	vi.mocked(management.getSiteConfig).mockResolvedValue(config('Alice'));
+	vi.mocked(management.getSocialLinks).mockResolvedValue({ links: [first, second], digest: 'sha256:links' });
+	vi.mocked(management.putSocialLinks).mockResolvedValue({ links: [second], digest: 'sha256:next-links' });
+	mount('?tab=links');
+	const existing = await screen.findByRole('textbox', { name: 'Name 2' });
+	act(() => existing.focus());
+	fireEvent.click(screen.getByRole('button', { name: 'Delete First' }));
+	expect(screen.getByRole('textbox', { name: 'Name 1' })).toBe(existing);
+	expect(document.activeElement).toBe(existing);
+	fireEvent.click(within(screen.getByTestId('topbar')).getByRole('button', { name: 'Save' }));
+	await waitFor(() => expect(management.putSocialLinks).toHaveBeenCalledWith(site.siteId, [second], 'sha256:links'));
 });
 
 it('removes old header actions while switching sites and registers the next page safely', async () => {

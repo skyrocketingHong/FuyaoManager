@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
-import { Alert, App, Button, Select, Space } from 'antd';
+import { Alert, Button, Select, Space } from 'antd';
+import { discardDraftOptions, useConfirmDialog } from '../../lib/ui/confirmation';
 import { useParams } from 'react-router-dom';
 import { useCurrentSite } from '../../components/layout/SiteBoundary';
 import { usePageHeader } from '../../components/PageHeader';
 import { Panel } from '../../components/Panel';
-import PageLoading from '../../components/PageLoading';
 import { RefreshButton, RetryButton } from '../../components/ActionButton';
 import { useAdminMutation, useAdminQuery } from '../../lib/admin/requests';
 import {
@@ -24,7 +24,7 @@ export default function ContentSourcesPage() {
 }
 function ContentSourcesEditor({ siteId }: { siteId: string }) {
 	const site = useCurrentSite();
-	const { modal } = App.useApp();
+	const confirmDialog = useConfirmDialog(siteId);
 	const editor = useMemo(() => new EditableDoc<ContentSources>(), []);
 	const state = useSyncExternalStore(editor.subscribe, editor.getSnapshot);
 	const revision = useRef(0);
@@ -47,12 +47,8 @@ function ContentSourcesEditor({ siteId }: { siteId: string }) {
 			query.reload();
 		};
 		if (dirty)
-			modal.confirm({
-				title: t('draft.leaveTitle'),
-				content: t('draft.leaveBody'),
-				okText: t('draft.leaveConfirm'),
-				cancelText: t('draft.leaveCancel'),
-				onOk: run
+			void confirmDialog(discardDraftOptions()).then((confirmed) => {
+				if (confirmed) run();
 			});
 		else run();
 	}
@@ -102,6 +98,8 @@ function ContentSourcesEditor({ siteId }: { siteId: string }) {
 			<RefreshButton disabled={mutation.busy} loading={query.loading} onClick={refresh} />
 			<Button
 				type="primary"
+				aria-label={t('common.save')}
+				aria-busy={mutation.busy}
 				disabled={!editable || !dirty}
 				loading={mutation.busy}
 				onClick={() => void save()}
@@ -142,12 +140,8 @@ function ContentSourcesEditor({ siteId }: { siteId: string }) {
 					}
 				/>
 			)}
-			<Panel title={t('nav.contentSources')}>
-				{!values ? (
-					query.loading ? (
-						<PageLoading />
-					) : null
-				) : (
+			<Panel title={t('nav.contentSources')} loading={!values && query.loading}>
+				{values && (
 					<div className="form-grid">
 						{contentResources.map((resource) => (
 							<label key={resource} className="field">
