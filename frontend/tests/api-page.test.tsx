@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { App as AntApp, ConfigProvider } from 'antd';
 import { MemoryRouter } from 'react-router-dom';
 import ApiPage from '../src/pages/ApiPage';
 import { PageHeaderProvider, usePageHeaderContent } from '../src/components/PageHeader';
 import { api } from '../src/lib/api/client';
 import { setLocale } from '../src/lib/i18n';
+import { getVisibleButton } from './visible-button';
 
 vi.mock('../src/lib/api/client', async (original) => ({
 	...(await original<typeof import('../src/lib/api/client')>()),
@@ -53,7 +54,7 @@ function Header() {
 	);
 }
 function mount() {
-	render(
+	return render(
 		<MemoryRouter>
 			<ConfigProvider>
 				<AntApp>
@@ -100,6 +101,7 @@ it('loads the authenticated contract, opens inline parameter/response details an
 	);
 });
 it('retries errors and provides real copy/download actions with cleanup', async () => {
+	const sitePath = '/api/v1/sites/{siteId}';
 	vi.mocked(api).mockRejectedValueOnce(new TypeError('offline'));
 	const writeText = vi.fn().mockResolvedValue(undefined);
 	Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
@@ -114,13 +116,18 @@ it('retries errors and provides real copy/download actions with cleanup', async 
 		}
 	);
 	const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
-	mount();
+	const { container } = mount();
 	fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
-	fireEvent.click(await screen.findByRole('button', { name: /Read site/ }));
-	fireEvent.click(screen.getByRole('button', { name: 'Copy path' }));
-	await waitFor(() => expect(writeText).toHaveBeenCalledWith('/api/v1/sites/{siteId}'));
-	expect(await screen.findByRole('button', { name: 'Copied' })).toBeDefined();
-	fireEvent.click(screen.getByRole('button', { name: 'Download OpenAPI' }));
+	const operationRow = (await screen.findByText(sitePath)).closest('tr')!;
+	fireEvent.click(getVisibleButton(operationRow, 'Expand operation details: Read site'));
+	const operationHeading = screen.getByText(`GET ${sitePath}`).parentElement!;
+	const copyButton = getVisibleButton(operationHeading, 'Copy path');
+	await act(async () => {
+		fireEvent.click(copyButton);
+	});
+	expect(writeText).toHaveBeenCalledWith(sitePath);
+	expect(getVisibleButton(operationHeading, 'Copied')).toBe(copyButton);
+	fireEvent.click(getVisibleButton(container, 'Download OpenAPI'));
 	expect(createObjectURL).toHaveBeenCalledTimes(1);
 	expect((click.mock.contexts[0] as HTMLAnchorElement | undefined)?.download).toBe(
 		'fuyao-manager-openapi.json'
