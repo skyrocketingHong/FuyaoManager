@@ -1,4 +1,3 @@
-/* API 接口目录：筛选行 + 统计行 + 折叠列表（行内展开鉴权与契约详情）。 */
 .topbar-api-content {
 	display: flex;
 	flex-wrap: nowrap;
@@ -24,128 +23,45 @@
 .topbar-api-content > .ant-btn {
 	flex: none;
 }
-.topbar-api-count,
-.topbar-api-version {
-	overflow-wrap: anywhere;
-	color: var(--muted-foreground);
-	font-size: var(--text-caption);
-}
-.api-catalog-filters {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: var(--space-3);
-}
-.api-catalog-filters > .ant-input-affix-wrapper {
-	flex: 1 1 240px;
-	min-width: 0;
-}
-.api-catalog-filters > .ant-select {
-	width: 150px;
-	max-width: 100%;
-}
-.api-catalog-body {
-	flex: 1 1 auto;
-	min-height: 0;
-	overflow: auto;
-}
 
 .api-catalog-meta {
 	display: flex;
 	flex-wrap: wrap;
-	justify-content: space-between;
 	align-items: baseline;
-	gap: var(--space-3);
-	margin: var(--space-4) 0 var(--space-2);
-	color: var(--muted-foreground);
-	font-size: var(--text-caption);
+	gap: var(--space-2) var(--space-4);
 }
-
-.api-catalog-list {
-	background: var(--card);
-	margin-top: 0;
-	border: 1px solid var(--border);
-	border-radius: var(--radius-lg);
-}
-.api-catalog-list > .ant-collapse-item {
-	border-bottom: 1px solid var(--border);
-}
-.api-catalog-list > .ant-collapse-item:first-child {
-	border-top: 0;
-}
-.api-catalog-list > .ant-collapse-item:last-child {
-	border-bottom: 0;
-}
-.api-catalog-list .ant-collapse-header:hover {
-	background: var(--surface);
-}
-.api-catalog-list .ant-collapse-header {
-	padding-block: var(--space-3);
-}
-.api-catalog-list .ant-collapse-content-box {
-	padding: var(--space-2) 0 var(--space-5) 26px;
-}
-
-.api-row {
+.api-operation-cell {
 	display: flex;
 	flex-direction: column;
-	gap: var(--space-2);
-	min-width: 0;
-}
-.api-route-line {
-	display: flex;
-	align-items: center;
-	gap: var(--space-3);
-	min-width: 0;
-}
-.api-route-line > .api-path {
-	flex: 1;
-	min-width: 0;
-}
-.api-row-meta {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: start;
-	gap: var(--space-3);
-	min-width: 0;
-	font-size: var(--text-caption);
-}
-.api-version-label {
-	flex: 0 0 auto;
-	color: var(--muted-foreground);
-	white-space: nowrap;
-}
-.api-method.status-tag {
-	width: 58px;
-	font-family: var(--font-mono);
-	white-space: nowrap;
-}
-
-.api-catalog-list .api-path {
-	font-size: var(--text-body);
-	color: var(--foreground);
-}
-.api-path {
+	gap: var(--space-1);
 	overflow-wrap: anywhere;
 }
-.api-summary {
-	color: var(--muted-foreground);
-	font-size: var(--text-caption);
-	line-height: 1.5;
-	min-width: 0;
+.api-path {
+	color: var(--foreground);
+	overflow-wrap: anywhere;
 }
-.api-row-group {
-	margin-left: auto;
-	flex: none;
-	color: var(--muted-foreground);
-	font-size: var(--text-caption);
+.api-method.status-tag {
+	min-width: 54px;
+	font-family: var(--font-mono);
 }
-
-.api-catalog-list .ant-table-content,
+.api-expand-button .functional-icon {
+	rotate: 0deg;
+	transition: rotate var(--motion-fast);
+}
+.api-expand-button[aria-expanded='true'] .functional-icon {
+	rotate: 90deg;
+}
+@media (prefers-reduced-motion: reduce) {
+	.api-expand-button .functional-icon {
+		transition: none;
+	}
+}
+.api-operation-detail {
+	max-width: 108ch;
+}
 .api-operation-detail .ant-table-content {
 	overflow-x: auto;
 }
-
 .api-permissions {
 	display: flex;
 	flex-wrap: wrap;
@@ -187,10 +103,4 @@
 	font-size: var(--text-caption);
 	white-space: pre-wrap;
 	overflow-wrap: anywhere;
-}
-
-@media (max-width: 991px) {
-	.api-catalog-body {
-		overflow: visible;
-	}
 }

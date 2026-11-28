@@ -137,35 +137,54 @@
 	display: flex;
 	flex-direction: column;
 	gap: var(--space-4);
-	overflow-y: auto;
+}
+.friends-list-item {
+	padding: 0;
+}
+.friends-list-item + .friends-list-item {
+	border-block-start: 1px solid var(--border);
+}
+.friends-row,
+.friends-record {
+	padding: var(--space-3);
+}
+.friends-record {
+	display: grid;
+	gap: var(--space-1);
+	overflow-wrap: anywhere;
+}
+.friends-record-url {
+	color: var(--muted-foreground);
+	font-size: var(--text-secondary);
 }
 .friends-row {
 	display: grid;
 	grid-template-columns:
-		minmax(110px, 1fr) minmax(150px, 1.5fr) minmax(120px, 1fr) minmax(120px, 1fr)
+		minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr)
 		auto;
-	align-items: center;
+	align-items: end;
 	gap: var(--space-2);
-	margin-bottom: var(--space-2);
 }
-.friends-row .ant-input {
-	min-width: 0;
-	width: 100%;
+.friends-row .field {
+	min-inline-size: 0;
 }
-.friends-row .friends-drag-handle {
+.friends-row-actions {
+	justify-self: end;
+}
+.reorder-handle.ant-btn {
 	cursor: grab;
 	touch-action: none;
 	-webkit-user-select: none;
 	user-select: none;
 }
-.friends-row .friends-drag-handle[aria-pressed='true'] {
+.reorder-handle.ant-btn[aria-pressed='true'] {
 	cursor: grabbing;
 	background: var(--accent);
 }
-.friends-list[data-reordering] > .friends-row {
+[data-reordering] .reorder-item {
 	transition: translate 200ms cubic-bezier(0.2, 0, 0, 1);
 }
-.friends-list[data-reordering] > .friends-row[data-lifted] {
+[data-reordering] .reorder-item[data-lifted] {
 	position: relative;
 	z-index: 1;
 	background: var(--card);
@@ -173,25 +192,26 @@
 	transition: none;
 }
 @media (any-pointer: coarse) {
-	.friends-row .friends-drag-handle {
-		min-width: 44px;
-		min-height: 44px;
+	.friends-row-actions .ant-btn,
+	.reorder-handle.ant-btn {
+		min-inline-size: 44px;
+		min-block-size: 44px;
 	}
 }
 @media (prefers-reduced-motion: reduce) {
-	.friends-list[data-reordering] > .friends-row {
+	[data-reordering] .reorder-item {
 		transition: none;
 	}
-	.friends-list[data-reordering] > .friends-row[data-lifted] {
+	[data-reordering] .reorder-item[data-lifted] {
 		scale: none;
 	}
-}
-.footprints-list {
-	overflow-y: auto;
 }
 @container (max-width: 800px) {
 	.friends-row {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+	.friends-row-actions {
+		grid-column: 1 / -1;
 	}
 }
 @container (max-width: 440px) {
@@ -473,28 +493,6 @@
 	font-size: var(--text-body);
 	color: var(--muted-foreground);
 }
-.social-link-row {
-	display: grid;
-	grid-template-columns: minmax(120px, 1fr) minmax(180px, 2fr) minmax(100px, 1fr) auto;
-	gap: var(--space-2);
-	align-items: center;
-	margin-bottom: var(--space-2);
-}
-@media (max-width: 767px) {
-	.social-link-row {
-		grid-template-columns: minmax(0, 1fr) auto;
-		padding-block: var(--space-2);
-		border-bottom: 1px solid var(--border);
-	}
-	.social-link-row > .ant-input {
-		grid-column: 1;
-	}
-	.social-link-row > .ant-btn {
-		grid-column: 2;
-		grid-row: 1 / 4;
-	}
-}
-
 /* Button reset: drop the fake 3D shadow and keep icon glyphs at 16px. The
    primary button gives a small press feedback (robot-platform's
    libraries/ui/styles/controls.css); its transform rides antd's own button
@@ -578,14 +576,50 @@
 	font-variant-numeric: tabular-nums;
 }
 
-.footprint-coordinate {
-	display: inline-flex;
-	align-items: center;
-	gap: var(--space-2);
+.footprint-city-select {
+	min-inline-size: 10rem;
+	max-inline-size: min(100%, 18rem);
 }
 
-.footprint-coordinate .ant-input-number {
-	inline-size: 8rem;
+.footprint-place {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-3);
+}
+
+.footprint-place-facts {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: var(--space-2);
+	overflow-wrap: anywhere;
+}
+
+.footprint-place-facts > span {
+	flex: 1 0 100%;
+}
+
+.footprint-fields {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+	column-gap: var(--space-4);
+}
+
+.footprint-coordinate-input {
+	inline-size: 100%;
+}
+
+.footprint-map,
+.footprint-description {
+	margin-block-start: var(--space-4);
+}
+
+.footprint-map-canvas:not([hidden]) {
+	inline-size: 100%;
+	aspect-ratio: 16 / 9;
+	min-block-size: 12rem;
 }
 
 .repository-table:not(.themes-table) .ant-table-content > table {

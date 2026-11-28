@@ -587,7 +587,7 @@ export default function PostEditorPage({ mode }: { mode: 'new' | 'edit' }) {
 							/>
 						</Form.Item>
 						<Form.Item name="description" label={t('posts.fieldDescription')}>
-							<Input.TextArea rows={2} maxLength={500} />
+							<Input.TextArea rows={3} classNames={{ textarea: 'auto-grow-field' }} maxLength={500} />
 						</Form.Item>
 						<Form.Item name="cover" label={t('posts.fieldCover')}>
 							<Input placeholder="https://…" />

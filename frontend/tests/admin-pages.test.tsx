@@ -8,6 +8,7 @@ import TopBar from '../src/components/layout/TopBar';
 import UsersPage from '../src/pages/UsersPage';
 import LogsPage from '../src/pages/LogsPage';
 import { setLocale } from '../src/lib/i18n';
+import { ApiError } from '../src/lib/api/client';
 import * as service from '../src/lib/api/admin';
 import { getVisibleButton } from './visible-button';
 
@@ -146,7 +147,7 @@ async function openCreate() {
 	return screen.findByRole('dialog', { name: 'Create user' });
 }
 async function openMember() {
-	fireEvent.click(await screen.findByRole('button', { name: 'Manage' }));
+	fireEvent.click(await screen.findByRole('link', { name: 'Manage member' }));
 	return screen.findByRole('dialog', { name: 'member' });
 }
 async function choose(input: HTMLElement, label: string) {
@@ -198,8 +199,21 @@ it('recovers a failed user list through the real header and error controls', asy
 	vi.mocked(service.listUsers).mockRejectedValueOnce(new TypeError('offline'));
 	mount();
 	fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
-	expect(await screen.findByRole('button', { name: 'Manage' })).toBeDefined();
+	expect(await screen.findByRole('link', { name: 'Manage member' })).toBeDefined();
 	expect(screen.queryByText('route-crash')).toBeNull();
+});
+
+it('keeps loaded users on temporary refresh failure and hides them after permission is denied', async () => {
+	mount();
+	await screen.findByRole('link', { name: 'Manage member' });
+	vi.mocked(service.listUsers).mockRejectedValueOnce(new TypeError('offline'));
+	fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+	await screen.findByText('Showing the last loaded data.');
+	expect(screen.getByRole('link', { name: 'Manage member' })).toBeDefined();
+	vi.mocked(service.listUsers).mockRejectedValueOnce(new ApiError(403, 'forbidden', '', null));
+	fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+	await waitFor(() => expect(screen.queryByRole('link', { name: 'Manage member' })).toBeNull());
+	expect(screen.queryByText('Showing the last loaded data.')).toBeNull();
 });
 
 it('creates an account once and clears the once-returned code when closed', async () => {
@@ -256,7 +270,7 @@ it('requires confirmation before elevating a platform role', async () => {
 	);
 	expect(service.setUserRole).not.toHaveBeenCalled();
 	const confirmation = await screen.findByRole('dialog', { name: 'Change platform role · member' });
-	fireEvent.click(within(confirmation).getByRole('button', { name: 'Confirm' }));
+	fireEvent.click(within(confirmation).getByRole('button', { name: 'Change platform role' }));
 	await waitFor(() => expect(service.setUserRole).toHaveBeenCalledWith(member.id, 'admin'));
 });
 
@@ -275,7 +289,7 @@ it('revokes a specific session only after confirmation', async () => {
 	fireEvent.click(getVisibleButton(row, 'Revoke'));
 	expect(service.revokeSessions).not.toHaveBeenCalled();
 	const confirmation = await screen.findByRole('dialog', { name: 'Revoke · member' });
-	fireEvent.click(within(confirmation).getByRole('button', { name: 'Confirm' }));
+	fireEvent.click(within(confirmation).getByRole('button', { name: 'Revoke' }));
 	await waitFor(() =>
 		expect(service.revokeSessions).toHaveBeenCalledWith(
 			member.id,
@@ -328,7 +342,7 @@ it('never applies a prior account list after the account generation changes', as
 	await act(async () => {
 		old.resolve({ users: [member], total: 1, page: 1, pageSize: 50 });
 	});
-	expect(screen.queryByRole('button', { name: 'Manage' })).toBeNull();
+	expect(screen.queryByRole('link', { name: 'Manage member' })).toBeNull();
 });
 
 it('loads user batches without pagination and resets them when sorting changes', async () => {
@@ -424,13 +438,15 @@ it('filters logs by outcome and expands metadata without inventing record detail
 	});
 	mount(LogsPage);
 	expect(await screen.findByText('Change platform role')).toBeDefined();
-	const disclosure = await screen.findByText('Record details', { selector: 'summary' });
+	const disclosure = await screen.findByRole('button', { name: 'Expand row' });
 	fireEvent.click(disclosure);
-	expect((disclosure.closest('details') as HTMLDetailsElement).open).toBe(true);
+	expect(disclosure.getAttribute('aria-expanded')).toBe('true');
 	expect(await screen.findByText('/api/v1/admin/users/', { exact: false })).toBeDefined();
 	expect(screen.getByText('Before')).toBeDefined();
 	expect(screen.getByText('After')).toBeDefined();
 	expect(screen.getByText('Platform administrator')).toBeDefined();
+	fireEvent.click(screen.getByRole('button', { name: 'Collapse all loaded records' }));
+	expect(disclosure.getAttribute('aria-expanded')).toBe('false');
 	vi.mocked(service.listAudit).mockResolvedValue({
 		entries: [],
 		total: 0,
@@ -445,11 +461,12 @@ it('filters logs by outcome and expands metadata without inventing record detail
 		).toBe('failure')
 	);
 	expect(await screen.findByText('No matching events')).toBeDefined();
+	fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+	await waitFor(() => expect(new URLSearchParams(vi.mocked(service.listAudit).mock.calls.at(-1)?.[0]).get('outcome')).toBeNull());
 });
 
 // The real top bar renders page filters and actions exactly once and keeps
-// every control operable next to the locale, theme, account, and navigation
-// entries.
+// every control operable next to the navigation and version entries.
 it('renders UsersPage filters and actions once in the real top bar and keeps them operable', async () => {
 	let navigationActivations = 0;
 	const router = createMemoryRouter([
@@ -492,7 +509,7 @@ it('renders UsersPage filters and actions once in the real top bar and keeps the
 	await screen.findByText('member');
 	const search = screen.getByLabelText('Search users');
 	expect(
-		screen.getByRole('button', { name: 'Create user' }).compareDocumentPosition(search) &
+		search.compareDocumentPosition(screen.getByRole('button', { name: 'Create user' })) &
 			Node.DOCUMENT_POSITION_FOLLOWING
 	).toBeTruthy();
 	fireEvent.change(search, { target: { value: 'member' } });
@@ -500,11 +517,9 @@ it('renders UsersPage filters and actions once in the real top bar and keeps the
 	fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
 	await waitFor(() => expect(vi.mocked(service.listUsers)).toHaveBeenCalledTimes(2));
 
-	// Locale, account, and navigation entries stay reachable beside the filters.
-	// aria-label carries the target locale code, mirroring the top bar.
-	expect(screen.getByRole('button', { name: 'zh-CN' })).toBeDefined();
-	// The account button keeps the username as its accessible name.
-	expect(screen.getByRole('button', { name: 'admin' })).toBeDefined();
+	// The fixed version entry follows page controls in the top bar.
+	const version = screen.getByRole('button', { name: /view build details/i });
+	expect(screen.getByRole('button', { name: 'Create user' }).compareDocumentPosition(version) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
 	// The navigation slot hosts a live button whose click behavior works.
 	const navigationButton = screen.getByRole('button', { name: 'Open navigation' });
@@ -519,5 +534,5 @@ it('opens a user detail from the URL and clears the query when it closes', async
 	await within(drawer).findByRole('textbox', { name: 'Display name' });
 	fireEvent.click(within(drawer).getByRole('button', { name: 'Close' }));
 	await waitFor(() => expect(router.state.location.search).toBe(''));
-	expect(screen.queryByRole('dialog', { name: 'member' })).toBeNull();
+	await waitFor(() => expect(screen.queryByRole('dialog', { name: 'member' })).toBeNull());
 });

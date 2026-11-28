@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Alert, Button, Input, Popconfirm, Select, Space, Typography, type TableRef } from 'antd';
+import { Alert, Button, Input, Select, Space, Typography, type TableRef } from 'antd';
 import { useFeedback } from '../../../lib/ui/feedback';
+import { useConfirmDialog } from '../../../lib/ui/confirmation';
 import Trans from '../../../components/i18n/Trans';
 import { usePageHeader } from '../../../components/PageHeader';
 import DataTable, { tableScrollContent } from '../../../components/DataTable';
@@ -10,6 +11,7 @@ import StatusTag from '../../../components/StatusTag';
 import { TablePanel } from '../../../components/Panel';
 import { useContentScope } from '../../../components/ContentScopeProvider';
 import PostWorkspaceTabs from '../../../features/posts/PostWorkspaceTabs';
+import PostSearchEmpty from './PostSearchEmpty';
 import {
 	deletePost,
 	getPost,
@@ -43,8 +45,9 @@ export default function PostsPage() {
 	const [search, setSearch] = useState('');
 	const [errorKey, setErrorKey] = useState<MessageKey | null>(null);
 	const [failedPage, setFailedPage] = useState(1);
-	const [loading, setLoading] = useState(false);
+	const [loading, setLoading] = useState<'replace' | 'append' | null>(null);
 	const feedback = useFeedback();
+	const confirmDialog = useConfirmDialog(scope.key);
 	const tableRef = useRef<TableRef>(null);
 	const epoch = useRef(0);
 	const scopeEpoch = useRef(0);
@@ -56,18 +59,15 @@ export default function PostsPage() {
 			if (!replace && loadingRef.current) return;
 			const current = ++epoch.current;
 			loadingRef.current = true;
-			setLoading(true);
+			setLoading(replace ? 'replace' : 'append');
 			setErrorKey(null);
-			if (replace) {
-				setPosts(null);
-				setTotal(0);
-				setPage(1);
-				const content = tableScrollContent(tableRef.current);
-				if (content) content.scrollTop = 0;
-			}
 			try {
 				const result = order ? await listPosts(target, queryArg, pageArg, sizeArg, order) : await listPosts(target, queryArg, pageArg, sizeArg);
 				if (current !== epoch.current) return;
+				if (replace) {
+					const content = tableScrollContent(tableRef.current);
+					if (content) content.scrollTop = 0;
+				}
 				setPosts((previous) => {
 					if (replace) return result.posts;
 					const seen = new Set((previous ?? []).map((post) => post.path));
@@ -78,7 +78,6 @@ export default function PostsPage() {
 				setErrorKey(null);
 			} catch (err) {
 				if (current !== epoch.current) return;
-				if (replace) setPosts([]);
 				setFailedPage(pageArg);
 				const key = apiErrorKey(err);
 				if (key === 'error.unauthenticated') navigate('/login');
@@ -86,7 +85,7 @@ export default function PostsPage() {
 			} finally {
 				if (current === epoch.current) {
 					loadingRef.current = false;
-					setLoading(false);
+					setLoading(null);
 				}
 			}
 		},
@@ -101,6 +100,7 @@ export default function PostsPage() {
 		setSite(null);
 		setTaxonomy(null);
 		setPosts(null);
+		setTotal(0);
 		setErrorKey(null);
 		setPage(1);
 		setOrdering(undefined);
@@ -151,6 +151,28 @@ export default function PostsPage() {
 
 	const editable =
 		scope.canEdit ?? (site !== null && (site.role === 'owner' || site.role === 'editor'));
+	function searchPosts(value: string) {
+		setSearch(value);
+		setQuery(value);
+		void refresh(1, value, pageSize, true, ordering);
+	}
+
+	function confirmDelete(post: Post, trigger: HTMLElement) {
+		void confirmDialog({
+			title: t('posts.deleteTitle', { title: post.title }),
+			content: t('posts.deleteImpact'),
+			okText: t('posts.delete'),
+			cancelText: t('common.cancel'),
+			okButtonProps: { danger: true },
+			onOk: () => handleDelete(post),
+			afterClose: () => {
+				if (!trigger.isConnected && document.activeElement === document.body) {
+					tableScrollContent(tableRef.current)?.focus();
+				}
+			}
+		});
+	}
+
 	function categoryLabels(post: Post): string[] {
 		const groups = taxonomy?.categoryGroups ?? [];
 		return Array.from(new Set([post.category, ...(post.categories ?? [])].filter(Boolean).map((name) =>
@@ -166,10 +188,7 @@ export default function PostsPage() {
 				allowClear
 				value={search}
 				onChange={(event) => setSearch(event.target.value)}
-				onSearch={(value) => {
-					setQuery(value);
-					void refresh(1, value, pageSize, true, ordering);
-				}}
+				onSearch={searchPosts}
 			/>
 			<Select
 				aria-label={t('posts.batchSize')}
@@ -204,8 +223,8 @@ export default function PostsPage() {
 			{!headerActive ? (
 				<Space wrap style={{ width: '100%' }}>
 					{headerTabs}
-					{newButton}
 					{searchBox}
+					{newButton}
 				</Space>
 			) : null}
 			{errorKey ? (
@@ -213,6 +232,7 @@ export default function PostsPage() {
 					type="error"
 					showIcon
 					title={t(errorKey)}
+					description={posts !== null ? t('common.staleData') : undefined}
 					action={
 						<RetryButton onClick={() => void refresh(failedPage, query, pageSize, failedPage === 1, ordering)} />
 					}
@@ -225,11 +245,14 @@ export default function PostsPage() {
 					manualSorting
 					rowKey="path"
 					dataSource={posts ?? []}
-					loading={loading && posts === null}
+					loading={loading === 'replace'}
 					pagination={false}
+					locale={{ emptyText: errorKey && posts === null ? null : query.trim() ? (
+						<PostSearchEmpty onClear={() => searchPosts('')} />
+					) : t('posts.empty') }}
 					loadMore={{
 						active: hasMore && !errorKey,
-						loading,
+						loading: loading === 'append',
 						onLoad: loadMore,
 						scrollLabel: t('nav.posts')
 					}}
@@ -302,14 +325,9 @@ export default function PostsPage() {
 										{t('posts.edit')}
 									</Button>
 									{editable ? (
-										<Popconfirm
-											title={t('posts.deleteConfirm')}
-											onConfirm={() => void handleDelete(post)}
-										>
-											<Button size="small" danger>
-												{t('posts.delete')}
-											</Button>
-										</Popconfirm>
+										<Button size="small" danger onClick={(event) => confirmDelete(post, event.currentTarget)}>
+											{t('posts.delete')}
+										</Button>
 									) : null}
 								</Space>
 							)

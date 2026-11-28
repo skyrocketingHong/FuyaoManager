@@ -1,6 +1,6 @@
 import { Button, Tooltip, type ButtonProps } from 'antd';
 import { useId } from 'react';
-import Icon from './icons/Icon';
+import Icon, { replayIcon } from './icons/Icon';
 import { t } from '../lib/i18n';
 
 // robot-platform/libraries/ui/ActionButton.tsx.
@@ -8,28 +8,35 @@ export default function ActionButton({
 	disabledReason,
 	disabled,
 	loading,
+	className,
+	onClick,
 	...props
 }: ButtonProps & { disabledReason?: string }) {
 	const reasonId = useId();
-	const button = (
-		<Button
-			{...props}
-			disabled={!!disabledReason || !!disabled}
-			loading={loading}
-			aria-describedby={disabledReason ? reasonId : props['aria-describedby']}
-		/>
-	);
-	return disabledReason ? (
-		<Tooltip title={disabledReason} trigger={['hover', 'focus']}>
-			<span className="action-button-hint" tabIndex={0} aria-describedby={reasonId}>
-				{button}
-				<span className="sr-only" id={reasonId}>
-					{disabledReason}
-				</span>
-			</span>
-		</Tooltip>
-	) : (
-		button
+	const describedBy = [props['aria-describedby'], disabledReason ? reasonId : undefined].filter(Boolean).join(' ');
+	return (
+		<>
+			<Tooltip title={disabledReason ?? null} trigger={['hover', 'focus', 'click']}>
+				<Button
+					{...props}
+					className={[className, disabledReason ? 'action-button-blocked' : undefined].filter(Boolean).join(' ')}
+					disabled={!disabledReason && disabled}
+					loading={loading}
+					aria-disabled={disabledReason ? true : props['aria-disabled']}
+					aria-describedby={describedBy || undefined}
+					onClick={(event) => {
+						if (disabledReason) {
+							event.preventDefault();
+							event.stopPropagation();
+							return;
+						}
+						replayIcon(event.currentTarget);
+						onClick?.(event);
+					}}
+				/>
+			</Tooltip>
+			{disabledReason && <span hidden id={reasonId}>{disabledReason}</span>}
+		</>
 	);
 }
 

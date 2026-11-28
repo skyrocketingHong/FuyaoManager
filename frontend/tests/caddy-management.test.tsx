@@ -75,6 +75,7 @@ function Header() {
 	const header = usePageHeaderContent();
 	return (
 		<div>
+			{header?.leading}
 			{header?.content}
 			{header?.actions}
 		</div>
@@ -110,9 +111,13 @@ async function choose(label: string, value: string) {
 function button(label: string) {
 	return screen.getByRole('button', { name: label }) as HTMLButtonElement;
 }
-async function confirm(title: string) {
+function disabled(label: string) {
+	const action = button(label);
+	return action.disabled || action.getAttribute('aria-disabled') === 'true';
+}
+async function confirm(title: string, action: string) {
 	const dialog = await screen.findByRole('dialog', { name: title });
-	fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm' }));
+	fireEvent.click(within(dialog).getByRole('button', { name: action }));
 	await waitFor(() => expect(screen.queryByRole('dialog', { name: title })).toBeNull());
 }
 beforeEach(() => {
@@ -145,8 +150,8 @@ it('saves a conditional draft, revalidates it and requires confirmation before d
 			settings: changed
 		})
 	);
-	await waitFor(() => expect(button('Validate').disabled).toBe(false));
-	expect(button('Deploy configuration').disabled).toBe(true);
+	await waitFor(() => expect(disabled('Validate')).toBe(false));
+	expect(disabled('Deploy configuration')).toBe(true);
 	fireEvent.click(button('Validate'));
 	await waitFor(() =>
 		expect(service.changeCaddyConfig).toHaveBeenNthCalledWith(
@@ -157,8 +162,8 @@ it('saves a conditional draft, revalidates it and requires confirmation before d
 			{}
 		)
 	);
-	await waitFor(() => expect(button('Deploy configuration').disabled).toBe(false));
-	expect(button('Validate').disabled).toBe(false);
+	await waitFor(() => expect(disabled('Deploy configuration')).toBe(false));
+	expect(disabled('Validate')).toBe(false);
 	fireEvent.click(button('Validate'));
 	await waitFor(() =>
 		expect(service.changeCaddyConfig).toHaveBeenNthCalledWith(
@@ -169,10 +174,10 @@ it('saves a conditional draft, revalidates it and requires confirmation before d
 			{}
 		)
 	);
-	await waitFor(() => expect(button('Deploy configuration').disabled).toBe(false));
+	await waitFor(() => expect(disabled('Deploy configuration')).toBe(false));
 	fireEvent.click(button('Deploy configuration'));
 	expect(service.changeCaddyConfig).toHaveBeenCalledTimes(3);
-	await confirm('Deploy Caddy configuration');
+	await confirm('Deploy Caddy configuration', 'Deploy configuration');
 	expect(service.changeCaddyConfig).toHaveBeenNthCalledWith(
 		4,
 		'site',
@@ -180,8 +185,8 @@ it('saves a conditional draft, revalidates it and requires confirmation before d
 		'"2-validated"',
 		{}
 	);
-	await waitFor(() => expect(button('Save draft').disabled).toBe(true));
-	expect(button('Deploy configuration').disabled).toBe(true);
+	await waitFor(() => expect(disabled('Save draft')).toBe(true));
+	expect(disabled('Deploy configuration')).toBe(true);
 	expect(screen.queryByText('route-crash')).toBeNull();
 });
 
@@ -197,7 +202,7 @@ it('retains the local draft and original ETag when saving conflicts', async () =
 			'The settings changed on the server after you loaded them. Your edits are still in the form.'
 		)
 	).toBeDefined();
-	expect(button('Save draft').disabled).toBe(false);
+	expect(disabled('Save draft')).toBe(false);
 	fireEvent.click(button('Save draft'));
 	await waitFor(() => expect(service.changeCaddyConfig).toHaveBeenCalledTimes(2));
 	expect(service.changeCaddyConfig).toHaveBeenLastCalledWith('site', 'draft', '"1-applied"', {
@@ -218,15 +223,15 @@ it('converts only with a backend capability and preserves a separate deployment 
 	expect(
 		await screen.findByText(/Current running content and existing rules are retained/)
 	).toBeDefined();
-	await confirm('Convert configuration management');
+	await confirm('Convert configuration management', 'Convert to platform management');
 	expect(service.changeCaddyConfig).toHaveBeenCalledExactlyOnceWith(
 		'site',
 		'convert',
 		'"1-applied"',
 		{}
 	);
-	expect(button('Save draft').disabled).toBe(true);
-	expect(button('Deploy configuration').disabled).toBe(true);
+	expect(disabled('Save draft')).toBe(true);
+	expect(disabled('Deploy configuration')).toBe(true);
 });
 
 it('keeps an unregistered static source read-only rather than inferring conversion from kind', async () => {
@@ -296,7 +301,7 @@ it('confirms a historical applied revision before rolling back with the latest E
 	mount('?tab=history');
 	fireEvent.click(await screen.findByRole('button', { name: 'Roll back and deploy' }));
 	expect(service.changeCaddyConfig).not.toHaveBeenCalled();
-	await confirm('Restore applied configuration');
+	await confirm('Restore applied configuration', 'Roll back and deploy');
 	expect(service.changeCaddyConfig).toHaveBeenCalledExactlyOnceWith(
 		'site',
 		'rollback',

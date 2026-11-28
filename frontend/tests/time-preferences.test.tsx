@@ -53,5 +53,6 @@ it('saves a custom pattern from the display settings', async () => {
 	fireEvent.keyUp(input, { key: 'Enter', keyCode: 229 });
 	fireEvent.keyDown(input, { key: 'Enter', keyCode: 13 });
 	await waitFor(() => expect(timeSnapshot().dateTimeFormat).toBe('YYYY/MM/DD HH:mm Z'));
+	expect(screen.getByText(formatTime('2026-09-08T13:45:00Z'), { selector: 'time' })).toBeDefined();
 	expect(JSON.parse(localStorage.getItem(timeStorageKey)!).preset).toBe('custom');
 });

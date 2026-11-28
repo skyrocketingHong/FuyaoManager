@@ -6,97 +6,42 @@
  * Stored coordinates are GCJ-02 — exactly what the theme's AMap view
  * consumes, so no conversion happens anywhere.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import {
-	Alert,
-	Button,
-	Card,
-	Collapse,
-	Empty,
-	Input,
-	InputNumber,
-	Popconfirm,
-	Space
-} from 'antd';
-import { useFeedback } from '../../lib/ui/feedback';
-import Trans from '../../components/i18n/Trans';
-import { usePageHeader } from '../../components/PageHeader';
-import PageLoading from '../../components/PageLoading';
-import { Panel } from '../../components/Panel';
+import { Alert, Button, Descriptions, Empty, Listy, Select, Space } from 'antd';
+import { RetryButton } from '../../components/ActionButton';
 import { useContentScope } from '../../components/ContentScopeProvider';
+import Icon from '../../components/icons/Icon';
+import PageLoading from '../../components/PageLoading';
+import { usePageHeader } from '../../components/PageHeader';
+import { Panel } from '../../components/Panel';
 import {
-	getFootprints,
-	getSite,
-	getSiteConfig,
-	putFootprints,
-	type FootprintCity,
-	type FootprintPlace,
-	type Site
+	getFootprints, getSite, getSiteConfig, putFootprints,
+	type FootprintCity, type FootprintPlace, type Site
 } from '../../lib/api/management';
-import { EditableDoc } from '../../lib/editing/EditableDoc';
+import { EditableDoc, replaceAt } from '../../lib/editing/EditableDoc';
 import { useUnsavedGuard } from '../../lib/editing/useUnsavedGuard';
+import { i18nSnapshot, t, type MessageKey } from '../../lib/i18n';
 import { apiErrorKey } from '../../lib/i18n/errors';
-import { t, type MessageKey } from '../../lib/i18n';
+import { discardDraftOptions, useConfirmDialog } from '../../lib/ui/confirmation';
+import { useFeedback } from '../../lib/ui/feedback';
+import FootprintEditorDialog from './FootprintEditorDialog';
 
-interface AMapInstance {
-	on: (
-		event: string,
-		cb: (e: { lnglat: { getLng: () => number; getLat: () => number } }) => void
-	) => void;
+type Entry = FootprintCity | FootprintPlace;
+type EntryFields = Pick<Entry, 'id' | 'name' | 'visitDate' | 'coordinates' | 'description'>;
+type Edit = {
+	record: Entry;
+	cityIndex: number;
+	placeIndex?: number;
+	creating: boolean;
+};
+
+function entryName(entry: Entry) {
+	return (i18nSnapshot().locale === 'zh-CN' ? entry.name.zh : entry.name.en) || entry.name.zh || entry.name.en || entry.id;
 }
 
-interface AMapLike {
-	Map: new (
-		el: HTMLElement,
-		opts?: Record<string, unknown>
-	) => {
-		on: (
-			event: string,
-			cb: (e: { lnglat: { getLng: () => number; getLat: () => number } }) => void
-		) => void;
-	};
-}
-
-declare global {
-	interface Window {
-		AMap?: AMapLike;
-		_AMapSecurityConfig?: { serviceHost?: string; securityJsCode?: string };
-	}
-}
-
-// loadAMap injects the AMap script once per key.
-const amapLoads = new Map<string, Promise<AMapLike | null>>();
-function loadAMap(key: string, serviceHost?: string): Promise<AMapLike | null> {
-	if (!key) return Promise.resolve(null);
-	const cached = amapLoads.get(key);
-	if (cached) return cached;
-	const load = new Promise<AMapLike | null>((resolve) => {
-		if (serviceHost) {
-			window._AMapSecurityConfig = { serviceHost };
-		}
-		const existing = document.querySelector<HTMLScriptElement>('script[data-amap-key]');
-		const settle = () => {
-			if (window.AMap) resolve(window.AMap);
-			else resolve(null);
-		};
-		if (existing) {
-			existing.addEventListener('load', settle);
-			existing.addEventListener('error', () => resolve(null));
-			if (window.AMap) settle();
-			return;
-		}
-		const script = document.createElement('script');
-		script.src = `https://webapi.amap.com/maps?v=2.0&key=${encodeURIComponent(key)}`;
-		script.async = true;
-		script.dataset.amapKey = key;
-		script.addEventListener('load', settle);
-		script.addEventListener('error', () => resolve(null));
-		document.head.appendChild(script);
-	});
-	amapLoads.set(key, load);
-	return load;
+function entryDate(entry: Entry) {
+	return entry.visitDate.replace(/^(\d{4})(\d{2})(\d{2})$/, '$1-$2-$3');
 }
 
 export default function FootprintsPage() {
@@ -104,451 +49,288 @@ export default function FootprintsPage() {
 	const scope = useContentScope();
 	const target = scope.target;
 	const navigate = useNavigate();
+	const confirmDialog = useConfirmDialog(scope.key);
+	const feedback = useFeedback();
 	const [site, setSite] = useState<Site | null>(null);
+	const [amap, setAMap] = useState<{ key: string; serviceHost: string }>();
+	const [errorKey, setErrorKey] = useState<MessageKey | null>(null);
+	const [writeError, setWriteError] = useState<MessageKey | null>(null);
+	const [cityIndex, setCityIndex] = useState(0);
+	const [edit, setEdit] = useState<Edit | null>(null);
+	const [editOpen, setEditOpen] = useState(false);
+	const [editDirty, setEditDirty] = useState(false);
+	const epoch = useRef(0);
+	const heading = useRef<HTMLSpanElement>(null);
 	const editor = useMemo(() => new EditableDoc<{ cities: FootprintCity[] }>(), [scope.key]);
 	const state = useSyncExternalStore(editor.subscribe, editor.getSnapshot);
 	const dirty = editor.isDirty();
-	const [errorKey, setErrorKey] = useState<MessageKey | null>(null);
-	const [amapKey, setAmapKey] = useState('');
-	const [amapServiceHost, setAmapServiceHost] = useState('');
-	const effectiveAmapKey = scope.amap ? (scope.amap.browserKey ?? '') : amapKey;
-	const effectiveAmapServiceHost = scope.amap ? (scope.amap.serviceHost ?? '') : amapServiceHost;
-	const [mapState, setMapState] = useState<'idle' | 'ready' | 'failed'>('idle');
-	const [pickedFor, setPickedFor] = useState<{
-		kind: 'city' | 'place';
-		cityIndex: number;
-		placeIndex?: number;
-	} | null>(null);
-	const feedback = useFeedback();
-	const mapHostRef = useRef<HTMLDivElement | null>(null);
-	const mapRef = useRef<AMapInstance | null>(null);
-	const epoch = useRef(0);
+	const document = state.draft ?? state.baseline;
+	const cities = document?.cities ?? [];
+	const selectedIndex = Math.max(0, Math.min(cityIndex, cities.length - 1));
+	const city = cities[selectedIndex];
+	const editable = scope.canEdit ?? (site?.role === 'owner' || site?.role === 'editor');
+	const editBlocked = state.saving || state.conflict;
+	useUnsavedGuard(dirty || editDirty || state.saving);
 
 	const load = useCallback(async () => {
 		if (!target) return;
-		const my = ++epoch.current;
+		const request = ++epoch.current;
+		setErrorKey(null);
 		editor.markLoading();
 		try {
-			const env = await getFootprints(target);
-			if (my !== epoch.current) return;
-			editor.load(env.footprints, env.digest);
-			setErrorKey(null);
-		} catch (err) {
-			if (my !== epoch.current) return;
-			const key = apiErrorKey(err);
-			if (key === 'error.unauthenticated') {
-				navigate('/login');
-				return;
-			}
-			setErrorKey(key);
+			const result = await getFootprints(target);
+			if (request === epoch.current) editor.load(result.footprints, result.digest);
+		} catch (error) {
+			if (request !== epoch.current) return;
+			const key = apiErrorKey(error);
+			if (key === 'error.unauthenticated') navigate('/login');
+			else setErrorKey(key ?? 'error.generic');
 		}
-	}, [target, navigate, editor]);
+	}, [editor, navigate, target]);
 
 	useEffect(() => {
-		if (!target) return;
-		epoch.current++;
 		setSite(null);
-		let cancelled = false;
-		if (siteId && scope.canEdit === undefined)
-			getSite(siteId)
-				.then((s) => {
-					if (!cancelled) setSite(s);
-				})
-				.catch(() => {});
-		if (siteId && !scope.amap)
-			getSiteConfig(siteId)
-				.then((env) => {
-					if (cancelled) return;
-					setAmapKey(env.config.services?.amap?.browserKey ?? '');
-					setAmapServiceHost(env.config.services?.amap?.serviceHost ?? '');
-				})
-				.catch(() => {});
+		setAMap(undefined);
+		setCityIndex(0);
+		setEdit(null);
+		setEditOpen(false);
+		setEditDirty(false);
+		setWriteError(null);
+		let active = true;
+		if (siteId && scope.canEdit === undefined) {
+			void getSite(siteId).then((site) => { if (active) setSite(site); }).catch(() => {});
+		}
+		if (siteId && !scope.amap) {
+			void getSiteConfig(siteId).then(({ config }) => {
+				if (!active) return;
+				setAMap({
+					key: config.services?.amap?.browserKey ?? '',
+					serviceHost: config.services?.amap?.serviceHost ?? ''
+				});
+			}).catch(() => {});
+		}
 		void load();
 		return () => {
 			epoch.current++;
-			cancelled = true;
+			active = false;
 		};
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [scope.key]);
+	}, [scope.key, load]);
 
-	// Initialize the picker map when a target is selected.
-	useEffect(() => {
-		if (!pickedFor) return;
-		let cancelled = false;
-		void loadAMap(effectiveAmapKey, effectiveAmapServiceHost).then((AMap) => {
-			if (cancelled || !AMap || !mapHostRef.current) {
-				if (!cancelled && !AMap) setMapState('failed');
-				return;
-			}
-			try {
-				const map = new AMap.Map(mapHostRef.current, { zoom: 11, center: [116.397, 39.909] });
-				map.on('click', (e) => {
-					const lng = e.lnglat.getLng();
-					const lat = e.lnglat.getLat();
-					applyPick(lng, lat);
-				});
-				mapRef.current = map;
-				setMapState('ready');
-			} catch {
-				setMapState('failed');
-			}
-		});
-		return () => {
-			cancelled = true;
-			mapRef.current = null;
-		};
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [pickedFor, effectiveAmapKey, effectiveAmapServiceHost]);
-
-	function applyPick(lng: number, lat: number) {
-		if (!pickedFor) return;
-		const current = state.draft ?? state.baseline;
-		if (!current) return;
-		const cities = current.cities.map((city, ci) => {
-			if (pickedFor.kind === 'city' && ci === pickedFor.cityIndex) {
-				return { ...city, coordinates: { lng, lat } };
-			}
-			if (pickedFor.kind === 'place' && ci === pickedFor.cityIndex) {
-				return {
-					...city,
-					places: (city.places ?? []).map((place, pi) =>
-						pi === pickedFor.placeIndex ? { ...place, coordinates: { lng, lat } } : place
-					)
-				};
-			}
-			return city;
-		});
-		editor.setDraft({ cities });
-	}
-
-	function mutate(updater: (cities: FootprintCity[]) => FootprintCity[]) {
-		editor.mutate((current) => ({ cities: updater(current.cities) }));
-	}
-
-	function updateCity(index: number, patch: Partial<FootprintCity>) {
-		mutate((cities) => cities.map((c, i) => (i === index ? { ...c, ...patch } : c)));
-	}
-
-	function updatePlace(cityIndex: number, placeIndex: number, patch: Partial<FootprintPlace>) {
-		mutate((cities) =>
-			cities.map((c, ci) =>
-				ci === cityIndex
-					? {
-							...c,
-							places: (c.places ?? []).map((p, pi) => (pi === placeIndex ? { ...p, ...patch } : p))
-						}
-					: c
-			)
-		);
-	}
-
-	function addCity() {
-		mutate((cities) => [
-			...cities,
-			{
-				id: `city-${Date.now().toString(36)}`,
-				name: { zh: '', en: '' },
-				coordinates: { lng: 116.407526, lat: 39.90403 },
-				type: 'city',
-				visitDate: new Date().toISOString().slice(0, 10).replace(/-/g, ''),
-				places: []
-			}
-		]);
-	}
-
-	function addPlace(cityIndex: number) {
-		mutate((cities) =>
-			cities.map((c, ci) =>
-				ci === cityIndex
-					? {
-							...c,
-							places: [
-								...(c.places ?? []),
-								{
-									id: `${c.id}-${(c.places?.length ?? 0) + 1}`,
-									name: { zh: '', en: '' },
-									coordinates: c.coordinates,
-									type: 'spot',
-									visitDate: c.visitDate
-								}
-							]
-						}
-					: c
-			)
-		);
-	}
-
-	async function handleSave() {
-		if (!target) return;
+	async function save() {
+		if (!target || editor.getSnapshot().saving || !editor.isDirty()) return;
 		const snapshot = editor.beginSave();
-		if (snapshot === null) return;
+		if (!snapshot) return;
+		const request = epoch.current;
+		setWriteError(null);
 		try {
-			const saved = await putFootprints(target, snapshot, state.etag);
-			editor.resolveSave(saved.footprints, saved.digest);
+			const result = await putFootprints(target, snapshot, state.etag);
+			if (request !== epoch.current) return;
+			editor.resolveSave(result.footprints, result.digest);
 			feedback.success(t('footprints.saved'));
-		} catch (err) {
-			if (apiErrorKey(err) === 'error.conflict') {
-				editor.rejectSave(true);
-			} else {
-				editor.rejectSave(false);
-				const key = apiErrorKey(err);
-				if (key !== null) feedback.warning(t(key));
-			}
+		} catch (error) {
+			if (request !== epoch.current) return;
+			const key = apiErrorKey(error);
+			editor.rejectSave(key === 'error.conflict');
+			if (key !== 'error.conflict') setWriteError(key ?? 'error.generic');
 		}
 	}
 
 	// Conflict sync adopts the server baseline + ETag and keeps the draft.
 	async function syncAfterConflict() {
 		if (!target) return;
-		const my = epoch.current;
+		const request = epoch.current;
 		try {
-			const env = await getFootprints(target);
-			if (my !== epoch.current) return;
-			editor.syncAfterConflict(env.footprints, env.digest);
+			const result = await getFootprints(target);
+			if (request !== epoch.current) return;
+			editor.syncAfterConflict(result.footprints, result.digest);
+			setWriteError(null);
 			feedback.info(t('posts.conflictSynced'));
-		} catch {
-			// keep the banner
+		} catch (error) {
+			if (request === epoch.current) setWriteError(apiErrorKey(error) ?? 'error.generic');
 		}
 	}
 
-	const editable =
-		scope.canEdit ?? (site !== null && (site.role === 'owner' || site.role === 'editor'));
-	useUnsavedGuard(dirty);
-
-	function coordInputs(
-		value: { lng: number; lat: number },
-		onChange: (coord: { lng: number; lat: number }) => void,
-		pickTarget: { kind: 'city' | 'place'; cityIndex: number; placeIndex?: number }
-	) {
-		return (
-			<Space wrap>
-				<label className="footprint-coordinate">
-					<span>{t('footprints.longitude')}</span>
-					<InputNumber size="small" value={value.lng} disabled={!editable} step={0.000001}
-						onChange={(v) => onChange({ ...value, lng: Number(v) })} />
-				</label>
-				<label className="footprint-coordinate">
-					<span>{t('footprints.latitude')}</span>
-					<InputNumber size="small" value={value.lat} disabled={!editable} step={0.000001}
-						onChange={(v) => onChange({ ...value, lat: Number(v) })} />
-				</label>
-				{editable ? (
-					<Button
-						size="small"
-						onClick={() =>
-							setPickedFor((prev) =>
-								prev && prev.cityIndex === pickTarget.cityIndex ? null : pickTarget
-							)
-						}
-					>
-						{pickedFor?.cityIndex === pickTarget.cityIndex &&
-						pickedFor?.placeIndex === pickTarget.placeIndex
-							? t('footprints.picking')
-							: t('footprints.pick')}
-					</Button>
-				) : null}
-			</Space>
-		);
+	function openEditor(next: Edit) {
+		setEdit(next);
+		setEditDirty(false);
+		setEditOpen(true);
 	}
 
-	const headerActions = (
-		<Space size={8}>
-			{state.conflict ? (
-				<>
-					<Button onClick={() => void syncAfterConflict()}>{t('posts.conflictAction')}</Button>
-					<Button danger onClick={() => editor.discardLocal()}>
-						{t('posts.discardLocal')}
-					</Button>
-				</>
-			) : null}
-			{editable ? <Button onClick={addCity}>{t('footprints.addCity')}</Button> : null}
-			<Button
-				type="primary"
-				loading={state.saving}
-				disabled={!editable || !dirty}
-				onClick={() => void handleSave()}
-			>
-				<Trans text={t('common.save')} />
+	function addEntry(kind: Entry['type']) {
+		const id = kind + '-' + crypto.randomUUID().slice(0, 12);
+		const visitDate = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+		const name = { zh: '', en: '' };
+		if (kind === 'city') {
+			openEditor({
+				record: { id, type: 'city', name, visitDate, coordinates: { lng: 116.407526, lat: 39.90403 }, places: [] },
+				cityIndex: cities.length,
+				creating: true
+			});
+		} else if (city) {
+			openEditor({
+				record: { id, type: 'spot', name, visitDate: city.visitDate, coordinates: city.coordinates },
+				cityIndex: selectedIndex,
+				placeIndex: city.places?.length ?? 0,
+				creating: true
+			});
+		}
+	}
+
+	function apply(fields: EntryFields) {
+		if (!edit || !editable) return;
+		const { cityIndex, placeIndex, creating, record } = edit;
+		editor.mutate(({ cities: current }) => {
+			if (record.type === 'city') {
+				const next = { ...record, ...fields };
+				return { cities: creating ? [...current, next] : replaceAt(current, cityIndex, next) };
+			}
+			const parent = current[cityIndex];
+			if (!parent || placeIndex === undefined) return { cities: current };
+			const places = parent.places ?? [];
+			const next = { ...record, ...fields };
+			return { cities: replaceAt(current, cityIndex, {
+				...parent,
+				places: creating ? [...places, next] : replaceAt(places, placeIndex, next)
+			}) };
+		});
+		setCityIndex(cityIndex);
+		setEditDirty(false);
+		setEditOpen(false);
+	}
+
+	async function closeEditor() {
+		if (editDirty && !(await confirmDialog(discardDraftOptions()))) return;
+		setEditDirty(false);
+		setEditOpen(false);
+	}
+
+	function remove(record: Entry, placeIndex?: number) {
+		void confirmDialog({
+			title: t('footprints.removeEntry', { name: entryName(record) }),
+			content: t(placeIndex === undefined ? 'footprints.removeCityConfirm' : 'footprints.removePlaceConfirm'),
+			okText: t('common.remove'),
+			cancelText: t('common.cancel'),
+			okButtonProps: { danger: true },
+			onOk: () => editor.mutate(({ cities: current }) => {
+				if (placeIndex === undefined) return { cities: current.filter((_, i) => i !== selectedIndex) };
+				const parent = current[selectedIndex];
+				return { cities: replaceAt(current, selectedIndex, {
+					...parent,
+					places: parent.places?.filter((_, i) => placeIndex !== i)
+				}) };
+			}),
+			afterClose: () => {
+				if (window.document.activeElement === window.document.body) heading.current?.focus();
+			}
+		});
+	}
+
+	const addCity = editable && document ? (
+		<Button type={dirty ? 'default' : 'primary'} disabled={editBlocked} onClick={() => addEntry('city')}
+			icon={<Icon name="plus" size={16} />}>{t('footprints.addCity')}</Button>
+	) : null;
+	const actions = editable && document ? (
+		<Space wrap>
+			{addCity}
+			<Button type={dirty ? 'primary' : 'default'} loading={state.saving} disabled={!dirty || state.conflict} onClick={() => void save()}>
+				{t('common.save')}
 			</Button>
 		</Space>
-	);
-	const headerActive = usePageHeader({ actions: headerActions });
+	) : null;
+	const picker = cities.length ? (
+		<Select
+			className="footprint-city-select"
+			aria-label={t('footprints.city')}
+			showSearch={{ optionFilterProp: 'label' }}
+			value={selectedIndex}
+			options={cities.map((entry, index) => ({ value: index, label: entryName(entry) }))}
+			onChange={setCityIndex}
+		/>
+	) : null;
+	const header = usePageHeader({ content: picker, actions });
 
 	return (
-		<div className="page-stack page-stack--fill">
-			{!headerActive ? (
-				<div style={{ display: 'flex', justifyContent: 'flex-end' }}>{headerActions}</div>
-			) : null}
-			{state.conflict ? (
+		<div className="page-stack footprints-workspace">
+			{!header && <Space wrap>{picker}{actions}</Space>}
+			{errorKey && <Alert type="error" showIcon title={t(errorKey)} action={<RetryButton onClick={load} />} />}
+			{writeError && <Alert type="error" showIcon title={t(writeError)} />}
+			{state.conflict && (
 				<Alert
 					type="warning"
 					showIcon
 					title={t('posts.conflictTitle')}
 					description={t('posts.conflictBody')}
-					style={{ marginBottom: 12 }}
-				/>
-			) : null}
-			{errorKey !== null ? (
-				<Alert type="error" showIcon title={t(errorKey)} style={{ marginBottom: 12 }} />
-			) : null}
-			{pickedFor ? (
-				<Panel title={t('footprints.pickerTitle')}>
-					{mapState === 'failed' ? (
-						<Alert
-							type="warning"
-							showIcon
-							title={t('footprints.mapUnavailable')}
-							description={t('footprints.mapUnavailableBody')}
-						/>
-					) : (
-						<div ref={mapHostRef} style={{ height: 280 }} />
-					)}
-				</Panel>
-			) : null}
-			{(state.draft ?? state.baseline) === null || state.loading ? (
-				<PageLoading spec="page" label={t('common.loading')} />
-			) : (state.draft ?? state.baseline)!.cities.length === 0 ? (
-				<Empty description={t('footprints.empty')} />
-			) : (
-				<Collapse
-					className="fill-height footprints-list"
-					items={(state.draft ?? state.baseline)!.cities.map((city, ci) => ({
-						key: ci,
-						label: `${city.name?.zh || city.id} · ${city.visitDate} · ${(city.places ?? []).length}`,
-						children: (
-							<div>
-								<Space wrap style={{ marginBottom: 8 }}>
-									<Input
-										size="small"
-										style={{ width: 140 }}
-										placeholder={t('footprints.fieldId')}
-										aria-label={t('footprints.fieldId')}
-										value={city.id}
-										disabled={!editable}
-										onChange={(e) => updateCity(ci, { id: e.target.value })}
-									/>
-									<Input
-										size="small"
-										style={{ width: 110 }}
-										placeholder={t('footprints.fieldNameZh')}
-										aria-label={t('footprints.fieldNameZh')}
-										value={city.name?.zh}
-										disabled={!editable}
-										onChange={(e) => updateCity(ci, { name: { ...city.name, zh: e.target.value } })}
-									/>
-									<Input
-										size="small"
-										style={{ width: 110 }}
-										placeholder={t('footprints.fieldNameEn')}
-										aria-label={t('footprints.fieldNameEn')}
-										value={city.name?.en}
-										disabled={!editable}
-										onChange={(e) => updateCity(ci, { name: { ...city.name, en: e.target.value } })}
-									/>
-									<Input
-										size="small"
-										style={{ width: 110 }}
-										placeholder={t('footprints.fieldDate')}
-										aria-label={t('footprints.fieldDate')}
-										value={city.visitDate}
-										disabled={!editable}
-										onChange={(e) => updateCity(ci, { visitDate: e.target.value })}
-									/>
-									{coordInputs(
-										city.coordinates,
-										(coord) => updateCity(ci, { coordinates: coord }),
-										{ kind: 'city', cityIndex: ci }
-									)}
-									{editable ? (
-										<Popconfirm
-											title={t('footprints.removeCityConfirm')}
-											onConfirm={() => mutate((cities) => cities.filter((_, i) => i !== ci))}
-										>
-											<Button size="small" danger>
-												{t('common.remove')}
-											</Button>
-										</Popconfirm>
-									) : null}
-								</Space>
-								{(city.places ?? []).map((place, pi) => (
-									<Card key={pi} size="small" style={{ marginBottom: 8 }}>
-									<Space wrap>
-										<Input
-											size="small"
-											style={{ width: 120 }}
-											placeholder={t('footprints.fieldId')}
-											aria-label={t('footprints.fieldId')}
-											value={place.id}
-											disabled={!editable}
-											onChange={(e) => updatePlace(ci, pi, { id: e.target.value })}
-										/>
-										<Input
-											size="small"
-											style={{ width: 100 }}
-											placeholder={t('footprints.fieldNameZh')}
-											aria-label={t('footprints.fieldNameZh')}
-											value={place.name?.zh}
-											disabled={!editable}
-											onChange={(e) =>
-												updatePlace(ci, pi, { name: { ...place.name, zh: e.target.value } })
-											}
-										/>
-										<Input
-											size="small"
-											style={{ width: 100 }}
-											placeholder={t('footprints.fieldNameEn')}
-											aria-label={t('footprints.fieldNameEn')}
-											value={place.name?.en}
-											disabled={!editable}
-											onChange={(e) =>
-												updatePlace(ci, pi, { name: { ...place.name, en: e.target.value } })
-											}
-										/>
-										<Input
-											size="small"
-											style={{ width: 100 }}
-											placeholder={t('footprints.fieldDate')}
-											aria-label={t('footprints.fieldDate')}
-											value={place.visitDate}
-											disabled={!editable}
-											onChange={(e) => updatePlace(ci, pi, { visitDate: e.target.value })}
-										/>
-											{coordInputs(
-												place.coordinates,
-												(coord) => updatePlace(ci, pi, { coordinates: coord }),
-												{ kind: 'place', cityIndex: ci, placeIndex: pi }
-											)}
-											{editable ? (
-												<Popconfirm
-													title={t('footprints.removePlaceConfirm')}
-													onConfirm={() =>
-														mutate((cities) =>
-															cities.map((c, i2) =>
-																i2 === ci
-																	? { ...c, places: (c.places ?? []).filter((_, i3) => i3 !== pi) }
-																	: c
-															)
-														)
-													}
-												>
-													<Button size="small" danger aria-label={t('common.remove')}>
-														{t('common.remove')}
-													</Button>
-												</Popconfirm>
-											) : null}
-										</Space>
-									</Card>
-								))}
-								{editable ? (
-									<Button size="small" onClick={() => addPlace(ci)}>
-										{t('footprints.addPlace')}
-									</Button>
-								) : null}
-							</div>
-						)
-					}))}
+					action={<Space wrap>
+						<Button onClick={() => void syncAfterConflict()}>{t('posts.conflictAction')}</Button>
+						<Button danger onClick={async () => {
+							if (await confirmDialog(discardDraftOptions())) editor.discardLocal();
+						}}>{t('posts.discardLocal')}</Button>
+					</Space>}
 				/>
 			)}
+			{!document && !errorKey && <PageLoading />}
+			{document && !city && <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('footprints.empty')} />}
+			{city && (
+				<>
+					<Panel
+						title={<span ref={heading} tabIndex={-1}>{entryName(city)}</span>}
+						actions={editable && <Space wrap>
+							<Button disabled={editBlocked} onClick={() => openEditor({ record: city, cityIndex: selectedIndex, creating: false })}>{t('posts.edit')}</Button>
+							<Button danger disabled={editBlocked} onClick={() => remove(city)}>{t('common.remove')}</Button>
+						</Space>}
+					>
+						<Descriptions size="small" column={{ xs: 1, sm: 2, md: 3 }} items={[
+							{ key: 'zh', label: t('footprints.fieldNameZh'), children: city.name.zh },
+							{ key: 'en', label: t('footprints.fieldNameEn'), children: city.name.en },
+							{ key: 'date', label: t('footprints.visitDate'), children: <time dateTime={entryDate(city)}>{entryDate(city)}</time> },
+							{ key: 'id', label: t('footprints.fieldId'), children: <code>{city.id}</code> },
+							{ key: 'lng', label: t('footprints.longitude'), children: <code>{city.coordinates.lng}</code> },
+							{ key: 'lat', label: t('footprints.latitude'), children: <code>{city.coordinates.lat}</code> },
+							...(city.description ? [{ key: 'notes', label: t('footprints.description'), span: 'filled' as const, children: city.description }] : [])
+						]} />
+					</Panel>
+					<Panel title={t('footprints.places')} actions={editable && (
+						<Button disabled={editBlocked} icon={<Icon name="plus" size={16} />} onClick={() => addEntry('spot')}>{t('footprints.addPlace')}</Button>
+					)}>
+						{!city.places?.length ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('footprints.emptyPlaces')} /> : (
+							<div role="list" aria-label={t('footprints.places')}>
+								<Listy items={city.places} rowKey="id" rowHoverable={false} itemRender={(place, index) => (
+									<div className="footprint-place" role="listitem">
+										<div className="footprint-place-facts">
+											<strong>{entryName(place)}</strong>
+											<code>{place.id}</code>
+											<time dateTime={entryDate(place)}>{entryDate(place)}</time>
+											<code>{place.coordinates.lng}, {place.coordinates.lat}</code>
+											{place.description && <span>{place.description}</span>}
+										</div>
+										{editable && <Space wrap>
+											<Button disabled={editBlocked} onClick={() => openEditor({ record: place, cityIndex: selectedIndex, placeIndex: index, creating: false })}>{t('posts.edit')}</Button>
+											<Button danger disabled={editBlocked} onClick={() => remove(place, index)}>{t('common.remove')}</Button>
+										</Space>}
+									</div>
+								)} />
+							</div>
+						)}
+					</Panel>
+				</>
+			)}
+			{edit && <FootprintEditorDialog
+				open={editOpen}
+				record={edit.record}
+				title={t(edit.creating ? (edit.record.type === 'city' ? 'footprints.addCity' : 'footprints.addPlace') :
+					(edit.record.type === 'city' ? 'footprints.editCity' : 'footprints.editPlace'))}
+				mapKey={scope.amap ? scope.amap.browserKey ?? '' : amap?.key ?? ''}
+				mapServiceHost={scope.amap ? scope.amap.serviceHost ?? '' : amap?.serviceHost ?? ''}
+				hasDuplicateId={(id) => cities.some((entry, index) =>
+					((edit.record.type !== 'city' || edit.creating || index !== edit.cityIndex) && entry.id === id) ||
+					entry.places?.some((place, placeIndex) =>
+						(edit.creating || index !== edit.cityIndex || placeIndex !== edit.placeIndex) && place.id === id)
+				)}
+				onApply={apply}
+				onDirty={setEditDirty}
+				onClose={closeEditor}
+				afterClose={() => setEdit(null)}
+			/>}
 		</div>
 	);
 }

@@ -7,6 +7,10 @@
 .updates-token > label {
 	flex-basis: 100%;
 }
+.updates-token > p {
+	flex-basis: 100%;
+	margin: 0;
+}
 .updates-token > .ant-input-affix-wrapper {
 	flex: 1 1 260px;
 	min-width: 0;

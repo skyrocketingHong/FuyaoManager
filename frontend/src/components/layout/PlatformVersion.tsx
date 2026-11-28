@@ -7,7 +7,7 @@ import { t } from '../../lib/i18n';
 
 type RuntimeVersion = { version: string; commit: string };
 
-export default function PlatformVersion() {
+export default function PlatformVersion({ pageName }: { pageName?: string }) {
 	const [open, setOpen] = useState(false);
 	const [runtime, setRuntime] = useState<RuntimeVersion>();
 	const [failed, setFailed] = useState(false);
@@ -32,6 +32,7 @@ export default function PlatformVersion() {
 			label={t('common.versionDetails', { version })}
 			content={
 				<div className="version-facts">
+					{pageName && <span>{pageName}</span>}
 					<span>
 						{t('updates.appLabel')} <VersionText>{version}</VersionText>
 					</span>

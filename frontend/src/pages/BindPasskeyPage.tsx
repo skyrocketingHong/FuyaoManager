@@ -50,6 +50,7 @@ export default function BindPasskeyPage() {
 	const usable = capability === 'available' && session.passkeyAvailable;
 
 	async function handleBind() {
+		if (busy || !usable) return;
 		setBusy(true);
 		setErrorKey(null);
 		try {
@@ -94,6 +95,7 @@ export default function BindPasskeyPage() {
 					type="text"
 					block
 					style={{ marginTop: 8 }}
+					disabled={busy}
 					onClick={() => {
 						void signOut().then(() => navigate(authDestination('/login', next), { replace: true }));
 					}}

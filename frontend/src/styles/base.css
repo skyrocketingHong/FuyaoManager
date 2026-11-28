@@ -44,6 +44,24 @@ input,
 textarea {
 	caret-color: var(--primary);
 }
+textarea.auto-grow-field {
+	box-sizing: border-box;
+	display: block;
+	inline-size: 100%;
+	block-size: auto;
+	min-block-size: 5rem;
+	max-block-size: 16rem;
+	overflow-y: auto;
+	resize: vertical;
+}
+
+@supports (field-sizing: content) {
+	textarea.auto-grow-field {
+		field-sizing: content;
+		resize: none;
+	}
+}
+
 svg {
 	flex-shrink: 0;
 }
@@ -65,7 +83,7 @@ svg {
 
 @media (forced-colors: active) {
 	:root {
-		--focus-ring: Highlight;
+		--focus-ring: Highlight !important;
 	}
 	:where(.ant-menu-item-selected, .ant-segmented-item-selected, .ant-select-item-option-selected) {
 		outline: 1px solid Highlight;
@@ -117,13 +135,12 @@ code,
 	white-space: nowrap;
 	border: 0;
 }
-/* Focusable wrapper around a disabled ActionButton: keyboard users reach the
-   reason through it, so it keeps a visible focus ring. */
-.action-button-hint {
-	display: inline-flex;
-	align-items: center;
-	max-width: 100%;
-	border-radius: var(--radius);
+.ant-btn.action-button-blocked:is(:any-link, button) {
+	background: var(--muted);
+	border-color: var(--border);
+	color: var(--muted-foreground);
+	box-shadow: none;
+	cursor: not-allowed;
 }
 
 /* StatusTag: five semantics, independent of the accent color. Metrics follow

@@ -210,6 +210,18 @@ describe('ReleasesPage declared workspace capabilities', () => {
 });
 
 describe('ReleasesPage publish feedback and candidate binding', () => {
+	it('keeps the reason available and blocks publishing when there is no successful build', async () => {
+		primeState([], []);
+		mount();
+		await screen.findByText(/当前生效/);
+		const publish = findButton(zh['releases.publish']);
+		expect(publish.getAttribute('aria-disabled')).toBe('true');
+		const explanation = publish.getAttribute('aria-describedby');
+		expect(explanation?.split(' ').some((id) => document.getElementById(id)?.textContent === zh['releases.noSucceededBuild'])).toBe(true);
+		fireEvent.click(publish);
+		expect(createRelease).not.toHaveBeenCalled();
+	});
+
 	it('publishes the explicit unreleased candidate, not the latest succeeded build', async () => {
 		const b1 = succeededBuild('b1-release-1');
 		const b2 = succeededBuild('b2-pending-2');

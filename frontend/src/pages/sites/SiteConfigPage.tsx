@@ -5,7 +5,7 @@ import { queryChoice, usePageQuery } from '../../lib/navigation/query';
  * code), and the social links list. One form state, digest-based saves, 412
  * recovery keeps local edits.
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Alert, Button, Empty, Input, Listy, Space, Tooltip, Typography } from 'antd';
 import { useFeedback } from '../../lib/ui/feedback';
@@ -27,7 +27,8 @@ import {
 } from '../../lib/api/management';
 import { apiErrorKey } from '../../lib/i18n/errors';
 import { t, type MessageKey } from '../../lib/i18n';
-import { RetryButton } from '../../components/ActionButton';
+import ActionButton, { RetryButton } from '../../components/ActionButton';
+import '../../styles/site-config.css';
 
 interface ConfigForm {
 	siteUrl: string;
@@ -177,17 +178,23 @@ export default function SiteConfigPage() {
 		setForm((prev) => (prev ? { ...prev, ...delta } : prev));
 	}
 
-	function field(label: string, key: keyof ConfigForm, placeholder = '') {
+	function field(label: string, key: keyof ConfigForm, placeholder = '', multiline = false) {
+		const input = {
+			size: 'small' as const,
+			value: form ? form[key] : '',
+			placeholder,
+			disabled: !editable || saving,
+			onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+				patch({ [key]: event.target.value })
+		};
 		return (
 			<label className="field">
 				<span className="field-label">{label}</span>
-				<Input
-					size="small"
-					value={form ? form[key] : ''}
-					placeholder={placeholder}
-					disabled={!site || site.role === 'viewer' || saving}
-					onChange={(e) => patch({ [key]: e.target.value } as Partial<ConfigForm>)}
-				/>
+				{multiline ? (
+					<Input.TextArea {...input} rows={3} classNames={{ textarea: 'auto-grow-field' }} />
+				) : (
+					<Input {...input} />
+				)}
 			</label>
 		);
 	}
@@ -352,20 +359,23 @@ export default function SiteConfigPage() {
 	);
 
 	const headerActions = (
-		<Space size={8}>
+		<Space size={8} wrap>
 			{conflict ? (
 				<Button disabled={saving} onClick={() => void load()}>
 					{t('posts.conflictAction')}
 				</Button>
 			) : null}
-			<Button
+			<ActionButton
 				type="primary"
 				loading={saving}
-				disabled={!editable || (tab === 'links' ? !linksDirty : !dirty && securityInput === '')}
+				disabledReason={
+					!editable ? t('error.forbidden') :
+					(tab === 'links' ? !linksDirty : !dirty && securityInput === '') ? t('common.noChanges') : undefined
+				}
 				onClick={() => void (tab === 'links' ? handleSaveLinks() : handleSave())}
 			>
 				<Trans text={t('common.save')} />
-			</Button>
+			</ActionButton>
 		</Space>
 	);
 	const headerActive = usePageHeader({ content: tabs, actions: headerActions }, form !== null);
@@ -408,6 +418,9 @@ export default function SiteConfigPage() {
 				<Alert type="error" showIcon title={t(errorKey)} style={{ marginBottom: 12 }} />
 			) : null}
 			{validationError && <Alert type="error" showIcon title={t(validationError)} />}
+			{site?.role === 'viewer' && (
+				<Alert type="info" showIcon title={t('settings.viewerNotice')} />
+			)}
 			{tab === 'general' && (
 				<div className="workspace-grid">
 					<Panel title={t('config.originSection')}>
@@ -456,7 +469,7 @@ export default function SiteConfigPage() {
 							{field(t('config.repoOwner'), 'repoOwner')}
 						</div>
 						{field(t('config.repoUrl'), 'repoUrl', 'https://github.com/…')}
-						{field(t('config.seoDescription'), 'seoDescription')}
+						{field(t('config.seoDescription'), 'seoDescription', '', true)}
 						{field(t('config.seoKeywords'), 'seoKeywords', 'Svelte, Go')}
 						{field(t('config.twitterId'), 'seoTwitterId')}
 					</Panel>
@@ -518,7 +531,7 @@ export default function SiteConfigPage() {
 					{links.length === 0 ? (
 						<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('config.noLinks')} />
 					) : (
-						<div role="list" aria-label={t('config.socialSection')}>
+						<div className="social-links" role="list" aria-label={t('config.socialSection')}>
 							<Listy
 								items={links}
 								rowKey="id"
@@ -526,35 +539,43 @@ export default function SiteConfigPage() {
 								rowHoverable={false}
 								itemRender={({ id, link }, index) => (
 									<div role="listitem" className="social-link-row">
-										<Input
-											size="small"
-											aria-label={`${t('friends.fieldName')} ${index + 1}`}
-											placeholder={t('friends.fieldName')}
-											value={link.name}
-											disabled={!editable || saving}
-											onChange={(e) => editLink(id, { name: e.target.value })}
-										/>
-										<Input
-											size="small"
-											aria-label={`${t('config.linkUrl')} ${index + 1}`}
-											placeholder="https://… / mailto:…"
-											value={link.href}
-											disabled={!editable || saving}
-											onChange={(e) => editLink(id, { href: e.target.value })}
-										/>
-										<Input
-											size="small"
-											aria-label={`${t('config.linkIcon')} ${index + 1}`}
-											placeholder="icon"
-											value={link.icon ?? ''}
-											disabled={!editable || saving}
-											onChange={(e) => editLink(id, { icon: e.target.value })}
-										/>
+										<label className="field">
+											<span className="field-label">{t('friends.fieldName')}</span>
+											<Input
+												size="small"
+												aria-label={`${t('friends.fieldName')} ${index + 1}`}
+												value={link.name}
+												disabled={!editable || saving}
+												onChange={(e) => editLink(id, { name: e.target.value })}
+											/>
+										</label>
+										<label className="field">
+											<span className="field-label">{t('config.linkUrl')}</span>
+											<Input
+												size="small"
+												aria-label={`${t('config.linkUrl')} ${index + 1}`}
+												placeholder="https://… / mailto:…"
+												value={link.href}
+												disabled={!editable || saving}
+												onChange={(e) => editLink(id, { href: e.target.value })}
+											/>
+										</label>
+										<label className="field">
+											<span className="field-label">{t('config.linkIcon')}</span>
+											<Input
+												size="small"
+												aria-label={`${t('config.linkIcon')} ${index + 1}`}
+												value={link.icon ?? ''}
+												disabled={!editable || saving}
+												onChange={(e) => editLink(id, { icon: e.target.value })}
+											/>
+										</label>
 										{editable && (
 											<Button
 												size="small"
 												type="text"
 												danger
+												className="social-link-remove"
 												disabled={saving}
 												aria-label={`${t('common.delete')} ${link.name || index + 1}`}
 												icon={<Icon name="x" size={15} />}

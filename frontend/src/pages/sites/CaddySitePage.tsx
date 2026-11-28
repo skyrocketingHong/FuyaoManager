@@ -1,6 +1,6 @@
 import { queryChoice, usePageQuery } from '../../lib/navigation/query';
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
-import { Alert, Button, Descriptions, Select, Space, Typography } from 'antd';
+import { useCallback, useEffect, useId, useState, useSyncExternalStore } from 'react';
+import { Alert, Descriptions, Form, Select, Space, Typography } from 'antd';
 import { discardDraftOptions, useConfirmDialog } from '../../lib/ui/confirmation';
 import { useFeedback } from '../../lib/ui/feedback';
 import { useParams } from 'react-router-dom';
@@ -11,7 +11,7 @@ import CaddyIcon from '../../components/CaddyIcon';
 import { useCurrentSite } from '../../components/layout/SiteBoundary';
 import { PageTabs, usePageHeader } from '../../components/PageHeader';
 import PageLoading from '../../components/PageLoading';
-import { RefreshButton, RetryButton } from '../../components/ActionButton';
+import ActionButton, { RefreshButton, RetryButton } from '../../components/ActionButton';
 import { useAdminMutation, useAdminQuery } from '../../lib/admin/requests';
 import { timeText } from '../../lib/admin/presentation';
 import { useUnsavedGuard } from '../../lib/editing/useUnsavedGuard';
@@ -50,6 +50,7 @@ function CaddySiteEditor({ siteId }: { siteId: string }) {
 	const session = useSyncExternalStore(subscribeSession, sessionSnapshot);
 	const scope = `${currentAuthGeneration()}:${siteId}`;
 	const confirmDialog = useConfirmDialog(scope);
+	const fieldId = useId();
 	const feedback = useFeedback();
 	const load = useCallback((signal: AbortSignal) => getCaddyConfig(siteId, signal), [siteId]);
 	const query = useAdminQuery(load);
@@ -71,14 +72,15 @@ function CaddySiteEditor({ siteId }: { siteId: string }) {
 					}
 		);
 	}, [query.data, scope, siteId]);
-	const response = view?.scope === scope ? view.response : null;
+	const response = view?.scope === scope && (!query.error || query.temporaryError) ? view.response : null;
 	const config = response?.data;
 	const draft = editor?.scope === scope ? editor : null;
 	const dirty = !!draft && !equal(draft.settings, draft.baseline);
 	const owner = session.user?.platformRole === 'admin' && site?.role === 'owner';
 	const capabilities = config?.capabilities;
 	const busy = mutation.busy || query.loading;
-	const blocked = busy || !!query.error;
+	const uncertain = mutation.error === 'error.network' || mutation.error === 'caddy.runtimeUncertain';
+	const blocked = busy || !!query.error || uncertain;
 	const managed = config?.management;
 	const pending = !!managed && managed.revision !== managed.appliedRevision;
 	const validated = !!managed && managed.validatedRevision === managed.revision;
@@ -90,6 +92,14 @@ function CaddySiteEditor({ siteId }: { siteId: string }) {
 			: config && !capabilities
 				? 'caddy.managementUnavailable'
 				: null;
+	const blockedReason = uncertain
+		? t('caddy.stateConflict')
+		: query.error || !etag
+			? t('caddy.managementUnavailable')
+			: undefined;
+	const validationReason = blockedReason ?? (
+		dirty ? t('caddy.saveBeforeAction') : !pending ? t('caddy.noPendingDraft') : undefined
+	);
 	useUnsavedGuard(dirty || mutation.busy);
 	function install(saved: CaddyEnvelope) {
 		if (saved.data.siteId !== siteId) throw new Error('Unexpected Caddy site response');
@@ -118,11 +128,18 @@ function CaddySiteEditor({ siteId }: { siteId: string }) {
 				),
 			(saved) => {
 				install(saved);
-				feedback.success(t('common.saved'));
+				feedback.open({
+					id: 'caddy-change',
+					type: 'success',
+					content: t(action === 'validate' ? 'caddy.validated' : action === 'deploy' || action === 'rollback' ? 'caddy.applied' : 'common.saved')
+				});
 			}
 		);
 	}
 	function confirm(action: 'convert' | 'deploy' | 'rollback', revision?: number) {
+		const actionLabel = t(
+			action === 'convert' ? 'caddy.convert' : action === 'rollback' ? 'caddy.rollback' : 'caddy.deploy'
+		);
 		void confirmDialog({
 			title: t(
 				action === 'convert'
@@ -131,15 +148,20 @@ function CaddySiteEditor({ siteId }: { siteId: string }) {
 						? 'caddy.rollbackTitle'
 						: 'caddy.deployTitle'
 			),
-			content: t(
-				action === 'convert'
-					? 'caddy.convertConsequence'
-					: action === 'rollback'
-						? 'caddy.rollbackConsequence'
-						: 'caddy.deployConsequence',
-				{ revision: revision ?? managed?.revision ?? '' }
+			content: (
+				<>
+					{site?.name && <div><strong>{site.name}</strong></div>}
+					{t(
+						action === 'convert'
+							? 'caddy.convertConsequence'
+							: action === 'rollback'
+								? 'caddy.rollbackConsequence'
+								: 'caddy.deployConsequence',
+						{ revision: revision ?? managed?.revision ?? '' }
+					)}
+				</>
 			),
-			okText: t('admin.confirm'),
+			okText: actionLabel,
 			cancelText: t('admin.cancel'),
 			okButtonProps: { danger: action !== 'convert' },
 			onOk: () => perform(action, revision)
@@ -160,38 +182,41 @@ function CaddySiteEditor({ siteId }: { siteId: string }) {
 		else reload();
 	}
 	const actions = (
-		<Space size={8}>
-			<RefreshButton onClick={refresh} disabled={busy} />
+		<Space size={8} wrap>
+			<RefreshButton onClick={refresh} disabled={mutation.busy} loading={query.loading} />
 			{owner && capabilities?.convert && (
-				<Button type="primary" onClick={() => confirm('convert')} disabled={blocked || !etag}>
+				<ActionButton type="primary" onClick={() => confirm('convert')} disabled={busy} disabledReason={blockedReason}>
 					{t('caddy.convert')}
-				</Button>
+				</ActionButton>
 			)}
 			{owner && capabilities?.edit && (
-				<Button
+				<ActionButton
 					type="primary"
 					onClick={() => void perform('draft')}
-					disabled={blocked || !dirty || !draft?.etag}
+					disabled={busy}
+					disabledReason={blockedReason ?? (!dirty ? t('common.noChanges') : !draft?.etag ? t('caddy.managementUnavailable') : undefined)}
 				>
 					{t('caddy.saveDraft')}
-				</Button>
+				</ActionButton>
 			)}
 			{owner && capabilities?.validate && (
-				<Button
+				<ActionButton
 					onClick={() => void perform('validate')}
-					disabled={blocked || dirty || !pending || !etag}
+					disabled={busy}
+					disabledReason={validationReason}
 				>
 					{t('caddy.validate')}
-				</Button>
+				</ActionButton>
 			)}
 			{owner && capabilities?.deploy && (
-				<Button
+				<ActionButton
 					danger
 					onClick={() => confirm('deploy')}
-					disabled={blocked || dirty || !pending || !validated || !etag}
+					disabled={busy}
+					disabledReason={validationReason ?? (!validated ? t('caddy.validateBeforeDeploy') : undefined)}
 				>
 					{t('caddy.deploy')}
-				</Button>
+				</ActionButton>
 			)}
 		</Space>
 	);
@@ -199,36 +224,24 @@ function CaddySiteEditor({ siteId }: { siteId: string }) {
 	const tab = managed
 		? queryChoice(params, 'tab', ['configuration', 'history'], 'configuration')
 		: 'configuration';
-	const content = (
-		<Space size={8} wrap>
-			{managed && (
-				<PageTabs
-					value={tab}
-					ariaLabel={t('nav.caddy')}
-					options={[
-						{ value: 'configuration', label: t('caddy.configTab') },
-						{ value: 'history', label: t('caddy.history') }
-					]}
-					onChange={(value) => setParams({ tab: value === 'configuration' ? null : value })}
-				/>
-			)}
-			<CaddyIcon />
-			<span>
-				{t(
-					config?.managementMode === 'platform'
-						? 'sites.platformManagement'
-						: 'sites.caddyManagement'
-				)}
-			</span>
-			{managed && (
-				<StatusTag kind={pending ? (validated ? 'info' : 'warning') : 'success'}>
-					{t(pending ? (validated ? 'caddy.validated' : 'caddy.draft') : 'caddy.applied')} #
-					{managed.revision}
-				</StatusTag>
-			)}
-		</Space>
+	const tabs = managed && (
+		<PageTabs
+			value={tab}
+			ariaLabel={t('nav.caddy')}
+			options={[
+				{ value: 'configuration', label: t('caddy.configTab') },
+				{ value: 'history', label: t('caddy.history') }
+			]}
+			onChange={(value) => setParams({ tab: value === 'configuration' ? null : value })}
+		/>
 	);
-	const header = usePageHeader({ content, actions });
+	const status = managed && (
+		<StatusTag kind={pending ? (validated ? 'info' : 'warning') : 'success'}>
+			{t(pending ? (validated ? 'caddy.validated' : 'caddy.draft') : 'caddy.applied')}{' '}
+			<code>#{managed.revision}</code>
+		</StatusTag>
+	);
+	const header = usePageHeader({ leading: tabs, actions });
 	const definition = config?.definition;
 	const target = definition?.redirect?.location;
 	const targetBase = target?.split('{')[0];
@@ -266,19 +279,28 @@ function CaddySiteEditor({ siteId }: { siteId: string }) {
 		<div className="page-stack">
 			{!header && (
 				<div className="table-panel-header">
-					{content}
+					{tabs}
 					{actions}
 				</div>
 			)}
 			{query.error && (
 				<Alert
-					type="error"
+					type={config ? 'warning' : 'error'}
 					showIcon
 					title={t(query.error)}
+					description={config ? t('common.staleData') : undefined}
 					action={<RetryButton onClick={refresh} />}
 				/>
 			)}
-			{mutation.error && <Alert type="error" showIcon title={t(mutation.error)} />}
+			{mutation.error && (
+				<Alert
+					type={uncertain ? 'warning' : 'error'}
+					showIcon
+					title={t(mutation.error)}
+					description={mutation.error === 'error.network' ? t('caddy.changeUnknown') : undefined}
+					action={uncertain ? <RefreshButton onClick={refresh} /> : undefined}
+				/>
+			)}
 			{!config && query.loading && <PageLoading label={t('common.loading')} />}
 			{config && (
 				<>
@@ -289,7 +311,15 @@ function CaddySiteEditor({ siteId }: { siteId: string }) {
 					)}
 					{tab === 'configuration' && (
 						<div className="workspace-grid">
-							<Panel title={site?.name} className={managed && draft ? 'workspace-main' : undefined}>
+							<Panel
+								title={
+									<Space size={8}>
+										<CaddyIcon />
+										{t(config.managementMode === 'platform' ? 'sites.platformManagement' : 'sites.caddyManagement')}
+									</Space>
+								}
+								className={managed && draft ? 'workspace-main' : undefined}
+							>
 								<Descriptions
 									column={1}
 									items={[
@@ -364,14 +394,13 @@ function CaddySiteEditor({ siteId }: { siteId: string }) {
 								<Panel
 									className="workspace-side"
 									title={t('caddy.safeSettings')}
-									tags={<code>#{managed.revision}</code>}
+									tags={status}
 								>
-									<div className="form-grid">
+									<Form layout="vertical">
 										{options.map((option) => (
-											<label className="field" key={option.field}>
-												<span className="field-label">{t(option.label)}</span>
+											<Form.Item key={option.field} label={t(option.label)} htmlFor={`${fieldId}-${option.field}`}>
 												<Select
-													aria-label={t(option.label)}
+													id={`${fieldId}-${option.field}`}
 													value={draft.settings[option.field]}
 													disabled={
 														blocked ||
@@ -391,19 +420,19 @@ function CaddySiteEditor({ siteId }: { siteId: string }) {
 														)
 													}
 												/>
-											</label>
+											</Form.Item>
 										))}
-									</div>
+									</Form>
 									<details className="log-record-detail">
 										<summary>{t('caddy.sourceDigest')}</summary>
-										<code>{managed.sourceDigest}</code>
+										<Typography.Text className="version-text" copyable>{managed.sourceDigest}</Typography.Text>
 									</details>
 								</Panel>
 							)}
 						</div>
 					)}
 					{managed && tab === 'history' && (
-						<TablePanel title={t('caddy.history')}>
+						<TablePanel title={t('caddy.history')} tags={status}>
 							<DataTable<CaddyHistory>
 								scrollLabel={t('caddy.history')}
 								rowKey="revision"
@@ -457,13 +486,14 @@ function CaddySiteEditor({ siteId }: { siteId: string }) {
 											capabilities?.deploy &&
 											item.status === 'applied' &&
 											item.revision !== managed.revision ? (
-												<Button
+												<ActionButton
 													danger
-													disabled={blocked || dirty || !etag}
+													disabled={busy}
+													disabledReason={blockedReason ?? (dirty ? t('caddy.saveBeforeAction') : undefined)}
 													onClick={() => confirm('rollback', item.revision)}
 												>
 													{t('caddy.rollback')}
-												</Button>
+												</ActionButton>
 											) : null
 									}
 								]}

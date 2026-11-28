@@ -8,8 +8,6 @@ export type VisibleSidebarMode = Exclude<SidebarMode, 'hidden'>;
 export const sidebarModeStorageKey = 'fuyao-manager-sidebar:v1';
 export const sidebarWidths: Record<VisibleSidebarMode, number> = { expanded: 208, icons: 52 };
 
-const nextMode: Record<SidebarMode, SidebarMode> = { expanded: 'icons', icons: 'hidden', hidden: 'expanded' };
-
 export function readSidebarMode(): SidebarMode {
 	try {
 		const saved = localStorage.getItem(sidebarModeStorageKey);
@@ -20,12 +18,10 @@ export function readSidebarMode(): SidebarMode {
 	return 'expanded';
 }
 
-export function changeSidebarMode(mode: SidebarMode): SidebarMode {
-	const next = nextMode[mode];
+export function writeSidebarMode(mode: SidebarMode): void {
 	try {
-		localStorage.setItem(sidebarModeStorageKey, next);
+		localStorage.setItem(sidebarModeStorageKey, mode);
 	} catch {
 		/* The current mode remains usable without persistent storage. */
 	}
-	return next;
 }

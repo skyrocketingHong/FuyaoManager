@@ -317,7 +317,7 @@ describe('deep links and menu selection', () => {
 		expect(getPost).toHaveBeenLastCalledWith('abc', 'tech/hello.md');
 		const topbar = document.querySelector('.topbar');
 		expect(topbar?.textContent?.replace(/\s/g, '')).toContain(zh['common.save']);
-		expect(document.querySelector('.ant-menu-item-selected')?.textContent).toContain(
+		expect(document.querySelector('.sidebar-nav [aria-current="page"]')?.textContent).toContain(
 			zh['nav.posts']
 		);
 	});
@@ -342,7 +342,7 @@ describe('deep links and menu selection', () => {
 			expect(listPostMedia).toHaveBeenCalledWith({ type: 'platform' }, expect.anything())
 		);
 		expect(screen.getByRole('button', { name: zh['media.importFolder'] })).toBeDefined();
-		expect(document.querySelector('.ant-menu-item-selected')?.textContent).toContain(
+		expect(document.querySelector('.sidebar-nav [aria-current="page"]')?.textContent).toContain(
 			zh['nav.posts']
 		);
 	});
@@ -383,7 +383,7 @@ describe('deep links and menu selection', () => {
 		renderAt('/themes');
 		await waitFor(() => expect(screen.getByText('page-themes')).toBeDefined());
 		await waitFor(() => {
-			const selected = document.querySelector('.ant-menu-item-selected');
+			const selected = document.querySelector('.sidebar-nav [aria-current="page"]');
 			expect(selected?.textContent).toContain(zh['nav.themesCatalog']);
 		});
 	});
@@ -401,7 +401,7 @@ describe('deep links and menu selection', () => {
 		renderAt(path);
 		await waitFor(() => expect(screen.getByText(marker)).toBeDefined());
 		await waitFor(() => {
-			const selected = document.querySelector('.ant-menu-item-selected');
+			const selected = document.querySelector('.sidebar-nav [aria-current="page"]');
 			expect(selected?.textContent).toContain(zh[titleKey as keyof typeof zh]);
 		});
 	});
@@ -410,11 +410,11 @@ describe('deep links and menu selection', () => {
 		renderAt('/sites/abc');
 		await waitFor(() => expect(screen.getByText('page-overview')).toBeDefined());
 		await waitFor(() => {
-			const active = document.querySelector('.sidebar-actions .is-active');
+			const active = document.querySelector('.sidebar-actions [aria-current="page"]');
 			expect(active?.textContent).toContain(zh['nav.overview']);
 			expect(active?.getAttribute('aria-current')).toBe('page');
 		});
-		expect(document.querySelector('.ant-menu-item-selected')).toBeNull();
+		expect(document.querySelector('.sidebar-nav [aria-current="page"]')).toBeNull();
 	});
 
 	it('heads the menu with the site name in site scope', async () => {
@@ -452,7 +452,7 @@ describe('sidebar shell', () => {
 	])('allows administrators at %s', async (path, marker, title) => {
 		renderAt(path);
 		expect(await screen.findByText(marker)).toBeDefined();
-		expect(document.querySelector('.ant-menu-item-selected')?.textContent).toContain(
+		expect(document.querySelector('.sidebar-nav [aria-current="page"]')?.textContent).toContain(
 			zh[title as keyof typeof zh]
 		);
 	});
@@ -465,9 +465,9 @@ describe('sidebar shell', () => {
 			expect(await screen.findByText(zh['error.forbidden'])).toBeDefined();
 			expect(screen.queryByText('page-users')).toBeNull();
 			expect(screen.queryByText('page-logs')).toBeNull();
-			expect(screen.queryByRole('menuitem', { name: zh['nav.users'] })).toBeNull();
-			expect(screen.queryByRole('menuitem', { name: zh['nav.logs'] })).toBeNull();
-			expect(screen.getByRole('menuitem', { name: zh['nav.appearance'] })).toBeDefined();
+			expect(screen.queryByRole('link', { name: zh['nav.users'] })).toBeNull();
+			expect(screen.queryByRole('link', { name: zh['nav.logs'] })).toBeNull();
+			expect(screen.getByRole('link', { name: zh['nav.appearance'] })).toBeDefined();
 		}
 	);
 
@@ -479,7 +479,7 @@ describe('sidebar shell', () => {
 		expect(document.querySelector('.sidebar-location')).toBeNull();
 		expect(screen.queryByText(zh['nav.sites'])).toBeNull();
 		expect(screen.getByText(zh['nav.themesCatalog'])).toBeDefined();
-		const home = screen.getByText(zh['nav.platformHome']).closest('button');
+		const home = screen.getByText(zh['nav.platformHome']).closest('a');
 		expect(home).not.toBeNull();
 		expect(home?.getAttribute('aria-current')).toBe('page');
 		const sidebar = document.querySelector('.app-sider')!;
@@ -498,12 +498,12 @@ describe('sidebar shell', () => {
 		expect(screen.getByText(zh['nav.group.content'])).toBeDefined();
 		expect(screen.queryByText(zh['nav.sites'])).toBeNull();
 		expect(screen.queryByText(zh['nav.themesCatalog'])).toBeNull();
-		expect(document.querySelector('.ant-menu-item-selected')?.textContent).toContain(
+		expect(document.querySelector('.sidebar-nav [aria-current="page"]')?.textContent).toContain(
 			zh['nav.builds']
 		);
-		const overview = screen.getByText(zh['nav.overview']).closest('button');
+		const overview = screen.getByText(zh['nav.overview']).closest('a');
 		expect(overview?.getAttribute('aria-current')).toBeNull();
-		const home = screen.getByText(zh['nav.returnPlatform']).closest('button');
+		const home = screen.getByText(zh['nav.returnPlatform']).closest('a');
 		expect(home?.getAttribute('aria-current')).toBeNull();
 	});
 
@@ -518,7 +518,7 @@ describe('sidebar shell', () => {
 		renderAt('/themes');
 		await waitFor(() => expect(screen.getByText('page-themes')).toBeDefined());
 		await act(async () => {
-			fireEvent.click(screen.getByText(zh['nav.platformHome']).closest('button')!);
+			fireEvent.click(screen.getByText(zh['nav.platformHome']).closest('a')!);
 		});
 		await waitFor(() => expect(screen.getByText('page-sites')).toBeDefined());
 	});
@@ -527,7 +527,8 @@ describe('sidebar shell', () => {
 		renderAt('/sites');
 		const input = (await screen.findByRole('textbox', { name: 'draft-value' })) as HTMLInputElement;
 		fireEvent.change(input, { target: { value: 'unsaved' } });
-		fireEvent.click(screen.getByRole('button', { name: 'en-US' }));
+		fireEvent.click(screen.getByRole('button', { name: 'alice' }));
+		fireEvent.click(await screen.findByRole('menuitem', { name: zh['app.localeSwitch'] }));
 		await waitFor(() => expect(screen.getByText('Save')).toBeDefined());
 		expect((screen.getByRole('textbox', { name: 'draft-value' }) as HTMLInputElement).value).toBe(
 			'unsaved'
@@ -710,6 +711,7 @@ describe('site kind workspaces', () => {
 		);
 		expect(await screen.findByText('/srv/recovered')).toBeDefined();
 		expect(document.title).toBe(`Fuyao Manager - ${zh['nav.caddy']}`);
-		expect(document.querySelector('.topbar')?.textContent).toContain(zh['sites.caddyManagement']);
+		expect(document.querySelector('.sidebar-nav [aria-current="page"]')?.textContent).toBe(zh['nav.caddy']);
+		expect(document.querySelector('.topbar')?.textContent).toContain(zh['common.refresh']);
 	});
 });

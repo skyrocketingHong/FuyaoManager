@@ -7,6 +7,7 @@ import DataTable from '../../../components/DataTable';
 import { usePageHeader } from '../../../components/PageHeader';
 import { TablePanel } from '../../../components/Panel';
 import PostWorkspaceTabs from '../../../features/posts/PostWorkspaceTabs';
+import PostSearchEmpty from './PostSearchEmpty';
 import {
 	importPostMedia,
 	listPostMedia,
@@ -146,8 +147,8 @@ export default function PostMediaPage() {
 			{!header ? (
 				<Space wrap>
 					{tabs}
-					{actions}
 					{search}
+					{actions}
 				</Space>
 			) : null}
 			<input
@@ -182,6 +183,7 @@ export default function PostMediaPage() {
 					type="error"
 					showIcon
 					title={t(error)}
+					description={data !== null ? t('common.staleData') : undefined}
 					action={<RetryButton onClick={load} />}
 				/>
 			) : null}
@@ -208,7 +210,9 @@ export default function PostMediaPage() {
 					dataSource={items}
 					loading={loading}
 					pagination={false}
-					locale={{ emptyText: t('media.empty') }}
+					locale={{ emptyText: error && data === null ? null : query.trim() ? (
+						<PostSearchEmpty onClear={() => setQuery('')} />
+					) : t('media.empty') }}
 					columns={[
 						{
 							title: t('media.preview'),

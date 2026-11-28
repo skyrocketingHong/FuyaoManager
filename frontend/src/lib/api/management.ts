@@ -176,8 +176,8 @@ export async function updateSettings(
 
 // --- themes ---
 
-export async function listThemes(): Promise<Theme[]> {
-	const { data } = await api<{ themes: Theme[] }>('GET', '/api/v1/themes');
+export async function listThemes(signal?: AbortSignal): Promise<Theme[]> {
+	const { data } = await api<{ themes: Theme[] }>('GET', '/api/v1/themes', { signal });
 	return data.themes;
 }
 

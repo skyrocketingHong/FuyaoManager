@@ -451,6 +451,23 @@ describe('native close paths and focus', () => {
 	}, 15000);
 });
 
+it('closes the account menu on Escape before closing the navigation drawer', async () => {
+	useNarrowViewport(true);
+	authenticated();
+	renderAt('/sites');
+	await screen.findByText('page-sites');
+	const opener = await openNavigationDrawer();
+	const account = screen.getByRole('button', { name: alice.username });
+	fireEvent.click(account);
+	const menu = await screen.findByRole('menu');
+	expect(account.getAttribute('aria-expanded')).toBe('true');
+
+	fireEvent.keyDown(menu, { key: 'Escape', keyCode: 27 });
+	await waitFor(() => expect(account.getAttribute('aria-expanded')).toBe('false'));
+	expect(document.activeElement).toBe(account);
+	expect(opener.getAttribute('aria-expanded')).toBe('true');
+});
+
 describe('unsaved-changes navigation', () => {
 	beforeEach(() => {
 		useNarrowViewport(true);
@@ -471,7 +488,7 @@ describe('unsaved-changes navigation', () => {
 
 		// Cross-page menu click with a dirty page: the blocker dialog appears
 		// while the drawer stays open, and nothing steals the dialog's focus.
-		fireEvent.click(screen.getByRole('menuitem', { name: zh['nav.themesCatalog'] }));
+		fireEvent.click(screen.getByRole('link', { name: zh['nav.themesCatalog'] }));
 		await waitFor(() => expect(document.querySelector('.ant-modal-confirm')).not.toBeNull());
 		expect(document.querySelector('.ant-modal-confirm-title')?.textContent).toBe(
 			zh['draft.leaveTitle']
@@ -495,7 +512,7 @@ describe('unsaved-changes navigation', () => {
 		expect(input.isConnected).toBe(true);
 
 		// Confirm: the route changes, the drawer closes, focus returns.
-		fireEvent.click(screen.getByRole('menuitem', { name: zh['nav.themesCatalog'] }));
+		fireEvent.click(screen.getByRole('link', { name: zh['nav.themesCatalog'] }));
 		await waitFor(() => expect(document.querySelector('.ant-modal-confirm')).not.toBeNull());
 		fireEvent.click(buttonByName(zh['draft.leaveConfirm']));
 		expect(await screen.findByText('page-themes')).toBeDefined();
@@ -506,7 +523,7 @@ describe('unsaved-changes navigation', () => {
 		await openWithDirtyDraft();
 		const button = screen.getByRole('button', { name: zh['app.openNavigation'] });
 
-		fireEvent.click(screen.getByText(zh['nav.platformHome']).closest('button')!);
+		fireEvent.click(screen.getByText(zh['nav.platformHome']).closest('a')!);
 		await expectDrawerClosed(button);
 		// No navigation attempt, so the leave confirmation never appears and
 		// the draft survives.
@@ -524,7 +541,7 @@ describe('unsaved-changes navigation', () => {
 		const button = await openNavigationDrawer();
 
 		// The fixed action targets the platform home; the dirty page blocks it.
-		fireEvent.click(screen.getByText(zh['nav.returnPlatform']).closest('button')!);
+		fireEvent.click(screen.getByText(zh['nav.returnPlatform']).closest('a')!);
 		await waitFor(() => expect(document.querySelector('.ant-modal-confirm')).not.toBeNull());
 		expect(document.querySelector('.ant-drawer')?.classList.contains('ant-drawer-open')).toBe(true);
 		expect((screen.getByRole('textbox', { name: 'draft-value' }) as HTMLInputElement).value).toBe(
@@ -543,7 +560,7 @@ describe('unsaved-changes navigation', () => {
 		expect(input.isConnected).toBe(true);
 
 		// Confirm: the route changes, the drawer closes, focus returns.
-		fireEvent.click(screen.getByText(zh['nav.returnPlatform']).closest('button')!);
+		fireEvent.click(screen.getByText(zh['nav.returnPlatform']).closest('a')!);
 		await waitFor(() => expect(document.querySelector('.ant-modal-confirm')).not.toBeNull());
 		fireEvent.click(buttonByName(zh['draft.leaveConfirm']));
 		expect(await screen.findByText('page-sites')).toBeDefined();
@@ -606,32 +623,32 @@ describe('unsaved-changes navigation', () => {
 	}, 15000);
 });
 
-it('replays layered sidebar icons on a current-page menu click and respects reduced motion', async () => {
+it('animates a navigation icon once per activation and respects reduced motion', async () => {
 	useNarrowViewport(false);
 	authenticated();
 	renderAt('/content/posts');
 	expect(await screen.findByText('page-posts')).toBeDefined();
-	const entry = screen.getByRole('menuitem', { name: zh['nav.posts'] });
+	const entry = screen.getByRole('link', { name: zh['nav.posts'] });
 	const icon = entry.querySelector<SVGSVGElement>('svg[data-icon="posts"]')!;
-	const label = entry.querySelector('.ant-menu-title-content')!;
+	const label = entry.querySelector('.sidebar-row-label')!;
+	expect(icon.getAttribute('viewBox')).toBe('0 0 24 24');
+	expect(icon.getAttribute('focusable')).toBe('false');
 	const cancel = vi.fn();
 	const animate = vi.fn(() => ({ cancel }));
-	const layers = icon.querySelectorAll('[data-icon-motion]');
-	expect(layers).toHaveLength(3);
-	for (const layer of layers) Object.assign(layer, { animate });
+	Object.assign(icon, { animate });
 
 	fireEvent.click(label);
-	expect(animate).toHaveBeenCalledTimes(3);
+	expect(animate).toHaveBeenCalledTimes(1);
 	fireEvent.click(label);
-	expect(cancel).toHaveBeenCalledTimes(3);
-	expect(animate).toHaveBeenCalledTimes(6);
+	expect(cancel).toHaveBeenCalledTimes(1);
+	expect(animate).toHaveBeenCalledTimes(2);
 
 	const matchMedia = window.matchMedia;
 	window.matchMedia = (query) => query === '(prefers-reduced-motion: reduce)'
 		? { ...matchMedia(query), matches: true }
 		: matchMedia(query);
 	fireEvent.click(label);
-	expect(animate).toHaveBeenCalledTimes(6);
+	expect(animate).toHaveBeenCalledTimes(2);
 	expect(screen.getByText('page-posts').closest('#workspace')).not.toBeNull();
 });
 
@@ -651,7 +668,7 @@ describe('scopes and permissions in the drawer', () => {
 		expect(drawer.textContent).not.toContain(zh['nav.themesCatalog']);
 		expect(drawer.textContent).toContain(zh['nav.returnPlatform']);
 
-		fireEvent.click(screen.getByText(zh['nav.returnPlatform']).closest('button')!);
+		fireEvent.click(screen.getByText(zh['nav.returnPlatform']).closest('a')!);
 		expect(await screen.findByText('page-sites')).toBeDefined();
 		await expectDrawerClosed(button);
 	}, 15000);
@@ -661,8 +678,8 @@ describe('scopes and permissions in the drawer', () => {
 		renderAt('/sites');
 		await screen.findByText('page-sites');
 		await openNavigationDrawer();
-		expect(screen.queryByRole('menuitem', { name: zh['nav.users'] })).toBeNull();
-		expect(screen.queryByRole('menuitem', { name: zh['nav.logs'] })).toBeNull();
-		expect(screen.getByRole('menuitem', { name: zh['nav.appearance'] })).toBeDefined();
+		expect(screen.queryByRole('link', { name: zh['nav.users'] })).toBeNull();
+		expect(screen.queryByRole('link', { name: zh['nav.logs'] })).toBeNull();
+		expect(screen.getByRole('link', { name: zh['nav.appearance'] })).toBeDefined();
 	}, 15000);
 });

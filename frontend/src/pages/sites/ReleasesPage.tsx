@@ -3,14 +3,16 @@ import { ArtifactStatus, useArtifactDeletion } from '../../features/delivery/use
 import { queryValue, usePageQuery } from '../../lib/navigation/query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Alert, Button, Modal, Select, Space, Typography } from 'antd';
+import { Alert, Button, Select, Space, Typography } from 'antd';
 import { useFeedback } from '../../lib/ui/feedback';
+import { useConfirmDialog } from '../../lib/ui/confirmation';
 import DataTable from '../../components/DataTable';
 import ActionButton, { RetryButton } from '../../components/ActionButton';
 import Trans from '../../components/i18n/Trans';
 import { usePageHeader } from '../../components/PageHeader';
 import PageLoading from '../../components/PageLoading';
 import StatusTag from '../../components/StatusTag';
+import VersionText from '../../components/VersionText';
 import { TablePanel } from '../../components/Panel';
 import {
 	canEditSite,
@@ -83,16 +85,16 @@ export default function ReleasesPage() {
 	const { siteId } = useParams<{ siteId: string }>();
 	const navigate = useNavigate();
 	const [site, setSite] = useState<Site | null>(null);
-	const [current, setCurrent] = useState<CurrentView | null>(null);
+	const [current, setCurrent] = useState<CurrentView | null>();
 	const [releases, setReleases] = useState<Release[] | null>(null);
 	const [succeeded, setSucceeded] = useState<BuildTask[]>([]);
 	const [params, setParams] = usePageQuery();
 	const candidate = queryValue(params, 'build');
 	const [errorKey, setErrorKey] = useState<MessageKey | null>(null);
 	const [publishing, setPublishing] = useState(false);
-	const [rollbackTarget, setRollbackTarget] = useState<Release | null>(null);
 	const [rollingBack, setRollingBack] = useState(false);
 	const feedback = useFeedback();
+	const confirmDialog = useConfirmDialog(siteId);
 	const [edge, setEdge] = useState<EdgeFacts>({ kind: 'loading' });
 	// The latest route param, readable from async handlers: a closure captured
 	// before a site switch still holds the old siteId.
@@ -125,10 +127,7 @@ export default function ReleasesPage() {
 		const myGen = generation.current;
 		const my = ++epoch.current;
 		try {
-			const [releaseList, buildList] = await Promise.all([
-				listReleases(siteId),
-				listBuilds(siteId)
-			]);
+			const [releaseList, buildList] = await Promise.all([listReleases(siteId), listBuilds(siteId)]);
 			if (my !== epoch.current || myGen !== generation.current) return;
 			setReleases(releaseList);
 			setSucceeded(
@@ -136,18 +135,13 @@ export default function ReleasesPage() {
 					(b) => b.status === 'succeeded' && (b.artifactState ?? 'available') === 'available'
 				)
 			);
-			try {
-				const view = await getCurrentRelease(siteId);
-				if (my !== epoch.current || myGen !== generation.current) return;
-				setCurrent(view);
-			} catch (err) {
-				if (my !== epoch.current || myGen !== generation.current) return;
-				if (err instanceof ApiError && err.code === 'no_live_release') {
-					setCurrent(null);
-				} else {
-					throw err;
-				}
-			}
+			const activeRelease = await getCurrentRelease(siteId).catch((err: unknown) => {
+				if (err instanceof ApiError && err.code === 'no_live_release') return null;
+				throw err;
+			});
+			if (my !== epoch.current || myGen !== generation.current) return;
+			setCurrent(activeRelease);
+			setErrorKey(null);
 		} catch (err) {
 			if (my !== epoch.current || myGen !== generation.current) return;
 			const key = apiErrorKey(err);
@@ -155,7 +149,7 @@ export default function ReleasesPage() {
 				navigate('/login');
 				return;
 			}
-			setErrorKey(key);
+			setErrorKey(key ?? 'error.generic');
 		}
 	}, [siteId, navigate]);
 
@@ -167,11 +161,10 @@ export default function ReleasesPage() {
 		epoch.current++;
 		generation.current++;
 		setSite(null);
-		setCurrent(null);
+		setCurrent(undefined);
 		setReleases(null);
 		setSucceeded([]);
 		setErrorKey(null);
-		setRollbackTarget(null);
 		setEdge({ kind: 'loading' });
 		// In-flight action spinners belong to the previous site's rows.
 		setPublishing(false);
@@ -232,26 +225,41 @@ export default function ReleasesPage() {
 			}
 			await refresh();
 		} finally {
-			setPublishing(false);
+			if (generation.current === myGen) setPublishing(false);
 		}
 	}
 
-	async function handleRollback() {
-		if (!siteId || rollbackTarget === null) return;
+	async function handleRollback(target: Release) {
+		if (!siteId || rollingBack || isolated) return;
 		const myGen = generation.current;
 		setRollingBack(true);
 		try {
-			await rollbackRelease(siteId, rollbackTarget.id);
-			setRollbackTarget(null);
+			await rollbackRelease(siteId, target.id);
 			if (generation.current !== myGen) return;
 			await refresh();
 		} catch (err) {
 			if (generation.current !== myGen) return;
-			const key = apiErrorKey(err);
-			if (key !== null) feedback.warning(t(key));
+			feedback.error(t(apiErrorKey(err) ?? 'error.generic'));
 		} finally {
-			setRollingBack(false);
+			if (generation.current === myGen) setRollingBack(false);
 		}
+	}
+
+	function confirmRollback(target: Release) {
+		void confirmDialog({
+			title: t('releases.rollback'),
+			okText: t('releases.rollback'),
+			cancelText: t('common.cancel'),
+			okButtonProps: { danger: true },
+			content: (
+				<div className="version-facts">
+					<VersionText>{target.theme.themeId} @ {target.theme.version}</VersionText>
+					<VersionText>{target.id}</VersionText>
+					<span>{t('releases.rollbackConfirm')}</span>
+				</div>
+			),
+			onOk: () => handleRollback(target)
+		});
 	}
 
 	const editable = site !== null && canEditSite(site);
@@ -358,7 +366,13 @@ export default function ReleasesPage() {
 				<div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>{headerActions}</div>
 			) : null}
 			{errorKey !== null ? (
-				<Alert type="error" showIcon title={t(errorKey ?? 'error.generic')} />
+				<Alert
+					type="error"
+					showIcon
+					title={t(errorKey)}
+					description={releases && t('common.staleData')}
+					action={<RetryButton onClick={() => void refresh()} />}
+				/>
 			) : null}
 			{releases === null ? (
 				errorKey === null && <PageLoading spec="page" label={t('common.loading')} />
@@ -370,9 +384,9 @@ export default function ReleasesPage() {
 							showIcon
 							title={`${t('releases.current')}: ${current.release.theme.themeId} @ ${current.release.theme.version}`}
 						/>
-					) : (
+					) : current === null ? (
 						<Alert type="info" showIcon title={t('releases.noLive')} />
-					)}
+					) : null}
 					{workspace ? (
 						!workspace.deployable && (
 							<Alert type="info" showIcon title={t('error.deploymentDisabled')} />
@@ -458,8 +472,8 @@ export default function ReleasesPage() {
 											(record.artifactState ?? 'available') === 'available' ? (
 												<Button
 													size="small"
-													disabled={isolated}
-													onClick={() => setRollbackTarget(record)}
+													disabled={isolated || rollingBack}
+													onClick={() => confirmRollback(record)}
 												>
 													{t('releases.rollback')}
 												</Button>
@@ -472,16 +486,6 @@ export default function ReleasesPage() {
 					</TablePanel>
 				</>
 			)}
-			<Modal
-				open={rollbackTarget !== null}
-				title={t('releases.rollback')}
-				onOk={() => void handleRollback()}
-				onCancel={() => setRollbackTarget(null)}
-				confirmLoading={rollingBack}
-				okText={t('releases.rollback')}
-			>
-				<p>{t('releases.rollbackConfirm')}</p>
-			</Modal>
 		</div>
 	);
 }

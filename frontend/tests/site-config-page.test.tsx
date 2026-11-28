@@ -191,12 +191,10 @@ it('locks editing during a save and clears the draft after the canonical reply',
 	});
 	await waitFor(() => expect(input.disabled).toBe(false));
 	expect(
-		(
-			within(screen.getByTestId('topbar')).getByRole('button', {
-				name: /Save$/
-			}) as HTMLButtonElement
-		).disabled
-	).toBe(true);
+		within(screen.getByTestId('topbar')).getByRole('button', {
+			name: /Save$/
+		}).getAttribute('aria-disabled')
+	).toBe('true');
 });
 
 function completeConfig(): ReturnType<typeof config> {

@@ -247,8 +247,7 @@ export default function ThemePage({
 											disabled={!editable}
 											rows={6}
 											spellCheck={false}
-											style={{ fontFamily: 'monospace' }}
-											aria-label={t('themes.configJson')}
+											classNames={{ textarea: 'auto-grow-field version-text' }}
 										/>
 									</Form.Item>
 								</>

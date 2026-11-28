@@ -138,7 +138,7 @@ async function mountReorderableFriends() {
 	vi.mocked(api.getFriends).mockResolvedValue({ friends, digest: 'friends-v1' });
 	mount(<FriendsPage />, 'friends');
 	const handle = await screen.findByRole('button', {
-		name: t('friends.reorderHandle', { name: 'Alpha' })
+		name: t('reorder.handle', { name: 'Alpha', position: 1, total: 3 })
 	});
 	const online = within(screen.getByRole('list', { name: t('friends.online') }));
 	const items = online.getAllByRole('listitem');
@@ -149,6 +149,31 @@ async function mountReorderableFriends() {
 }
 
 describe('editing state (R5)', () => {
+	it('moves a friend without dragging through the handle menu and retains the draft', async () => {
+		const { handle, online, items } = await mountReorderableFriends();
+		const capture = new Set<number>();
+		Object.assign(handle, {
+			setPointerCapture: (id: number) => capture.add(id),
+			hasPointerCapture: (id: number) => capture.has(id),
+			releasePointerCapture: (id: number) => capture.delete(id)
+		});
+		const pointer = { pointerId: 7, isPrimary: true, button: 0, pointerType: 'touch', clientY: 20 };
+		fireEvent.pointerDown(handle, pointer);
+		fireEvent.pointerUp(handle, pointer);
+		fireEvent.click(handle);
+		const destination = await screen.findByRole('menuitem', {
+			name: t('reorder.moveToPosition', { position: 3 })
+		});
+		destination.focus();
+		fireEvent.click(destination);
+		expect(online.getAllByRole('listitem')).toEqual([items[1], items[2], items[0]]);
+		expect(document.activeElement).toBe(handle);
+		expect(handle.getAttribute('aria-expanded')).toBe('false');
+		expect(handle.getAttribute('aria-label')).toBe(t('reorder.handle', { name: 'Alpha', position: 3, total: 3 }));
+		expect(button(t('common.save')).disabled).toBe(false);
+		expect(api.putFriends).not.toHaveBeenCalled();
+	});
+
 	it('previews keyboard sorting, cancels with Escape, and saves the final group order once', async () => {
 		reduceMotion = true;
 		const { friends, handle, online, items } = await mountReorderableFriends();
@@ -159,7 +184,7 @@ describe('editing state (R5)', () => {
 		fireEvent.keyDown(handle, { key: ' ' });
 		expect(handle.getAttribute('aria-pressed')).toBe('true');
 		expect(
-			screen.getByText(t('friends.reorderPicked', { name: 'Alpha', position: 1, total: 3 }))
+			screen.getByText(t('reorder.picked', { name: 'Alpha', position: 1, total: 3 }))
 		).toBeTruthy();
 		fireEvent.keyDown(handle, { key: 'ArrowDown' });
 		expect(bravo.style.translate).toBe('0px -48px');
@@ -168,13 +193,13 @@ describe('editing state (R5)', () => {
 		fireEvent.keyDown(handle, { key: 'Escape' });
 		expect(bravo.style.translate).toBe('');
 		expect(handle.getAttribute('aria-pressed')).toBe('false');
-		expect(screen.getByText(t('friends.reorderCancelled', { name: 'Alpha' }))).toBeTruthy();
+		expect(screen.getByText(t('reorder.cancelled', { name: 'Alpha' }))).toBeTruthy();
 
 		fireEvent.keyDown(handle, { key: 'Enter' });
 		fireEvent.keyDown(handle, { key: 'ArrowDown' });
 		fireEvent.keyDown(handle, { key: 'ArrowDown' });
 		expect(
-			screen.getByText(t('friends.reorderMoved', { name: 'Alpha', position: 3, total: 3 }))
+			screen.getByText(t('reorder.moved', { name: 'Alpha', position: 3, total: 3 }))
 		).toBeTruthy();
 		fireEvent.keyDown(handle, { key: 'Enter' });
 		expect(online.getAllByRole('listitem')).toEqual([bravo, charlie, alpha]);
@@ -194,14 +219,11 @@ describe('editing state (R5)', () => {
 		expect(online.getAllByRole('listitem')).toEqual([bravo, charlie, alpha]);
 	});
 
-	it('moves only transforms during pointer drag and commits when landing finishes', async () => {
+	it('previews with transforms and commits the draft on pointer up while landing animates', async () => {
 		const { handle, online, items } = await mountReorderableFriends();
 		const [alpha, bravo, charlie] = items;
-		let finishLanding = () => {};
-		const finished = new Promise<void>((resolve) => {
-			finishLanding = resolve;
-		});
-		const animate = vi.fn(() => ({ finished, cancel: vi.fn() }));
+		const animation = { cancel: vi.fn(), onfinish: undefined };
+		const animate = vi.fn(() => animation);
 		Object.assign(alpha, { animate });
 		const capture = new Set<number>();
 		Object.assign(handle, {
@@ -225,21 +247,17 @@ describe('editing state (R5)', () => {
 		fireEvent.pointerDown(handle, { ...pointer, clientY: 20 });
 		fireEvent.pointerUp(handle, { ...pointer, clientY: 100 });
 		expect(animate).toHaveBeenCalledExactlyOnceWith(
-			[
-				{ translate: '0px 80px', scale: 1.04 },
-				{ translate: '0px 96px', scale: 1 }
-			],
-			{ duration: 200, easing: 'cubic-bezier(0.2, 0, 0, 1)', fill: 'forwards' }
+			expect.any(Array),
+			{ duration: 200, easing: 'cubic-bezier(0.2, 0, 0, 1)' }
 		);
 		fireEvent.lostPointerCapture(handle, pointer);
-		expect(online.getAllByRole('listitem')).toEqual(items);
-		expect(button(t('common.save')).disabled).toBe(true);
-		await act(async () => finishLanding());
+		fireEvent.click(handle);
+		expect(handle.getAttribute('aria-expanded')).toBe('false');
 		expect(online.getAllByRole('listitem')).toEqual([bravo, charlie, alpha]);
 		expect(items.every((item) => item.style.translate === '')).toBe(true);
 		expect(button(t('common.save')).disabled).toBe(false);
 		expect(
-			screen.getByText(t('friends.reorderDropped', { name: 'Alpha', position: 3, total: 3 }))
+			screen.getByText(t('reorder.dropped', { name: 'Alpha', position: 3, total: 3 }))
 		).toBeTruthy();
 	});
 

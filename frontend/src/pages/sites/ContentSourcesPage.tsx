@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
-import { Alert, Button, Select, Space } from 'antd';
+import { useCallback, useEffect, useId, useMemo, useRef, useSyncExternalStore } from 'react';
+import { Alert, Button, Form, Select, Space } from 'antd';
 import { discardDraftOptions, useConfirmDialog } from '../../lib/ui/confirmation';
 import { useParams } from 'react-router-dom';
 import { useCurrentSite } from '../../components/layout/SiteBoundary';
 import { usePageHeader } from '../../components/PageHeader';
 import { Panel } from '../../components/Panel';
-import { RefreshButton, RetryButton } from '../../components/ActionButton';
+import ActionButton, { RefreshButton, RetryButton } from '../../components/ActionButton';
 import { useAdminMutation, useAdminQuery } from '../../lib/admin/requests';
 import {
 	getContentSources,
@@ -17,6 +17,7 @@ import { ApiError } from '../../lib/api/client';
 import { EditableDoc } from '../../lib/editing/EditableDoc';
 import { useUnsavedGuard } from '../../lib/editing/useUnsavedGuard';
 import { t, type MessageKey } from '../../lib/i18n';
+import { useFeedback } from '../../lib/ui/feedback';
 
 export default function ContentSourcesPage() {
 	const { siteId = '' } = useParams();
@@ -24,12 +25,14 @@ export default function ContentSourcesPage() {
 }
 function ContentSourcesEditor({ siteId }: { siteId: string }) {
 	const site = useCurrentSite();
+	const feedback = useFeedback();
+	const fieldId = useId();
 	const confirmDialog = useConfirmDialog(siteId);
 	const editor = useMemo(() => new EditableDoc<ContentSources>(), []);
 	const state = useSyncExternalStore(editor.subscribe, editor.getSnapshot);
 	const revision = useRef(0);
 	const load = useCallback((signal: AbortSignal) => getContentSources(siteId, signal), [siteId]);
-	const query = useAdminQuery(load);
+	const query = useAdminQuery(load, { retainOnError: true });
 	const mutation = useAdminMutation();
 	useEffect(() => {
 		if (query.data?.etag) {
@@ -39,7 +42,7 @@ function ContentSourcesEditor({ siteId }: { siteId: string }) {
 	}, [query.data, editor]);
 	const dirty = editor.isDirty();
 	const editable = site?.role === 'owner' && !query.loading && !query.error;
-	const values = state.draft ?? state.baseline;
+	const values = query.error && !query.temporaryError ? null : state.draft ?? state.baseline;
 	useUnsavedGuard(dirty || state.saving);
 	function refresh() {
 		const run = () => {
@@ -73,6 +76,7 @@ function ContentSourcesEditor({ siteId }: { siteId: string }) {
 				if (!saved.etag) throw new Error('Missing content sources ETag');
 				revision.current = saved.data.revision;
 				editor.resolveSave(saved.data.sources, saved.etag);
+				feedback.open({ id: 'content-sources', type: 'success', content: t('common.saved') });
 			}
 		);
 	}
@@ -94,18 +98,22 @@ function ContentSourcesEditor({ siteId }: { siteId: string }) {
 		);
 	}
 	const actions = (
-		<Space size={8}>
+		<Space size={8} wrap>
 			<RefreshButton disabled={mutation.busy} loading={query.loading} onClick={refresh} />
-			<Button
+			<ActionButton
 				type="primary"
 				aria-label={t('common.save')}
 				aria-busy={mutation.busy}
-				disabled={!editable || !dirty}
+				disabled={query.loading}
+				disabledReason={
+					site?.role !== 'owner' ? t('error.forbidden') : query.error ? t(query.error) :
+						!dirty ? t('common.noChanges') : undefined
+				}
 				loading={mutation.busy}
 				onClick={() => void save()}
 			>
 				{t('common.save')}
-			</Button>
+			</ActionButton>
 		</Space>
 	);
 	const header = usePageHeader({ actions });
@@ -114,8 +122,9 @@ function ContentSourcesEditor({ siteId }: { siteId: string }) {
 			{!header && <div className="table-panel-header">{actions}</div>}
 			{query.error && (
 				<Alert
-					type="error"
+					type={values ? 'warning' : 'error'}
 					title={t(query.error)}
+					description={values ? t('common.staleData') : undefined}
 					showIcon
 					action={<RetryButton onClick={refresh} />}
 				/>
@@ -142,12 +151,12 @@ function ContentSourcesEditor({ siteId }: { siteId: string }) {
 			)}
 			<Panel title={t('nav.contentSources')} loading={!values && query.loading}>
 				{values && (
-					<div className="form-grid">
+					<Form layout="vertical" aria-label={t('nav.contentSources')}>
+						<div className="form-grid">
 						{contentResources.map((resource) => (
-							<label key={resource} className="field">
-								<span className="field-label">{t(`nav.${resource}` as MessageKey)}</span>
+							<Form.Item key={resource} label={t(`nav.${resource}` as MessageKey)} htmlFor={`${fieldId}-${resource}`}>
 								<Select
-									aria-label={t(`nav.${resource}` as MessageKey)}
+									id={`${fieldId}-${resource}`}
 									value={values[resource]}
 									disabled={!editable || mutation.busy}
 									options={[
@@ -158,9 +167,10 @@ function ContentSourcesEditor({ siteId }: { siteId: string }) {
 										editor.mutate((current) => ({ ...current, [resource]: value }))
 									}
 								/>
-							</label>
+							</Form.Item>
 						))}
-					</div>
+						</div>
+					</Form>
 				)}
 			</Panel>
 			{/* Saving only switches the source mapping; publishing stays a

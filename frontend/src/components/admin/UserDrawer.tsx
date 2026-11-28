@@ -17,16 +17,20 @@ import { RetryButton } from '../ActionButton';
 
 type Props = {
 	id: string;
+	open: boolean;
 	mutation: ReturnType<typeof useAdminMutation>;
 	onClose: (discard?: boolean) => void;
+	onClosed: () => void;
 	onChanged: () => void;
 	onCode: (code: service.AccountCode) => void;
 	onDirtyChange: (dirty: boolean) => void;
 };
 export default function UserDrawer({
 	id,
+	open,
 	mutation,
 	onClose,
+	onClosed,
 	onChanged,
 	onCode,
 	onDirtyChange
@@ -35,7 +39,7 @@ export default function UserDrawer({
 	const feedback = useFeedback();
 	const session = useSyncExternalStore(subscribeSession, sessionSnapshot);
 	const load = useCallback((signal: AbortSignal) => service.getUser(id, signal), [id]);
-	const query = useAdminQuery(load);
+	const query = useAdminQuery(load, { retainOnError: true });
 	const [profile, setProfile] = useState<service.AdminProfile | null>(null);
 	const baseline = useRef<service.AdminProfile | null>(null);
 	useEffect(() => {
@@ -58,7 +62,7 @@ export default function UserDrawer({
 	const data = query.data;
 	const user = data?.user;
 	const self = session.user?.id === id;
-	const unavailable = mutation.busy || query.loading;
+	const unavailable = mutation.busy || query.loading || query.error !== null;
 	const active = user?.status === 'active';
 	const canDelete = !self && (active || user?.status === 'disabled');
 	const changed = async (refreshSession = false) => {
@@ -78,7 +82,7 @@ export default function UserDrawer({
 		void confirmDialog({
 			title: `${t(title)} · ${user?.username ?? ''}`,
 			content: t(content),
-			okText: t('admin.confirm'),
+			okText: t(title),
 			cancelText: t('admin.cancel'),
 			okButtonProps: { danger: true },
 			onOk: async () => {
@@ -92,12 +96,13 @@ export default function UserDrawer({
 	}
 	return (
 		<Drawer
-			open
+			open={open}
 			title={user?.username ?? t('admin.manage')}
 			size={820}
 			styles={{ wrapper: { maxWidth: '100vw' } }}
 			destroyOnHidden
 			onClose={() => onClose()}
+			afterOpenChange={(opened) => { if (!opened) onClosed(); }}
 			closable={!mutation.busy}
 			keyboard={!mutation.busy}
 			mask={{ closable: !mutation.busy }}
@@ -109,6 +114,7 @@ export default function UserDrawer({
 						type="error"
 						showIcon
 						title={t(query.error)}
+						description={data && t('common.staleData')}
 						action={<RetryButton onClick={query.reload} />}
 					/>
 				)}
@@ -140,13 +146,15 @@ export default function UserDrawer({
 								}}
 							>
 								<div className="form-grid">
-									<label className="field">
-										<span className="field-label">{t('admin.username')}</span>
+									<div className="field">
+										<label className="field-label" htmlFor="admin-profile-username">{t('admin.username')}</label>
 										<Input
+											id="admin-profile-username"
 											required
-											pattern="[a-z0-9][a-z0-9._-]{2,63}"
+											pattern={String.raw`[a-z0-9][a-z0-9._\-]{2,63}`}
 											minLength={3}
 											maxLength={64}
+											aria-describedby="admin-profile-username-hint"
 											value={profile?.username ?? ''}
 											disabled={unavailable || user.status === 'deleted'}
 											onChange={(event) =>
@@ -155,7 +163,8 @@ export default function UserDrawer({
 												)
 											}
 										/>
-									</label>
+										<span id="admin-profile-username-hint" className="text-caption subtle">{t('admin.usernameRequirements')}</span>
+									</div>
 									<label className="field">
 										<span className="field-label">{t('admin.displayName')}</span>
 										<Input

@@ -1,0 +1,13 @@
+.theme-catalog-detail {
+	max-inline-size: 100ch;
+}
+.theme-catalog-detail .ant-descriptions-item-content,
+.theme-catalog-name {
+	min-inline-size: 0;
+	overflow-wrap: anywhere;
+}
+.theme-catalog-detail > p {
+	margin-block: 0 var(--space-4);
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}

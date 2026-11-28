@@ -1,60 +1,52 @@
-/* Regions and metrics from robot-platform/frontend/styles/sidebar/
-   sidebar.css and frontend/styles/shared/brand.css: the brand, the current
-   location, the fixed actions, the independently scrolling menu and the
-   footer. Manager-specific scope data is supplied as props. Region rules
-   live on .sidebar-content so the desktop Sider and the narrow-screen
-   navigation Drawer share one layout. */
+/* Regions and desktop widths follow the robot-platform sidebar. */
 .app-sider {
-	background: var(--sidebar-bg) !important;
+	--sidebar-full-width: 208px;
+	background: var(--sidebar-bg);
 	border-inline-end: 1px solid var(--border);
 	height: 100%;
-	display: flex;
-	flex-direction: column;
 }
-.app-sider .ant-layout-sider-children {
-	display: flex;
-	flex-direction: column;
-	min-height: 0;
-	height: 100%;
-}
+
+.app-sider .ant-layout-sider-children,
+.sidebar-panel,
 .sidebar-content {
-	/* Two alignment lines shared by the mode control, the fixed actions, the
-	   menu and the footer: every icon centers on the icon axis, 26px from the
-	   left edge, which is the middle of the 52px icon rail; every label starts
-	   one icon slot and one gap later. A row is 36px high (44px for fingers). */
-	--sidebar-gutter: 10px;
-	--sidebar-content-inset: calc(var(--sidebar-gutter) + var(--space-1));
-	--sidebar-icon-size: 24px;
-	--sidebar-row-height: 36px;
-	--sidebar-mode-size: 36px;
-	/* One height for a group title in every state: a title that takes two
-	   lines in the icon rail does not move the entries below it. */
-	--sidebar-group-height: 36px;
 	display: flex;
 	flex-direction: column;
 	flex: 1 1 auto;
 	min-height: 0;
 	min-width: 0;
 }
+
+.sidebar-panel {
+	container: sidebar / inline-size;
+	height: 100%;
+}
+
+.sidebar-content {
+	--sidebar-padding: var(--space-1);
+	--sidebar-gutter: var(--space-4);
+	--sidebar-content-inset: calc(var(--sidebar-padding) + var(--sidebar-gutter));
+	--sidebar-icon-size: 24px;
+	--sidebar-row-height: 36px;
+	--sidebar-group-height: 36px;
+	--sidebar-row-radius: 8px;
+}
+
 @media (pointer: coarse) {
 	.sidebar-content {
 		--sidebar-row-height: 44px;
-		--sidebar-mode-size: 44px;
 	}
 }
+
 .sidebar-brand {
 	display: flex;
 	align-items: center;
-	gap: var(--space-2);
+	justify-content: space-between;
+	gap: var(--space-1);
 	flex: 0 0 auto;
-	height: 76px;
-	padding: var(--space-2) var(--sidebar-content-inset);
+	height: 60px;
+	padding-inline: var(--sidebar-content-inset) var(--sidebar-padding);
 }
-/* The mode control sits in a column as wide as the icon rail, so it keeps
-   its place when the sidebar narrows to that rail. */
-.sidebar-brand:has(> .sidebar-mode-button) {
-	padding-inline-start: calc((var(--sidebar-rail-width, 52px) - var(--sidebar-mode-size)) / 2);
-}
+
 .sidebar-brand a {
 	display: flex;
 	align-items: center;
@@ -66,14 +58,14 @@
 	white-space: nowrap;
 	text-decoration: none;
 }
+
 .sidebar-brand img {
-	flex: 0 0 auto;
-	display: block;
+	flex: none;
 }
-/* The name of the open scope (a site); the platform scope has none. */
+
 .sidebar-location {
-	flex: 0 0 auto;
-	min-width: 0;
+	flex: none;
+	box-sizing: border-box;
 	margin: 0;
 	padding: var(--space-2) var(--sidebar-content-inset) var(--space-3);
 	font-size: var(--text-body);
@@ -81,337 +73,251 @@
 	line-height: 1.35;
 	overflow-wrap: anywhere;
 }
+
+.app-sider .sidebar-location {
+	inline-size: var(--sidebar-full-width);
+}
+
+.sidebar-actions,
+.sidebar-foot {
+	flex: none;
+	padding-inline: var(--sidebar-padding);
+}
+
 .sidebar-actions {
-	position: relative;
-	display: flex;
-	flex: 0 0 auto;
-	flex-direction: column;
-	align-items: stretch;
-	gap: var(--space-1);
-	padding: 0 var(--space-1) var(--space-2);
+	padding-block-end: var(--space-2);
 }
-.sidebar-actions::after {
+
+.sidebar-actions::after,
+.sidebar-foot::before {
 	content: '';
-	position: absolute;
-	inset-inline: var(--sidebar-content-inset);
-	inset-block-end: 0;
-	border-block-end: 1px solid var(--border);
-	pointer-events: none;
+	display: block;
+	margin-inline: var(--sidebar-gutter);
+	border-block-start: 1px solid var(--border);
 }
-.sidebar-actions .ant-btn {
-	width: 100%;
-	min-width: 0;
-	height: var(--sidebar-row-height);
-	padding-inline: var(--sidebar-gutter);
-	gap: var(--space-2);
-	justify-content: flex-start;
-	font-size: var(--text-body);
+
+.sidebar-actions::after {
+	margin-block-start: var(--space-2);
 }
-.sidebar-actions .ant-btn .ant-btn-content {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: var(--space-2);
-	flex: 1 1 auto;
-	min-width: 0;
+
+.sidebar-foot {
+	padding-block: var(--space-2);
 }
-.sidebar-action-label {
-	flex: 1 1 auto;
-	min-width: 0;
-	text-align: start;
+
+.sidebar-foot::before {
+	margin-block-end: var(--space-2);
 }
-.sidebar-action-trailing {
-	display: inline-flex;
-	flex: 0 0 auto;
-}
-.sidebar-actions .ant-btn.is-active {
-	background: var(--accent);
-	color: var(--primary);
-}
-.sidebar-content nav {
+
+.sidebar-nav {
 	flex: 1 1 0;
 	min-height: 48px;
 	min-width: 0;
-	padding-inline: var(--space-1);
+	padding-inline: var(--sidebar-padding);
 	overflow-x: hidden;
 	overflow-y: auto;
-	scrollbar-width: thin;
-	scrollbar-gutter: stable;
 }
-.sidebar-content .ant-menu-inline,
-.sidebar-content .ant-menu-vertical {
-	border-inline-end: 0;
-	background: transparent;
-}
-.sidebar-content .ant-menu-item-group-title {
+
+.sidebar-group-heading {
 	display: grid;
 	align-content: center;
 	block-size: var(--sidebar-group-height);
 	margin: 0;
 	padding-inline: var(--sidebar-gutter);
-	padding-block: 0;
 	color: var(--muted-foreground);
 	font-size: var(--text-caption);
 	font-weight: 600;
 }
-.sidebar-content .ant-menu-item {
-	display: flex;
-	align-items: center;
-	gap: var(--space-2);
-	height: var(--sidebar-row-height);
-	margin-block: 0 var(--space-1);
-	margin-inline: 0;
-	width: 100%;
-	padding-inline: var(--sidebar-gutter) !important;
-}
-.sidebar-content .ant-menu-item .ant-menu-item-icon,
-.sidebar-actions .ant-btn > .ant-btn-icon {
-	display: inline-grid;
-	place-items: center;
-	flex: 0 0 var(--sidebar-icon-size);
-	min-inline-size: var(--sidebar-icon-size);
-}
-.sidebar-content .ant-menu-item-icon > svg[viewBox],
-.sidebar-actions .ant-btn-icon > svg[viewBox] {
-	display: block;
-	width: 20px;
-	height: 20px;
-}
-.sidebar-content .ant-menu-item .ant-menu-title-content {
-	flex: 1 1 auto;
-	min-width: 0;
-	margin-inline-start: 0;
-}
-.sidebar-content .ant-menu-item:not(:has(.ant-menu-item-icon)) .ant-menu-title-content {
-	margin-inline-start: calc(var(--sidebar-icon-size) + var(--space-2));
-}
-/* Footer: a rule, then a row on the same two lines as the menu — the project
-   link on the icon axis, the version on the text axis. */
-.sidebar-foot {
+
+.sidebar-nav-list {
 	position: relative;
-	flex: 0 0 auto;
-	display: flex;
-	align-items: center;
-	gap: var(--space-2);
-	box-sizing: border-box;
-	block-size: calc(var(--space-2) + var(--sidebar-row-height));
-	margin: var(--space-3) var(--space-1) var(--space-4);
-	padding: var(--space-2) var(--sidebar-gutter) 0;
+	list-style: none;
+	padding: 0;
+	margin: 0;
 }
-.sidebar-foot::before {
+
+.sidebar-nav-list[data-selected]::before {
 	content: '';
 	position: absolute;
-	inset-inline: var(--sidebar-content-inset);
-	inset-block-start: 0;
-	border-block-start: 1px solid var(--border);
-}
-.sidebar-foot-link {
-	display: inline-grid;
-	place-items: center;
-	flex: 0 0 var(--sidebar-icon-size);
-	inline-size: var(--sidebar-icon-size);
-	block-size: var(--sidebar-icon-size);
-	border-radius: var(--radius-sm);
-	color: var(--muted-foreground);
-}
-.sidebar-foot-link:is(:hover, :focus-visible) {
-	color: var(--primary);
-}
-.sidebar-foot-link svg {
-	display: block;
-	width: 20px;
-	height: 20px;
-}
-.sidebar-foot-version {
-	min-width: 0;
-	font-family: var(--font-mono);
-	font-size: var(--text-caption);
-	font-variant-numeric: tabular-nums;
-	line-height: 1.5;
-	color: var(--foreground);
-	overflow-wrap: anywhere;
-}
-
-/* Narrow-screen navigation drawer: the same sidebar regions inside an antd
-   Drawer. The drawer body is the scroll host — the menu region scrolls
-   internally while brand, location, actions, and foot keep their fixed
-   order; in very short windows the body itself scrolls so every entry stays
-   reachable and nothing at the bottom is clipped. */
-.drawer-sidebar-surface {
-	background: var(--sidebar-bg);
-}
-.drawer-sidebar {
-	display: flex;
-	flex-direction: column;
-	min-height: 0;
-	padding: 0;
-}
-.nav-drawer .ant-drawer-content-wrapper {
-	max-width: 86vw;
-}
-/* Very short drawer windows: the menu keeps an operable floor while the
-   brand, location, actions, and foot stay reachable through the drawer
-   body's own scroll. Normal heights are unaffected (the menu simply fills
-   more); the desktop Sider keeps its existing sizing. */
-.drawer-sidebar > .sidebar-content > nav {
-	min-height: 8rem;
-}
-
-/* Desktop sidebar modes from robot-platform/frontend/components/platform/
-   sidebar/SideMenu.tsx and styles/sidebar/sidebar.css (commit aa21ec10).
-   Expanded is the 208px column. The icon rail is that column cut down to its
-   first 52px: the layout stays the same and only what lies right of the
-   icon axis is hidden, so no entry moves when the sidebar narrows, when the
-   full menu floats out over the workspace (hover or keyboard focus, Escape
-   dismisses it), or when the mode changes. The hidden mode has no sidebar at
-   all; its restore button lives in the top bar. */
-.app-sider {
-	--sidebar-rail-width: 52px;
-	--sidebar-full-width: 208px;
-}
-.sidebar-panel {
-	display: flex;
-	flex-direction: column;
-	flex: 1 1 auto;
-	min-height: 0;
-	min-width: 0;
-}
-.sidebar-mode-button {
-	display: grid;
-	place-items: center;
-	flex: none;
-	width: var(--sidebar-mode-size, 36px);
-	height: var(--sidebar-mode-size, 36px);
-	padding: 0;
-	border: 0;
-	border-radius: var(--radius);
-	background: transparent;
-	color: var(--muted-foreground);
-	cursor: pointer;
-	font: inherit;
-	transition:
-		background var(--motion-fast) ease-out,
-		color var(--motion-fast) ease-out;
-}
-.sidebar-mode-button:is(:hover, :focus-visible) {
+	inset: 0 0 auto;
+	height: var(--sidebar-selection-height);
+	border-radius: var(--sidebar-row-radius);
 	background: var(--accent);
-	color: var(--foreground);
+	transform: translateY(var(--sidebar-selection-top));
+	pointer-events: none;
 }
-/* Hidden sidebar: the restore control takes the top bar's control height. */
-.topbar .sidebar-mode-button {
-	width: var(--topbar-control-height);
-	height: var(--topbar-control-height);
-}
-/* Icon rail: the top bar carries the brand mark the rail no longer shows. */
-.topbar-brand-mark {
-	display: block;
-	width: 28px;
-	height: 28px;
-	margin-inline-start: var(--space-1);
-}
-/* The location keeps the width it has when the sidebar is expanded, so a
-   name breaks into the same lines in the icon rail. */
-.app-sider .sidebar-location {
-	inline-size: calc(var(--sidebar-full-width) - 2 * var(--sidebar-content-inset));
-}
-/* Short or narrow desktop windows spend less on the brand and the footer. */
-@media (min-width: 992px) and (max-height: 640px), (min-width: 992px) and (max-width: 1137px) {
-	.app-sider .sidebar-brand {
-		height: 64px;
-	}
-	.app-sider .sidebar-foot {
-		margin-block: var(--space-2);
+
+@media (prefers-reduced-motion: no-preference) {
+	.sidebar-nav-list[data-slide]::before {
+		transition: transform var(--motion-mid) ease-in-out;
 	}
 }
 
-.app-sider[data-mode='icons'] {
+.sidebar-row {
 	position: relative;
-	z-index: 35;
-	--sidebar-peek-width: var(--sidebar-rail-width);
-	--sidebar-peek-shadow: 0 0 0 transparent;
-	--sidebar-flyout-shadow: 8px 12px 30px
-		color-mix(in srgb, color-mix(in srgb, var(--sidebar-bg), #000 45%) 35%, transparent);
-	background: transparent !important;
-	border-inline-end-color: transparent;
-}
-/* The rail column stays 52px; only this surface grows, so the page keeps
-   its place and the full menu floats above the workspace. */
-.app-sider[data-mode='icons'] > .ant-layout-sider-children {
-	position: absolute;
-	inset: 0 auto 0 0;
+	display: flex;
+	align-items: center;
+	gap: var(--space-2);
 	box-sizing: border-box;
-	width: var(--sidebar-peek-width);
-	height: 100%;
-	overflow: hidden;
-	background: var(--sidebar-bg);
-	border-inline-end: 1px solid var(--border);
-	box-shadow: var(--sidebar-peek-shadow);
-	transition:
-		width var(--motion-slow) ease-in-out,
-		box-shadow var(--motion-mid) ease-in-out;
+	width: 100%;
+	min-width: 0;
+	height: var(--sidebar-row-height);
+	padding-inline: var(--sidebar-gutter);
+	border: 0;
+	border-radius: var(--sidebar-row-radius);
+	background: transparent;
+	color: var(--foreground);
+	font: inherit;
+	font-weight: 400;
+	text-align: start;
+	text-decoration: none;
+	cursor: pointer;
 }
-.app-sider[data-mode='icons'] .sidebar-panel {
-	container: sidebar / inline-size;
-	overflow: hidden;
-}
-/* The floating surface clips its content, so focus rings turn inward. */
-.app-sider[data-mode='icons'] :is(.sidebar-actions .ant-btn, .ant-menu-item, .sidebar-foot-link):focus-visible {
-	outline: 2px solid var(--primary);
+
+.sidebar-row:focus-visible,
+.sidebar-mode-button:focus-visible {
 	outline-offset: -2px;
 }
 
-/* Icon rail (the floating surface is narrower than the full menu): hide what
-   lies right of the icon axis and center the group titles. Nothing here
-   changes a height or a vertical position; tests/sidebar-layout.test.ts
-   checks this block for it. */
+@media (hover: hover) {
+	.sidebar-row:hover:not([aria-current]) {
+		background: var(--muted);
+	}
+}
+
+.sidebar-row[aria-current] {
+	color: var(--primary);
+	font-weight: 600;
+}
+
+.sidebar-actions .sidebar-row[aria-current],
+.sidebar-account[aria-expanded='true'] {
+	background: var(--accent);
+}
+
+.sidebar-icon {
+	display: inline-grid;
+	place-items: center;
+	flex: 0 0 var(--sidebar-icon-size, 24px);
+}
+
+.sidebar-icon > svg[viewBox] {
+	display: block;
+	width: 20px;
+	height: 20px;
+}
+
+.sidebar-row-label {
+	flex: 1 1 auto;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.sidebar-action-trailing {
+	display: inline-flex;
+	flex: none;
+}
+
+.sidebar-project {
+	color: var(--muted-foreground);
+	font-size: var(--text-caption);
+}
+
+.sidebar-mode-button,
+.topbar-account {
+	display: grid;
+	place-items: center;
+	flex: none;
+	inline-size: var(--sidebar-row-height, var(--topbar-control-height));
+	block-size: var(--sidebar-row-height, var(--topbar-control-height));
+	padding: 0;
+	border: 0;
+	border-radius: var(--sidebar-row-radius, var(--radius));
+	background: transparent;
+	color: var(--foreground);
+	cursor: pointer;
+	font: inherit;
+}
+
+.sidebar-mode-button:hover,
+.topbar-account:hover,
+.topbar-account[aria-expanded='true'] {
+	background: var(--muted);
+}
+
 @container sidebar (width < 156px) {
+	.app-sider[data-mode='icons'] .sidebar-brand {
+		justify-content: center;
+		padding-inline: 0;
+	}
+
 	.app-sider[data-mode='icons'] .sidebar-brand > a,
+	.app-sider[data-mode='icons'] :is(.sidebar-row-label, .sidebar-action-trailing) {
+		display: none;
+	}
+
 	.app-sider[data-mode='icons'] .sidebar-location {
 		visibility: hidden;
 	}
-	.app-sider[data-mode='icons'] :is(.ant-menu-title-content, .sidebar-action-label, .sidebar-action-trailing, .sidebar-foot-version) {
-		display: none;
+
+	.app-sider[data-mode='icons'] .sidebar-content {
+		--sidebar-gutter: var(--space-3);
 	}
-	.app-sider[data-mode='icons'] .ant-menu-item-group-title {
-		padding-inline: var(--space-1);
+
+	.app-sider[data-mode='icons'] .sidebar-group-heading {
+		padding-inline: 0;
 		text-align: center;
 	}
+
 	.app-sider[data-mode='icons'] .sidebar-group-text {
 		display: -webkit-box;
 		-webkit-box-orient: vertical;
 		-webkit-line-clamp: 2;
 		overflow: hidden;
 		overflow-wrap: anywhere;
-		hyphens: auto;
-		text-wrap: balance;
 		line-height: 1.2;
 	}
-	/* A Latin title cannot be read on two lines this narrow: the group keeps
-	   its spacing and shows icons only. */
+
 	.app-sider[data-mode='icons'] .sidebar-group-text:lang(en) {
 		visibility: hidden;
 	}
-	.app-sider[data-mode='icons'] .sidebar-content nav {
+
+	.app-sider[data-mode='icons'] .sidebar-nav {
 		scrollbar-width: none;
-		scrollbar-gutter: auto;
 	}
 }
 
-/* Hover (pointer devices) or keyboard focus opens the full menu; Escape sets
-   data-peek-dismissed until the pointer leaves or focus enters from outside. */
-.app-sider[data-mode='icons']:not([data-peek-dismissed]):has(:focus-visible) {
-	--sidebar-peek-width: var(--sidebar-full-width);
-	--sidebar-peek-shadow: var(--sidebar-flyout-shadow);
-}
-@media (any-hover: hover) {
-	.app-sider[data-mode='icons']:not([data-peek-dismissed]):hover {
-		--sidebar-peek-width: var(--sidebar-full-width);
-		--sidebar-peek-shadow: var(--sidebar-flyout-shadow);
+@media (forced-colors: active) {
+	.sidebar-row[aria-current],
+	.sidebar-account[aria-expanded='true'],
+	.topbar-account[aria-expanded='true'] {
+		outline: 1px solid Highlight;
+		outline-offset: -1px;
+	}
+
+	.sidebar-row:focus-visible {
+		outline: 2px solid CanvasText;
+		outline-offset: -3px;
 	}
 }
-@media (prefers-reduced-motion: reduce) {
-	.app-sider[data-mode='icons'] > .ant-layout-sider-children,
-	.app-sider[data-mode='icons'] .sidebar-panel * {
-		transition: none;
-	}
+
+.drawer-sidebar-surface {
+	background: var(--sidebar-bg);
+}
+
+.drawer-sidebar {
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+	padding: 0;
+}
+
+.nav-drawer .ant-drawer-content-wrapper {
+	max-width: 86vw;
+}
+
+/* Short drawers may also scroll the whole body to reach the footer. */
+.drawer-sidebar > .sidebar-content > nav {
+	min-height: 8rem;
 }

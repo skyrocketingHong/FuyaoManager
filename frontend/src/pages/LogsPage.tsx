@@ -3,7 +3,7 @@ import { queryChoice, queryValue, usePageQuery } from '../lib/navigation/query';
 // Generic table, filters and inline detail anatomy from robot-platform's
 // modules/frontend-logs/ui/src/LogsPage.tsx.
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, DatePicker, Input, Select, Space } from 'antd';
+import { Alert, Button, DatePicker, Empty, Input, Select, Space } from 'antd';
 import { RefreshButton, RetryButton } from '../components/ActionButton';
 import PageLoading from '../components/PageLoading';
 import { DataTable, TablePanel, Tag, VersionText, timeText } from '../components/Widgets';
@@ -36,39 +36,27 @@ function recordDetail(event: AuditEvent) {
 		[t('admin.sites'), event.siteId]
 	].filter(([, value]) => value !== undefined && value !== null && value !== '');
 	return (
+		<dl className="log-record-detail" aria-label={t('audit.recordDetail')}>
+			{facts.map(([label, value]) => (
+				<div key={label}>
+					<dt>{label}</dt>
+					<dd><VersionText>{value}</VersionText></dd>
+				</div>
+			))}
+			<div>
+				<dt>{t('audit.route')}</dt>
+				<dd><VersionText>{event.method} {event.route}</VersionText></dd>
+			</div>
+		</dl>
+	);
+}
+
+function recordSummary(event: AuditEvent) {
+	const field = event.details?.field;
+	return (
 		<div className="log-summary">
-			{field ? (
-				<span>
-					{changeValueText(field, event.details?.before)} →{' '}
-					{changeValueText(field, event.details?.after)}
-				</span>
-			) : (
-				<span>
-					{event.method} {event.route}
-				</span>
-			)}
+			<span>{field ? `${changeValueText(field, event.details?.before)} → ${changeValueText(field, event.details?.after)}` : `${event.method} ${event.route}`}</span>
 			<span className="subtle">HTTP {event.status}</span>
-			<details className="log-record-detail">
-				<summary>{t('audit.recordDetail')}</summary>
-				<dl>
-					{facts.map(([label, value]) => (
-						<div key={label}>
-							<dt>{label}</dt>
-							<dd>
-								<VersionText>{value}</VersionText>
-							</dd>
-						</div>
-					))}
-					<div>
-						<dt>{t('audit.route')}</dt>
-						<dd>
-							<VersionText>
-								{event.method} {event.route}
-							</VersionText>
-						</dd>
-					</div>
-				</dl>
-			</details>
 		</div>
 	);
 }
@@ -112,6 +100,12 @@ export default function LogsPage() {
 	const load = useCallback((page: number, signal: AbortSignal) => listAudit(`${params}&page=${page}`, signal), [params]);
 	const query = useAdminBatches(params, load, entriesOf, entryKey);
 	const entries = query.rows;
+	const hasFilters = Boolean(q || actor || operation || outcome || range);
+	const clearFilters = () => {
+		setSearch('');
+		setActorInput('');
+		setURL({ q: null, actor: null, operation: null, outcome: null, from: null, until: null });
+	};
 	const operations = [...new Set([...Object.keys(auditLabels), ...(query.data?.operations ?? [])])];
 	const filters = (
 		<>
@@ -204,6 +198,7 @@ export default function LogsPage() {
 					type="error"
 					showIcon
 					title={t(query.error)}
+					description={query.data && t('common.staleData')}
 					action={<RetryButton onClick={query.retry} />}
 				/>
 			)}
@@ -215,7 +210,18 @@ export default function LogsPage() {
 				scroll={{ x: 1540 }}
 				rowKey="id"
 				dataSource={entries}
-				locale={{ emptyText: query.loading ? <PageLoading spec="section" label={t('common.loading')} /> : t('audit.empty') }}
+				expandable={{ expandedRowRender: recordDetail, showExpandAll: true }}
+				locale={{
+					expandAll: t('audit.expandLoaded'),
+					collapseAll: t('audit.collapseLoaded'),
+					emptyText: query.loading && !query.data ? (
+						<PageLoading spec="section" label={t('common.loading')} />
+					) : query.error && !query.data ? null : (
+						<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('audit.empty')}>
+							{hasFilters && <Button onClick={clearFilters}>{t('common.clearFilters')}</Button>}
+						</Empty>
+					)
+				}}
 				onChange={(_, __, sorter, extra) => {
 					if (extra.action === 'sort') {
 						const next = selectedTableSort(sorter);
@@ -238,7 +244,7 @@ export default function LogsPage() {
 						<VersionText>{event.resourceId || t('admin.never')}</VersionText>
 					</Space> },
 					{ title: t('audit.outcome'), dataIndex: 'outcome', width: 100, ...sortColumn('outcome', ordering), render: (value: string) => <Tag tone={value === 'success' ? 'success' : 'danger'}>{t(value === 'success' ? 'audit.success' : 'audit.failure')}</Tag> },
-					{ title: t('audit.recordDetail'), render: (_, event) => recordDetail(event) },
+					{ title: t('audit.recordDetail'), render: (_, event) => recordSummary(event) },
 					{ title: t('audit.peer'), dataIndex: 'peerIp', width: 175, ...sortColumn('peerIp', ordering), render: (value: string) => <VersionText className="log-address">{value || t('admin.never')}</VersionText> }
 				]}
 			/>

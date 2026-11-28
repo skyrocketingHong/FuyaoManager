@@ -15,7 +15,7 @@ import CaddySitePage from './CaddySitePage';
 import StatusTag from '../../components/StatusTag';
 import { getCurrentRelease } from '../../lib/api/management';
 import { ApiError } from '../../lib/api/client';
-import { RetryButton } from '../../components/ActionButton';
+import { RefreshButton, RetryButton } from '../../components/ActionButton';
 
 type Analytics = SiteOverview['analytics'];
 function TrafficStatistics({
@@ -42,6 +42,7 @@ function TrafficStatistics({
 					</Space>
 				)
 			}
+			actions={latest ? <RefreshButton loading={loading} onClick={reload} /> : undefined}
 		>
 			{latest ? (
 				<dl className="fact-grid">
@@ -78,7 +79,7 @@ function CaddyCurrentRelease({ siteId }: { siteId: string }) {
 			throw error;
 		}
 	}, [siteId]);
-	const query = useAdminQuery(load);
+	const query = useAdminQuery(load, { retainOnError: true });
 	const current = query.data;
 	let safeOrigin = false;
 	if (current?.originUrl) {
@@ -90,16 +91,18 @@ function CaddyCurrentRelease({ siteId }: { siteId: string }) {
 	}
 	return (
 		<Panel title={t('overview.currentRelease')}>
-			<Space orientation="vertical">
-				{query.loading ? (
-					<PageLoading spec="section" />
-				) : query.error ? (
+			<div className="page-stack">
+				{query.error && (
 					<Alert
-						type="error"
+						type={current ? 'warning' : 'error'}
 						showIcon
 						title={t(query.error)}
+						description={current ? t('common.staleData') : undefined}
 						action={<RetryButton onClick={query.reload} />}
 					/>
+				)}
+				{query.loading && !current ? (
+					<PageLoading spec="section" />
 				) : current ? (
 					<Space wrap>
 						<StatusTag kind="success">{t('overview.platformPublished')}</StatusTag>
@@ -108,18 +111,18 @@ function CaddyCurrentRelease({ siteId }: { siteId: string }) {
 						</code>
 						{current.originUrl &&
 							(safeOrigin ? (
-								<a href={current.originUrl} target="_blank" rel="noreferrer">
+								<a href={current.originUrl} target="_blank" rel="noreferrer" className="version-text">
 									{current.originUrl}
 								</a>
 							) : (
-								<Typography.Text>{current.originUrl}</Typography.Text>
+								<Typography.Text className="version-text">{current.originUrl}</Typography.Text>
 							))}
 					</Space>
-				) : (
+				) : !query.error ? (
 					<Typography.Text>{t('overview.caddyNotPublished')}</Typography.Text>
-				)}
+				) : null}
 				<Link to={`/sites/${siteId}/caddy`}>{t('nav.caddy')}</Link>
-			</Space>
+			</div>
 		</Panel>
 	);
 }
@@ -134,20 +137,21 @@ export default function SiteOverviewPage() {
 		(signal: AbortSignal) => (hasContent ? getSiteOverview(siteId, signal) : Promise.resolve(null)),
 		[siteId, hasContent]
 	);
-	const query = useAdminQuery(load);
+	const query = useAdminQuery(load, { retainOnError: true });
 	const overview = query.data;
 	if (!hasContent) return <CaddySitePage />;
 	return (
 		<div className="page-stack">
 			{query.error && (
 				<Alert
-					type="error"
+					type={overview ? 'warning' : 'error'}
 					title={t(query.error)}
+					description={overview ? t('common.staleData') : undefined}
 					showIcon
 					action={<RetryButton onClick={query.reload} />}
 				/>
 			)}
-			<div className="workspace-grid">
+			{(overview || query.loading) && <div className="workspace-grid">
 				<Panel title={t('overview.content')} className={overview ? 'workspace-main' : undefined}
 					loading={!overview && query.loading}>
 					{overview && <ContentStatistics counts={overview.counts} />}
@@ -177,7 +181,7 @@ export default function SiteOverviewPage() {
 						</Space>
 					</Panel>
 				)}
-			</div>
+			</div>}
 			{overview && (
 				<TrafficStatistics
 					analytics={overview.analytics}

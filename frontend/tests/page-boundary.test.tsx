@@ -149,7 +149,7 @@ describe('PageBoundary', () => {
 		expect(document.querySelector('.app-shell')).not.toBeNull();
 		expect(document.querySelector('.app-sider')).not.toBeNull();
 		expect(document.querySelector('.topbar')).not.toBeNull();
-		expect(screen.getByRole('menuitem', { name: entryTitle('users') })).toBeDefined();
+		expect(screen.getByRole('link', { name: entryTitle('users') })).toBeDefined();
 		// The router's full-screen error page is not used for a page fault.
 		expect(document.querySelector('.auth-screen')).toBeNull();
 		expect(screen.queryByText('page-users')).toBeNull();
@@ -182,13 +182,13 @@ describe('PageBoundary', () => {
 		renderAt('/users');
 		await screen.findByRole('alert');
 
-		fireEvent.click(screen.getByRole('menuitem', { name: entryTitle('themes') }));
+		fireEvent.click(screen.getByRole('link', { name: entryTitle('themes') }));
 		expect(await screen.findByText('page-themes')).toBeDefined();
 		expect(screen.queryByRole('alert')).toBeNull();
 
 		// Returning to the still failing page reports it again.
 		usersMarker.fail = true;
-		fireEvent.click(screen.getByRole('menuitem', { name: entryTitle('users') }));
+		fireEvent.click(screen.getByRole('link', { name: entryTitle('users') }));
 		expect(await screen.findByRole('alert')).toBeDefined();
 	});
 });

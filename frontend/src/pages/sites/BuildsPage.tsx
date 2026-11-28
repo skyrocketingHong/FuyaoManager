@@ -10,6 +10,7 @@ import { usePageHeader } from '../../components/PageHeader';
 import PageLoading from '../../components/PageLoading';
 import StatusTag from '../../components/StatusTag';
 import { TablePanel } from '../../components/Panel';
+import { RefreshButton, RetryButton } from '../../components/ActionButton';
 import {
 	canEditSite,
 	closePreviewLink,
@@ -54,6 +55,7 @@ export default function BuildsPage() {
 	const [site, setSite] = useState<Site | null>(null);
 	const [builds, setBuilds] = useState<BuildTask[] | null>(null);
 	const [errorKey, setErrorKey] = useState<MessageKey | null>(null);
+	const [refreshing, setRefreshing] = useState(false);
 	const [creating, setCreating] = useState(false);
 	const [closing, setClosing] = useState<string | null>(null);
 	const [opening, setOpening] = useState<string | null>(null);
@@ -82,10 +84,12 @@ export default function BuildsPage() {
 		if (!siteId) return;
 		const myGen = generation.current;
 		const my = ++epoch.current;
+		setRefreshing(true);
 		try {
 			const list = await listBuilds(siteId);
 			if (my !== epoch.current || myGen !== generation.current) return;
 			setBuilds(list);
+			setErrorKey(null);
 		} catch (err) {
 			if (my !== epoch.current || myGen !== generation.current) return;
 			const key = apiErrorKey(err);
@@ -93,7 +97,9 @@ export default function BuildsPage() {
 				navigate('/login');
 				return;
 			}
-			setErrorKey(key);
+			setErrorKey(key ?? 'error.generic');
+		} finally {
+			if (my === epoch.current && myGen === generation.current) setRefreshing(false);
 		}
 	}, [siteId, navigate]);
 
@@ -157,9 +163,9 @@ export default function BuildsPage() {
 				navigate('/login');
 				return;
 			}
-			setErrorKey(key);
+			feedback.error(t(key ?? 'error.generic'));
 		} finally {
-			setCreating(false);
+			if (generation.current === myGen) setCreating(false);
 		}
 	}
 
@@ -266,24 +272,26 @@ export default function BuildsPage() {
 			<Trans text={t('builds.create')} />
 		</Button>
 	);
-	const headerActive = usePageHeader({ content: tabs, actions: <Space wrap>{deletion.actions}{createButton}</Space> });
+	const actions = <Space wrap><RefreshButton loading={refreshing} onClick={() => void refresh()} />{deletion.actions}{createButton}</Space>;
+	const headerActive = usePageHeader({ content: tabs, actions });
 
 	return (
 		<div className="page-stack page-stack--fill">
 			{deletion.error}
 			{!headerActive ? (
-				<div className="table-panel-header">{tabs}{deletion.actions}{createButton}</div>
+				<div className="table-panel-header">{tabs}{actions}</div>
 			) : null}
 			{errorKey !== null ? (
 				<Alert
 					type="error"
 					showIcon
-					title={t(errorKey ?? 'error.generic')}
-					style={{ marginBottom: 16 }}
+					title={t(errorKey)}
+					description={builds && t('common.staleData')}
+					action={<RetryButton onClick={() => void refresh()} />}
 				/>
 			) : null}
 			{builds === null ? (
-				<PageLoading spec="page" label={t('common.loading')} />
+				errorKey === null && <PageLoading spec="page" label={t('common.loading')} />
 			) : builds.length === 0 ? (
 				<TablePanel className="fill-height">
 					<p>{t('builds.empty')}</p>

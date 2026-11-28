@@ -136,7 +136,7 @@ export const navItems: readonly NavItem[] = [
 		adminOnly: true
 	},
 	// The account settings page lives outside the sidebar menus: it is
-	// reached from the account dropdown in the top bar only.
+	// reached from the account dropdown.
 	{
 		id: 'account',
 		path: '/account',

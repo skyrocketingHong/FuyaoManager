@@ -3,10 +3,12 @@ import { Button, Dropdown, type MenuProps } from 'antd';
 import Icon from '../../components/icons/Icon';
 import DataTable, { compareTableValues } from '../../components/DataTable';
 import { TablePanel } from '../../components/Panel';
+import { ReorderFeedback, ReorderHandle } from '../../components/ReorderHandle';
 import StatusTag from '../../components/StatusTag';
 import { getAlbumThumbnailUrl, type AlbumPhotoEntry } from '../../lib/api/management';
 import type { ContentTarget } from '../../lib/api/content';
 import { t } from '../../lib/i18n';
+import { useReorder } from '../../lib/ui/useReorder';
 import { mountAlbumHorizontalScroll, staggerAlbumCards } from './galleryMotion';
 
 export type PhotoRemoval = 'detach' | 'delete';
@@ -79,7 +81,7 @@ interface AlbumPhotosProps {
 	dirty: boolean;
 	onOpen: (photo: AlbumPhotoEntry) => void;
 	onCover: (filename: string) => void;
-	onMove: (filename: string, direction: -1 | 1) => void;
+	onMove: (filename: string, position: number) => void;
 	onRemove: (photo: AlbumPhotoEntry, mode: PhotoRemoval) => void;
 }
 
@@ -100,7 +102,15 @@ export default function AlbumPhotos({
 }: AlbumPhotosProps) {
 	const viewport = useRef<HTMLElement>(null);
 	const track = useRef<HTMLUListElement>(null);
+	const [openActions, setOpenActions] = useState<string>();
+	const [sorted, setSorted] = useState(false);
+	const canDrag = view === 'list' && editable && !busy && !sorted && photos.length === order.length && order.length > 1;
+	const reorder = useReorder(canDrag, (from, to) => {
+		const item = order[from];
+		if (item) onMove(item.filename, to);
+	});
 	useEffect(() => {
+		setSorted(false);
 		if (view === 'list' || !track.current) return;
 		const stopScroll =
 			view === 'gallery' && viewport.current
@@ -125,22 +135,17 @@ export default function AlbumPhotos({
 				disabled: savedCover === photo.filename,
 				onClick: () => onCover(photo.filename)
 			},
-			...(view !== 'list'
-				? [
-						{
-							key: 'up',
-							label: t('common.moveUp'),
-							disabled: position <= 0,
-							onClick: () => onMove(photo.filename, -1)
-						},
-						{
-							key: 'down',
-							label: t('common.moveDown'),
-							disabled: position < 0 || position === order.length - 1,
-							onClick: () => onMove(photo.filename, 1)
-						}
-					]
-				: []),
+			{
+				key: 'order',
+				label: t('albums.changeOrder'),
+				disabled: order.length < 2,
+				children: openActions === photo.filename ? order.map((item, index) => ({
+					key: 'position-' + item.filename,
+					label: t('albums.moveToPosition', { position: index + 1 }),
+					disabled: position === index,
+					onClick: () => onMove(photo.filename, index)
+				})) : []
+			},
 			{ type: 'divider' },
 			{
 				key: 'detach',
@@ -156,12 +161,25 @@ export default function AlbumPhotos({
 				onClick: () => onRemove(photo, 'delete')
 			}
 		];
+		const open = openActions === photo.filename;
 		return (
-			<Dropdown menu={{ items }} trigger={['click']} placement="bottomRight" disabled={busy}>
+			<Dropdown
+				menu={{ items, triggerSubMenuAction: 'click' }}
+				trigger={['click']}
+				placement="bottomRight"
+				disabled={busy}
+				autoFocus
+				open={open && !busy}
+				onOpenChange={(next) => setOpenActions((current) =>
+					next ? photo.filename : current === photo.filename ? undefined : current
+				)}
+			>
 				<Button
 					type="text"
 					className="album-icon-action"
-					icon={<Icon name="ellipsis" size={18} />}
+					icon={<Icon name="ellipsis" size={16} />}
+					aria-haspopup="menu"
+					aria-expanded={open && !busy}
 					aria-label={t('albums.photoActions', { photo: photo.title || photo.filename })}
 				/>
 			</Dropdown>
@@ -207,12 +225,14 @@ export default function AlbumPhotos({
 	}
 
 	return (
-		<TablePanel>
+		<TablePanel contentRef={reorder.listRef}>
 			<DataTable<AlbumPhotoEntry>
 				scrollLabel={t('nav.albums')}
 				className="albums-table"
 				rowKey="filename"
 				dataSource={photos}
+				rowClassName={canDrag ? 'reorder-item' : undefined}
+				onChange={(_, __, sorter) => setSorted(Array.isArray(sorter) ? sorter.some((entry) => Boolean(entry.order)) : Boolean(sorter.order))}
 				pagination={false}
 				columns={[
 					{
@@ -251,38 +271,20 @@ export default function AlbumPhotos({
 								{
 									title: t('admin.actions'),
 									key: 'actions',
-									width: 155,
-									render: (_: unknown, photo: AlbumPhotoEntry) => {
-										const position = positions.get(photo.filename) ?? -1;
-										return (
-											<div className="album-list-actions">
-												<Button
-													type="text"
-													className="album-icon-action"
-													icon={<Icon name="arrowUp" size={16} />}
-													aria-label={t('common.moveUp')}
-													title={t('common.moveUp')}
-													disabled={busy || position <= 0}
-													onClick={() => onMove(photo.filename, -1)}
-												/>
-												<Button
-													type="text"
-													className="album-icon-action"
-													icon={<Icon name="arrowDown" size={16} />}
-													aria-label={t('common.moveDown')}
-													title={t('common.moveDown')}
-													disabled={busy || position < 0 || position === order.length - 1}
-													onClick={() => onMove(photo.filename, 1)}
-												/>
-												{actions(photo)}
-											</div>
-										);
-									}
+									width: 124,
+									render: (_: unknown, photo: AlbumPhotoEntry) => (
+										<div className="album-list-actions">
+											{canDrag && <ReorderHandle reorder={reorder} name={photo.title || photo.filename}
+												index={positions.get(photo.filename)!} total={order.length} />}
+											{actions(photo)}
+										</div>
+									)
 								}
 							]
 						: [])
 				]}
 			/>
+			{canDrag && <ReorderFeedback reorder={reorder} />}
 		</TablePanel>
 	);
 }

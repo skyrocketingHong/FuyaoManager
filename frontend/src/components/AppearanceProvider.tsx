@@ -11,11 +11,13 @@ import enUS from 'antd/locale/en_US';
 import { i18nSnapshot, subscribeI18n } from '../lib/i18n';
 import { subscribeTheme, themeSnapshot } from '../lib/theme';
 import { appearanceTheme } from '../lib/theme/appearance';
+import { useReducedMotion } from '../lib/ui/useReducedMotion';
 
 export default function AppearanceProvider({ children }: { children: ReactNode }) {
 	const { locale } = useSyncExternalStore(subscribeI18n, i18nSnapshot);
 	const { dark, accent, contentBackground } = useSyncExternalStore(subscribeTheme, themeSnapshot);
 	const mode = dark ? 'dark' : 'light';
+	const reducedMotion = useReducedMotion();
 	const appearance = useMemo(
 		() => appearanceTheme(mode, accent, contentBackground),
 		[mode, accent, contentBackground]
@@ -31,7 +33,7 @@ export default function AppearanceProvider({ children }: { children: ReactNode }
 	}, [appearance, mode]);
 
 	return (
-		<ConfigProvider locale={locale === 'zh-CN' ? zhCN : enUS} theme={appearance.config}>
+		<ConfigProvider locale={locale === 'zh-CN' ? zhCN : enUS} theme={reducedMotion ? { ...appearance.config, token: { ...appearance.config.token, motion: false } } : appearance.config}>
 			<AntApp>{children}</AntApp>
 		</ConfigProvider>
 	);

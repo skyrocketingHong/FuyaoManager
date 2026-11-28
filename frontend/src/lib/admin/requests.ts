@@ -9,9 +9,17 @@ function refreshDeniedRole(error: unknown) {
 		void loadSession();
 }
 
+function temporaryReadFailure(error: unknown) {
+	return !(error instanceof ApiError) || error.status < 400 ||
+		error.status === 408 || error.status === 429 || error.status >= 500;
+}
+
 // Reference UsersPage's request-generation guard, with account generation
 // and cancellation added for the manager's cookie-session lifecycle.
-export function useAdminQuery<T>(load: (signal: AbortSignal) => Promise<T>) {
+export function useAdminQuery<T>(
+	load: (signal: AbortSignal) => Promise<T>,
+	{ retainOnError = false }: { retainOnError?: boolean } = {}
+) {
 	useSyncExternalStore(subscribeSession, sessionSnapshot);
 	const generation = currentAuthGeneration();
 	const [revision, setRevision] = useState(0);
@@ -21,6 +29,7 @@ export function useAdminQuery<T>(load: (signal: AbortSignal) => Promise<T>) {
 		revision: number;
 		data: T | null;
 		error: MessageKey | null;
+		temporaryError?: boolean;
 		loading: boolean;
 	}>();
 	useEffect(() => {
@@ -41,21 +50,24 @@ export function useAdminQuery<T>(load: (signal: AbortSignal) => Promise<T>) {
 			})
 			.catch((error: unknown) => {
 				if (!current()) return;
-				setResult({
+				const temporaryError = temporaryReadFailure(error);
+				setResult((previous) => ({
 					load,
 					generation,
 					revision,
-					data: null,
+					data: retainOnError && temporaryError && previous?.load === load &&
+						previous.generation === generation ? previous.data : null,
 					error: apiErrorKey(error) ?? 'error.generic',
+					temporaryError,
 					loading: false
-				});
+				}));
 				refreshDeniedRole(error);
 			});
 		return () => {
 			active = false;
 			controller.abort();
 		};
-	}, [load, generation, revision]);
+	}, [load, generation, revision, retainOnError]);
 	const current = result?.load === load && result.generation === generation;
 	const reload = useCallback(() => {
 		setResult((previous) => (previous ? { ...previous, loading: true } : previous));
@@ -64,6 +76,7 @@ export function useAdminQuery<T>(load: (signal: AbortSignal) => Promise<T>) {
 	return {
 		data: current ? result.data : null,
 		error: current ? result.error : null,
+		temporaryError: current && result.temporaryError === true,
 		loading: !current || result.loading,
 		reload
 	};
@@ -83,6 +96,10 @@ export function useAdminBatches<T extends { total: number; pageSize: number }, R
 	const query = useAdminQuery(load);
 	const [cache, setCache] = useState<{ scope: string; page: number; data: T; rows: Row[] }>();
 	useEffect(() => {
+		if (query.error && !query.temporaryError) {
+			setCache((previous) => previous?.scope === scope ? undefined : previous);
+			return;
+		}
 		if (!query.data) return;
 		const data = query.data;
 		setCache((previous) => {
@@ -91,8 +108,8 @@ export function useAdminBatches<T extends { total: number; pageSize: number }, R
 			const seen = new Set(previous.rows.map(keyOf));
 			return { scope, page, data, rows: [...previous.rows, ...incoming.filter((row) => !seen.has(keyOf(row)))] };
 		});
-	}, [query.data, scope, page, rowsOf, keyOf]);
-	const current = cache?.scope === scope ? cache : undefined;
+	}, [query.data, query.error, query.temporaryError, scope, page, rowsOf, keyOf]);
+	const current = cache?.scope === scope && (!query.error || query.temporaryError) ? cache : undefined;
 	const hasMore = Boolean(current && current.page * current.data.pageSize < current.data.total);
 	const loadMore = () => {
 		if (!current || !hasMore || query.loading || query.error) return;

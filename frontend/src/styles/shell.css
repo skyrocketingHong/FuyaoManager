@@ -6,6 +6,7 @@
 	overflow: hidden;
 }
 .shell-main {
+	position: relative;
 	height: 100%;
 	min-height: 0;
 	min-width: 0;
@@ -76,16 +77,47 @@
 	initial-value: #000;
 }
 
-.shell-content[data-workspace='console'][data-scroll-fade-top] {
-	--scroll-top: transparent;
+.workspace-scroll-edge {
+	position: absolute;
+	inset: auto 0 0;
+	block-size: 14px;
+	pointer-events: none;
+	opacity: 0;
+	background: linear-gradient(to top, var(--content-surface), transparent);
 }
 
-.shell-content[data-workspace='console'][data-scroll-fade-bottom],
+.shell-content[data-scroll-fade-bottom] + .workspace-scroll-edge {
+	opacity: 1;
+}
+
+.shell-content {
+	scroll-padding-block: var(--space-5);
+}
+
+@supports (backdrop-filter: blur(5px)) and (mask-image: linear-gradient(black, transparent)) {
+	.workspace-scroll-edge {
+		background: color-mix(in srgb, var(--content-surface) 55%, transparent);
+		backdrop-filter: blur(5px);
+		mask-image: linear-gradient(to top, black 5%, transparent);
+	}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.workspace-scroll-edge {
+		transition: opacity var(--motion-fast) ease-in-out;
+	}
+}
+
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+	.workspace-scroll-edge {
+		display: none;
+	}
+}
+
 .data-table :is(.ant-table-content, .ant-table-body)[data-scroll-fade-bottom] {
 	--scroll-bottom: transparent;
 }
 
-.shell-content[data-scroll-fade],
 .data-table [data-scroll-fade] {
 	--scroll-top: #000;
 	--scroll-bottom: #000;
@@ -101,7 +133,6 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-	.shell-content[data-scroll-fade],
 	.data-table [data-scroll-fade] {
 		transition:
 			--scroll-top var(--motion-fast) ease,
@@ -112,7 +143,6 @@
 /* Forced-colors mode replaces colors: a mask would hide content without
    communicating the fade, so the edge stays visible. */
 @media (forced-colors: active) {
-	.shell-content[data-scroll-fade],
 	.data-table [data-scroll-fade] {
 		-webkit-mask-image: none;
 		mask-image: none;

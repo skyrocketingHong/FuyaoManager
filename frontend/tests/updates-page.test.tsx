@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterAll, afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { App as AntApp, ConfigProvider } from 'antd';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { PageHeaderProvider, usePageHeaderContent } from '../src/components/PageHeader';
@@ -61,7 +61,7 @@ function Header() {
 	const header = usePageHeaderContent();
 	return <header>{header?.actions}</header>;
 }
-function mount() {
+function mount(path = '/updates') {
 	const router = createMemoryRouter(
 		[
 			{
@@ -78,7 +78,7 @@ function mount() {
 				)
 			}
 		],
-		{ initialEntries: ['/updates'] }
+		{ initialEntries: [path] }
 	);
 	return render(<RouterProvider router={router} />);
 }
@@ -133,9 +133,11 @@ it('requires confirmation and sends a checked commit and run, then retains the t
 	mount();
 	await screen.findByText('Application and supervisor');
 	fireEvent.click(button('Install latest'));
-	await screen.findByRole('dialog', { name: 'Deploy this application build?' });
+	const dialog = await screen.findByRole('dialog', { name: 'Deploy this application build?' });
 	expect(service.manageUpdates).not.toHaveBeenCalled();
-	fireEvent.click(button('Confirm'));
+	const deploy = within(dialog).getByRole('button', { name: 'Deploy selected build' });
+	expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBe(document.activeElement);
+	fireEvent.click(deploy);
 	await waitFor(() =>
 		expect(service.manageUpdates).toHaveBeenCalledWith({
 			action: 'deploy',
@@ -149,7 +151,10 @@ it('disables deployments while pinned and distinguishes an absent supervisor', a
 	vi.mocked(service.readUpdates).mockResolvedValue({ ...initial(), pinned: true });
 	const view = mount();
 	await screen.findByText('Application and supervisor');
-	expect(button('Install latest').hasAttribute('disabled')).toBe(true);
+	const install = button('Install latest');
+	expect(install.getAttribute('aria-disabled')).toBe('true');
+	fireEvent.click(install);
+	expect(screen.queryByRole('dialog')).toBeNull();
 	view.unmount();
 	vi.mocked(service.readUpdates).mockResolvedValue({ ...initial(), enabled: false });
 	mount();
@@ -160,10 +165,10 @@ it('rejects a confirmation after another client changes the update channel', asy
 	mount();
 	await screen.findByText('Application and supervisor');
 	fireEvent.click(button('Install latest'));
-	await screen.findByRole('dialog', { name: 'Deploy this application build?' });
+	const dialog = await screen.findByRole('dialog', { name: 'Deploy this application build?' });
 	vi.mocked(service.readUpdates).mockResolvedValue({ ...initial(), channel: 'dev', versions: [] });
 	await act(async () => {
-		fireEvent.click(button('Confirm'));
+		fireEvent.click(within(dialog).getByRole('button', { name: 'Deploy selected build' }));
 	});
 	await waitFor(() => expect(service.readUpdates).toHaveBeenCalledTimes(2));
 	expect(service.manageUpdates).not.toHaveBeenCalled();
@@ -173,7 +178,7 @@ it('polls the original receipt after a lost response without submitting twice', 
 	mount();
 	await screen.findByText('Application and supervisor');
 	fireEvent.click(button('Install latest'));
-	await screen.findByRole('dialog', { name: 'Deploy this application build?' });
+	const dialog = await screen.findByRole('dialog', { name: 'Deploy this application build?' });
 	vi.mocked(service.manageUpdates).mockImplementationOnce(async () => {
 		vi.mocked(service.readUpdates).mockResolvedValue({
 			...initial(),
@@ -188,11 +193,25 @@ it('polls the original receipt after a lost response without submitting twice', 
 		});
 		throw new Error('connection interrupted');
 	});
-	fireEvent.click(button('Confirm'));
+	fireEvent.click(within(dialog).getByRole('button', { name: 'Deploy selected build' }));
 	await screen.findByText(
 		'The result is awaiting confirmation. Refresh the original task; this action will not be submitted again automatically.'
 	);
 	await screen.findByText('original-receipt');
 	expect(service.manageUpdates).toHaveBeenCalledTimes(1);
 	expect(button('Install latest').hasAttribute('disabled')).toBe(true);
+});
+
+it('rechecks the repository before clearing its configured token', async () => {
+	const configured = { ...initial(), tokenSet: true };
+	vi.mocked(service.readUpdates).mockResolvedValue(configured);
+	mount('/updates?tab=credentials');
+	await screen.findByText('Token configured. Enter a new token to replace it.');
+	fireEvent.click(button('Clear token'));
+	const dialog = await screen.findByRole('dialog', { name: 'Clear token' });
+
+	vi.mocked(service.readUpdates).mockResolvedValue({ ...configured, repository: 'other/repo' });
+	fireEvent.click(within(dialog).getByRole('button', { name: 'Clear token' }));
+	await screen.findByText('Repository settings changed. Review the current repository before clearing its token.');
+	expect(service.manageUpdates).not.toHaveBeenCalled();
 });

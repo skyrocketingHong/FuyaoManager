@@ -4,23 +4,32 @@ import { useEffect, useRef, useState } from 'react';
 import { Alert, Button, Descriptions, Empty, Input, Select, Space, Switch } from 'antd';
 import { useConfirmDialog } from '../lib/ui/confirmation';
 import { useFeedback } from '../lib/ui/feedback';
-import { RefreshButton, RetryButton } from '../components/ActionButton';
+import ActionButton, { RefreshButton, RetryButton } from '../components/ActionButton';
 import DataTable from '../components/DataTable';
 import { Panel, TablePanel } from '../components/Panel';
 import PageLoading from '../components/PageLoading';
-import StatusTag from '../components/StatusTag';
+import StatusTag, { type StatusKind } from '../components/StatusTag';
 import VersionBadge from '../components/VersionBadge';
 import VersionText from '../components/VersionText';
 import { PageTabs, usePageHeader } from '../components/PageHeader';
 import { t, type MessageKey } from '../lib/i18n';
 import { queryChoice, usePageQuery } from '../lib/navigation/query';
 import { useUpdateManager } from '../lib/updates/useUpdateManager';
+import { useUnsavedGuard } from '../lib/editing/useUnsavedGuard';
 import { timeText } from '../lib/admin/presentation';
-import type { UpdateAction, UpdateVersion } from '../lib/api/updates';
+import { currentAuthGeneration } from '../lib/api/client';
+import type { UpdateAction, UpdateStatus, UpdateVersion } from '../lib/api/updates';
 import '../styles/updates.css';
 
 const versionKey = (version: UpdateVersion) => `${version.runId}:${version.commit}`;
 const numericVersion = new Intl.Collator('en', { numeric: true });
+const taskTones: Record<NonNullable<UpdateStatus['task']>['status'], StatusKind> = {
+	running: 'info',
+	succeeded: 'success',
+	failed: 'danger',
+	rolled_back: 'danger',
+	recovery_required: 'warning'
+};
 const validVersion = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/;
 
 function BuildDetails({
@@ -48,7 +57,7 @@ function BuildDetails({
 }
 
 export default function UpdatesPage() {
-	const confirmDialog = useConfirmDialog();
+	const confirmDialog = useConfirmDialog(currentAuthGeneration());
 	const feedback = useFeedback();
 	const manager = useUpdateManager();
 	const { data, busy, fresh } = manager;
@@ -56,13 +65,14 @@ export default function UpdatesPage() {
 	const tab = queryChoice(params, 'tab', ['versions', 'activity', 'credentials'], 'versions');
 	const [token, setToken] = useState('');
 	const [confirmationError, setConfirmationError] = useState('');
+	useUnsavedGuard(Boolean(token));
 	const lastNotice = useRef<typeof manager.note>(null);
 	useEffect(() => {
 		if (!manager.note) {
 			lastNotice.current = null;
 			return;
 		}
-		if (lastNotice.current === manager.note) return;
+		if (lastNotice.current === manager.note || manager.note.type !== 'success') return;
 		lastNotice.current = manager.note;
 		feedback.open({ id: 'updates-operation', type: manager.note.type, content: manager.note.text });
 	}, [manager.note, feedback]);
@@ -85,26 +95,34 @@ export default function UpdatesPage() {
 		numericVersion.compare(latest.version, currentVersion) > 0;
 	const confirm = (action: UpdateAction, version?: UpdateVersion) => {
 		setConfirmationError('');
+		const repository = data?.repository;
 		const source = data?.channel;
 		const commit = data?.current.commit;
 		void confirmDialog({
 			title: t(action.action === 'rollback' ? 'updates.confirmRollback' : 'updates.confirmDeploy'),
 			content: (
 				<div className="version-facts">
-					{version && <VersionText>{version.version || t('updates.versionUnknown')}</VersionText>}
+					<span>{t('updates.current')} <VersionText>{currentVersion || t('updates.versionUnknown')}</VersionText></span>
+					{version && (
+						<span>{t('updates.targetVersion')} <VersionText>{version.version || t('updates.versionUnknown')}</VersionText></span>
+					)}
 					<span>{t('updates.restartNotice')}</span>
 					{version && <BuildDetails {...version} />}
 				</div>
 			),
-			okText: t('updates.confirm'),
+			okText: t(action.action === 'rollback' ? 'updates.rollback' : 'updates.deploy'),
+			okButtonProps: { danger: true },
 			cancelText: t('common.cancel'),
 			onOk: async () => {
 				const current = await manager.refresh();
 				if (
-					!current ||
+					!current?.enabled ||
+					current.repository !== repository ||
 					current.channel !== source ||
 					current.current.commit !== commit ||
 					current.updating ||
+					current.checking ||
+					current.task?.status === 'recovery_required' ||
 					current.pinned ||
 					(action.action === 'deploy' &&
 						!current.versions.some(
@@ -143,13 +161,14 @@ export default function UpdatesPage() {
 			>
 				{t('updates.check')}
 			</Button>
-			<Button
+			<ActionButton
 				type="primary"
 				disabled={deployDisabled || !canUpdate}
+				disabledReason={data?.pinned ? t('updates.pinnedReason') : undefined}
 				onClick={() => latest && deploy(latest)}
 			>
 				{t('updates.update')}
-			</Button>
+			</ActionButton>
 		</Space>
 	);
 	const inHeader = usePageHeader({ actions, content: tabs });
@@ -168,114 +187,109 @@ export default function UpdatesPage() {
 					type="warning"
 					showIcon
 					title={manager.error}
+					description={data && t('common.staleData')}
 					action={<RetryButton onClick={() => void manager.refresh()} />}
 				/>
 			)}
 			{confirmationError && <Alert type="warning" showIcon title={confirmationError} />}
+			{manager.note?.type === 'warning' && <Alert type="warning" showIcon title={manager.note.text} />}
 			{data?.lastError && <Alert type="warning" showIcon title={data.lastError} />}
 			{data && !data.enabled && <Empty description={t('updates.unavailable')} />}
 			{data?.enabled && tab === 'versions' && (
 				<>
-					<TablePanel title={t('updates.application')}>
-						<DataTable
-							rowKey="id"
-							pagination={false}
-							scrollLabel={t('updates.application')}
-							dataSource={[
+					<Panel title={t('updates.application')}>
+						<Descriptions
+							column={{ xs: 1, sm: 2, xl: 3 }}
+							items={[
 								{
-									id: 'app',
-									label: t('updates.appLabel'),
-									kind: t('updates.versionTag'),
-									version: currentVersion,
-									commit: data.current.commit
-								},
-								{
-									id: 'manager',
-									label: t('updates.manager'),
-									kind: t('updates.manager'),
-									version: data.managerVersion,
-									commit: data.managerCommit
-								}
-							]}
-							columns={[
-								{ title: t('updates.component'), dataIndex: 'label' },
-								{
-									title: t('updates.current'),
-									render: (_, item) => (
+									key: 'current',
+									label: t('updates.current'),
+									children: (
 										<VersionBadge
-											label={item.kind}
-											version={item.version || t('updates.versionUnknown')}
-											details={<BuildDetails commit={item.commit} />}
+											version={currentVersion || t('updates.versionUnknown')}
+											details={<BuildDetails commit={data.current.commit} />}
 										/>
 									)
 								},
 								{
-									title: t('updates.latest'),
-									render: (_, item) =>
-										item.id === 'app' ? (
-											latest ? (
-												<VersionText>{latest.version || t('updates.versionUnknown')}</VersionText>
-											) : (
-												t(data.lastCheck ? 'updates.noBuilds' : 'updates.notChecked')
-											)
-										) : (
-											'—'
-										)
+									key: 'latest',
+									label: t('updates.latest'),
+									children: latest ? (
+										<VersionBadge
+											version={latest.version || t('updates.versionUnknown')}
+											details={<BuildDetails {...latest} />}
+										/>
+									) : t(data.lastCheck ? 'updates.noBuilds' : 'updates.notChecked')
+								},
+								{
+									key: 'supervisor',
+									label: t('updates.manager'),
+									children: (
+										<VersionBadge
+											version={data.managerVersion || t('updates.versionUnknown')}
+											details={<BuildDetails commit={data.managerCommit} />}
+										/>
+									)
 								}
 							]}
 						/>
-					</TablePanel>
-					<div className="maintenance-controls">
-						<label>
-							<span>{t('updates.channel')}</span>
-							<Select<'main' | 'dev'>
-								aria-label={t('updates.channel')}
-								value={data.channel as 'main' | 'dev'}
-								disabled={disabled}
-								options={[
-									{ value: 'main', label: t('updates.main') },
-									{ value: 'dev', label: t('updates.dev') }
-								]}
-								onChange={(channel) => void manager.run({ action: 'channel', channel })}
-							/>
-						</label>
-						<label>
-							<span>{t('updates.auto')}</span>
-							<Switch
-								aria-label={t('updates.auto')}
-								checked={data.auto}
-								disabled={disabled}
-								onChange={(on) => {
-									if (!on) void manager.run({ action: 'auto', on });
-									else
-										void confirmDialog({
-											title: t('updates.auto'),
-											content: t('updates.autoNotice'),
-											okText: t('updates.confirm'),
-											cancelText: t('common.cancel'),
-											onOk: () => manager.run({ action: 'auto', on }).then(() => undefined)
-										});
-								}}
-							/>
-						</label>
-						<label>
-							<span>{t('updates.pin')}</span>
-							<Switch
-								aria-label={t('updates.pin')}
-								checked={data.pinned}
-								disabled={disabled}
-								onChange={(on) => void manager.run({ action: 'pin', on })}
-							/>
-						</label>
-					</div>
-					{data.task && (
-						<div className="maintenance-receipt" role="status">
-							<Button type="link" onClick={() => setParams({ tab: 'activity' })}>
-								{t('updates.task')}
-							</Button>
-							<VersionText>{data.task.id}</VersionText>
-							<span>{t(`updates.task.${data.task.status}` as MessageKey)}</span>
+					</Panel>
+					<Panel title={t('updates.policy')}>
+						<div className="maintenance-controls">
+							<label>
+								<span>{t('updates.channel')}</span>
+								<Select<'main' | 'dev'>
+									aria-label={t('updates.channel')}
+									value={data.channel as 'main' | 'dev'}
+									disabled={disabled}
+									options={[
+										{ value: 'main', label: t('updates.main') },
+										{ value: 'dev', label: t('updates.dev') }
+									]}
+									onChange={(channel) => void manager.run({ action: 'channel', channel })}
+								/>
+							</label>
+							<label>
+								<span>{t('updates.auto')}</span>
+								<Switch
+									aria-label={t('updates.auto')}
+									checked={data.auto}
+									disabled={disabled}
+									onChange={(on) => {
+										if (!on) void manager.run({ action: 'auto', on });
+										else
+											void confirmDialog({
+												title: t('updates.auto'),
+												content: t('updates.autoNotice'),
+												okText: t('updates.enableAuto'),
+												cancelText: t('common.cancel'),
+												onOk: () => manager.run({ action: 'auto', on }).then(() => undefined)
+											});
+									}}
+								/>
+							</label>
+							<label>
+								<span>{t('updates.pin')}</span>
+								<Switch
+									aria-label={t('updates.pin')}
+									checked={data.pinned}
+									disabled={disabled}
+									onChange={(on) => void manager.run({ action: 'pin', on })}
+								/>
+							</label>
 						</div>
+					</Panel>
+					{data.task && (
+						<Panel
+							title={t('updates.task')}
+							tags={<StatusTag kind={taskTones[data.task.status]}>{t(`updates.task.${data.task.status}` as MessageKey)}</StatusTag>}
+							actions={<Button size="small" onClick={() => setParams({ tab: 'activity' })}>{t('updates.activity')}</Button>}
+						>
+							<div className="maintenance-receipt" role="status">
+								<VersionText>{data.task.id}</VersionText>
+								{t(`updates.phase.${data.task.phase}` as MessageKey)}
+							</div>
+						</Panel>
 					)}
 					<TablePanel
 						className="fill-height"
@@ -293,6 +307,8 @@ export default function UpdatesPage() {
 					>
 						<DataTable<UpdateVersion>
 							className="repository-table"
+							scroll={{ x: 610 }}
+							styles={{ content: { overflowY: 'auto' } }}
 							rowKey={versionKey}
 							scrollLabel={t('updates.versions')}
 							dataSource={data.versions}
@@ -361,9 +377,9 @@ export default function UpdatesPage() {
 										key: 'status',
 										label: t('updates.status'),
 										children: (
-											<span role="status">
+											<StatusTag kind={taskTones[data.task.status]}>
 												{t(`updates.task.${data.task.status}` as MessageKey)}
-											</span>
+											</StatusTag>
 										)
 									},
 									{
@@ -393,11 +409,11 @@ export default function UpdatesPage() {
 						)}
 					</Panel>
 					<Panel title={t('updates.logs')}>
-						<ol className="updates-logs">
-							{data.logs.map((line, index) => (
-								<li key={`${index}-${line}`}>{line}</li>
-							))}
-						</ol>
+						{data.logs.length > 0 ? (
+							<ol className="updates-logs" tabIndex={0} aria-label={t('updates.logs')}>
+								{data.logs.map((line, index) => <li key={`${index}-${line}`}>{line}</li>)}
+							</ol>
+						) : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('updates.noLogs')} />}
 					</Panel>
 				</>
 			)}
@@ -407,17 +423,19 @@ export default function UpdatesPage() {
 						className="updates-token"
 						onSubmit={(event) => {
 							event.preventDefault();
+							if (disabled || !token) return;
 							void manager.run({ action: 'token', token }).then((ok) => {
 								if (ok) setToken('');
 							});
 						}}
 					>
-						<label htmlFor="github-update-token">
+						<label htmlFor="github-update-token">{t('updates.token')}</label>
+						<p id="github-update-token-hint" className="subtle">
 							{t(data.tokenSet ? 'updates.tokenSet' : 'updates.publicAccess')}
-						</label>
+						</p>
 						<Input.Password
 							id="github-update-token"
-							aria-label={t('updates.token')}
+							aria-describedby="github-update-token-hint"
 							autoComplete="off"
 							value={token}
 							maxLength={512}
@@ -429,7 +447,30 @@ export default function UpdatesPage() {
 						</Button>
 						<Button
 							disabled={disabled || !data.tokenSet}
-							onClick={() => void manager.run({ action: 'token', token: '' })}
+							danger
+							onClick={() => void confirmDialog({
+								title: t('updates.clearToken'),
+								content: t('updates.clearTokenNotice', { repo: data.repository }),
+								okText: t('updates.clearToken'),
+								cancelText: t('common.cancel'),
+								okButtonProps: { danger: true },
+								onOk: async () => {
+									setConfirmationError('');
+									const current = await manager.refresh();
+									if (
+										!current?.enabled ||
+										current.repository !== data.repository ||
+										!current.tokenSet ||
+										current.updating ||
+										current.checking ||
+										current.task?.status === 'recovery_required'
+									) {
+										setConfirmationError(t('updates.credentialsChanged'));
+										return;
+									}
+									await manager.run({ action: 'token', token: '' });
+								}
+							})}
 						>
 							{t('updates.clearToken')}
 						</Button>

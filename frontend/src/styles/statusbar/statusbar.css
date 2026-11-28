@@ -1,18 +1,5 @@
-/* Ported from robot-platform/libraries/ui/operationbar/operationbar.css:
-   a single-row page area that scrolls sideways, layered background and 32px
-   controls; the account menu is this console's own. */
-/* The bar reads its width from the .shell-main container, so the available
-   room already accounts for the desktop sidebar. From 720px it is one
-   fixed-height row: navigation on the left and the session controls on the
-   right stay in place, and the page area (leading, filters, tabs and
-   actions) scrolls sideways inside .topbar-scroll. A vertical wheel or
-   trackpad scroll moves it while content remains hidden at that edge, and a
-   fade marks each hidden edge.
-   Below 720px the session controls alone need about 225px and would leave
-   too little room for a scrolling page area, so the bar switches to two
-   rows: navigation and session hold the first, the page area spans the
-   second and wraps. Nothing is hidden there, and the bar grows in height
-   while the workspace absorbs the remainder. */
+/* The bar adapts to the width left by the sidebar. The page tools scroll
+   in their own region on desktop and wrap onto a second row when narrow. */
 .topbar {
 	--field-min-height: var(--topbar-control-height);
 	position: sticky;
@@ -35,7 +22,7 @@
 		grid-template-areas:
 			'nav session'
 			'scroll scroll';
-		align-items: start;
+		align-items: center;
 		height: auto;
 		min-height: var(--topbar-height);
 		padding-block: 6px;
@@ -110,19 +97,35 @@
 	position: relative;
 	z-index: 1;
 }
-/* Navigation slot: the drawer trigger on narrow screens, the sidebar's
-   restore control or brand mark on desktop, and empty while the sidebar is
-   expanded. It starts half a gutter left so its icon meets the content edge. */
+
 .topbar-navigation {
-	flex: none;
+	flex: 0 1 auto;
 	display: flex;
 	align-items: center;
+	gap: var(--space-2);
 	min-width: 0;
-	margin-inline-start: calc(-1 * var(--space-2));
 }
 .topbar-navigation:empty {
 	display: none;
 }
+
+.topbar-brand-mark {
+	display: block;
+	flex: none;
+}
+
+.topbar-location {
+	display: block;
+	line-height: var(--topbar-control-height);
+	max-inline-size: min(16ch, 23cqi);
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	color: var(--primary);
+	font-weight: 600;
+}
+
 .topbar-scroll {
 	flex: 1 1 auto;
 	min-width: 0;
@@ -278,17 +281,41 @@
 	width: max-content;
 	flex: 0 0 auto;
 }
-.topbar-tabs .ant-segmented-group {
-	margin: 0;
-	width: max-content;
+.view-switch-item {
 	flex: none;
+	min-height: 30px;
 }
-.topbar-tabs .ant-segmented-item-label {
+
+.view-switch-label {
+	display: inline-grid;
+	font-weight: 400;
 	white-space: nowrap;
 }
-.topbar-tabs .ant-segmented-item {
-	min-height: 30px;
-	line-height: 28px;
+
+.view-switch-label[data-active] {
+	font-weight: 600;
+}
+
+.view-switch-label > span,
+.view-switch-label::before {
+	grid-area: 1 / 1;
+}
+
+.view-switch-label[data-label]::before {
+	content: attr(data-label);
+	font-weight: 600;
+	visibility: hidden;
+}
+
+@media (forced-colors: active) {
+	.view-switch-item:has(:checked) {
+		outline: 1px solid Highlight;
+		outline-offset: -1px;
+	}
+	.view-switch-item:has(:focus-visible) {
+		outline: 2px solid CanvasText;
+		outline-offset: -3px;
+	}
 }
 @container (max-width: 719px) {
 	/* Rigid tab strips are the only horizontally scrolling widgets: they cap
@@ -315,44 +342,21 @@
 		max-inline-size: none;
 	}
 }
-.topbar .ant-btn.user-button {
-	gap: var(--space-2);
-	padding-inline: 10px;
-	justify-content: flex-start;
-	max-width: 220px;
-	/* The account button alone may shrink while every other top-bar button
-	   keeps its size; the username ellipsizes behind the full accessible
-	   name, title, and account menu. */
-	flex-shrink: 1;
-	min-width: 0;
-}
-.operator-name {
-	color: var(--muted-foreground);
-	min-width: 0;
-	flex: 1;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-.avatar {
-	width: 22px;
-	height: 22px;
-	border-radius: 50%;
-	display: grid;
-	place-items: center;
-	flex: 0 0 auto;
-	background: var(--muted);
-	color: var(--foreground);
-	font-size: 11px;
-}
-
-.topbar-session > .version-badge.ant-btn {
-	padding-inline: var(--space-2);
-}
-
 @container (max-width: 440px) {
 	.topbar-session .version-badge-label {
 		display: none;
+	}
+}
+
+@media (pointer: coarse) {
+	.topbar {
+		--topbar-control-height: 44px;
+		min-height: 52px;
+	}
+
+	.topbar-tabs .view-switch-item {
+		min-height: 40px;
+		align-content: center;
 	}
 }
 

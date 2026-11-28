@@ -8,7 +8,7 @@
 import { describe, expect, it, vi, beforeAll, beforeEach, afterEach } from 'vitest';
 import { cleanup, render, screen, fireEvent, act, waitFor } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
-import { ConfigProvider } from 'antd';
+import { App as AntApp, ConfigProvider } from 'antd';
 import type { Site, SiteSettings } from '../src/lib/api/management';
 
 vi.mock('../src/lib/api/management', async (importOriginal) => {
@@ -91,7 +91,7 @@ function mountView() {
 	);
 	return render(
 		<ConfigProvider>
-			<RouterProvider router={router} />
+			<AntApp><RouterProvider router={router} /></AntApp>
 		</ConfigProvider>
 	);
 }
@@ -117,7 +117,7 @@ describe('SettingsPage reactive derivations', () => {
 		await waitFor(() => {
 			const button = findSaveButton();
 			expect(button).toBeDefined();
-			expect((button as HTMLButtonElement).disabled).toBe(true);
+			expect(button.getAttribute('aria-disabled')).toBe('true');
 		});
 
 		await act(async () => {
@@ -125,7 +125,7 @@ describe('SettingsPage reactive derivations', () => {
 		});
 		await waitFor(() => {
 			const button = findSaveButton();
-			expect((button as HTMLButtonElement).disabled).toBe(false);
+			expect(button.hasAttribute('aria-disabled')).toBe(false);
 		});
 	});
 
@@ -144,7 +144,7 @@ describe('SettingsPage reactive derivations', () => {
 
 		await waitFor(() => {
 			const button = findSaveButton();
-			expect((button as HTMLButtonElement).disabled).toBe(false);
+			expect(button.hasAttribute('aria-disabled')).toBe(false);
 		});
 		await act(async () => {
 			fireEvent.click(findSaveButton());
@@ -157,7 +157,7 @@ describe('SettingsPage reactive derivations', () => {
 		});
 		await waitFor(() => {
 			const after = findSaveButton();
-			expect((after as HTMLButtonElement).disabled).toBe(true);
+			expect(after.getAttribute('aria-disabled')).toBe('true');
 		});
 	});
 

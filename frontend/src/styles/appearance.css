@@ -1,113 +1,119 @@
 /* Generic controls from robot-platform/modules/frontend-appearance/ui/styles/appearance.css. */
-.appearance-options {
-	display: flex;
-	flex-direction: column;
-	gap: var(--space-5);
+.appearance-settings {
+	container: appearance-settings / inline-size;
 }
-.datetime-settings .ant-form {
-	width: min(100%, 36rem);
+
+.appearance-setting {
+	display: grid;
+	grid-template-columns: minmax(9rem, 1fr) minmax(0, 3fr);
+	align-items: center;
+	justify-items: start;
+	gap: var(--space-3) var(--space-5);
+	padding-block: var(--space-4);
 }
-.appearance-section {
-	display: flex;
-	flex-direction: column;
-	align-items: flex-start;
-	gap: var(--space-3);
+
+.appearance-setting:first-child {
+	padding-block-start: 0;
 }
-.appearance-section + .appearance-section {
-	padding-top: var(--space-5);
-	border-top: 1px solid var(--border);
+
+.appearance-setting:last-child {
+	padding-block-end: 0;
 }
-.appearance-section h2 {
-	margin: 0;
-	font-size: var(--text-title);
+
+.appearance-setting + .appearance-setting {
+	border-block-start: 1px solid var(--border);
+}
+
+.appearance-setting-label {
 	font-weight: 600;
 }
-.appearance-modes {
+
+.appearance-setting-controls,
+.appearance-color-option {
 	display: flex;
+	align-items: center;
+	gap: var(--space-2);
+}
+
+.appearance-setting-controls {
 	flex-wrap: wrap;
-	gap: var(--space-2);
+	min-inline-size: 0;
+	max-inline-size: 100%;
 }
-.appearance-modes .ant-radio-button-wrapper {
-	display: inline-flex;
-	align-items: center;
-	min-height: 44px;
-	height: auto;
-	border: 1px solid var(--control-border);
-	border-radius: var(--radius);
-	padding-inline: var(--space-5);
+
+.appearance-accent-select {
+	inline-size: min(12rem, 100%);
 }
-.appearance-modes .ant-radio-button-wrapper::before {
-	display: none;
+
+.appearance-segmented {
+	min-inline-size: 0;
+	max-inline-size: 100%;
 }
-.appearance-modes .ant-radio-button-wrapper > span:last-child {
-	display: inline-flex;
-	align-items: center;
-	gap: var(--space-2);
-}
-.appearance-modes .ant-radio-button-wrapper-checked {
-	border-color: var(--primary);
-	background: var(--accent);
-}
-.appearance-palette {
-	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
-	gap: var(--space-2);
-	width: 100%;
-}
-.appearance-color.ant-btn {
+
+.appearance-segmented-label {
 	display: flex;
+	justify-content: center;
 	align-items: center;
-	justify-content: flex-start;
-	gap: var(--space-2);
-	min-height: 44px;
+	gap: var(--space-1);
+	min-inline-size: 0;
+	min-block-size: var(--field-min-height);
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+
+.appearance-color-trigger.ant-btn {
+	min-block-size: var(--field-min-height);
 	height: auto;
-	padding: var(--space-2) var(--space-3);
 }
-.appearance-color.is-selected {
-	border-color: var(--primary);
-	color: var(--primary);
-	background: var(--accent);
-}
-.appearance-color > svg {
-	margin-left: auto;
-}
+
 .appearance-swatch {
 	display: inline-block;
 	flex: 0 0 auto;
-	width: 18px;
-	height: 18px;
+	inline-size: 18px;
+	block-size: 18px;
 	border: 1px solid var(--control-border);
 	border-radius: var(--radius-sm);
 }
-.appearance-custom,
-.topbar-appearance-content {
-	display: flex;
+
+.appearance-date-examples {
+	margin: 0;
+	padding-block-start: var(--space-3);
+	border-block-start: 1px solid var(--border);
+}
+
+.appearance-format-control {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
 	align-items: center;
-	flex-wrap: wrap;
-	gap: var(--space-3);
+	gap: var(--space-1);
 }
-/* The top bar's page area wraps only in narrow containers. */
-.topbar-appearance-content {
-	flex-wrap: nowrap;
+
+.appearance-date-examples > div {
+	min-inline-size: 0;
 }
-@container (max-width: 719px) {
-	.topbar-appearance-content {
-		flex-wrap: wrap;
+
+.appearance-date-examples dt {
+	font-size: var(--text-secondary);
+	color: var(--muted-foreground);
+}
+
+.appearance-date-examples dd {
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+
+@container appearance-settings (width < 32rem) {
+	.appearance-setting {
+		grid-template-columns: minmax(0, 1fr);
 	}
 }
-.appearance-custom {
-	margin-top: var(--space-2);
+
+.appearance-segmented .view-switch-item {
+	flex: 0 1 auto;
+	min-inline-size: 0;
 }
-.appearance-custom .ant-btn {
-	min-height: 44px;
-	height: auto;
-}
-@media (max-width: 639.98px) {
-	.appearance-modes {
-		width: 100%;
-	}
-	.appearance-modes .ant-radio-button-wrapper {
-		flex: 1 1 auto;
-		justify-content: center;
-	}
+
+.appearance-segmented .view-switch-label {
+	white-space: normal;
+	overflow-wrap: anywhere;
 }

@@ -3,10 +3,10 @@
  * state, the current live release, and the entry points into content,
  * configuration, and builds. No invented metrics.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useSyncExternalStore } from 'react';
-import { Alert, Button, Space, Switch, Typography } from 'antd';
+import { Alert, Space, Switch, Typography } from 'antd';
 import { useFeedback } from '../../lib/ui/feedback';
 import { SiteDetail } from '../../lib/sites/site-detail';
 import {
@@ -28,7 +28,7 @@ import PageLoading from '../../components/PageLoading';
 import StatusTag from '../../components/StatusTag';
 import { Panel } from '../../components/Panel';
 import { useCurrentSite } from '../../components/layout/SiteBoundary';
-import { RetryButton } from '../../components/ActionButton';
+import ActionButton, { RetryButton } from '../../components/ActionButton';
 
 type ReleaseState =
 	| { kind: 'loading' }
@@ -45,6 +45,7 @@ export default function SiteDetailPage() {
 	const boundarySite = useCurrentSite();
 	useSyncExternalStore(subscribeI18n, i18nSnapshot);
 	const feedback = useFeedback();
+	const visibilityNotice = useId();
 	const [switching, setSwitching] = useState(false);
 	const [retrying, setRetrying] = useState(false);
 	const [edge, setEdge] = useState<EdgeFacts>({ kind: 'loading' });
@@ -89,7 +90,7 @@ export default function SiteDetailPage() {
 		try {
 			const next = await getSiteEdge(siteId);
 			if (siteIdRef.current !== siteId || myGen !== generation.current) return;
-			setEdge({ kind: 'ready', state: next });
+			setEdge(next.site?.siteId === siteId ? { kind: 'ready', state: next } : { kind: 'error' });
 		} catch {
 			if (siteIdRef.current !== siteId || myGen !== generation.current) return;
 			setEdge({ kind: 'error' });
@@ -171,7 +172,7 @@ export default function SiteDetailPage() {
 	}
 
 	async function handleRetryProvision() {
-		if (!siteId) return;
+		if (!siteId || !site || !canEditSite(site) || retrying) return;
 		const myGen = generation.current;
 		const authGen = currentAuthGeneration();
 		setRetrying(true);
@@ -191,7 +192,12 @@ export default function SiteDetailPage() {
 
 	if (!site) {
 		return state.errorKey ? (
-			<Alert type="error" showIcon title={t(state.errorKey as never)} />
+			<Alert
+				type="error"
+				showIcon
+				title={t(state.errorKey as never)}
+				action={<RetryButton onClick={() => void detail.load(siteId ?? '', async () => {})} />}
+			/>
 		) : (
 			<PageLoading spec="page" label={t('common.loading')} />
 		);
@@ -221,13 +227,14 @@ export default function SiteDetailPage() {
 									{t(`site.provision.${site.provisionState}` as never)}
 								</StatusTag>
 								{site.provisionState === 'failed' ? (
-									<Button
+									<ActionButton
 										size="small"
 										loading={retrying}
+										disabledReason={canEditSite(site) ? undefined : t('error.forbidden')}
 										onClick={() => void handleRetryProvision()}
 									>
 										{t('sites.retryProvision')}
-									</Button>
+									</ActionButton>
 								) : null}
 							</span>
 						</dd>
@@ -236,6 +243,11 @@ export default function SiteDetailPage() {
 						<dt>{t('site.visibility')}</dt>
 						<dd>
 							<Switch
+								aria-label={t('site.visibility')}
+								aria-describedby={
+									!canEditSite(site) ? `${visibilityNotice}-permission`
+										: isolated && edge.kind !== 'loading' ? visibilityNotice : undefined
+								}
 								checked={site.visibility === 'public'}
 								onChange={(checked) => void handleVisibility(checked)}
 								loading={switching}
@@ -243,6 +255,11 @@ export default function SiteDetailPage() {
 								checkedChildren={t('site.visibility.public')}
 								unCheckedChildren={t('site.visibility.private')}
 							/>
+							{!canEditSite(site) && (
+								<span id={`${visibilityNotice}-permission`} className="sr-only">
+									{t('error.forbidden')}
+								</span>
+							)}
 						</dd>
 					</div>
 					<div>
@@ -264,17 +281,19 @@ export default function SiteDetailPage() {
 
 			<Panel title={t('edge.title')}>
 				{edge.kind === 'error' ? (
-					<Space wrap>
-						<Typography.Text type="danger">{t('edge.loadFailed')}</Typography.Text>
-						<RetryButton size="small" onClick={() => void refreshEdge()} />
-					</Space>
+					<Alert
+						type="error"
+						showIcon
+						title={<span id={visibilityNotice}>{t('edge.loadFailed')}</span>}
+						action={<RetryButton size="small" onClick={() => void refreshEdge()} />}
+					/>
 				) : !trustedEdge ? (
 					// Loading, or a payload that does not belong to this site: no
 					// facts are on display.
-					<Typography.Text type="secondary">{t('common.loading')}</Typography.Text>
+					<PageLoading spec="section" />
 				) : trustedEdge.isolated ? (
 					<Space orientation="vertical" style={{ width: '100%' }}>
-						<Typography.Text type="secondary">{t('edge.isolatedNotice')}</Typography.Text>
+						<Typography.Text type="secondary" id={visibilityNotice}>{t('edge.isolatedNotice')}</Typography.Text>
 						{trustedEdge.site?.port ? (
 							<Space wrap>
 								{/* Reservation, not a running origin: rendered as plain
@@ -311,14 +330,14 @@ export default function SiteDetailPage() {
 							<Typography.Text type="secondary">{t('edge.unconfigured')}</Typography.Text>
 						) : null}
 						{canEditSite(site) ? (
-							<Button
+							<ActionButton
 								size="small"
 								loading={reapplying}
-								disabled={!edgeEnabled}
+								disabledReason={edgeEnabled ? undefined : t('edge.unconfigured')}
 								onClick={() => void handleReapply()}
 							>
 								{t('edge.reapply')}
-							</Button>
+							</ActionButton>
 						) : null}
 						{trustedEdge.lastError ? (
 							<Typography.Text type="danger" className="text-caption">
@@ -337,7 +356,12 @@ export default function SiteDetailPage() {
 				) : release.kind === 'none' ? (
 					<Typography.Text type="secondary">{t('overview.noRelease')}</Typography.Text>
 				) : release.kind === 'error' ? (
-					<Alert type="error" showIcon title={t('error.generic')} />
+					<Alert
+						type="error"
+						showIcon
+						title={t('error.generic')}
+						action={<RetryButton onClick={() => void refreshRelease()} />}
+					/>
 				) : (
 					<Space wrap>
 						<StatusTag kind="success">{t('overview.live')}</StatusTag>

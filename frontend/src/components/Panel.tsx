@@ -8,7 +8,7 @@
  * platform's 16:9 stage.
  */
 import { useId } from 'react';
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { Card } from 'antd';
 import PageLoading from './PageLoading';
 
@@ -69,9 +69,11 @@ export function TablePanel({
 	actions,
 	tags,
 	className,
+	contentRef,
 	children
 }: PanelHeadingProps & {
 	className?: string;
+	contentRef?: Ref<HTMLDivElement>;
 	children: ReactNode;
 }) {
 	const titleId = useId();
@@ -82,7 +84,7 @@ export function TablePanel({
 			aria-labelledby={title ? titleId : undefined}
 		>
 			<PanelHeading title={title} titleId={titleId} tags={tags} actions={actions} />
-			<div className="table-panel-content">{children}</div>
+			<div className="table-panel-content" ref={contentRef}>{children}</div>
 		</section>
 	);
 }

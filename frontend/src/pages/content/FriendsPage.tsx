@@ -8,7 +8,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useSyncExternalStore } from 'react';
-import { Alert, Button, Input, Popconfirm, Space } from 'antd';
+import { Alert, Button, Empty, Input, Listy, Popconfirm, Space } from 'antd';
+import { RetryButton } from '../../components/ActionButton';
 import { useFeedback } from '../../lib/ui/feedback';
 import Icon from '../../components/icons/Icon';
 import Trans from '../../components/i18n/Trans';
@@ -21,7 +22,8 @@ import { EditableDoc } from '../../lib/editing/EditableDoc';
 import { useUnsavedGuard } from '../../lib/editing/useUnsavedGuard';
 import { apiErrorKey } from '../../lib/i18n/errors';
 import { t, type MessageKey } from '../../lib/i18n';
-import { useFriendsReorder } from './useFriendsReorder';
+import { useReorder } from '../../lib/ui/useReorder';
+import { ReorderFeedback, ReorderHandle } from '../../components/ReorderHandle';
 
 type Group = 'online' | 'offline';
 
@@ -47,108 +49,59 @@ function FriendsList({
 	onRemove: (index: number) => void;
 	onMove: (from: number, to: number) => void;
 }) {
-	const keys = rows.map((row) => rowKeys.get(row)!);
-	const { listRef, instructionsId, announcement, handleProps, cancel } = useFriendsReorder(
-		editable,
-		onMove
-	);
-
-	function move(index: number, delta: -1 | 1) {
-		const to = index + delta;
-		if (to < 0 || to >= rows.length) return;
-		cancel();
-		onMove(index, to);
-	}
+	const reorder = useReorder(editable, onMove);
 
 	return (
 		<>
-			<div ref={listRef} className="friends-list" role="list" aria-label={label}>
-				{rows.map((row, index) => {
-					const name = row.name.trim() || t('friends.reorderUnnamed', { position: index + 1 });
-					return (
-						<div key={keys[index]} className="friends-row" role="listitem">
-							<Input
-								size="small"
-								placeholder={t('friends.fieldName')}
-								aria-label={t('friends.fieldName')}
-								value={row.name}
-								disabled={!editable}
-								onChange={(e) => onUpdate(index, { name: e.target.value })}
-							/>
-							<Input
-								size="small"
-								placeholder="https://…"
-								aria-label={t('config.linkUrl')}
-								value={row.url}
-								disabled={!editable}
-								onChange={(e) => onUpdate(index, { url: e.target.value })}
-							/>
-							<Input
-								size="small"
-								placeholder={t('friends.fieldDescription')}
-								aria-label={t('friends.fieldDescription')}
-								value={row.description ?? ''}
-								disabled={!editable}
-								onChange={(e) => onUpdate(index, { description: e.target.value })}
-							/>
-							<Input
-								size="small"
-								placeholder={t('friends.fieldAvatar')}
-								aria-label={t('friends.fieldAvatar')}
-								value={row.avatar ?? ''}
-								disabled={!editable}
-								onChange={(e) => onUpdate(index, { avatar: e.target.value })}
-							/>
-							{editable ? (
-								<Space size={0}>
-									{rows.length > 1 ? (
-										<Button
-											size="small"
-											type="text"
-											className="friends-drag-handle"
-											aria-label={t('friends.reorderHandle', { name })}
-											{...handleProps(name)}
-										>
-											<Icon name="gripVertical" size={14} />
-										</Button>
-									) : null}
-									<Button
-										size="small"
-										type="text"
-										aria-label={t('common.moveUp')}
-										onClick={() => move(index, -1)}
-									>
-										<Icon name="arrowUp" size={14} />
-									</Button>
-									<Button
-										size="small"
-										type="text"
-										aria-label={t('common.moveDown')}
-										onClick={() => move(index, 1)}
-									>
-										<Icon name="arrowDown" size={14} />
-									</Button>
-									<Popconfirm title={t('friends.removeConfirm')} onConfirm={() => onRemove(index)}>
+			<div ref={reorder.listRef} className="friends-list" role="list" aria-label={label}>
+				<Listy
+					items={rows}
+					rowKey={(row) => rowKeys.get(row)!}
+					virtual={false}
+					rowHoverable={false}
+					classNames={{ item: 'friends-list-item' }}
+					itemRender={(row, index) => {
+						const name = row.name.trim() || t('friends.reorderUnnamed', { position: index + 1 });
+						if (!editable) return (
+							<div role="listitem" className="friends-record">
+								<strong>{name}</strong>
+								<span className="friends-record-url">{row.url}</span>
+								{row.description && <span>{row.description}</span>}
+								{row.avatar && <span className="friends-record-url">{t('friends.fieldAvatar')} {row.avatar}</span>}
+							</div>
+						);
+						return (
+							<div className="friends-row reorder-item" role="listitem">
+								{([
+									['name', 'friends.fieldName'],
+									['url', 'config.linkUrl'],
+									['description', 'friends.fieldDescription'],
+									['avatar', 'friends.fieldAvatar']
+								] as const).map(([field, text]) => (
+									<label className="field" key={field}>
+										<span className="field-label">{t(text)}</span>
+										<Input
+											name={field}
+											inputMode={field === 'url' || field === 'avatar' ? 'url' : undefined}
+											value={row[field] ?? ''}
+											onChange={(event) => onUpdate(index, { [field]: event.target.value })}
+										/>
+									</label>
+								))}
+								<Space size={0} className="friends-row-actions">
+									{rows.length > 1 && <ReorderHandle reorder={reorder} name={name} index={index} total={rows.length} />}
+									<Popconfirm title={t('friends.removeConfirm')} okText={t('common.remove')} onConfirm={() => onRemove(index)}>
 										<Button size="small" type="text" danger aria-label={t('common.remove')}>
-											<Icon name="x" size={14} />
+											<Icon name="x" size={16} />
 										</Button>
 									</Popconfirm>
 								</Space>
-							) : null}
-						</div>
-					);
-				})}
+							</div>
+						);
+					}}
+				/>
 			</div>
-			{editable && (
-				<>
-					<span id={instructionsId} className="sr-only">
-						{t('friends.reorderInstructions')}
-					</span>
-					<span className="sr-only" role="status" aria-live="polite" aria-atomic="true">
-						{announcement}
-					</span>
-				</>
-			)}
+			{editable && <ReorderFeedback reorder={reorder} />}
 		</>
 	);
 }
@@ -194,6 +147,7 @@ export default function FriendsPage() {
 	const load = useCallback(async () => {
 		if (!target) return;
 		const my = ++epoch.current;
+		setErrorKey(null);
 		editor.markLoading();
 		try {
 			const { friends, digest } = await getFriends(target);
@@ -207,7 +161,7 @@ export default function FriendsPage() {
 				navigate('/login');
 				return;
 			}
-			setErrorKey(key);
+			setErrorKey(key ?? 'error.generic');
 		}
 	}, [target, navigate, editor, identifyRows]);
 
@@ -301,7 +255,7 @@ export default function FriendsPage() {
 	const rows: FriendsRows | null = state.draft ?? state.baseline;
 
 	const headerActions = (
-		<Space size={8}>
+		<Space size={8} wrap>
 			{state.conflict ? (
 				<>
 					<Button onClick={() => void syncAfterConflict()}>{t('posts.conflictAction')}</Button>
@@ -328,7 +282,7 @@ export default function FriendsPage() {
 		return (
 			<Panel
 				title={label}
-				tags={
+				actions={
 					editable ? (
 						<Button size="small" onClick={() => addRow(group)}>
 							{t('friends.add')}
@@ -336,10 +290,8 @@ export default function FriendsPage() {
 					) : null
 				}
 			>
-				{groupRows === null || state.loading ? (
-					<PageLoading spec="section" />
-				) : groupRows.length === 0 ? (
-					t('friends.emptyGroup')
+				{groupRows === null || groupRows.length === 0 ? (
+					<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('friends.emptyGroup')} />
 				) : (
 					<FriendsList
 						key={`${scope.key}:${group}`}
@@ -371,12 +323,12 @@ export default function FriendsPage() {
 				/>
 			) : null}
 			{errorKey !== null ? (
-				<Alert type="error" showIcon title={t(errorKey)} style={{ marginBottom: 12 }} />
+				<Alert type="error" showIcon title={t(errorKey)} action={<RetryButton onClick={load} />} />
 			) : null}
-			<div className="friends-groups fill-height">
+			{rows ? <div className="friends-groups">
 				{groupEditor('online')}
 				{groupEditor('offline')}
-			</div>
+			</div> : !errorKey && <PageLoading />}
 		</div>
 	);
 }

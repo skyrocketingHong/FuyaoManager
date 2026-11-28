@@ -68,32 +68,37 @@ function InitGuide() {
 	);
 }
 
-function CodeRedeemForm({ onDone }: { onDone: (status: string) => void }) {
-	const [busy, setBusy] = useState(false);
+function CodeRedeemForm({ onDone, busy, blocked = false, onBusyChange }: {
+	onDone: (status: string) => void;
+	busy: boolean;
+	blocked?: boolean;
+	onBusyChange: (busy: boolean) => void;
+}) {
 	const [errorKey, setErrorKey] = useState<MessageKey | null>(null);
 	const session = useSyncExternalStore(subscribeSession, sessionSnapshot);
 
 	async function handleExchange(values: CodeForm) {
-		setBusy(true);
+		if (busy || blocked) return;
+		onBusyChange(true);
 		setErrorKey(null);
 		try {
 			onDone(await signInWithCode(values.code.trim()));
 		} catch (err) {
 			setErrorKey(apiErrorKey(err) ?? 'error.generic');
 		} finally {
-			setBusy(false);
+			onBusyChange(false);
 		}
 	}
 
 	return (
-		<Form<CodeForm> layout="vertical" onFinish={handleExchange} disabled={busy}>
+		<Form<CodeForm> layout="vertical" onFinish={handleExchange} disabled={busy || blocked} scrollToFirstError={{ focus: true }}>
 			{errorKey ? (
 				<Alert type="error" showIcon title={t(errorKey)} style={{ marginBottom: 16 }} />
 			) : null}
 			<Form.Item
 				name="code"
 				label={session.platformInitialized ? t('login.recoveryLabel') : t('login.codeLabel')}
-				rules={[{ required: true, message: t('login.codeRequired') }]}
+				rules={[{ required: true, whitespace: true, message: t('login.codeRequired') }]}
 			>
 				<Input autoComplete="one-time-code" placeholder="XXXX-XXXX-XXXX-XXXX" allowClear />
 			</Form.Item>
@@ -114,6 +119,7 @@ export default function LoginPage() {
 	const next = requestedWorkspace(useLocation().search);
 	const session = useSyncExternalStore(subscribeSession, sessionSnapshot);
 	const [busy, setBusy] = useState(false);
+	const [redeeming, setRedeeming] = useState(false);
 	const [errorKey, setErrorKey] = useState<MessageKey | null>(null);
 	const [showRecovery, setShowRecovery] = useState(false);
 	const recoveryId = useId();
@@ -123,6 +129,7 @@ export default function LoginPage() {
 	}
 
 	async function handlePasskey() {
+		if (busy || redeeming) return;
 		setBusy(true);
 		setErrorKey(null);
 		try {
@@ -140,7 +147,7 @@ export default function LoginPage() {
 			<AuthLayout>
 					<InitGuide />
 					<Card title={t('login.title')} className="auth-card">
-						<CodeRedeemForm onDone={handleDone} />
+						<CodeRedeemForm onDone={handleDone} busy={redeeming} onBusyChange={setRedeeming} />
 					</Card>
 			</AuthLayout>
 		);
@@ -156,18 +163,21 @@ export default function LoginPage() {
 					type="primary"
 					block
 					loading={busy}
-					disabled={!session.passkeyAvailable}
+					disabled={!session.passkeyAvailable || redeeming}
 					onClick={() => void handlePasskey()}
 				>
 					{t('login.passkeyAction')}
 				</Button>
-				<Typography.Paragraph type="secondary" style={{ marginTop: 12, marginBottom: 0 }}>
-					{session.passkeyAvailable ? t('login.passkeyHint') : t('login.passkeyUnavailable')}
-				</Typography.Paragraph>
+				{!session.passkeyAvailable && (
+					<Typography.Paragraph type="secondary" style={{ marginTop: 12, marginBottom: 0 }}>
+						{t('login.passkeyUnavailable')}
+					</Typography.Paragraph>
+				)}
 				<Button
 					type="link"
 					aria-expanded={showRecovery}
 					aria-controls={recoveryId}
+					disabled={redeeming}
 					style={{ paddingInline: 0, marginTop: 8 }}
 					onClick={() => setShowRecovery((open) => !open)}
 				>
@@ -175,7 +185,7 @@ export default function LoginPage() {
 				</Button>
 				<div id={recoveryId} hidden={!showRecovery}>
 					<Divider style={{ margin: '16px 0' }} />
-					<CodeRedeemForm onDone={handleDone} />
+					<CodeRedeemForm onDone={handleDone} busy={redeeming} blocked={busy} onBusyChange={setRedeeming} />
 				</div>
 			</Card>
 		</AuthLayout>

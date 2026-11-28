@@ -1,15 +1,3 @@
-/**
- * Desktop sidebar mode tests (robot-platform's 208 / 52 / hidden sidebar):
- * the mode control cycles expanded → icons → hidden → expanded, persists per
- * browser, moves between the sidebar brand row and the top bar with focus
- * following it, and the icon rail keeps every entry's accessible name plus a
- * native tooltip. The rail's flyout dismiss state follows Escape while the
- * rail is hovered or holds keyboard focus, and clears on pointer leave or
- * focus entering from outside. Narrow screens keep the drawer trigger only.
- * The antd chain is loaded after NODE_ENV is set to development (restored
- * afterwards), matching the shell suites: rc-util then selects real layout
- * effects as in production.
- */
 // @vitest-environment jsdom
 import { describe, expect, it, vi, afterAll, afterEach, beforeEach } from 'vitest';
 import { render, screen, cleanup, fireEvent } from '@testing-library/react';
@@ -150,9 +138,9 @@ describe('sidebar modes', () => {
 		expect(sider()?.querySelector('.sidebar-brand')?.contains(button)).toBe(true);
 		// The expanded sidebar shows its labels: no tooltip duplicates them.
 		expect(
-			screen.getByRole('menuitem', { name: entryTitle(platformMenuEntry!.id) }).getAttribute('title')
+			screen.getByRole('link', { name: entryTitle(platformMenuEntry!.id) }).getAttribute('title')
 		).toBeNull();
-		expect(screen.getByRole('button', { name: zh['nav.platformHome'] }).getAttribute('title')).toBeNull();
+		expect(screen.getByRole('link', { name: zh['nav.platformHome'] }).getAttribute('title')).toBeNull();
 		// The top bar's navigation slot stays empty while the sidebar is expanded.
 		expect(document.querySelector('.topbar-navigation button')).toBeNull();
 		expect(document.querySelector('.topbar-brand-mark')).toBeNull();
@@ -171,11 +159,11 @@ describe('sidebar modes', () => {
 			);
 		const entries = () =>
 			[
-				...sider()!.querySelectorAll<HTMLElement>('.sidebar-actions button, .ant-menu-item, .sidebar-foot a, .sidebar-foot code')
+				...sider()!.querySelectorAll<HTMLElement>('.sidebar-actions a, .sidebar-nav a, .sidebar-foot .sidebar-row')
 			].map((node) => node.getAttribute('aria-label') ?? node.textContent);
 		const expandedRegions = regions();
 		const expandedEntries = entries();
-		expect(expandedRegions).toEqual(['sidebar-brand', 'sidebar-actions', 'nav', 'sidebar-foot']);
+		expect(expandedRegions).toEqual(['sidebar-brand', 'sidebar-actions', 'sidebar-nav', 'sidebar-foot']);
 
 		fireEvent.click(screen.getByRole('button', { name: zh['app.collapseSidebar'] }));
 
@@ -186,24 +174,29 @@ describe('sidebar modes', () => {
 		expect(JSON.stringify(regions())).toBe(JSON.stringify(expandedRegions));
 		expect(JSON.stringify(entries())).toBe(JSON.stringify(expandedEntries));
 		// Group titles keep their text box in both modes.
-		expect(sider()?.querySelector('.ant-menu-item-group-title .sidebar-group-text')?.textContent).toBeTruthy();
+		expect(sider()?.querySelector('.sidebar-group-heading .sidebar-group-text')?.textContent).toBeTruthy();
 		// The control stays in the brand row and keeps keyboard focus.
-		const hide = screen.getByRole('button', { name: zh['app.hideSidebar'] });
-		expect(sider()?.querySelector('.sidebar-brand')?.contains(hide)).toBe(true);
-		expect(document.activeElement).toBe(hide);
+		const expand = screen.getByRole('button', { name: zh['app.expandSidebar'] });
+		expect(sider()?.querySelector('.sidebar-brand')?.contains(expand)).toBe(true);
+		expect(document.activeElement).toBe(expand);
 
 		// Labels are hidden by CSS, so each entry keeps its name and gains a tooltip.
-		const entry = screen.getByRole('menuitem', { name: entryTitle(platformMenuEntry!.id) });
+		const entry = screen.getByRole('link', { name: entryTitle(platformMenuEntry!.id) });
 		expect(entry.getAttribute('title')).toBe(entryTitle(platformMenuEntry!.id));
-		expect(sider()?.querySelector('.ant-menu-item-group-title')?.textContent).toBeTruthy();
-		const home = screen.getByRole('button', { name: zh['nav.platformHome'] });
+		expect(sider()?.querySelector('.sidebar-group-heading')?.textContent).toBeTruthy();
+		const home = screen.getByRole('link', { name: zh['nav.platformHome'] });
 		expect(home.getAttribute('title')).toBe(zh['nav.platformHome']);
 		expect(sider()?.querySelector('.sidebar-brand a')).not.toBeNull();
 
 		// The rail shows icons only, so the top bar carries the brand mark.
 		const mark = document.querySelector<HTMLImageElement>('.topbar-brand-mark img, img.topbar-brand-mark');
 		expect(mark?.getAttribute('alt')).toBe(zh['app.title']);
-		expect(document.querySelector('.topbar-navigation .sidebar-mode-button')).toBeNull();
+		expect(document.querySelector('.topbar-navigation .sidebar-mode-button')).toBe(
+			screen.getByRole('button', { name: zh['app.hideSidebar'] })
+		);
+		expect(sider()?.querySelector('.sidebar-foot button')).toBe(screen.getByRole('button', { name: 'alice' }));
+		expect(regions()).toEqual(expandedRegions);
+		expect(entries()).toEqual(expandedEntries);
 	});
 
 	it('hides the sidebar and restores it from the top bar, then persists each step', async () => {
@@ -249,77 +242,21 @@ describe('sidebar modes', () => {
 		expect(shell()?.dataset.sidebar).toBe('expanded');
 	});
 
-	it('dismisses the rail flyout on Escape while hovered or focused and re-enables it afterwards', async () => {
+	it('keeps the icon rail fixed on hover and focus and expands on activation', async () => {
 		localStorage.setItem(sidebarModeStorageKey, 'icons');
 		renderAt('/sites');
 		await screen.findByText('page-sites');
-		const rail = sider();
-		if (!rail) throw new Error('icon rail missing');
-		const panel = rail.querySelector<HTMLElement>('.sidebar-panel');
-		if (!panel) throw new Error('sidebar panel missing');
-
-		// CSS decides whether the rail is hovered or holds keyboard focus; the
-		// double stands in for jsdom, which does not evaluate those selectors.
-		const matches = Element.prototype.matches;
-		let peeking = false;
-		vi.spyOn(Element.prototype, 'matches').mockImplementation(function (
-			this: Element,
-			selector: string
-		) {
-			return selector.includes(':hover') ? peeking : matches.call(this, selector);
-		});
-
-		// Neither hovered nor focused: Escape leaves the rail available.
-		fireEvent.keyDown(window, { key: 'Escape' });
-		expect(rail.hasAttribute('data-peek-dismissed')).toBe(false);
-
-		// A dialog or menu that already handled Escape keeps the rail as it is:
-		// a capturing window listener stands in for that earlier handler.
-		peeking = true;
-		const handled = (event: Event) => event.preventDefault();
-		window.addEventListener('keydown', handled, true);
-		fireEvent.keyDown(document.body, { key: 'Escape' });
-		window.removeEventListener('keydown', handled, true);
-		expect(rail.hasAttribute('data-peek-dismissed')).toBe(false);
-
-		peeking = true;
-		const control = modeButton();
-		if (!control) throw new Error('mode control missing');
-		control.focus();
-		fireEvent.keyDown(window, { key: 'Escape' });
-		expect(rail.dataset.peekDismissed).toBe('true');
-		// Escape does not change the mode or move focus.
-		expect(shell()?.dataset.sidebar).toBe('icons');
-		expect(document.activeElement).toBe(control);
-
-		// Leaving with the pointer makes the flyout available again.
-		fireEvent.mouseLeave(rail);
-		expect(rail.hasAttribute('data-peek-dismissed')).toBe(false);
-
-		fireEvent.keyDown(window, { key: 'Escape' });
-		expect(rail.dataset.peekDismissed).toBe('true');
-		// Focus entering from outside the panel does too.
-		fireEvent.focus(panel, { relatedTarget: document.body });
-		expect(rail.hasAttribute('data-peek-dismissed')).toBe(false);
-
-		fireEvent.keyDown(window, { key: 'Escape' });
-		expect(rail.dataset.peekDismissed).toBe('true');
-		// Focus moving between controls inside the panel keeps the dismissal.
-		const entry = screen.getByRole('menuitem', { name: entryTitle(platformMenuEntry!.id) });
-		fireEvent.focus(entry, { relatedTarget: control });
-		expect(rail.dataset.peekDismissed).toBe('true');
-
-		// Changing the mode leaves the rail; a later collapse starts with its
-		// flyout available again (the rail host is remounted, so no dismissed
-		// state survives).
-		peeking = false;
-		fireEvent.click(modeButton()!);
-		expect(shell()?.dataset.sidebar).toBe('hidden');
-		expect(sider()).toBeNull();
-		fireEvent.click(screen.getByRole('button', { name: zh['app.expandSidebar'] }));
-		fireEvent.click(screen.getByRole('button', { name: zh['app.collapseSidebar'] }));
+		const rail = sider()!;
+		const entry = screen.getByRole('link', { name: entryTitle(platformMenuEntry!.id) });
+		expect(entry.getAttribute('href')).toBe(platformMenuEntry!.path);
+		fireEvent.mouseEnter(entry);
+		entry.focus();
 		expect(sider()?.dataset.mode).toBe('icons');
-		expect(sider()?.hasAttribute('data-peek-dismissed')).toBe(false);
+		expect(rail.style.flexBasis).toBe('52px');
+		fireEvent.click(screen.getByRole('button', { name: zh['app.expandSidebar'] }));
+		expect(sider()?.dataset.mode).toBe('expanded');
+		expect(sider()?.style.flexBasis).toBe('208px');
+		expect(document.activeElement).toBe(screen.getByRole('button', { name: zh['app.collapseSidebar'] }));
 	});
 
 	it('offers only the drawer trigger on narrow screens, whatever the saved mode', async () => {

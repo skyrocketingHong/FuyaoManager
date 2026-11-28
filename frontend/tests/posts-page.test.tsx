@@ -264,7 +264,7 @@ describe('PostsPage', () => {
 		const search = screen.getByPlaceholderText('Search title / slug / tag');
 		fireEvent.change(search, { target: { value: 'hello' } });
 		fireEvent.keyDown(search, { key: 'Enter' });
-		expect(scrollRegion.scrollTop).toBe(0);
+		await waitFor(() => expect(scrollRegion.scrollTop).toBe(0));
 		await waitFor(() =>
 			expect(vi.mocked(management.listPosts).mock.calls.at(-1)).toEqual([
 				expect.anything(),

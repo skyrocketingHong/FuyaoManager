@@ -1,6 +1,7 @@
 import { queryChoice, queryValue, usePageQuery } from '../lib/navigation/query';
 // Table, editor lifecycle and request guards adapted from the reference UsersPage.
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { Link } from 'react-router-dom';
 import { Alert, Button, Empty, Input, Modal, Select, Space, Typography } from 'antd';
 import { discardDraftOptions, useConfirmDialog } from '../lib/ui/confirmation';
 import Icon from '../components/icons/Icon';
@@ -50,11 +51,18 @@ export default function UsersPage() {
 	const selected = userParam && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(userParam) ? userParam : null;
 	const approvedClose = useRef<string | null>(null);
 	const account = useRef(generation);
+	const activeDrawer = account.current === generation ? selected : null;
+	const [lastDrawer, setLastDrawer] = useState<{ id: string; generation: number } | null>(null);
+	if (activeDrawer && lastDrawer?.id !== activeDrawer) {
+		setLastDrawer({ id: activeDrawer, generation });
+	}
+	const renderedDrawer = activeDrawer ?? (lastDrawer?.generation === generation ? lastDrawer.id : null);
 	const [drawerDirty, setDrawerDirty] = useState(false);
 	const [createOpen, setCreateOpen] = useState(false);
 	const [profile, setProfile] = useState<service.AdminProfile>({ username: '', displayName: '' });
-	const [code, setCode] = useState<{ generation: number; value: service.AccountCode } | null>(null);
+	const [code, setCode] = useState<{ generation: number; value: service.AccountCode; open: boolean } | null>(null);
 	const form = useRef<HTMLFormElement>(null);
+	const createTrigger = useRef<HTMLButtonElement>(null);
 	const createDirty = createOpen && (profile.username !== '' || profile.displayName !== '');
 	const validProfile =
 		/^[a-z0-9][a-z0-9._-]{2,63}$/.test(profile.username) && profile.displayName.length <= 200;
@@ -75,6 +83,7 @@ export default function UsersPage() {
 			setParams({ user: null }, true);
 		}
 		setDrawerDirty(false);
+		setLastDrawer(null);
 		setCreateOpen(false);
 		setCode(null);
 		setProfile({ username: '', displayName: '' });
@@ -83,8 +92,13 @@ export default function UsersPage() {
 		query.reload();
 		void loadSiteList(true);
 	}, [query.reload]);
-	const showCode = (value: service.AccountCode) =>
-		setCode({ generation: currentAuthGeneration(), value });
+	const showCode = (value: service.AccountCode, open = true) =>
+		setCode({ generation: currentAuthGeneration(), value, open });
+	const closeCode = () => setCode((current) => current && { ...current, open: false });
+	const createClosed = () => {
+		setProfile({ username: '', displayName: '' });
+		setCode((current) => current?.generation === currentAuthGeneration() ? { ...current, open: true } : null);
+	};
 	const closeDrawer = (discard = false) => {
 		if (mutation.busy && !discard) return;
 		if (discard) approvedClose.current = selected;
@@ -94,7 +108,6 @@ export default function UsersPage() {
 		if (mutation.busy) return;
 		const close = () => {
 			setCreateOpen(false);
-			setProfile({ username: '', displayName: '' });
 			mutation.clearError();
 		};
 		if (createDirty)
@@ -157,6 +170,7 @@ export default function UsersPage() {
 		<Space wrap size={8}>
 			<RefreshButton onClick={query.reload} loading={query.loading} disabled={mutation.busy} />
 			<Button
+				ref={createTrigger}
 				type="primary"
 				icon={<Icon name="userPlus" size={16} />}
 				disabled={mutation.busy}
@@ -170,7 +184,12 @@ export default function UsersPage() {
 		</Space>
 	);
 	const inHeader = usePageHeader({ content, actions });
-	const visibleCode = code?.generation === generation ? code.value : null;
+	const visibleCode = code?.generation === generation ? code : null;
+	const hasFilters = Boolean(q || role || status);
+	const clearFilters = () => {
+		setSearch('');
+		setParams({ q: null, role: null, status: null });
+	};
 	return (
 		<div className="page-stack page-stack--fill">
 			{!inHeader && (
@@ -184,6 +203,7 @@ export default function UsersPage() {
 					type="error"
 					showIcon
 					title={t(query.error)}
+					description={query.data && t('common.staleData')}
 					action={<RetryButton onClick={query.retry} />}
 				/>
 			)}
@@ -194,7 +214,10 @@ export default function UsersPage() {
 				<PageLoading label={t('common.loading')} />
 			) : (
 				query.data && (
-					<TablePanel className="fill-height">
+					<TablePanel
+						className="fill-height"
+						tags={<span className="text-caption subtle" role="status">{t('admin.loadedAccounts', { loaded: query.rows.length, count: query.data.total })}</span>}
+					>
 						<DataTable<service.AdminUser>
 							className="users-table"
 							scrollLabel={t('nav.users')}
@@ -203,7 +226,6 @@ export default function UsersPage() {
 							styles={{ content: { overflowY: 'auto' } }}
 							rowKey="id"
 							dataSource={query.rows}
-							loading={query.loading}
 							onChange={(_, __, sorter, extra) => {
 								if (extra.action === 'sort') {
 									const next = selectedTableSort(sorter);
@@ -212,7 +234,9 @@ export default function UsersPage() {
 							}}
 							locale={{
 								emptyText: (
-									<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('admin.noUsers')} />
+									<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('admin.noUsers')}>
+										{hasFilters && <Button onClick={clearFilters}>{t('common.clearFilters')}</Button>}
+									</Empty>
 								)
 							}}
 							pagination={false}
@@ -223,7 +247,7 @@ export default function UsersPage() {
 								scrollLabel: t('nav.users')
 							}}
 							columns={[
-								{ title: t('admin.username'), dataIndex: 'username', ...sortColumn('username', ordering) },
+								{ title: t('admin.username'), rowScope: 'row', dataIndex: 'username', ...sortColumn('username', ordering) },
 								{ title: t('admin.displayName'), dataIndex: 'displayName', ...sortColumn('displayName', ordering) },
 								{
 									title: t('admin.platformRole'),
@@ -248,17 +272,24 @@ export default function UsersPage() {
 								{ title: t('admin.createdAt'), dataIndex: 'createdAt', render: timeText, ...sortColumn('createdAt', ordering) },
 								{
 									title: t('admin.actions'),
-									render: (_, user) => (
-										<Button
-											disabled={mutation.busy || query.loading}
-											onClick={() => {
-												mutation.clearError();
-												setParams({ user: user.id });
-											}}
-										>
-											{t('admin.manage')}
-										</Button>
-									)
+									render: (_, user) => {
+										const detailParams = new URLSearchParams(params);
+										detailParams.set('user', user.id);
+										return (
+											<Link
+												to={{ search: `?${detailParams}` }}
+												aria-label={t('admin.manageUser', { username: user.username })}
+												aria-disabled={mutation.busy || undefined}
+												onClick={(event) => {
+													if (mutation.busy) event.preventDefault();
+													else mutation.clearError();
+												}}
+												preventScrollReset
+											>
+												{t('admin.manage')}
+											</Link>
+										);
+									}
 								}
 							]}
 						/>
@@ -275,6 +306,8 @@ export default function UsersPage() {
 				okButtonProps={{ disabled: !validProfile }}
 				onOk={() => form.current?.requestSubmit()}
 				onCancel={closeCreate}
+				afterClose={createClosed}
+				cancelButtonProps={{ disabled: mutation.busy }}
 				closable={!mutation.busy}
 				keyboard={!mutation.busy}
 				mask={{ closable: !mutation.busy }}
@@ -290,28 +323,31 @@ export default function UsersPage() {
 							() => service.createUser(profile),
 							(value) => {
 								setCreateOpen(false);
-								setProfile({ username: '', displayName: '' });
-								showCode(value);
+								showCode(value, false);
 								changed();
 							}
 						);
 					}}
 				>
-					<label className="field">
-						<span className="field-label">{t('admin.username')}</span>
+					<div className="field">
+						<label className="field-label" htmlFor="admin-create-username">{t('admin.username')}</label>
 						<Input
+							id="admin-create-username"
 							autoComplete="off"
 							required
-							pattern="[a-z0-9][a-z0-9._-]{2,63}"
+							pattern={String.raw`[a-z0-9][a-z0-9._\-]{2,63}`}
 							minLength={3}
 							maxLength={64}
+							aria-describedby="admin-create-username-hint"
+							autoFocus
 							value={profile.username}
 							disabled={mutation.busy}
 							onChange={(event) =>
 								setProfile((value) => ({ ...value, username: event.target.value }))
 							}
 						/>
-					</label>
+						<span id="admin-create-username-hint" className="text-caption subtle">{t('admin.usernameRequirements')}</span>
+					</div>
 					<label className="field">
 						<span className="field-label">{t('admin.displayName')}</span>
 						<Input
@@ -325,12 +361,21 @@ export default function UsersPage() {
 					</label>
 				</form>
 			</Modal>
-			{selected && (
+			{renderedDrawer && (
 				<UserDrawer
-					key={selected}
-					id={selected}
+					key={renderedDrawer}
+					id={renderedDrawer}
+					open={activeDrawer === renderedDrawer}
 					mutation={mutation}
 					onClose={closeDrawer}
+					onClosed={() => {
+						setLastDrawer((current) => current?.id === renderedDrawer ? null : current);
+						queueMicrotask(() => {
+							if (generation === currentAuthGeneration() && document.activeElement === document.body) {
+								createTrigger.current?.focus({ preventScroll: true });
+							}
+						});
+					}}
 					onChanged={changed}
 					onCode={showCode}
 					onDirtyChange={setDrawerDirty}
@@ -339,23 +384,24 @@ export default function UsersPage() {
 			{visibleCode && (
 				<Modal
 					title={t('admin.code')}
-					open
+					open={visibleCode.open}
 					destroyOnHidden
-					onCancel={() => setCode(null)}
+					onCancel={closeCode}
+					afterClose={() => setCode((current) => current?.open ? current : null)}
 					footer={
-						<Button type="primary" onClick={() => setCode(null)}>
+						<Button type="primary" onClick={closeCode}>
 							{t('admin.close')}
 						</Button>
 					}
 				>
-					{visibleCode && (
+					{visibleCode.open && (
 						<div className="admin-code-content">
-							<strong>{visibleCode.user.username}</strong>
-							<Typography.Paragraph className="admin-code" copyable={{ text: visibleCode.code }}>
-								{visibleCode.code}
+							<strong>{visibleCode.value.user.username}</strong>
+							<Typography.Paragraph className="admin-code" copyable={{ text: visibleCode.value.code }}>
+								{visibleCode.value.code}
 							</Typography.Paragraph>
 							<p>
-								{t('admin.codeExpires')} {timeText(visibleCode.expiresAt)}
+								{t('admin.codeExpires')} {timeText(visibleCode.value.expiresAt)}
 							</p>
 							<Alert type="info" showIcon title={t('admin.codeHint')} />
 						</div>

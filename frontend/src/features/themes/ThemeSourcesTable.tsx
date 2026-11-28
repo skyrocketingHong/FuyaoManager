@@ -6,7 +6,8 @@ import { TablePanel } from '../../components/Panel';
 import StatusTag from '../../components/StatusTag';
 import VersionBadge from '../../components/VersionBadge';
 import VersionText from '../../components/VersionText';
-import { RetryButton } from '../../components/ActionButton';
+import { RefreshButton, RetryButton } from '../../components/ActionButton';
+import PageLoading from '../../components/PageLoading';
 import { useAdminQuery } from '../../lib/admin/requests';
 import { ApiError, currentAuthGeneration } from '../../lib/api/client';
 import {
@@ -21,7 +22,7 @@ import { apiErrorKey } from '../../lib/i18n/errors';
 
 export default function ThemeSourcesTable({ onInstalled }: { onInstalled: () => void }) {
 	const confirmDialog = useConfirmDialog();
-	const query = useAdminQuery(readThemeSources);
+	const query = useAdminQuery(readThemeSources, { retainOnError: true });
 	const generation = currentAuthGeneration();
 	const [inspection, setInspection] = useState<Record<string, ThemeCandidate>>({});
 	const [pending, setPending] = useState<{ id: string; kind: 'check' | 'install' }>();
@@ -93,16 +94,23 @@ export default function ThemeSourcesTable({ onInstalled }: { onInstalled: () => 
 					type="error"
 					showIcon
 					title={t(query.error ?? error ?? 'error.generic')}
+					description={query.error && query.data && t('common.staleData')}
 					action={query.error && <RetryButton onClick={query.reload} />}
 				/>
 			)}
-			<TablePanel className="fill-height">
+			{query.loading && !query.data && <PageLoading />}
+			{query.data && <TablePanel
+				className="fill-height"
+				title={t('themeSources.tab')}
+				actions={<RefreshButton onClick={query.reload} loading={query.loading} disabled={Boolean(pending)} />}
+			>
 				<DataTable<ThemeSource>
 					className="repository-table"
+					scroll={{ x: 650 }}
+					styles={{ content: { overflowY: 'auto' } }}
 					rowKey="id"
 					dataSource={query.data ?? []}
 					pagination={false}
-					loading={query.loading && query.data === null}
 					scrollLabel={t('themeSources.tab')}
 					locale={{
 						emptyText: (
@@ -191,7 +199,7 @@ export default function ThemeSourcesTable({ onInstalled }: { onInstalled: () => 
 									<Space wrap size={8}>
 										<Button
 											size="small"
-											disabled={Boolean(pending)}
+											disabled={Boolean(pending) || query.loading || Boolean(query.error)}
 											loading={pending?.id === source.id && pending.kind === 'check'}
 											onClick={() => void run(source.id)}
 										>
@@ -201,7 +209,7 @@ export default function ThemeSourcesTable({ onInstalled }: { onInstalled: () => 
 											<Button
 												size="small"
 												type="primary"
-												disabled={installing || Boolean(pending)}
+												disabled={installing || Boolean(pending) || query.loading || Boolean(query.error)}
 												loading={pending?.id === source.id && pending.kind === 'install'}
 												onClick={() => confirm(source, checked)}
 											>
@@ -214,7 +222,7 @@ export default function ThemeSourcesTable({ onInstalled }: { onInstalled: () => 
 						}
 					]}
 				/>
-			</TablePanel>
+			</TablePanel>}
 		</>
 	);
 }

@@ -84,7 +84,6 @@ describe('ThemesCatalogPage', () => {
 		await waitFor(() => {
 			expect(screen.getByText(zh['themes.emptyCatalog'])).toBeDefined();
 		});
-		expect(screen.getByText(zh['themes.registerHintShort'])).toBeDefined();
 	});
 
 	it('shows the failure state, not the empty directory', async () => {
@@ -119,16 +118,20 @@ describe('ThemesCatalogPage', () => {
 		]);
 		mountPage();
 		await screen.findByText('Fuyao Homepage');
-		expect(screen.getByText('fuyao-homepage @ 27.2.0')).toBeDefined();
-		expect(screen.getByText('node22-sveltekit-static')).toBeDefined();
+		expect(screen.getByText('fuyao-homepage')).toBeDefined();
+		expect(screen.getByText('27.2.0')).toBeDefined();
 		expect(screen.getByText('blog')).toBeDefined();
 		expect(screen.getByText('albums')).toBeDefined();
-		// URL conventions and the artifact requirement render in one cell.
+		fireEvent.click(screen.getByRole('button', { name: 'Expand row' }));
+		expect(screen.getByText('node22-sveltekit-static')).toBeDefined();
 		expect(screen.getByText(/release\.json, posts, data/)).toBeDefined();
 		expect(screen.getByText(/client/)).toBeDefined();
 		expect(screen.getByText(zh['themes.schemaDeclared'])).toBeDefined();
-		// The operator registration hint stays beside the populated catalog.
-		expect(screen.getByText(zh['themes.registerHintShort'])).toBeDefined();
+		fireEvent.change(screen.getByRole('textbox', { name: zh['themes.searchCatalog'] }), { target: { value: 'other theme' } });
+		await screen.findByText(zh['themes.noMatches']);
+		const clear = screen.getByRole('button', { name: zh['common.clearFilters'] });
+		fireEvent.click(clear);
+		await screen.findByText('Fuyao Homepage');
 	});
 
 	it('recovers through the retry action', async () => {

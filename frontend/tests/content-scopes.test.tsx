@@ -65,6 +65,7 @@ vi.mock('../src/lib/api/management', async (original) => ({
 	uploadAlbumPhoto: vi.fn(),
 	listMediaTasks: vi.fn(),
 	getFootprints: vi.fn(),
+	putFootprints: vi.fn(),
 	getSiteConfig: vi.fn()
 }));
 
@@ -211,11 +212,41 @@ it('moves the selected photo in the underlying album after sorting its table', a
 	await screen.findByText('Charlie');
 	fireEvent.click(screen.getByRole('columnheader', { name: /Photo/ }));
 	const row = screen.getByText('Bravo').closest('tr')!;
-	fireEvent.click(getVisibleButton(row, 'Move up'));
+	fireEvent.click(getVisibleButton(row, 'Actions for Bravo'));
+	fireEvent.click(await screen.findByRole('menuitem', { name: /^Change order/ }));
+	fireEvent.click(await screen.findByRole('menuitem', { name: 'Move to position 2' }));
 	fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 	await waitFor(() => expect(content.putAlbumYear).toHaveBeenCalled());
 	const saved = vi.mocked(content.putAlbumYear).mock.calls[0][2];
 	expect(saved.map((photo) => photo.filename)).toEqual(['c.jpg', 'b.jpg', 'a.jpg']);
+});
+
+it('reorders the album list with the same keyboard handle used for dragging', async () => {
+	const year = { year: 2026, photos: [
+		{ filename: 'a.jpg', path: '/a.jpg', title: 'Alpha' },
+		{ filename: 'b.jpg', path: '/b.jpg', title: 'Bravo' }
+	] };
+	vi.mocked(content.getAlbums).mockResolvedValue({
+		index: { schemaVersion: 1, years: [2026], totalPhotos: 2, devices: [] }, digest: '"index"'
+	});
+	vi.mocked(content.getAlbumYear).mockResolvedValue({ year, digest: '"year"' });
+	vi.mocked(content.putAlbumYear).mockResolvedValue({ year, digest: '"saved"' });
+	mount(<ContentScopeProvider resource="albums"><AlbumsPage /></ContentScopeProvider>, '/content/albums?view=list');
+	const handle = await screen.findByRole('button', { name: 'Reorder Alpha, position 1 of 2' });
+	const first = handle.closest('tr')!;
+	const second = screen.getByRole('button', { name: 'Reorder Bravo, position 2 of 2' }).closest('tr')!;
+	first.getBoundingClientRect = () => new DOMRect(0, 0, 600, 60);
+	second.getBoundingClientRect = () => new DOMRect(0, 60, 600, 60);
+	handle.focus();
+	fireEvent.keyDown(handle, { key: ' ' });
+	fireEvent.keyDown(handle, { key: 'ArrowDown' });
+	fireEvent.keyDown(handle, { key: ' ' });
+	await screen.findByRole('button', { name: 'Reorder Alpha, position 2 of 2' });
+	expect(document.activeElement).toBe(handle);
+	expect(content.putAlbumYear).not.toHaveBeenCalled();
+	fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+	await waitFor(() => expect(content.putAlbumYear).toHaveBeenCalledTimes(1));
+	expect(vi.mocked(content.putAlbumYear).mock.calls[0][2].map((photo) => photo.filename)).toEqual(['b.jpg', 'a.jpg']);
 });
 
 it('uses a year deep link, shows real thumbnails and keeps photo edits when changing the view', async () => {
@@ -257,13 +288,36 @@ it('shows a first-use empty state and submits multiple selected originals in ord
 		.mockResolvedValueOnce({ path: '2026/second.jpg', taskId: 'second' });
 	mount(<ContentScopeProvider resource="albums"><AlbumsPage /></ContentScopeProvider>, '/content/albums');
 	expect(await screen.findByText('No albums yet. Upload photos to create a year album.')).toBeTruthy();
-	const input = screen.getByLabelText('Upload photos', { selector: 'input' });
+	await screen.findByRole('button', { name: 'Upload photos' });
+	const input = document.querySelector<HTMLInputElement>('input[type=file]')!;
 	const first = new File(['first'], 'first.jpg', { type: 'image/jpeg' });
 	const second = new File(['second'], 'second.jpg', { type: 'image/jpeg' });
 	fireEvent.change(input, { target: { files: [first, second] } });
 	await waitFor(() => expect(content.uploadAlbumPhoto).toHaveBeenCalledTimes(2));
 	expect(content.uploadAlbumPhoto).toHaveBeenNthCalledWith(1, { type: 'platform' }, first);
 	expect(content.uploadAlbumPhoto).toHaveBeenNthCalledWith(2, { type: 'platform' }, second);
+});
+
+it('validates a city form and saves only after applying its draft', async () => {
+	vi.mocked(content.putFootprints).mockImplementation(async (_, values) => ({ footprints: values, digest: '"saved"' }));
+	mount(<ContentScopeProvider resource="footprints"><FootprintsPage /></ContentScopeProvider>, '/content/footprints');
+	await screen.findByText('No footprint points yet.');
+	fireEvent.click(screen.getByRole('button', { name: 'Add city' }));
+	const dialog = await screen.findByRole('dialog', { name: 'Add city' });
+	const form = within(dialog);
+	const apply = form.getByRole('button', { name: 'Apply to draft' });
+	fireEvent.click(apply);
+	const chineseName = form.getByRole('textbox', { name: /Chinese name/ });
+	await waitFor(() => expect(chineseName.getAttribute('aria-invalid')).toBe('true'));
+	fireEvent.change(chineseName, { target: { value: '杭州' } });
+	fireEvent.change(form.getByRole('textbox', { name: /English name/ }), { target: { value: 'Hangzhou' } });
+	fireEvent.click(apply);
+	await screen.findByRole('heading', { name: 'Hangzhou' });
+	expect(content.putFootprints).not.toHaveBeenCalled();
+	fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+	await waitFor(() => expect(content.putFootprints).toHaveBeenCalledExactlyOnceWith(
+		{ type: 'platform' }, { cities: [expect.objectContaining({ name: { en: 'Hangzhou', zh: '杭州' } })] }, '"places"'
+	));
 });
 
 it('uses the platform permission rather than a site role for platform writes', async () => {
@@ -313,7 +367,7 @@ it('saves source choices with their own revision and ETag without deploying', as
 		)
 	);
 	await waitFor(() =>
-		expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(true)
+		expect(screen.getByRole('button', { name: 'Save' }).getAttribute('aria-disabled')).toBe('true')
 	);
 	expect(
 		screen.getByText(

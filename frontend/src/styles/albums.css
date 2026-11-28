@@ -163,7 +163,7 @@
 
 .album-thumbnail--row {
 	flex: none;
-	inline-size: 52px;
+	inline-size: 64px;
 	aspect-ratio: 4 / 3;
 	border-radius: var(--radius-sm);
 }
@@ -204,6 +204,7 @@
 
 .album-row-photo {
 	inline-size: 100%;
+	min-block-size: max(48px, 3.5em);
 }
 
 .album-row-photo .album-photo-meta time {

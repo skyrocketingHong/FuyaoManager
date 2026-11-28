@@ -3,18 +3,18 @@
  * provisioning state, offers in-browser site creation (basics, theme pick,
  * visibility defaulting to private), and retries failed provisioning.
  */
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Link } from 'react-router-dom';
-import { useSyncExternalStore } from 'react';
-import { Alert, Button, Col, Empty, Form, Input, Modal, Row, Select, Space } from 'antd';
+import { Alert, Button, Empty, Form, Input, Modal, Select, Space } from 'antd';
 import { api } from '../lib/api/client';
 import { useAdminMutation, useAdminQuery } from '../lib/admin/requests';
 import {
 	createSite,
+	canEditSite,
 	listThemes,
 	provisionSite,
 	type Site,
-	type Theme
+	type SiteCreate
 } from '../lib/api/management';
 import { apiErrorKey } from '../lib/i18n/errors';
 import { currentAuthGeneration } from '../lib/api/client';
@@ -34,7 +34,10 @@ import { Panel, TablePanel } from '../components/Panel';
 import CaddyIcon from '../components/CaddyIcon';
 import ContentStatistics from '../components/ContentStatistics';
 import { getPlatformContent } from '../lib/api/content';
-import { RetryButton } from '../components/ActionButton';
+import ActionButton, { RefreshButton, RetryButton } from '../components/ActionButton';
+import { discardDraftOptions, useConfirmDialog } from '../lib/ui/confirmation';
+import { useUnsavedGuard } from '../lib/editing/useUnsavedGuard';
+import { useFeedback } from '../lib/ui/feedback';
 
 function managementMode(site: Site): 'platform' | 'caddy' | 'unknown' {
 	if (
@@ -54,6 +57,8 @@ interface CreateForm {
 	theme?: string;
 }
 
+const creationDefaults = { defaultLocale: 'zh-CN', visibility: 'private' } as const;
+
 function provisionKind(site: Site): StatusKind {
 	if (site.provisionState === 'ready') return 'success';
 	if (site.provisionState === 'failed') return 'danger';
@@ -62,47 +67,32 @@ function provisionKind(site: Site): StatusKind {
 
 export default function SitesPage() {
 	const sync = useAdminMutation();
-	const library = useAdminQuery(getPlatformContent);
+	const library = useAdminQuery(getPlatformContent, { retainOnError: true });
 	const session = useSyncExternalStore(subscribeSession, sessionSnapshot);
 	const siteList = useSyncExternalStore(subscribeSiteList, siteListSnapshot);
-	const [errorKey, setErrorKey] = useState<MessageKey | null>(null);
+	const feedback = useFeedback();
 	const [creating, setCreating] = useState(false);
 	const [createOpen, setCreateOpen] = useState(false);
+	const [createDirty, setCreateDirty] = useState(false);
 	const [createError, setCreateError] = useState<MessageKey | null>(null);
-	const [themes, setThemes] = useState<Theme[] | null>(null);
 	const [retrying, setRetrying] = useState<string | null>(null);
+	const pendingCreate = useRef(false);
+	const pendingProvision = useRef(false);
 	const [form] = Form.useForm<CreateForm>();
 	const authGeneration = currentAuthGeneration();
-	async function reloadSites() {
-		const ownGeneration = currentAuthGeneration();
-		setErrorKey(null);
-		await loadSiteList(true);
-		if (ownGeneration !== currentAuthGeneration()) return;
-		setErrorKey(siteListSnapshot().status === 'error' ? 'error.generic' : null);
-	}
+	const confirmDiscard = useConfirmDialog(authGeneration);
+	const loadThemes = useCallback(() => (createOpen ? listThemes() : Promise.resolve([])), [createOpen]);
+	const themes = useAdminQuery(loadThemes);
+	useUnsavedGuard(createOpen && (createDirty || creating));
 
 	useEffect(() => {
 		if (session.status !== 'authenticated') return;
-		void reloadSites();
+		void loadSiteList(true);
 	}, [session.status, session.user?.id, authGeneration]);
 
-	useEffect(() => {
-		if (!createOpen || themes !== null) return;
-		let cancelled = false;
-		listThemes()
-			.then((list) => {
-				if (!cancelled) setThemes(list);
-			})
-			.catch(() => {
-				if (!cancelled) setThemes([]);
-			});
-		return () => {
-			cancelled = true;
-		};
-	}, [createOpen, themes]);
-
-	const createButton = (
-		<Space>
+	const actions = (
+		<Space size={8}>
+			<RefreshButton loading={siteList.status === 'loading'} onClick={() => void loadSiteList(true)} />
 			{session.user?.platformRole === 'admin' && (
 				<Button
 					loading={sync.busy}
@@ -123,7 +113,7 @@ export default function SitesPage() {
 	);
 	// The shell's top bar carries the primary action when the provider is
 	// present; standalone rendering (tests) keeps it local.
-	const headerActive = usePageHeader({ actions: createButton });
+	const headerActive = usePageHeader({ actions });
 
 	if (
 		session.status === 'loading' ||
@@ -131,25 +121,14 @@ export default function SitesPage() {
 	) {
 		return <PageLoading spec="page" label={t('common.loading')} />;
 	}
-	if (errorKey !== null) {
-		return (
-			<Alert
-				type="error"
-				showIcon
-				title={t(errorKey)}
-				action={
-					<RetryButton size="small" onClick={() => void reloadSites()} />
-				}
-			/>
-		);
-	}
-
 	async function handleCreate(values: CreateForm) {
+		if (pendingCreate.current || createError === 'sites.createUnknown') return;
 		const ownGeneration = currentAuthGeneration();
+		pendingCreate.current = true;
 		setCreating(true);
 		setCreateError(null);
 		try {
-			const body: Record<string, unknown> = {
+			const body: SiteCreate = {
 				slug: values.slug.trim(),
 				name: values.name.trim(),
 				description: values.description?.trim() ?? '',
@@ -162,31 +141,50 @@ export default function SitesPage() {
 				body.themeVersion = themeVersion;
 				body.themeConfig = {};
 			}
-			const site = await createSite(body as never);
+			const site = await createSite(body);
 			if (ownGeneration !== currentAuthGeneration()) return;
 			upsertSite(site, ownGeneration);
 			setCreateOpen(false);
-			form.resetFields();
-			if (site.provisionState === 'failed') {
-				setErrorKey(null);
-			}
+			if (site.provisionState === 'ready') feedback.success(t('common.saved'));
 		} catch (err) {
 			if (ownGeneration !== currentAuthGeneration()) return;
-			setCreateError(apiErrorKey(err));
+			const key = apiErrorKey(err);
+			setCreateError(key === 'error.network' ? 'sites.createUnknown' : key ?? 'error.generic');
 		} finally {
+			pendingCreate.current = false;
 			if (ownGeneration === currentAuthGeneration()) setCreating(false);
 		}
 	}
 
-	async function handleRetry(site: Site) {
+	async function checkCreatedSite() {
 		const ownGeneration = currentAuthGeneration();
+		const slug = form.getFieldValue('slug').trim();
+		await loadSiteList(true);
+		if (ownGeneration !== currentAuthGeneration()) return;
+		const latest = siteListSnapshot();
+		if (latest.status !== 'ready') return;
+		if (latest.sites.some((site) => site.slug === slug)) setCreateOpen(false);
+		else setCreateError(null);
+	}
+
+	async function closeCreate() {
+		if (pendingCreate.current) return;
+		if (createDirty && !(await confirmDiscard(discardDraftOptions()))) return;
+		setCreateOpen(false);
+	}
+
+	async function handleRetry(site: Site) {
+		if (pendingProvision.current || !canEditSite(site)) return;
+		const ownGeneration = currentAuthGeneration();
+		pendingProvision.current = true;
 		setRetrying(site.siteId);
 		try {
 			const refreshed = await provisionSite(site.siteId);
 			upsertSite(refreshed, ownGeneration);
-		} catch {
-			// Keep the row as-is; the failure record stays visible.
+		} catch (cause) {
+			if (ownGeneration === currentAuthGeneration()) feedback.error(t(apiErrorKey(cause) ?? 'error.generic'));
 		} finally {
+			pendingProvision.current = false;
 			if (ownGeneration === currentAuthGeneration()) setRetrying(null);
 		}
 	}
@@ -211,8 +209,17 @@ export default function SitesPage() {
 	].filter((group) => group.mode !== 'unknown' || group.records.length > 0);
 
 	return (
-		<div className="page-stack page-stack--fill">
+		<div className="page-stack">
 			<Panel title={t('content.platform')}>
+				{library.error && library.data && (
+					<Alert
+						type="warning"
+						showIcon
+						title={t(library.error)}
+						description={t('common.staleData')}
+						action={<RetryButton onClick={library.reload} />}
+					/>
+				)}
 				{library.data ? (
 					<ContentStatistics counts={library.data.counts} />
 				) : library.loading ? (
@@ -227,13 +234,21 @@ export default function SitesPage() {
 				)}
 			</Panel>
 			{sync.error && <Alert type="error" showIcon title={t(sync.error)} />}
+			{siteList.status === 'error' && (
+				<Alert
+					type={sites.length > 0 ? 'warning' : 'error'}
+					showIcon
+					title={t('error.generic')}
+					description={sites.length > 0 ? t('common.staleData') : undefined}
+					action={<RetryButton onClick={() => void loadSiteList(true)} />}
+				/>
+			)}
 			{!headerActive ? (
-				<div style={{ display: 'flex', justifyContent: 'flex-end' }}>{createButton}</div>
+				<div className="table-panel-header">{actions}</div>
 			) : null}
-			{groups.map((group) => (
+			{(siteList.status !== 'error' || sites.length > 0) && groups.map((group) => (
 				<TablePanel
 					key={group.mode}
-					className={group.records.length > 0 ? 'fill-height' : undefined}
 					title={
 						<Space size={8}>
 							{group.mode === 'caddy' && <CaddyIcon />}
@@ -316,13 +331,17 @@ export default function SitesPage() {
 													{t(`site.provision.${site.provisionState}` as never)}
 												</StatusTag>
 												{site.provisionState === 'failed' ? (
-													<Button
+													<ActionButton
 														size="small"
 														loading={retrying === site.siteId}
+														disabled={retrying !== null}
+														disabledReason={
+															canEditSite(site) ? undefined : t('error.forbidden')
+														}
 														onClick={() => void handleRetry(site)}
 													>
 														{t('sites.retryProvision')}
-													</Button>
+													</ActionButton>
 												) : null}
 											</span>
 										)
@@ -345,20 +364,48 @@ export default function SitesPage() {
 			<Modal
 				title={t('sites.createTitle')}
 				open={createOpen}
-				onCancel={() => setCreateOpen(false)}
+				onCancel={() => void closeCreate()}
+				afterClose={() => {
+					setCreateDirty(false);
+					setCreateError(null);
+				}}
+				closable={!creating}
+				keyboard={!creating}
+				mask={{ closable: !creating }}
+				cancelButtonProps={{ disabled: creating }}
 				confirmLoading={creating}
+				okButtonProps={{ disabled: createError === 'sites.createUnknown' }}
 				onOk={() => form.submit()}
 				okText={t('sites.createConfirm')}
 				destroyOnHidden
 			>
-				{createError ? (
-					<Alert type="error" showIcon title={t(createError)} style={{ marginBottom: 16 }} />
-				) : null}
+				{createError && (
+					<Alert
+						type={createError === 'sites.createUnknown' ? 'warning' : 'error'}
+						showIcon
+						title={t(createError)}
+						action={
+							createError === 'sites.createUnknown' ? (
+								<RefreshButton loading={siteList.status === 'loading'} onClick={() => void checkCreatedSite()} />
+							) : undefined
+						}
+						style={{ marginBottom: 16 }}
+					/>
+				)}
 				<Form<CreateForm>
 					form={form}
 					layout="vertical"
+					disabled={creating || createError === 'sites.createUnknown'}
+					clearOnDestroy
 					onFinish={handleCreate}
-					initialValues={{ defaultLocale: 'zh-CN', visibility: 'private' }}
+					initialValues={creationDefaults}
+					onValuesChange={(_, values: CreateForm) =>
+						setCreateDirty(
+							Boolean(values.name || values.slug || values.description || values.theme) ||
+								values.defaultLocale !== creationDefaults.defaultLocale ||
+								values.visibility !== creationDefaults.visibility
+						)
+					}
 				>
 					<Form.Item
 						name="name"
@@ -381,41 +428,46 @@ export default function SitesPage() {
 						<Input maxLength={63} />
 					</Form.Item>
 					<Form.Item name="description" label={t('site.description')}>
-						<Input.TextArea rows={2} maxLength={1000} />
+						<Input.TextArea rows={3} maxLength={1000} classNames={{ textarea: 'auto-grow-field' }} />
 					</Form.Item>
-					<Row gutter={12}>
-						<Col span={12}>
-							<Form.Item name="defaultLocale" label={t('site.locale')}>
-								<Select
-									options={[
-										{ value: 'zh-CN', label: 'zh-CN' },
-										{ value: 'en-US', label: 'en-US' }
-									]}
-								/>
-							</Form.Item>
-						</Col>
-						<Col span={12}>
-							<Form.Item name="visibility" label={t('site.visibility')}>
-								<Select
-									options={[
-										{ value: 'private', label: t('site.visibility.private') },
-										{ value: 'public', label: t('site.visibility.public') }
-									]}
-								/>
-							</Form.Item>
-						</Col>
-					</Row>
+					<div className="form-grid">
+						<Form.Item name="defaultLocale" label={t('site.locale')}>
+							<Select
+								options={[
+									{ value: 'zh-CN', label: 'zh-CN' },
+									{ value: 'en-US', label: 'en-US' }
+								]}
+							/>
+						</Form.Item>
+						<Form.Item name="visibility" label={t('site.visibility')}>
+							<Select
+								options={[
+									{ value: 'private', label: t('site.visibility.private') },
+									{ value: 'public', label: t('site.visibility.public') }
+								]}
+							/>
+						</Form.Item>
+					</div>
 					<Form.Item name="theme" label={t('sites.initialTheme')}>
 						<Select
 							allowClear
 							placeholder="-"
-							loading={themes === null}
-							options={(themes ?? []).map((theme) => ({
+							loading={themes.loading}
+							disabled={Boolean(themes.error)}
+							options={(themes.data ?? []).map((theme) => ({
 								value: `${theme.themeId}@${theme.version}`,
 								label: `${theme.name ?? theme.themeId} @ ${theme.version}`
 							}))}
 						/>
 					</Form.Item>
+					{themes.error && (
+						<Alert
+							type="warning"
+							showIcon
+							title={t(themes.error)}
+							action={<RetryButton onClick={themes.reload} />}
+						/>
+					)}
 				</Form>
 			</Modal>
 		</div>

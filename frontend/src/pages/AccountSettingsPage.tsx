@@ -7,9 +7,9 @@
  * a rename response for account A can never touch the page or the session
  * after a switch to account B.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useSyncExternalStore } from 'react';
-import { Button, Form, Input, Typography } from 'antd';
+import { Alert, Button, Form, Input, Typography } from 'antd';
 import { useFeedback } from '../lib/ui/feedback';
 import Trans from '../components/i18n/Trans';
 import { usePageHeader } from '../components/PageHeader';
@@ -17,7 +17,7 @@ import PageLoading from '../components/PageLoading';
 import { Panel } from '../components/Panel';
 import { updateAccountProfile } from '../lib/api/management';
 import { apiErrorKey } from '../lib/i18n/errors';
-import { t } from '../lib/i18n';
+import { t, type MessageKey } from '../lib/i18n';
 import { renameCurrentUser, sessionSnapshot, subscribeSession } from '../lib/session';
 import { useUnsavedGuard } from '../lib/editing/useUnsavedGuard';
 
@@ -26,6 +26,12 @@ export default function AccountSettingsPage() {
 	const feedback = useFeedback();
 	const [saving, setSaving] = useState(false);
 	const [username, setUsername] = useState<string | null>(null);
+	const [error, setError] = useState<MessageKey | null>(null);
+	const formId = useId();
+	const usernameId = `${formId}-username`;
+	const hintId = `${usernameId}-hint`;
+	const errorId = `${usernameId}-error`;
+	const invalidUsername = error === 'error.usernameTaken' || error === 'error.validation';
 	// The latest logged-in account id, readable from async handlers.
 	const userIdRef = useRef<string | null>(null);
 	// Account generation: bumped whenever the logged-in account changes and
@@ -35,7 +41,8 @@ export default function AccountSettingsPage() {
 	const user = session.status === 'authenticated' ? session.user : null;
 	const draft = username ?? user?.username ?? '';
 	const dirty = user !== null && draft !== user.username;
-	useUnsavedGuard(dirty);
+	useUnsavedGuard(dirty || saving);
+	useEffect(() => () => { generation.current++; }, []);
 
 	useEffect(() => {
 		// Switching to another account (or losing the session) invalidates
@@ -47,33 +54,35 @@ export default function AccountSettingsPage() {
 			generation.current++;
 			setUsername(user?.username ?? null);
 			setSaving(false);
+			setError(null);
 		}
 	}, [user]);
 
 	async function handleSave() {
-		if (saving || user === null) return;
+		if (saving || user === null || !dirty) return;
 		const targetId = user.id;
 		const myGen = generation.current;
+		const current = () => generation.current === myGen && sessionSnapshot().user?.id === targetId;
 		setSaving(true);
+		setError(null);
 		try {
 			const updated = await updateAccountProfile(draft);
-			if (generation.current !== myGen || userIdRef.current !== targetId) return;
+			if (!current()) return;
 			// The store double-checks the stable id on its side.
 			renameCurrentUser(targetId, updated.username);
 			setUsername(updated.username);
 			feedback.success(t('account.saved'));
 		} catch (err) {
-			if (generation.current !== myGen || userIdRef.current !== targetId) return;
+			if (!current()) return;
 			// The failure keeps the draft in the form for another attempt.
-			const key = apiErrorKey(err);
-			feedback.warning(key !== null ? t(key) : t('error.generic'));
+			setError(apiErrorKey(err) ?? 'error.generic');
 		} finally {
-			setSaving(false);
+			if (current()) setSaving(false);
 		}
 	}
 
 	const headerActions = (
-		<Button type="primary" loading={saving} disabled={!dirty} onClick={() => void handleSave()}>
+		<Button type="primary" htmlType="submit" form={formId} loading={saving} disabled={!dirty}>
 			<Trans text={t('common.save')} />
 		</Button>
 	);
@@ -93,18 +102,29 @@ export default function AccountSettingsPage() {
 				<div style={{ display: 'flex', justifyContent: 'flex-end' }}>{headerActions}</div>
 			) : null}
 			<Panel title={t('account.title')}>
-				<Form layout="vertical">
-					<Form.Item label={t('account.usernameLabel')}>
+				<Form id={formId} layout="vertical" onFinish={() => void handleSave()} disabled={saving}>
+					{error && <Alert id={errorId} type="error" showIcon title={t(error)} />}
+					<Form.Item label={t('account.usernameLabel')} htmlFor={usernameId}>
 						<Input
+							id={usernameId}
 							value={draft}
+							required
+							minLength={3}
 							maxLength={64}
-							onChange={(event) => setUsername(event.target.value)}
-							aria-label={t('account.usernameLabel')}
+							pattern={String.raw`[a-z0-9][a-z0-9._\-]{2,63}`}
+							status={invalidUsername ? 'error' : undefined}
+							onInvalid={() => setError('error.validation')}
+							onChange={(event) => {
+								setUsername(event.target.value);
+								setError(null);
+							}}
+							aria-describedby={invalidUsername ? `${hintId} ${errorId}` : hintId}
+							aria-invalid={invalidUsername}
 						/>
 					</Form.Item>
 					{/* One persistent hint instead of a tooltip plus a repeated line:
 						visible to keyboard and screen-reader users alike. */}
-					<Typography.Text type="secondary" className="text-caption">
+					<Typography.Text id={hintId} type="secondary" className="text-caption">
 						{t('account.usernameHint')}
 					</Typography.Text>
 				</Form>

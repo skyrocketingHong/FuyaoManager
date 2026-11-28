@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Button, Empty, Input, Select, Space } from 'antd';
-import { useConfirmDialog } from '../../lib/ui/confirmation';
+import { Alert, Button, Empty, Input, Progress, Select, Space, Upload } from 'antd';
+import { discardDraftOptions, useConfirmDialog } from '../../lib/ui/confirmation';
 import { useFeedback } from '../../lib/ui/feedback';
 import Icon from '../../components/icons/Icon';
 import { RetryButton } from '../../components/ActionButton';
@@ -89,8 +89,8 @@ function AlbumWorkspace({ target, canEdit }: { target?: ContentTarget; canEdit?:
 	const [conflict, setConflict] = useState(false);
 	const [confirming, setConfirming] = useState(false);
 	const [dialog, setDialog] = useState<AlbumDialog | null>(null);
+	const [dialogOpen, setDialogOpen] = useState(false);
 	const [progress, setProgress] = useState({ done: 0, total: 0 });
-	const fileInput = useRef<HTMLInputElement>(null);
 	const activeRead = useRef<AbortController | undefined>(undefined);
 	const writing = useRef(false);
 	const mounted = useRef(true);
@@ -136,6 +136,7 @@ function AlbumWorkspace({ target, canEdit }: { target?: ContentTarget; canEdit?:
 	useEffect(() => {
 		setDraft(undefined);
 		setDialog(null);
+		setDialogOpen(false);
 		setConflict(false);
 		setWriteError('');
 		void loadYear(year);
@@ -192,7 +193,7 @@ function AlbumWorkspace({ target, canEdit }: { target?: ContentTarget; canEdit?:
 				((dialog.values.title ?? '') !== (album?.title ?? '') ||
 					(dialog.values.cover ?? '') !== (album ? validAlbumCover(album) : ''));
 	useUnsavedGuard(
-		dirty || !!dialogChanged,
+		dirty || (dialogOpen && !!dialogChanged) || !!write,
 		(from, to) =>
 			from.pathname === to.pathname && selectedYear(years, new URLSearchParams(to.search)) === year
 	);
@@ -246,6 +247,16 @@ function AlbumWorkspace({ target, canEdit }: { target?: ContentTarget; canEdit?:
 		if (editable && !busy) setDraft({ key: year, album: next });
 	}
 
+	function openDialog(next: AlbumDialog) {
+		setDialog(next);
+		setDialogOpen(true);
+	}
+
+	async function closeDialog() {
+		if (dialogChanged && !(await confirmDialog(discardDraftOptions()))) return;
+		setDialogOpen(false);
+	}
+
 	function applyDialog() {
 		if (!dialog || !album || busy || !editable) return;
 		if (dialogChanged)
@@ -259,16 +270,15 @@ function AlbumWorkspace({ target, canEdit }: { target?: ContentTarget; canEdit?:
 							)
 						}
 			);
-		setDialog(null);
+		setDialogOpen(false);
 	}
 
-	function move(filename: string, direction: -1 | 1) {
+	function move(filename: string, to: number) {
 		if (!album) return;
 		const photos = [...album.photos];
 		const from = photos.findIndex((photo) => photo.filename === filename);
-		const to = from + direction;
-		if (from < 0 || to < 0 || to >= photos.length) return;
-		[photos[from], photos[to]] = [photos[to], photos[from]];
+		if (from < 0 || from === to || to < 0 || to >= photos.length) return;
+		photos.splice(to, 0, ...photos.splice(from, 1));
 		updateAlbum({ ...album, photos });
 	}
 
@@ -362,16 +372,6 @@ function AlbumWorkspace({ target, canEdit }: { target?: ContentTarget; canEdit?:
 			)}
 			{album && album.photos.length > 0 && (
 				<>
-					<Input
-						className="album-search"
-						prefix={<Icon name="search" size={15} />}
-						aria-label={t('albums.search')}
-						placeholder={t('albums.search')}
-						allowClear
-						value={search}
-						maxLength={150}
-						onChange={(event) => setParams({ q: event.target.value }, true)}
-					/>
 					<PageTabs
 						value={view}
 						ariaLabel={t('albums.view')}
@@ -406,6 +406,16 @@ function AlbumWorkspace({ target, canEdit }: { target?: ContentTarget; canEdit?:
 						]}
 						onChange={(value) => setParams({ view: value === 'grid' ? null : value })}
 					/>
+					<Input
+						className="album-search"
+						prefix={<Icon name="search" size={16} />}
+						aria-label={t('albums.search')}
+						placeholder={t('albums.search')}
+						allowClear
+						value={search}
+						maxLength={150}
+						onChange={(event) => setParams({ q: event.target.value }, true)}
+					/>
 				</>
 			)}
 		</div>
@@ -413,28 +423,23 @@ function AlbumWorkspace({ target, canEdit }: { target?: ContentTarget; canEdit?:
 	const actions =
 		editable && target ? (
 			<Space wrap size={8}>
-				<input
-					ref={fileInput}
-					type="file"
-					aria-label={t('albums.upload')}
+				<Upload
 					accept="image/jpeg,image/png,image/webp"
 					multiple
-					hidden
-					onChange={(event) => {
-						const files = Array.from(event.currentTarget.files ?? []);
-						event.currentTarget.value = '';
-						upload(files);
-					}}
-				/>
-				<Button
-					type={dirty ? 'default' : 'primary'}
-					icon={<Icon name="upload" size={15} />}
-					loading={write === 'upload'}
+					showUploadList={false}
 					disabled={busy}
-					onClick={() => fileInput.current?.click()}
+					beforeUpload={(file, files) => {
+						if (file === files[0]) upload(files);
+						return Upload.LIST_IGNORE;
+					}}
 				>
-					{write === 'upload' ? t('albums.uploadProgress', progress) : t('albums.upload')}
-				</Button>
+					<Button type={dirty ? 'default' : 'primary'} icon={<Icon name="upload" size={16} />} disabled={busy}>
+						{t('albums.upload')}
+					</Button>
+				</Upload>
+				{album && <Button disabled={busy} onClick={() => openDialog({
+					kind: 'settings', values: { title: album.title ?? '', cover: validAlbumCover(album) }
+				})}>{t('albums.settings')}</Button>}
 				{dirty && (
 					<Button
 						type="primary"
@@ -464,6 +469,13 @@ function AlbumWorkspace({ target, canEdit }: { target?: ContentTarget; canEdit?:
 					showIcon
 					title={writeError}
 					closable={{ onClose: () => setWriteError('') }}
+				/>
+			)}
+			{write === 'upload' && progress.total > 0 && (
+				<Progress
+					aria-label={t('albums.upload')}
+					percent={Math.round(progress.done / progress.total * 100)}
+					format={() => t('albums.uploadProgress', progress)}
 				/>
 			)}
 			{tasks.error && (
@@ -526,6 +538,7 @@ function AlbumWorkspace({ target, canEdit }: { target?: ContentTarget; canEdit?:
 					type="error"
 					showIcon
 					title={t(error)}
+					description={album || index.data ? t('common.staleData') : undefined}
 					action={
 						<RetryButton onClick={() => (index.error ? index.reload() : void loadYear(year))} />
 					}
@@ -551,19 +564,6 @@ function AlbumWorkspace({ target, canEdit }: { target?: ContentTarget; canEdit?:
 								{dirty && <StatusTag kind="warning">{t('albums.unsaved')}</StatusTag>}
 							</div>
 						</div>
-						{editable && (
-							<Button
-								disabled={busy}
-								onClick={() =>
-									setDialog({
-										kind: 'settings',
-										values: { title: album.title ?? '', cover: validAlbumCover(album) }
-									})
-								}
-							>
-								{t('albums.settings')}
-							</Button>
-						)}
 					</header>
 					{album.photos.length === 0 ? (
 						<Empty
@@ -586,7 +586,7 @@ function AlbumWorkspace({ target, canEdit }: { target?: ContentTarget; canEdit?:
 							busy={busy}
 							dirty={dirty || conflict}
 							onOpen={(photo) =>
-								setDialog({
+								openDialog({
 									kind: 'photo',
 									photo,
 									values: { title: photo.title, description: photo.description, alt: photo.alt }
@@ -600,13 +600,15 @@ function AlbumWorkspace({ target, canEdit }: { target?: ContentTarget; canEdit?:
 					{dialog && (
 						<AlbumDialogs
 							dialog={dialog}
+							open={dialogOpen}
 							target={target}
 							album={album}
 							editable={editable}
 							busy={busy}
 							onChange={setDialog}
 							onApply={applyDialog}
-							onClose={() => setDialog(null)}
+							onClose={closeDialog}
+							afterClose={() => setDialog(null)}
 						/>
 					)}
 				</>

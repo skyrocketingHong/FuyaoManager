@@ -7,6 +7,7 @@ import DataTable from '../../../components/DataTable';
 import { usePageHeader } from '../../../components/PageHeader';
 import { TablePanel } from '../../../components/Panel';
 import PostWorkspaceTabs from '../../../features/posts/PostWorkspaceTabs';
+import PostSearchEmpty from './PostSearchEmpty';
 import {
 	deletePostCategory,
 	getPostDirectory,
@@ -404,14 +405,17 @@ export default function PostVocabularyPage({ kind }: { kind: 'categories' | 'tag
 	const terms = (taxonomy?.tags ?? []).filter((term) =>
 		term.name.toLowerCase().includes(query.trim().toLowerCase())
 	);
+	const emptyText = errorKey && taxonomy === null ? null : query.trim() ? (
+		<PostSearchEmpty onClear={() => setQuery('')} />
+	) : t('taxonomy.empty');
 
 	return (
 		<div className="page-stack page-stack--fill">
 			{!header ? (
 				<Space wrap>
 					{tabs}
-					{actions}
 					{search}
+					{actions}
 				</Space>
 			) : null}
 			{errorKey ? (
@@ -419,6 +423,7 @@ export default function PostVocabularyPage({ kind }: { kind: 'categories' | 'tag
 					type="error"
 					showIcon
 					title={t(errorKey)}
+					description={taxonomy !== null ? t('common.staleData') : undefined}
 					action={<RetryButton onClick={load} />}
 				/>
 			) : null}
@@ -431,7 +436,7 @@ export default function PostVocabularyPage({ kind }: { kind: 'categories' | 'tag
 						rowKey="name"
 						dataSource={groups}
 						loading={loading}
-						locale={{ emptyText: t('taxonomy.empty') }}
+						locale={{ emptyText }}
 						pagination={false}
 						columns={[
 							{
@@ -495,7 +500,7 @@ export default function PostVocabularyPage({ kind }: { kind: 'categories' | 'tag
 						rowKey="name"
 						dataSource={terms}
 						loading={loading}
-						locale={{ emptyText: t('taxonomy.empty') }}
+						locale={{ emptyText }}
 						pagination={false}
 						columns={[
 							{ title: t('taxonomy.name'), dataIndex: 'name' },

@@ -160,16 +160,6 @@ export function appearanceTheme(
 	const primaryHover = readableColor(mixColor(primary, '#ffffff', 0.12), '#ffffff');
 	const fontFamily = "'PingFang SC', 'Microsoft YaHei', sans-serif";
 	const fieldColors = { hoverBorderColor: primaryBorder, activeBorderColor: primaryText };
-	const onSidebar = (ink: string) => [p.sidebar, p.muted, selected].reduce(
-		(color, background) => readableColor(color, background, 3),
-		ink
-	);
-	const sidebarDetail = onSidebar(readableColor(
-		mode === 'dark' ? accentColor : mixColor(accentColor, '#000000', 0.56),
-		'#ffffff',
-		mode === 'dark' ? 4 : 7.5
-	));
-	const sidebarBody = onSidebar(mixColor(sidebarDetail, '#ffffff', mode === 'dark' ? 0.6 : 0.4));
 
 	const variables: Record<string, string> = {
 		'--background': p.background,
@@ -183,14 +173,13 @@ export function appearanceTheme(
 		'--border': p.border,
 		'--control-border': controlBorder,
 		'--sidebar-bg': p.sidebar,
-		'--sidebar-icon-detail': sidebarDetail,
-		'--sidebar-icon-body': sidebarBody,
 		'--primary': primaryText,
 		'--primary-foreground': mode === 'dark' ? palettes.dark.background : '#ffffff',
 		'--primary-fill': primary,
 		'--primary-fill-hover': primaryHover,
 		'--primary-fill-foreground': '#ffffff',
 		'--primary-border': primaryBorder,
+		'--focus-ring': primaryBorder,
 		'--accent': selected,
 		'--status-success': p.good,
 		'--status-warning': p.warning,
@@ -265,6 +254,7 @@ export function appearanceTheme(
 			Select: fieldColors,
 			Segmented: {
 				trackBg: p.muted,
+				boxShadowTertiary: 'none',
 				itemSelectedBg: selected,
 				itemSelectedColor: primaryText
 			},

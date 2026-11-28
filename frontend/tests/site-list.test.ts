@@ -2,7 +2,10 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import type { Site } from '../src/lib/api/management';
 
 const { auth, api } = vi.hoisted(() => ({ auth: { generation: 0 }, api: { listSites: vi.fn() } }));
-vi.mock('../src/lib/api/client', () => ({ currentAuthGeneration: () => auth.generation }));
+vi.mock('../src/lib/api/client', async (original) => ({
+	...(await original<object>()),
+	currentAuthGeneration: () => auth.generation
+}));
 vi.mock('../src/lib/api/management', () => ({ listSites: api.listSites }));
 let cache: typeof import('../src/lib/sites/site-list');
 
@@ -68,4 +71,17 @@ it('preserves a committed mutation when an older list query finishes', async () 
 	query.resolve([site('old')]);
 	await loading;
 	expect(cache.siteListSnapshot().sites.map((item) => item.siteId)).toEqual(['new', 'old']);
+});
+
+it('retains the last site list on a transient refresh error and removes it on access denial', async () => {
+	const { ApiError } = await import('../src/lib/api/client');
+	api.listSites
+		.mockResolvedValueOnce([site('current')])
+		.mockRejectedValueOnce(new TypeError('Network unavailable'))
+		.mockRejectedValueOnce(new ApiError(403, 'forbidden', '', null));
+	await cache.loadSiteList();
+	await cache.loadSiteList(true);
+	expect(cache.siteListSnapshot()).toEqual({ status: 'error', sites: [site('current')] });
+	await cache.loadSiteList(true);
+	expect(cache.siteListSnapshot()).toEqual({ status: 'error', sites: [] });
 });

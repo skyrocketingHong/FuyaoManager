@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 import AppearanceProvider from '../src/components/AppearanceProvider';
 import AppearancePage from '../src/pages/AppearancePage';
 import { setLocale } from '../src/lib/i18n';
+import { defaultTimePreferences, resetTimePreferences, setTimePreferences, timeSnapshot } from '../src/lib/time';
 import {
 	accentPresets,
 	appearanceStorageKey,
@@ -44,6 +45,7 @@ beforeEach(() => {
 });
 afterEach(() => {
 	cleanup();
+	resetTimePreferences();
 	stop?.();
 	vi.restoreAllMocks();
 	localStorage.clear();
@@ -102,22 +104,20 @@ it('validates, persists and applies the personal content background', async () =
 	await waitFor(() =>
 		expect(document.documentElement.style.getPropertyValue('--content-surface')).toBe(tinted)
 	);
-	expect(screen.getByRole('heading', { name: 'Content background' })).toBeDefined();
-	expect(screen.getByRole('button', { name: 'Choose a tint' }).textContent).toContain('Choose a tint');
+	expect(screen.getByRole('radiogroup', { name: 'Content background' })).toBeDefined();
+	expect(screen.getByRole('button', { name: 'Choose a tint #1C6E67' })).toBeDefined();
 
-	const follow = screen.getByRole('button', { name: 'Follow theme' }) as HTMLButtonElement;
-	expect(follow.disabled).toBe(false);
+	const follow = screen.getByRole('radio', { name: 'Follow theme' }) as HTMLInputElement;
+	expect(follow.checked).toBe(false);
 	fireEvent.click(follow);
 	await waitFor(() => expect(themeSnapshot().contentBackground).toBeNull());
 	expect(document.documentElement.style.getPropertyValue('--content-surface')).toBe(light['--background']);
-	// With no tint the control has nothing to follow besides the theme.
-	expect((screen.getByRole('button', { name: 'Follow theme' }) as HTMLButtonElement).disabled).toBe(true);
+	expect((screen.getByRole('radio', { name: 'Follow theme' }) as HTMLInputElement).checked).toBe(true);
+	expect(screen.queryByRole('button', { name: /^Choose a tint/ })).toBeNull();
 
-	await act(async () => {
-		setAppearance({ contentBackground: '#16856b' });
-	});
-	fireEvent.click(screen.getByRole('button', { name: 'Reset appearance' }));
-	await waitFor(() => expect(themeSnapshot()).toEqual({ ...defaultAppearance, dark: false }));
+	fireEvent.click(screen.getByRole('radio', { name: 'Custom tint' }));
+	await waitFor(() => expect(themeSnapshot().contentBackground).toBe(defaultAppearance.accent));
+	expect(screen.getByRole('button', { name: 'Choose a tint #1677FF' })).toBeDefined();
 });
 
 it('tracks system changes, preserves accent on quick toggles, and synchronizes other tabs', () => {
@@ -161,12 +161,10 @@ it('keeps preset and extreme custom colors readable on both palettes without cha
 				expect(contrastRatio(vars['--primary-border'], vars[surface])).toBeGreaterThanOrEqual(3);
 				expect(contrastRatio(vars['--control-border'], vars[surface])).toBeGreaterThanOrEqual(3);
 			}
-			for (const ink of ['--sidebar-icon-detail', '--sidebar-icon-body']) {
-				for (const surface of ['--sidebar-bg', '--muted', '--accent']) {
-					expect(contrastRatio(vars[ink], vars[surface])).toBeGreaterThanOrEqual(3);
-				}
+			for (const surface of ['--sidebar-bg', '--muted', '--accent']) {
+				expect(contrastRatio(vars['--foreground'], vars[surface])).toBeGreaterThanOrEqual(4.5);
+				expect(contrastRatio(vars['--focus-ring'], vars[surface])).toBeGreaterThanOrEqual(3);
 			}
-			expect(contrastRatio(vars['--sidebar-icon-detail'], vars['--sidebar-icon-body'])).toBeGreaterThanOrEqual(2);
 			for (const fill of ['--primary-fill', '--primary-fill-hover']) {
 				expect(contrastRatio(vars[fill], vars['--primary-fill-foreground'])).toBeGreaterThanOrEqual(4.5);
 			}
@@ -199,17 +197,21 @@ it('applies the real mode and palette controls to both antd and CSS and resets t
 	fireEvent.click(screen.getByRole('radio', { name: 'Dark' }));
 	await waitFor(() => expect(document.documentElement.classList.contains('dark')).toBe(true));
 	expect(document.documentElement.style.colorScheme).toBe('dark');
-	fireEvent.click(screen.getByRole('button', { name: 'Purple' }));
+	fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Accent color' }));
+	fireEvent.click(await screen.findByText('Purple', { selector: '.ant-select-item-option-content span' }));
 	await waitFor(() => expect(themeSnapshot().accent).toBe('#722ed1'));
 	expect(document.documentElement.style.getPropertyValue('--accent')).toBe(
 		appearanceTheme('dark', '#722ed1').variables['--accent']
 	);
 	await act(async () => {
 		setAppearance({ accent: '#ffffff' });
+		setTimePreferences({ timezone: 'Asia/Shanghai' });
 	});
-	expect(screen.getByRole('button', { name: 'Custom color' }).textContent).toContain('#FFFFFF');
-	fireEvent.click(screen.getByRole('button', { name: 'Reset appearance' }));
+	expect(screen.getByRole('button', { name: 'Custom color #FFFFFF' })).toBeDefined();
+	fireEvent.click(screen.getByRole('button', { name: 'Restore defaults' }));
 	await waitFor(() => expect(themeSnapshot()).toEqual({ ...defaultAppearance, dark: false }));
+	expect(timeSnapshot()).toEqual(defaultTimePreferences);
+	expect(screen.getByRole('button', { name: 'Restore defaults' }).getAttribute('aria-disabled')).toBe('true');
 	expect(document.documentElement.classList.contains('dark')).toBe(false);
 	expect(document.documentElement.style.colorScheme).toBe('light');
 });

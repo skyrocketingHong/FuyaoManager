@@ -1,5 +1,6 @@
 import { Input, Modal, Select } from 'antd';
 import { AlbumThumbnail } from './AlbumPhotos';
+import type { ChangeEvent } from 'react';
 import type { ContentTarget } from '../../lib/api/content';
 import type { AlbumPhotoEntry, AlbumYear } from '../../lib/api/management';
 import { t } from '../../lib/i18n';
@@ -12,15 +13,18 @@ export type AlbumDialog =
 
 export default function AlbumDialogs({
 	dialog,
+	open,
 	target,
 	album,
 	editable,
 	busy,
 	onChange,
 	onApply,
-	onClose
+	onClose,
+	afterClose
 }: {
 	dialog: AlbumDialog;
+	open: boolean;
 	target: ContentTarget;
 	album: AlbumYear;
 	editable: boolean;
@@ -28,12 +32,14 @@ export default function AlbumDialogs({
 	onChange: (dialog: AlbumDialog) => void;
 	onApply: () => void;
 	onClose: () => void;
+	afterClose: () => void;
 }) {
 	if (dialog.kind === 'settings') {
 		const { title, cover } = dialog.values;
 		return (
 			<Modal
-				open
+				open={open}
+				afterClose={afterClose}
 				title={t('albums.settings')}
 				onCancel={onClose}
 				onOk={onApply}
@@ -84,7 +90,8 @@ export default function AlbumDialogs({
 	} as const;
 	return (
 		<Modal
-			open
+			open={open}
+			afterClose={afterClose}
 			title={editable ? t('albums.editTitle') : t('albums.photoDetails')}
 			width={720}
 			onCancel={onClose}
@@ -104,17 +111,18 @@ export default function AlbumDialogs({
 					</div>
 					{editable ? (
 						fields.map((field) => {
-							const Control = field === 'title' ? Input : Input.TextArea;
+							const control = {
+								value: values[field] ?? '',
+								disabled: busy,
+								onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+									onChange({ ...dialog, values: { ...values, [field]: event.target.value } })
+							};
 							return (
 								<label className="field" key={field}>
 									<span className="field-label">{t(labels[field])}</span>
-									<Control
-										value={values[field] ?? ''}
-										disabled={busy}
-										onChange={(event) =>
-											onChange({ ...dialog, values: { ...values, [field]: event.target.value } })
-										}
-									/>
+									{field === 'title' ? <Input {...control} /> : (
+										<Input.TextArea rows={3} classNames={{ textarea: 'auto-grow-field' }} {...control} />
+									)}
 								</label>
 							);
 						})

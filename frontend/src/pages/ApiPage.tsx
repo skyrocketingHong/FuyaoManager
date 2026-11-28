@@ -1,8 +1,10 @@
 import { queryValue, usePageQuery } from '../lib/navigation/query';
 // Layout and component calls from robot-platform/modules/frontend-api-catalog/ui/src/ApiPage.tsx.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Button, Collapse, Input, Select } from 'antd';
+import { Alert, Button, Empty, Input, Select, Space } from 'antd';
 import DataTable from '../components/DataTable';
+import Icon from '../components/icons/Icon';
+import ApiOperationDetail from '../features/api/ApiOperationDetail';
 import { RefreshButton, RetryButton } from '../components/ActionButton';
 import { TablePanel, Tag } from '../components/Widgets';
 import PageLoading from '../components/PageLoading';
@@ -11,10 +13,8 @@ import { api } from '../lib/api/client';
 import { useAdminQuery } from '../lib/admin/requests';
 import { t } from '../lib/i18n';
 import {
-	apiAuthentication,
 	apiGroup,
 	apiVersionLabel,
-	apiVersionDescription,
 	filterApiOperations,
 	parseApiCatalog,
 	type ApiOperation
@@ -27,7 +27,7 @@ export default function ApiPage() {
 			parseApiCatalog((await api<unknown>('GET', '/api/v1/openapi', { signal })).data),
 		[]
 	);
-	const result = useAdminQuery(load);
+	const result = useAdminQuery(load, { retainOnError: true });
 	const catalog = result.data;
 	const [url, setURL] = usePageQuery();
 	const query = (queryValue(url, 'q') ?? '').slice(0, 128);
@@ -35,7 +35,7 @@ export default function ApiPage() {
 	const method = queryValue(url, 'method') ?? '';
 	const expanded = queryValue(url, 'operation');
 	const [copied, setCopied] = useState<Record<string, boolean>>({});
-	const [copyError, setCopyError] = useState('');
+	const [copyError, setCopyError] = useState<{ operationId: string; text: string } | null>(null);
 	const [copyStatus, setCopyStatus] = useState('');
 	const copyTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
 	const downloads = useRef(new Map<string, ReturnType<typeof setTimeout>>());
@@ -105,7 +105,7 @@ export default function ApiPage() {
 			await navigator.clipboard.writeText(operation.path);
 			if (!alive.current || generation !== copyGeneration.current) return;
 			setCopied((current) => ({ ...current, [operation.id]: true }));
-			setCopyError('');
+			setCopyError(null);
 			setCopyStatus(t('api.copied'));
 			copyTimers.current.set(
 				operation.id,
@@ -118,7 +118,7 @@ export default function ApiPage() {
 			if (!alive.current || generation !== copyGeneration.current) return;
 			// The visible role=alert region announces failures; the sr-only
 			// status stays reserved for success so errors are not announced twice.
-			setCopyError(t('api.copyError'));
+			setCopyError({ operationId: operation.id, text: t('api.copyError') });
 			setCopyStatus('');
 		}
 	}
@@ -136,6 +136,7 @@ export default function ApiPage() {
 		<>
 			<Select
 				aria-label={t('api.group')}
+				showSearch={{ optionFilterProp: 'label' }}
 				value={group}
 				options={[{ value: '', label: t('api.allGroups') }, ...groups]}
 				onChange={(value) => setURL({ group: value })}
@@ -154,211 +155,108 @@ export default function ApiPage() {
 			</Button>
 		</>
 	);
-	const header = usePageHeader({
-		content: (
-			<div className="topbar-api-content">
-				{searchInput}
-				{filterControls}
-				{catalog && (
-					<span className="topbar-api-count" role="status">
-						{t('api.count', { total: catalog.operations.length, shown: operations.length })}
-					</span>
-				)}
-				{catalog && (
-					<span className="topbar-api-version">
-						{t('api.contractVersion')} <span className="version-text">{catalog.version}</span> ·
-						OpenAPI <span className="version-text">{catalog.openapi}</span>
-					</span>
-				)}
-			</div>
-		),
-		actions: (
-			<>
-				<RefreshButton onClick={result.reload} loading={result.loading} />
-				<Button onClick={downloadContract} disabled={!catalog}>
-					{t('api.download')}
-				</Button>
-			</>
-		)
-	});
+	const filters = <div className="topbar-api-content">{searchInput}{filterControls}</div>;
+	const actions = (
+		<Space wrap size={8}>
+			<RefreshButton onClick={result.reload} loading={result.loading} />
+			<Button onClick={downloadContract} disabled={!catalog}>{t('api.download')}</Button>
+		</Space>
+	);
+	const header = usePageHeader({ content: filters, actions });
+
 	return (
 		<div className="page-stack page-stack--fill api-catalog">
-			<span className="sr-only" role="status" aria-live="polite" aria-atomic="true">
-				{copyStatus}
-			</span>
-			<TablePanel className="fill-height">
-				<div className="panel-body api-catalog-body">
-					{!header && (
-						<div className="api-catalog-filters">
-							{searchInput}
-							{filterControls}
-							<RefreshButton onClick={result.reload} loading={result.loading} />
-							<Button onClick={downloadContract} disabled={!catalog}>
-								{t('api.download')}
-							</Button>
-						</div>
-					)}
-					{result.error && (
-						<Alert
-							type="error"
-							showIcon
-							title={t(result.error)}
-							action={<RetryButton onClick={result.reload} />}
-						/>
-					)}
-					{result.loading && !catalog && <PageLoading label={t('api.loading')} />}
-					{catalog && operations.length === 0 ? (
-						<p className="subtle">{t('api.empty')}</p>
-					) : (
-						catalog && (
-							<Collapse
-								className="api-catalog-list"
-								bordered={false}
-								expandIconPlacement="start"
-								activeKey={expanded ? [expanded] : []}
-								onChange={(keys) => setURL({ operation: Array.isArray(keys) ? keys.at(-1) : keys })}
-								items={operations.map((operation) => ({
-									key: operation.id,
-									label: (
-										<span className="api-row">
-											<span className="api-route-line">
-												<Tag
-													className="api-method"
-													tone={
-														operation.method === 'GET'
-															? 'success'
-															: operation.method === 'POST'
-																? 'info'
-																: ['PUT', 'PATCH'].includes(operation.method)
-																	? 'warning'
-																	: operation.method === 'DELETE'
-																		? 'danger'
-																		: 'neutral'
-													}
-												>
-													{operation.method}
-												</Tag>
-												<code className="api-path">{operation.path}</code>
-												<span className="api-row-group">{apiGroup(operation).name}</span>
-											</span>
-											<span className="api-row-meta">
-												<span className="api-version-label version-text">
-													{apiVersionLabel(operation)}
-												</span>
-												<span className="api-summary">{operation.summary || t('api.details')}</span>
-											</span>
-										</span>
-									),
-									children: (
-										<div className="api-operation-detail">
-											<div className="api-operation-heading">
-												<code className="api-path">
-													{operation.method} {operation.path}
-												</code>
-												<Button size="small" onClick={() => void copyPath(operation)}>
-													{copied[operation.id] ? t('api.copied') : t('api.copyPath')}
-												</Button>
-											</div>
-											{copyError && <p role="alert">{copyError}</p>}
-											{operation.description && (
-												<p className="api-description">{operation.description}</p>
-											)}
-											<section>
-												<h3>{t('api.version')}</h3>
-												<p>
-													<span className="api-version-label version-text">
-														{apiVersionLabel(operation)}
-													</span>
-												</p>
-												<p className="api-description">{apiVersionDescription(operation)}</p>
-											</section>
-											<section>
-												<h3>{t('api.authentication')}</h3>
-												<p>{apiAuthentication(operation, catalog)}</p>
-												{operation.permissions.length > 0 && (
-													<p className="api-permissions">
-														{operation.permissions.map((scope) => (
-															<code key={scope}>{scope}</code>
-														))}
-													</p>
-												)}
-												{operation.permissionNote && (
-													<p className="api-description">{operation.permissionNote}</p>
-												)}
-											</section>
-											<section>
-												<h3>{t('api.parameters')}</h3>
-												{operation.parameters.length === 0 ? (
-													<p className="subtle">{t('api.noParameters')}</p>
-												) : (
-													<DataTable
-														size="small"
-														pagination={false}
-														rowKey={(parameter) => `${parameter.in}:${parameter.name}`}
-														dataSource={operation.parameters}
-														columns={[
-															{
-																title: t('api.parameter'),
-																dataIndex: 'name',
-																render: (name: string) => <code>{name}</code>
-															},
-															{ title: t('api.location'), dataIndex: 'in' },
-															{
-																title: t('api.required'),
-																dataIndex: 'required',
-																render: (required: boolean) => t(required ? 'api.yes' : 'api.no')
-															},
-															{
-																title: t('api.constraints'),
-																render: (_, parameter) => (
-																	<>
-																		{parameter.description}
-																		<pre className="api-schema">
-																			{JSON.stringify(parameter.schema ?? {}, null, 2)}
-																		</pre>
-																	</>
-																)
-															}
-														]}
-													/>
-												)}
-											</section>
-											<section>
-												<h3>{t('api.body')}</h3>
-												{operation.requestBody ? (
-													<pre className="api-schema" tabIndex={0} aria-label={t('api.body')}>
-														{JSON.stringify(operation.requestBody, null, 2)}
-													</pre>
-												) : (
-													<p className="subtle">{t('api.noBody')}</p>
-												)}
-											</section>
-											<section>
-												<h3>{t('api.responses')}</h3>
-												{Object.entries(operation.responses).map(([status, response]) => (
-													<div key={status}>
-														<h4>
-															<code>{status}</code>{' '}
-															{typeof response.description === 'string' ? response.description : ''}
-														</h4>
-														<pre
-															className="api-schema"
-															tabIndex={0}
-															aria-label={t('api.responseStatus', { status })}
-														>
-															{JSON.stringify(response, null, 2)}
-														</pre>
-													</div>
-												))}
-											</section>
-										</div>
-									)
-								}))}
-							/>
-						)
-					)}
-				</div>
-			</TablePanel>
+			<span className="sr-only" role="status" aria-live="polite" aria-atomic="true">{copyStatus}</span>
+			{!header && <div className="table-panel-header">{filters}{actions}</div>}
+			{result.error && (
+				<Alert
+					type="error"
+					showIcon
+					title={t(result.error)}
+					description={catalog && t('common.staleData')}
+					action={<RetryButton onClick={result.reload} />}
+				/>
+			)}
+			{result.loading && !catalog && <PageLoading label={t('api.loading')} />}
+			{catalog && (
+				<TablePanel
+					className="fill-height"
+					tags={
+						<span className="api-catalog-meta">
+							<span className="text-caption subtle" role="status">
+								{t('api.count', { total: catalog.operations.length, shown: operations.length })}
+							</span>
+							<span className="text-caption subtle">
+								{t('api.contractVersion')} <code>{catalog.version}</code> · OpenAPI <code>{catalog.openapi}</code>
+							</span>
+						</span>
+					}
+				>
+					<DataTable<ApiOperation>
+						className="api-catalog-table"
+						scrollLabel={t('nav.api')}
+						scroll={{ x: 690 }}
+						styles={{ content: { overflowY: 'auto' } }}
+						rowKey="id"
+						dataSource={operations}
+						pagination={false}
+						locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('api.empty')} /> }}
+						expandable={{
+							columnWidth: 48,
+							expandedRowKeys: expanded ? [expanded] : [],
+							onExpand: (open, operation) => setURL({ operation: open ? operation.id : null }),
+							expandIcon: ({ expanded: open, onExpand, record }) => (
+								<Button
+									type="text"
+									size="small"
+									className="api-expand-button"
+									icon={<Icon name="chevronRight" size={16} />}
+									aria-expanded={open}
+									aria-label={`${t(open ? 'api.hideOperation' : 'api.showOperation')}: ${record.summary || record.path}`}
+									onClick={(event) => onExpand(record, event)}
+								/>
+							),
+							expandedRowRender: (operation) => (
+								<ApiOperationDetail
+									operation={operation}
+									catalog={catalog}
+									copied={copied[operation.id] === true}
+									copyError={copyError?.operationId === operation.id ? copyError.text : undefined}
+									onCopyPath={() => void copyPath(operation)}
+								/>
+							)
+						}}
+						columns={[
+							{
+								title: t('api.operation'),
+								rowScope: 'row',
+								render: (_, operation) => (
+									<div className="api-operation-cell">
+										<code className="api-path">{operation.path}</code>
+										{operation.summary && <span className="text-caption subtle">{operation.summary}</span>}
+									</div>
+								)
+							},
+							{
+								title: t('api.method'),
+								dataIndex: 'method',
+								width: 100,
+								render: (value: string) => <Tag className="api-method" tone={methodTones[value] ?? 'neutral'}>{value}</Tag>
+							},
+							{ title: t('api.group'), width: 155, render: (_, operation) => apiGroup(operation).name },
+							{ title: t('api.version'), width: 172, render: (_, operation) => <code>{apiVersionLabel(operation)}</code> }
+						]}
+					/>
+				</TablePanel>
+			)}
 		</div>
 	);
 }
+
+const methodTones: Record<string, 'success' | 'info' | 'warning' | 'danger'> = {
+	GET: 'success',
+	POST: 'info',
+	PUT: 'warning',
+	PATCH: 'warning',
+	DELETE: 'danger'
+};

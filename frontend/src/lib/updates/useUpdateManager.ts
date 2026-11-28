@@ -28,7 +28,7 @@ export function useUpdateManager() {
 	);
 	const refresh = useCallback(
 		async (signal?: AbortSignal) => {
-			if (mutation.current) return null;
+			if (!current() || mutation.current) return null;
 			const id = ++sequence.current;
 			try {
 				const data = await readUpdates(signal);
@@ -37,9 +37,11 @@ export function useUpdateManager() {
 				return data;
 			} catch (cause) {
 				if (!current() || signal?.aborted || id !== sequence.current) return null;
+				const accessDenied = cause instanceof ApiError && (cause.status === 401 || cause.status === 403);
 				setState((previous) => ({
 					...previous,
 					generation,
+					data: accessDenied ? null : previous.data,
 					error: t('updates.readFailed'),
 					loading: false
 				}));
@@ -66,7 +68,7 @@ export function useUpdateManager() {
 		};
 	}, [generation, refresh]);
 	const run = async (action: UpdateAction) => {
-		if (mutation.current) return false;
+		if (!current() || mutation.current) return false;
 		mutation.current = true;
 		sequence.current++;
 		setBusy(true);
@@ -84,10 +86,11 @@ export function useUpdateManager() {
 			if (current()) {
 				const unknown =
 					action.action !== 'check' && (!(cause instanceof ApiError) || cause.status >= 500);
+				const hasTask = action.action === 'deploy' || action.action === 'rollback';
 				setNote({
 					type: 'warning',
 					text: unknown
-						? t('updates.unknown')
+						? t(hasTask ? 'updates.unknown' : 'updates.unknownSettings')
 						: cause instanceof ApiError
 							? cause.detail || t('updates.actionFailed')
 							: t('updates.actionFailed')

@@ -5,57 +5,30 @@
 	justify-content: center;
 	line-height: 0;
 	vertical-align: -.125em;
+	pointer-events: none;
 }
 
 .functional-icon > svg {
 	display: block;
-	pointer-events: none;
-	stroke: var(--functional-icon-color, currentColor);
-}
-
-.functional-icon__detail {
-	stroke: var(--functional-icon-secondary, var(--functional-icon-color, currentColor));
-}
-
-.sidebar-content .functional-icon {
-	--functional-icon-color: var(--sidebar-icon-detail);
-	--functional-icon-secondary: var(--sidebar-icon-body);
-}
-
-.functional-icon__layer[data-icon-motion] {
-	transform-box: fill-box;
+	transform-box: view-box;
 	transform-origin: center;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-	.functional-icon__layer[data-icon-motion] {
-		transition: transform 460ms cubic-bezier(.22, 1, .36, 1);
+	.functional-icon > svg {
+		transition: transform var(--motion-mid) ease-in-out;
 	}
 
-	:where(:is(button:enabled, a[href], [role='button'], [role='menuitem'], label):focus-visible) .functional-icon__layer[data-icon-motion],
-	:where(:is(label, [role='button']):has(:focus-visible)) .functional-icon__layer[data-icon-motion],
-	:where(:is(button:enabled, a[href], [role='button'], label):active) .functional-icon__layer[data-icon-motion],
-	:where(.ant-input-affix-wrapper:focus-within) .functional-icon__layer[data-icon-motion] {
-		--icon-target: var(--icon-motion);
-		transform: var(--icon-target);
+	:where(button:enabled, a[href], [role='button'], [role='menuitem']):not([aria-disabled='true']):active
+		.functional-icon > svg {
+		transform: var(--icon-motion);
 	}
 
 	@media (hover: hover) and (pointer: fine) {
-		:where(:is(button:enabled, a[href], [role='button'], [role='menuitem'], label, .functional-icon):hover) .functional-icon__layer[data-icon-motion] {
-			--icon-target: var(--icon-motion);
-			transform: var(--icon-target);
+		:where(button:enabled, a[href], [role='button'], [role='menuitem']):not([aria-disabled='true']):hover
+			.functional-icon > svg {
+			--icon-hover: var(--icon-motion);
+			transform: var(--icon-hover);
 		}
-	}
-
-	:where(button:disabled, [aria-disabled='true']) .functional-icon__layer[data-icon-motion] {
-		--icon-target: none;
-		transform: none;
-	}
-}
-
-@media (forced-colors: active) {
-	.functional-icon > svg,
-	.functional-icon__detail {
-		stroke: currentColor;
 	}
 }

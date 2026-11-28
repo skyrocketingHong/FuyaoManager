@@ -10,9 +10,9 @@ import {
 	type MouseEvent,
 	type ReactNode
 } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
-import { Button, Drawer, Layout, type MenuProps } from 'antd';
-import Icon, { replayIcon, type IconName } from '../icons/Icon';
+import { Link, useLocation } from 'react-router-dom';
+import { Button, Drawer, Layout, Tooltip } from 'antd';
+import Icon, { type IconName } from '../icons/Icon';
 import { i18nSnapshot, subscribeI18n, t } from '../../lib/i18n';
 import { sessionSnapshot, subscribeSession } from '../../lib/session';
 import { currentAuthGeneration } from '../../lib/api/client';
@@ -27,12 +27,13 @@ import {
 } from '../../lib/navigation';
 import { PageHeaderProvider } from '../PageHeader';
 import SidebarContent from './SidebarContent';
-import type { SidebarNavModule } from './SidebarNav';
+import type { SidebarNavGroup, SidebarNavItem } from './SidebarNav';
 import type { SidebarAction } from './SidebarActions';
 import TopBar from './TopBar';
 import CaddyIcon from '../CaddyIcon';
 import DesktopSidebar from './DesktopSidebar';
-import { changeSidebarMode, readSidebarMode } from './sidebarMode';
+import AccountMenu from './AccountMenu';
+import { readSidebarMode, writeSidebarMode, type SidebarMode } from './sidebarMode';
 import { allowSitePage } from '../../lib/navigation/workspace';
 
 /**
@@ -42,7 +43,6 @@ import { allowSitePage } from '../../lib/navigation/workspace';
  */
 export const NARROW_MEDIA_QUERY = '(max-width: 991px)';
 
-type MenuItem = Required<MenuProps>['items'][number];
 const navIcons: Partial<Record<string, IconName>> = {
 	api: 'code2',
 	themes: 'palette',
@@ -63,19 +63,14 @@ const navIcons: Partial<Record<string, IconName>> = {
 	'site.friends': 'friends'
 };
 
-function menuEntry(itemId: string, siteId: string | null, compact: boolean): MenuItem {
+function menuEntry(itemId: string, siteId: string | null): SidebarNavItem {
 	const item = navItems.find((entry) => entry.id === itemId);
 	if (!item) throw new Error(`unknown navigation item ${itemId}`);
-	const iconId = item.id.replace(/^content\./, 'site.');
-	const icon = navIcons[iconId];
-	// The icon rail hides the label node, so the item keeps its name through
-	// aria-label and gains a native tooltip only while the rail is shown.
-	const label = t(item.titleKey);
-	const entry = { key: itemPath(item, siteId), label, 'aria-label': label, title: compact ? label : undefined };
+	const icon = navIcons[item.id.replace(/^content\./, 'site.')];
 	return {
-		...entry,
-		icon: item.id === 'site.caddy' ? <CaddyIcon /> : icon ? <Icon name={icon} size={20} /> : undefined,
-		onClick: icon ? ({ domEvent }) => replayIcon(domEvent.currentTarget) : undefined
+		to: itemPath(item, siteId),
+		label: t(item.titleKey),
+		icon: item.id === 'site.caddy' ? <CaddyIcon /> : icon ? <Icon name={icon} size={20} /> : undefined
 	};
 }
 
@@ -83,7 +78,6 @@ export default function AppShell({ children }: { children: ReactNode }) {
 	const session = useSyncExternalStore(subscribeSession, sessionSnapshot);
 	const siteList = useSyncExternalStore(subscribeSiteList, siteListSnapshot);
 	useSyncExternalStore(subscribeI18n, i18nSnapshot);
-	const navigate = useNavigate();
 	const { pathname } = useLocation();
 	const workspaceRef = useRef<HTMLElement>(null);
 	const article = /^\/(?:sites\/[^/]+|content)\/posts(?:\/|$)/.test(pathname);
@@ -96,10 +90,6 @@ export default function AppShell({ children }: { children: ReactNode }) {
 		if (session.status === 'authenticated') void loadSiteList();
 	}, [session.status, session.user?.id, authGeneration]);
 
-	// Desktop sidebar mode (expanded → icons → hidden), persisted per browser.
-	// The control moves between the sidebar brand row (expanded and icons)
-	// and the top bar's navigation slot (hidden); focus follows it so the
-	// three-state toggle stays operable from the keyboard in every mode.
 	const [sidebarMode, setSidebarMode] = useState(readSidebarMode);
 	const sidebarButtonRef = useRef<HTMLButtonElement>(null);
 	const restoreSidebarFocus = useRef(false);
@@ -108,14 +98,14 @@ export default function AppShell({ children }: { children: ReactNode }) {
 		restoreSidebarFocus.current = false;
 		sidebarButtonRef.current?.focus({ preventScroll: true });
 	}, [sidebarMode]);
-	const sidebarAction =
-		sidebarMode === 'hidden'
-			? t('app.expandSidebar')
-			: sidebarMode === 'icons'
-				? t('app.hideSidebar')
-				: t('app.collapseSidebar');
-	const sidebarGlyph =
-		sidebarMode === 'hidden' ? 'panelLeftOpen' : sidebarMode === 'icons' ? 'panelLeftDashed' : 'panelLeftClose';
+
+	const changeSidebarMode = (next: SidebarMode) => {
+		restoreSidebarFocus.current = true;
+		writeSidebarMode(next);
+		setSidebarMode(next);
+	};
+	const sidebarExpanded = sidebarMode === 'expanded';
+	const sidebarAction = t(sidebarExpanded ? 'app.collapseSidebar' : 'app.expandSidebar');
 	const sidebarButton = (
 		<button
 			ref={sidebarButtonRef}
@@ -123,12 +113,9 @@ export default function AppShell({ children }: { children: ReactNode }) {
 			className="sidebar-mode-button"
 			aria-label={sidebarAction}
 			title={sidebarAction}
-			onClick={() => {
-				restoreSidebarFocus.current = true;
-				setSidebarMode(changeSidebarMode(sidebarMode));
-			}}
+			onClick={() => changeSidebarMode(sidebarExpanded ? 'icons' : 'expanded')}
 		>
-			<Icon name={sidebarGlyph} size={18} />
+			<Icon name={sidebarExpanded ? 'panelLeftClose' : 'panelLeftOpen'} size={18} />
 		</button>
 	);
 
@@ -151,26 +138,10 @@ export default function AppShell({ children }: { children: ReactNode }) {
 	}, [narrow, pathname]);
 	const closeNavigation = useCallback(() => setNavOpen(false), []);
 
-	// One navigation entry point for the menu, the fixed actions, and the
-	// brand link: an already-current target closes the drawer directly (no
-	// pointless navigation, no leave confirmation), while a cross-page target
-	// navigates and lets the pathname effect above close the drawer only
-	// after the route actually changes — a blocked navigation keeps it open.
-	const navigateWorkspace = useCallback(
-		(target: string) => {
-			if (target === pathname) {
-				setNavOpen(false);
-				return;
-			}
-			navigate(target);
-		},
-		[navigate, pathname]
-	);
-
 	const match = matchRoute(pathname);
 	const siteId = match?.item.scope === 'site' ? match.siteId : null;
 	const currentSite = siteId ? siteList.sites.find((site) => site.siteId === siteId) : null;
-	const menuItems: MenuItem[] = [];
+	const menuGroups: SidebarNavGroup[] = [];
 	for (const group of siteId ? siteNavGroups : platformNavGroups) {
 		const children = navItems
 			.filter(
@@ -181,16 +152,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
 					(item.scope !== 'site' || allowSitePage(currentSite, item.id)) &&
 					(!item.adminOnly || session.user?.platformRole === 'admin')
 			)
-			.map((item) => menuEntry(item.id, siteId, sidebarMode === 'icons'));
-		if (children.length)
-			menuItems.push({
-				key: group.id,
-				type: 'group',
-				// The text sits in its own box so the icon rail can clamp it to
-				// two lines without changing the title's height.
-				label: <span className="sidebar-group-text">{t(group.titleKey)}</span>,
-				children
-			});
+			.map((item) => menuEntry(item.id, siteId));
+		if (children.length) menuGroups.push({ key: group.id, label: t(group.titleKey), items: children });
 	}
 	const actions: SidebarAction[] = [
 		{
@@ -199,7 +162,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
 			icon: siteId ? <Icon name="arrowLeft" size={20} /> : <Icon name="layoutDashboard" size={20} />,
 			trailing: siteId ? undefined : <Icon name="chevronRight" size={14} />,
 			active: pathname === '/sites',
-			onClick: () => navigateWorkspace('/sites')
+			to: '/sites'
 		}
 	];
 	if (siteId)
@@ -208,42 +171,23 @@ export default function AppShell({ children }: { children: ReactNode }) {
 			label: t('nav.overview'),
 			icon: <Icon name="globe" size={20} />,
 			active: match?.item.id === 'site.overview',
-			onClick: () => navigateWorkspace(`/sites/${siteId}`)
+			to: `/sites/${siteId}`
 		});
 	const selected = selectedPath(pathname);
-	const navModule: SidebarNavModule = {
-		items: menuItems,
-		selectedKeys: selected ? [selected] : [],
-		onSelect: (key) => navigateWorkspace(key),
-		ariaLabel: t('app.title')
-	};
-	// The site's name heads the menu in a site scope; until the site list
-	// names it, the scope's overview entry stands in.
 	const location = currentSite?.name ?? (siteId ? t('nav.overview') : undefined);
 
-	// The brand anchor keeps its href; routing decisions live here. Only an
-	// unmodified primary click on the current page is intercepted (close the
-	// drawer without navigating, so a dirty page never gets a pointless leave
-	// confirmation) — Ctrl/Cmd/Shift/Alt and non-primary buttons fall through
-	// to the browser (new tab etc.) with the drawer untouched. Cross-page
-	// plain clicks keep the anchor's default navigation, and the drawer
-	// closes via the pathname effect only after the route actually changes.
-	const handleBrandClick = useCallback(
-		(event: MouseEvent<HTMLAnchorElement>) => {
-			if (
-				pathname === '/sites' &&
-				event.button === 0 &&
-				!event.ctrlKey &&
-				!event.metaKey &&
-				!event.shiftKey &&
-				!event.altKey
-			) {
-				event.preventDefault();
-				setNavOpen(false);
-			}
-		},
-		[pathname]
-	);
+	const handleNavigationClick = (event: MouseEvent<HTMLAnchorElement>, to: string) => {
+		if (
+			to === pathname &&
+			event.button === 0 &&
+			!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey
+		) {
+			event.preventDefault();
+			closeNavigation();
+		}
+	};
+
+	const sidebarContent = { location, actions, menuGroups, selected, onNavigationClick: handleNavigationClick };
 
 	// The drawer's native focus lifecycle covers open and leave: rc-drawer
 	// captures the opener during the open commit (layout phase, before the
@@ -262,25 +206,33 @@ export default function AppShell({ children }: { children: ReactNode }) {
 		/>
 	);
 
-	// Top-bar navigation slot: the drawer trigger on narrow screens. On the
-	// desktop it stays empty while the sidebar is expanded, carries the
-	// restore control once the sidebar is hidden, and shows the brand mark
-	// beside the icon rail (the rail itself displays icons only).
 	const navigationSlot = narrow
 		? menuButton
 		: sidebarMode === 'hidden'
 			? sidebarButton
 			: sidebarMode === 'icons'
 				? (
-						<img
-							className="topbar-brand-mark"
-							src="/favicon.svg"
-							alt={t('app.title')}
-							width={28}
-							height={28}
-						/>
-					)
+					<>
+						<img className="topbar-brand-mark" src="/favicon.svg" alt={t('app.title')} width={28} height={28} />
+						<button
+							type="button"
+							className="sidebar-mode-button topbar-hide-sidebar"
+							aria-label={t('app.hideSidebar')}
+							title={t('app.hideSidebar')}
+							onClick={() => changeSidebarMode('hidden')}
+						>
+							<Icon name="panelLeftDashed" size={16} />
+						</button>
+					</>
+				)
 				: undefined;
+	const scopeSlot = siteId && location && (narrow || !sidebarExpanded)
+		? (
+			<Tooltip title={location} trigger={['hover', 'focus']}>
+				<Link to={`/sites/${siteId}`} className="topbar-location">{location}</Link>
+			</Tooltip>
+		)
+		: undefined;
 
 	return (
 		<PageHeaderProvider scope={`${session.user?.id ?? 'anon'}:${pathname}`}>
@@ -292,16 +244,20 @@ export default function AppShell({ children }: { children: ReactNode }) {
 					<DesktopSidebar
 						mode={sidebarMode}
 						modeButton={sidebarButton}
-						location={location}
-						actions={actions}
-						menu={navModule}
+						{...sidebarContent}
 					/>
 				)}
 				<Layout className="shell-main">
-					<TopBar navigationSlot={navigationSlot} />
+					<TopBar
+						navigationSlot={navigationSlot}
+						scopeSlot={scopeSlot}
+						pageName={match ? t(match.item.titleKey) : undefined}
+						accountSlot={!narrow && sidebarMode === 'hidden' ? <AccountMenu compact /> : undefined}
+					/>
 					<Layout.Content id="workspace" ref={workspaceRef} tabIndex={-1} className="shell-content" data-workspace={article ? 'article' : 'console'}>
 						{children}
 					</Layout.Content>
+					<div className="workspace-scroll-edge" aria-hidden="true" />
 				</Layout>
 			</Layout>
 			{narrow && (
@@ -314,12 +270,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
 					aria-label={t('app.navigation')}
 					classNames={{ section: 'drawer-sidebar-surface', body: 'drawer-sidebar' }}
 				>
-					<SidebarContent
-						location={location}
-						actions={actions}
-						menu={navModule}
-						onBrandClick={handleBrandClick}
-					/>
+					<SidebarContent {...sidebarContent} accountEnabled={navOpen} />
 				</Drawer>
 			)}
 		</PageHeaderProvider>

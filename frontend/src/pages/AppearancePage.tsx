@@ -1,153 +1,192 @@
 // Adapted from robot-platform's modules/frontend-appearance/ui/src/AppearancePage.tsx.
-import { useSyncExternalStore } from 'react';
-import { Button, ColorPicker, Radio } from 'antd';
+import { useId, useSyncExternalStore } from 'react';
+import { Button, ColorPicker, Segmented, Select } from 'antd';
+import ActionButton from '../components/ActionButton';
 import Icon from '../components/icons/Icon';
 import { Panel } from '../components/Panel';
-import StatusTag from '../components/StatusTag';
+import { usePageHeader, ViewSwitchLabel } from '../components/PageHeader';
 import DateTimeSettings from '../features/settings/DateTimeSettings';
-import { usePageHeader } from '../components/PageHeader';
-import { t, type MessageKey } from '../lib/i18n';
-import { resetTimePreferences } from '../lib/time';
+import { t } from '../lib/i18n';
+import {
+	defaultTimePreferences,
+	resetTimePreferences,
+	subscribeTime,
+	timeSnapshot
+} from '../lib/time';
 import {
 	accentPresets,
+	defaultAppearance,
 	resetAppearance,
 	setAppearance,
 	subscribeTheme,
 	themeSnapshot,
 	type ThemeMode
 } from '../lib/theme';
+import { useFeedback } from '../lib/ui/feedback';
+
+function AccentSwatch({ color }: { color: string }) {
+	return (
+		<span className="appearance-swatch" style={{ backgroundColor: color }} aria-hidden="true" />
+	);
+}
+
+function ColorControl({
+	label,
+	color,
+	onChange
+}: {
+	label: string;
+	color: string;
+	onChange: (value: string) => void;
+}) {
+	const hex = color.toUpperCase();
+	return (
+		<ColorPicker
+			value={color}
+			format="hex"
+			disabledAlpha
+			onChange={(value) => onChange(value.toHexString())}
+		>
+			<Button aria-label={`${label} ${hex}`} className="appearance-color-trigger">
+				<AccentSwatch color={color} />
+				<code>{hex}</code>
+			</Button>
+		</ColorPicker>
+	);
+}
 
 export default function AppearancePage() {
-	const preferences = useSyncExternalStore(subscribeTheme, themeSnapshot);
-	const selected = accentPresets.find((preset) => preset.color === preferences.accent);
-	const content = (
-		<div className="topbar-appearance-content" aria-live="polite">
-			<span>{t(preferences.dark ? 'appearance.dark' : 'appearance.light')}</span>
-			<StatusTag kind="info">
-				{selected ? t(`appearance.color.${selected.name}` as MessageKey) : t('appearance.custom')}
-			</StatusTag>
-		</div>
-	);
-	const actions = (
-		<Button
+	const appearance = useSyncExternalStore(subscribeTheme, themeSnapshot);
+	const time = useSyncExternalStore(subscribeTime, timeSnapshot);
+	const feedback = useFeedback();
+	const id = useId();
+	const modeLabel = `${id}-mode`;
+	const accentLabel = `${id}-accent`;
+	const backgroundLabel = `${id}-background`;
+	const tint = appearance.contentBackground;
+	const isDefault =
+		appearance.mode === defaultAppearance.mode &&
+		appearance.accent === defaultAppearance.accent &&
+		tint === defaultAppearance.contentBackground &&
+		time.timezone === defaultTimePreferences.timezone &&
+		time.preset === defaultTimePreferences.preset &&
+		time.dateFormat === defaultTimePreferences.dateFormat &&
+		time.dateTimeFormat === defaultTimePreferences.dateTimeFormat;
+	const currentPreset = accentPresets.find((preset) => preset.color === appearance.accent);
+	const reset = (
+		<ActionButton
+			disabledReason={isDefault ? t('appearance.usingDefaults') : undefined}
+			icon={<Icon name="refreshCw" size={16} />}
 			onClick={() => {
 				resetAppearance();
 				resetTimePreferences();
+				feedback.open({
+					id: 'appearance-reset',
+					type: 'success',
+					content: t('appearance.defaultsRestored')
+				});
 			}}
 		>
 			{t('appearance.reset')}
-		</Button>
+		</ActionButton>
 	);
-	const inHeader = usePageHeader({ content, actions });
+	const inHeader = usePageHeader({ actions: reset });
+
 	return (
 		<div className="page-stack appearance-page">
-			{!inHeader && (
-				<div className="table-panel-header">
-					{content}
-					{actions}
-				</div>
-			)}
-			<Panel>
-				<div className="appearance-options">
-					<section className="appearance-section" aria-labelledby="appearance-mode-title">
-						<h2 id="appearance-mode-title">{t('appearance.mode')}</h2>
-						<Radio.Group
-							className="appearance-modes"
-							name="appearance-mode"
-							value={preferences.mode}
-							onChange={(event) => setAppearance({ mode: event.target.value as ThemeMode })}
-							aria-labelledby="appearance-mode-title"
-						>
-							<Radio.Button value="light">
-								<Icon name="sun" size={16} />
-								{t('appearance.light')}
-							</Radio.Button>
-							<Radio.Button value="dark">
-								<Icon name="moon" size={16} />
-								{t('appearance.dark')}
-							</Radio.Button>
-							<Radio.Button value="system">
-								<Icon name="monitor" size={16} />
-								{t('appearance.system')}
-							</Radio.Button>
-						</Radio.Group>
-					</section>
-					<section className="appearance-section" aria-labelledby="appearance-accent-title">
-						<h2 id="appearance-accent-title">{t('appearance.accent')}</h2>
-						<div
-							className="appearance-palette"
-							role="group"
-							aria-labelledby="appearance-accent-title"
-						>
-							{accentPresets.map((preset) => (
-								<Button
-									key={preset.color}
-									className={`appearance-color${selected?.color === preset.color ? ' is-selected' : ''}`}
-									aria-pressed={selected?.color === preset.color}
-									onClick={() => setAppearance({ accent: preset.color })}
-								>
-									<span
-										className="appearance-swatch"
-										style={{ backgroundColor: preset.color }}
-										aria-hidden="true"
-									/>
-									<span>{t(`appearance.color.${preset.name}` as MessageKey)}</span>
-									{selected?.color === preset.color && <Icon name="check" size={16} />}
-								</Button>
-							))}
+			{!inHeader && <div className="table-panel-header">{reset}</div>}
+			<Panel title={t('appearance.interface')}>
+				<div className="appearance-settings">
+					<div className="appearance-setting">
+						<span id={modeLabel} className="appearance-setting-label">
+							{t('appearance.mode')}
+						</span>
+						<Segmented<ThemeMode>
+							name={modeLabel}
+							aria-labelledby={modeLabel}
+							value={appearance.mode}
+							classNames={{ root: 'appearance-segmented', label: 'appearance-segmented-label', item: 'view-switch-item' }}
+							options={[
+								{
+									value: 'system',
+									label: <ViewSwitchLabel active={appearance.mode === 'system'}>{t('appearance.system')}</ViewSwitchLabel>,
+									icon: <Icon name="monitor" size={16} />
+								},
+								{
+									value: 'light',
+									label: <ViewSwitchLabel active={appearance.mode === 'light'}>{t('appearance.light')}</ViewSwitchLabel>,
+									icon: <Icon name="sun" size={16} />
+								},
+								{ value: 'dark', label: <ViewSwitchLabel active={appearance.mode === 'dark'}>{t('appearance.dark')}</ViewSwitchLabel>, icon: <Icon name="moon" size={16} /> }
+							]}
+							onChange={(mode) => setAppearance({ mode })}
+						/>
+					</div>
+					<div className="appearance-setting">
+						<span id={accentLabel} className="appearance-setting-label">
+							{t('appearance.accent')}
+						</span>
+						<div className="appearance-setting-controls">
+							<Select
+								aria-labelledby={accentLabel}
+								className="appearance-accent-select"
+								value={currentPreset?.color ?? 'custom'}
+								options={[
+									...accentPresets.map(({ name, color }) => ({
+										label: t(`appearance.color.${name}`),
+										value: color
+									})),
+									...(currentPreset
+										? []
+										: [{ label: t('appearance.custom'), value: 'custom', disabled: true }])
+								]}
+								optionRender={({ label, value }) => (
+									<span className="appearance-color-option">
+										<AccentSwatch color={value === 'custom' ? appearance.accent : String(value)} />
+										{label}
+									</span>
+								)}
+								onChange={(accent) => setAppearance({ accent })}
+							/>
+							<ColorControl
+								label={t('appearance.custom')}
+								color={appearance.accent}
+								onChange={(accent) => setAppearance({ accent })}
+							/>
 						</div>
-						<div className="appearance-custom">
-							<span id="appearance-custom-label">{t('appearance.custom')}</span>
-							<ColorPicker
-								value={preferences.accent}
-								format="hex"
-								disabledAlpha
-								onChange={(color) => setAppearance({ accent: color.toHexString() })}
-							>
-								<Button aria-labelledby="appearance-custom-label">
-									<span
-										className="appearance-swatch"
-										style={{ backgroundColor: preferences.accent }}
-										aria-hidden="true"
-									/>
-									<code>{preferences.accent.toUpperCase()}</code>
-								</Button>
-							</ColorPicker>
-						</div>
-					</section>
-					<section className="appearance-section" aria-labelledby="appearance-background-title">
-						<h2 id="appearance-background-title">{t('appearance.background')}</h2>
-						<div className="appearance-custom">
-							<ColorPicker
-								value={preferences.contentBackground ?? preferences.accent}
-								format="hex"
-								disabledAlpha
-								onChange={(color) =>
-									setAppearance({ contentBackground: color.toHexString() })
+					</div>
+					<div className="appearance-setting">
+						<span id={backgroundLabel} className="appearance-setting-label">
+							{t('appearance.background')}
+						</span>
+						<div className="appearance-setting-controls">
+							<Segmented
+								name={backgroundLabel}
+								aria-labelledby={backgroundLabel}
+								value={tint === null ? 'theme' : 'custom'}
+								classNames={{ root: 'appearance-segmented', label: 'appearance-segmented-label', item: 'view-switch-item' }}
+								options={[
+									{ value: 'theme', label: <ViewSwitchLabel active={tint === null}>{t('appearance.backgroundFollow')}</ViewSwitchLabel> },
+									{ value: 'custom', label: <ViewSwitchLabel active={tint !== null}>{t('appearance.backgroundCustom')}</ViewSwitchLabel> }
+								]}
+								onChange={(background) =>
+									setAppearance({
+										contentBackground: background === 'theme' ? null : appearance.accent
+									})
 								}
-							>
-								<Button>
-									{preferences.contentBackground && (
-										<span
-											className="appearance-swatch"
-											style={{ backgroundColor: preferences.contentBackground }}
-											aria-hidden="true"
-										/>
-									)}
-									{t('appearance.backgroundPick')}
-								</Button>
-							</ColorPicker>
-							<Button
-								disabled={preferences.contentBackground === null}
-								onClick={() => setAppearance({ contentBackground: null })}
-							>
-								{t('appearance.backgroundFollow')}
-							</Button>
+							/>
+							{tint !== null && (
+								<ColorControl
+									label={t('appearance.backgroundPick')}
+									color={tint}
+									onChange={(contentBackground) => setAppearance({ contentBackground })}
+								/>
+							)}
 						</div>
-					</section>
-					<DateTimeSettings />
+					</div>
 				</div>
 			</Panel>
+			<DateTimeSettings />
 		</div>
 	);
 }

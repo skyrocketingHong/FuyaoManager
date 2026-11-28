@@ -58,7 +58,10 @@ function mount() {
 		<ConfigProvider theme={{ token: { motion: false } }}>
 			<MemoryRouter>
 				<PageHeaderProvider scope="test">
-					<TopBar navigationSlot={<button type="button">navigation-control</button>} />
+					<TopBar
+						navigationSlot={<button type="button">navigation-control</button>}
+						accountSlot={<button type="button">alice</button>}
+					/>
 					<Page />
 				</PageHeaderProvider>
 			</MemoryRouter>
@@ -114,12 +117,14 @@ describe('operation bar', () => {
 		mount();
 		const items = document.querySelector('.topbar-main .topbar-items');
 		expect(items).not.toBeNull();
-		for (const name of ['leading-control', 'primary-action', 'filter-control'])
-			expect(items!.contains(screen.getByRole('button', { name }))).toBe(true);
+		expect(Array.from(items!.querySelectorAll('button'), (button) => button.textContent)).toEqual([
+			'leading-control', 'filter-control', 'primary-action'
+		]);
 		// Navigation and the session stay in place on either side.
 		expect(region()!.contains(screen.getByRole('button', { name: 'navigation-control' }))).toBe(false);
 		const session = document.querySelector('.topbar-session');
-		expect(session!.contains(screen.getByRole('button', { name: 'alice' }))).toBe(true);
+		expect(session!.firstElementChild).toBe(screen.getByRole('button', { name: 'alice' }));
+		expect(session!.lastElementChild).toBe(session!.querySelector('.topbar-version'));
 		expect(region()!.contains(session)).toBe(false);
 		// Nothing is hidden before the region can scroll.
 		expect(region()!.hasAttribute('data-fade-left')).toBe(false);
