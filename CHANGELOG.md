@@ -7,6 +7,12 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the
 product uses the `Y.M.P` version scheme. API and theme-contract versions
 are maintained separately.
 
+## 0.11.0 - 2026-11-29
+
+- Reworked the management shell with link-based navigation, a fixed icon rail, an account menu in the sidebar footer and a fixed version control at the far right of the operation bar.
+- Rebuilt Places, Albums and Friends around location lists, photo uploads and reorderable records. Drag with a pointer or keyboard, or choose a destination directly.
+- Reorganized the theme catalog, platform updates, API reference, display settings, audit logs and user management. Tables expose row details and distinguish empty results, refresh failures and current task status.
+
 ## 0.10.2 - 2026-11-28
 
 - The operation bar's version popover follows the capsule's position as it opens and closes. It can reverse mid-animation and respects reduced motion.
