@@ -23,8 +23,8 @@ function PanelHeading({ title, titleId, tags, actions }: PanelHeadingProps & { t
 	return (
 		<div className="panel-heading">
 			{title && <h2 id={titleId}>{title}</h2>}
-			{tags && <span className="panel-tags">{tags}</span>}
-			{actions && <div className="panel-actions">{actions}</div>}
+			{tags && <span className="tag-group">{tags}</span>}
+			{actions && <div className="panel-actions control-group">{actions}</div>}
 		</div>
 	);
 }

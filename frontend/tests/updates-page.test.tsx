@@ -105,6 +105,8 @@ it('keeps header hooks stable across load, failure, retry and success', async ()
 	await screen.findByText('Application and supervisor');
 	expect(button('Check updates')).toBeTruthy();
 	expect(button('Install latest').hasAttribute('disabled')).toBe(false);
+	expect(screen.getByRole('switch', { name: 'Automatic updates' }).getAttribute('aria-checked')).toBe('false');
+	expect(screen.getByRole('switch', { name: 'Pin running version' }).getAttribute('aria-checked')).toBe('false');
 });
 
 it('shows the completed update check as an antd message without moving the page', async () => {

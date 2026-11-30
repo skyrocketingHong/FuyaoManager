@@ -1,7 +1,7 @@
 import { queryValue, usePageQuery } from '../lib/navigation/query';
 // Layout and component calls from robot-platform/modules/frontend-api-catalog/ui/src/ApiPage.tsx.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Button, Empty, Input, Select, Space } from 'antd';
+import { Alert, Button, Empty, Input, Select } from 'antd';
 import DataTable from '../components/DataTable';
 import Icon from '../components/icons/Icon';
 import ApiOperationDetail from '../features/api/ApiOperationDetail';
@@ -157,10 +157,10 @@ export default function ApiPage() {
 	);
 	const filters = <div className="topbar-api-content">{searchInput}{filterControls}</div>;
 	const actions = (
-		<Space wrap size={8}>
+		<div className="control-group">
 			<RefreshButton onClick={result.reload} loading={result.loading} />
 			<Button onClick={downloadContract} disabled={!catalog}>{t('api.download')}</Button>
-		</Space>
+		</div>
 	);
 	const header = usePageHeader({ content: filters, actions });
 

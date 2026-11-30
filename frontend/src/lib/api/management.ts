@@ -147,8 +147,8 @@ export async function putSiteVisibility(
 	return data;
 }
 
-export async function getSite(siteId: string): Promise<Site> {
-	const { data } = await api<Site>('GET', `/api/v1/sites/${siteId}`);
+export async function getSite(siteId: string, signal?: AbortSignal): Promise<Site> {
+	const { data } = await api<Site>('GET', `/api/v1/sites/${siteId}`, { signal });
 	return data;
 }
 

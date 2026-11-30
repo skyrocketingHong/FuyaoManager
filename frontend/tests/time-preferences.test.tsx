@@ -33,6 +33,9 @@ it('formats UTC instants in the selected timezone and preserves date-only values
 		'2026-11-12T20:15:00.123Z'
 	);
 	expect(wallTimeToUTC('2026-03-08', '02:30:00', '', 'America/New_York')).toBeNull();
+	expect(wallTimeToUTC('2026-11-01', '01:30', '.123456789', 'America/New_York')).toBe(
+		'2026-11-01T05:30:00.123456789Z'
+	);
 });
 
 it('saves a custom pattern from the display settings', async () => {

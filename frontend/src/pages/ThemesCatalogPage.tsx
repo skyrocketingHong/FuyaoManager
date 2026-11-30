@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { Alert, Button, Descriptions, Empty, Input, Space, Tooltip, Typography } from 'antd';
+import { Alert, Button, Descriptions, Empty, Input, Tooltip, Typography } from 'antd';
 import DataTable from '../components/DataTable';
 import { RefreshButton, RetryButton } from '../components/ActionButton';
 import Icon from '../components/icons/Icon';
@@ -59,7 +59,7 @@ export default function ThemesCatalogPage() {
 	) ?? [];
 
 	const content = (
-		<Space wrap size={8}>
+		<div className="control-group">
 			{authorized && (
 				<PageTabs
 					value={tab}
@@ -81,7 +81,7 @@ export default function ThemesCatalogPage() {
 					onChange={(event) => setParams({ q: event.target.value }, true)}
 				/>
 			)}
-		</Space>
+		</div>
 	);
 	const actions = tab === 'catalog' ? <RefreshButton loading={catalog.loading} onClick={catalog.reload} /> : undefined;
 	const inHeader = usePageHeader({ content, actions });
@@ -149,9 +149,9 @@ export default function ThemesCatalogPage() {
 										dataIndex: 'capabilities',
 										width: 220,
 										render: (capabilities: string[]) => (
-											<Space wrap size={4}>
+											<span className="tag-group">
 												{(capabilities ?? []).map((capability) => <StatusTag key={capability} kind="neutral">{capability}</StatusTag>)}
-											</Space>
+											</span>
 										)
 									},
 									{

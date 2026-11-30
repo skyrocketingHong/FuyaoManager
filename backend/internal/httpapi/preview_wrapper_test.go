@@ -74,8 +74,11 @@ func TestPreviewWrapperHostLeaseReloadAndClose(t *testing.T) {
 	if status != 200 || !strings.Contains(page, `sandbox="allow-scripts allow-same-origin"`) || !strings.Contains(headers.Get("Content-Security-Policy"), "frame-src https://preview.manager.example.test:") {
 		t.Fatalf("wrapper=%d %s", status, page)
 	}
-	if !strings.Contains(page, "event.source!==frame.contentWindow") || !strings.Contains(page, "event.origin!==origin") || !strings.Contains(page, "event.data?.instance!==instance") {
+	if !strings.Contains(page, "event.source !== frame.contentWindow") || !strings.Contains(page, "event.origin !== origin") || !strings.Contains(page, "event.data?.instance !== instance") {
 		t.Fatal("route bridge lacks source/origin/instance checks")
+	}
+	if !strings.Contains(page, `id="notice" role="status" tabindex="-1"`) || !strings.Contains(page, `title="formal-site"`) {
+		t.Fatal("wrapper lacks its named preview and accessible status")
 	}
 	status, _, _ = get(parsed.Host, "/formal-site/blog?lease="+parsed.Query().Get("lease"))
 	if status != 200 {

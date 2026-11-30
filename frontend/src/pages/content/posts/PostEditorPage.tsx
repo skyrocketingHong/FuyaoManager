@@ -16,7 +16,6 @@ import {
 	Input,
 	Popconfirm,
 	Select,
-	Space,
 	Switch,
 	Typography
 } from 'antd';
@@ -323,7 +322,7 @@ export default function PostEditorPage({ mode }: { mode: 'new' | 'edit' }) {
 	}
 
 	const headerContent = (
-		<Space wrap>
+		<div className="control-group">
 			<Button type="text" icon={<Icon name="arrowLeft" size={16} />} onClick={() => navigate(basePath)}>
 				{t('posts.back')}
 			</Button>
@@ -349,10 +348,10 @@ export default function PostEditorPage({ mode }: { mode: 'new' | 'edit' }) {
 					{t(dirty || !editing ? 'posts.unsaved' : 'posts.savedStatus')}
 				</StatusTag>
 			) : null}
-		</Space>
+		</div>
 	);
 	const headerActions = (
-		<Space wrap>
+		<div className="control-group">
 			<PageTabs
 				value={view}
 				onChange={setView}
@@ -371,7 +370,7 @@ export default function PostEditorPage({ mode }: { mode: 'new' | 'edit' }) {
 			>
 				{t('common.save')}
 			</Button>
-		</Space>
+		</div>
 	);
 	const headerActive = usePageHeader({ leading: headerContent, actions: headerActions });
 	const dateRule = {
@@ -416,7 +415,7 @@ export default function PostEditorPage({ mode }: { mode: 'new' | 'edit' }) {
 					title={t('posts.conflictTitle')}
 					description={t('posts.conflictBody')}
 					action={
-						<Space wrap>
+						<div className="control-group">
 							<Button size="small" disabled={saving} onClick={() => void syncAfterConflict()}>
 								{t('posts.conflictAction')}
 							</Button>
@@ -428,7 +427,7 @@ export default function PostEditorPage({ mode }: { mode: 'new' | 'edit' }) {
 									{t('posts.discardLocal')}
 								</Button>
 							</Popconfirm>
-						</Space>
+						</div>
 					}
 				/>
 			) : null}
@@ -519,7 +518,7 @@ export default function PostEditorPage({ mode }: { mode: 'new' | 'edit' }) {
 							<Input />
 						</Form.Item>
 						<Form.Item name="draft" label={t('posts.fieldDraft')} valuePropName="checked">
-							<Switch checkedChildren={t('posts.draft')} unCheckedChildren={t('posts.published')} />
+							<Switch />
 						</Form.Item>
 						{taxonomyError ? (
 							<Alert

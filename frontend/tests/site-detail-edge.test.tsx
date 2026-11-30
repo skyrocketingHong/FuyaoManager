@@ -119,7 +119,7 @@ afterEach(() => {
 });
 
 function findSwitch(): HTMLButtonElement {
-	const button = document.querySelector('.ant-switch');
+	const button = screen.getByRole('switch', { name: zh['site.visibility'] });
 	if (!(button instanceof HTMLButtonElement)) throw new Error('visibility switch missing');
 	return button;
 }
@@ -144,8 +144,10 @@ describe('SiteDetailPage edge-fact lifecycle', () => {
 	it('renders the isolation notice, plain-text reservation, and a locked switch when isolated', async () => {
 		vi.mocked(getSiteEdge).mockResolvedValue(edgeState(SITE_A, 41000, true));
 		mountAt(SITE_A);
-		await waitFor(() => expect(screen.getByText(zh['edge.isolatedNotice'])).toBeDefined());
+		const notice = await screen.findByText(zh['edge.isolatedNotice']);
 		expect(findSwitch().disabled).toBe(true);
+		expect(findSwitch().getAttribute('aria-describedby')).toBe(notice.id);
+		expect(findSwitch().textContent).toBe('');
 		expect(document.querySelector('a[href="http://127.0.0.1:41000"]')).toBeNull();
 		expect(document.body.textContent).toContain('http://127.0.0.1:41000');
 		expect(screen.getByText(zh['edge.pointerMismatch'])).toBeDefined();

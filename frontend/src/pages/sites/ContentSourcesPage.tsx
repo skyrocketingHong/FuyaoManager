@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useSyncExternalStore } from 'react';
-import { Alert, Button, Form, Select, Space } from 'antd';
+import { Alert, Button, Form, Select } from 'antd';
 import { discardDraftOptions, useConfirmDialog } from '../../lib/ui/confirmation';
 import { useParams } from 'react-router-dom';
 import { useCurrentSite } from '../../components/layout/SiteBoundary';
@@ -98,7 +98,7 @@ function ContentSourcesEditor({ siteId }: { siteId: string }) {
 		);
 	}
 	const actions = (
-		<Space size={8} wrap>
+		<div className="control-group">
 			<RefreshButton disabled={mutation.busy} loading={query.loading} onClick={refresh} />
 			<ActionButton
 				type="primary"
@@ -114,7 +114,7 @@ function ContentSourcesEditor({ siteId }: { siteId: string }) {
 			>
 				{t('common.save')}
 			</ActionButton>
-		</Space>
+		</div>
 	);
 	const header = usePageHeader({ actions });
 	return (
@@ -138,14 +138,14 @@ function ContentSourcesEditor({ siteId }: { siteId: string }) {
 					title={t('posts.conflictTitle')}
 					showIcon
 					action={
-						<Space>
+						<div className="control-group">
 							<Button disabled={mutation.busy} onClick={() => void syncConflict()}>
 								{t('posts.conflictAction')}
 							</Button>
 							<Button danger disabled={mutation.busy} onClick={() => editor.discardLocal()}>
 								{t('posts.discardLocal')}
 							</Button>
-						</Space>
+						</div>
 					}
 				/>
 			)}

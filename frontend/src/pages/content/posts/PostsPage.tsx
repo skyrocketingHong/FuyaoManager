@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Alert, Button, Input, Select, Space, Typography, type TableRef } from 'antd';
+import { Alert, Button, Input, Select, Typography, type TableRef } from 'antd';
 import { useFeedback } from '../../../lib/ui/feedback';
 import { useConfirmDialog } from '../../../lib/ui/confirmation';
 import Trans from '../../../components/i18n/Trans';
@@ -10,6 +10,8 @@ import { timeText } from '../../../components/Widgets';
 import StatusTag from '../../../components/StatusTag';
 import { TablePanel } from '../../../components/Panel';
 import { useContentScope } from '../../../components/ContentScopeProvider';
+import { useAdminBatches, useAdminQuery } from '../../../lib/admin/requests';
+import { currentAuthGeneration } from '../../../lib/api/client';
 import PostWorkspaceTabs from '../../../features/posts/PostWorkspaceTabs';
 import PostSearchEmpty from './PostSearchEmpty';
 import {
@@ -19,131 +21,75 @@ import {
 	getSite,
 	listPosts,
 	type Post,
-	type PostTaxonomy,
-	type PostListSort,
-	type Site
+	type PostList,
+	type PostListSort
 } from '../../../lib/api/management';
 import { apiErrorKey } from '../../../lib/i18n/errors';
-import { t, type MessageKey } from '../../../lib/i18n';
+import { t } from '../../../lib/i18n';
 import { selectedTableSort, sortColumn } from '../../../lib/table-sort';
 import { RetryButton } from '../../../components/ActionButton';
 
+const postsOf = (result: PostList) => result.posts;
+const postKey = (post: Post) => post.path;
+
 export default function PostsPage() {
-	const { siteId } = useParams<{ siteId: string }>();
 	const scope = useContentScope();
+	return <PostListWorkspace key={scope.key} scope={scope} />;
+}
+
+function PostListWorkspace({ scope }: { scope: ReturnType<typeof useContentScope> }) {
+	const { siteId } = useParams<{ siteId: string }>();
 	const target = scope.target;
 	const navigate = useNavigate();
 	const basePath = siteId ? `/sites/${encodeURIComponent(siteId)}/posts` : '/content/posts';
-	const [site, setSite] = useState<Site | null>(null);
-	const [taxonomy, setTaxonomy] = useState<PostTaxonomy | null>(null);
-	const [posts, setPosts] = useState<Post[] | null>(null);
-	const [total, setTotal] = useState(0);
-	const [page, setPage] = useState(1);
 	const [pageSize, setPageSize] = useState(20);
 	const [ordering, setOrdering] = useState<PostListSort>();
 	const [query, setQuery] = useState('');
 	const [search, setSearch] = useState('');
-	const [errorKey, setErrorKey] = useState<MessageKey | null>(null);
-	const [failedPage, setFailedPage] = useState(1);
-	const [loading, setLoading] = useState<'replace' | 'append' | null>(null);
 	const feedback = useFeedback();
 	const confirmDialog = useConfirmDialog(scope.key);
 	const tableRef = useRef<TableRef>(null);
-	const epoch = useRef(0);
-	const scopeEpoch = useRef(0);
-	const loadingRef = useRef(false);
-
-	const refresh = useCallback(
-		async (pageArg: number, queryArg: string, sizeArg: number, replace: boolean, order?: PostListSort) => {
-			if (!target) return;
-			if (!replace && loadingRef.current) return;
-			const current = ++epoch.current;
-			loadingRef.current = true;
-			setLoading(replace ? 'replace' : 'append');
-			setErrorKey(null);
-			try {
-				const result = order ? await listPosts(target, queryArg, pageArg, sizeArg, order) : await listPosts(target, queryArg, pageArg, sizeArg);
-				if (current !== epoch.current) return;
-				if (replace) {
-					const content = tableScrollContent(tableRef.current);
-					if (content) content.scrollTop = 0;
-				}
-				setPosts((previous) => {
-					if (replace) return result.posts;
-					const seen = new Set((previous ?? []).map((post) => post.path));
-					return [...(previous ?? []), ...result.posts.filter((post) => !seen.has(post.path))];
-				});
-				setTotal(result.total);
-				setPage(pageArg);
-				setErrorKey(null);
-			} catch (err) {
-				if (current !== epoch.current) return;
-				setFailedPage(pageArg);
-				const key = apiErrorKey(err);
-				if (key === 'error.unauthenticated') navigate('/login');
-				else setErrorKey(key ?? 'error.generic');
-			} finally {
-				if (current === epoch.current) {
-					loadingRef.current = false;
-					setLoading(null);
-				}
-			}
+	const load = useCallback(
+		async (page: number) => {
+			const result = !target ? { posts: [], total: 0 } : ordering
+				? await listPosts(target, query, page, pageSize, ordering)
+				: await listPosts(target, query, page, pageSize);
+			return { ...result, pageSize };
 		},
-		[target, navigate]
+		[target, query, pageSize, ordering]
 	);
-
-	useEffect(() => {
-		if (!target) return;
-		epoch.current++;
-		scopeEpoch.current++;
-		loadingRef.current = false;
-		setSite(null);
-		setTaxonomy(null);
-		setPosts(null);
-		setTotal(0);
-		setErrorKey(null);
-		setPage(1);
-		setOrdering(undefined);
-		setQuery('');
-		setSearch('');
-		let active = true;
-		const controller = new AbortController();
-		void getPostTaxonomy(target, controller.signal)
-			.then((value) => { if (active) setTaxonomy(value); })
-			.catch(() => {});
-		if (siteId && scope.canEdit === undefined) {
-			getSite(siteId)
-				.then((value) => {
-					if (active) setSite(value);
-				})
-				.catch(() => {});
-		}
-		void refresh(1, '', pageSize, true);
-		return () => {
-			controller.abort();
-			epoch.current++;
-			scopeEpoch.current++;
-			loadingRef.current = false;
-			active = false;
-		};
-	}, [scope.key]);
-
-	const hasMore = page * pageSize < total;
-	const loadMore = useCallback(() => {
-		if (!hasMore || loading || errorKey) return;
-		void refresh(page + 1, query, pageSize, false, ordering);
-	}, [hasMore, loading, errorKey, page, query, pageSize, ordering, refresh]);
+	const identity = JSON.stringify([scope.key, query, pageSize, ordering?.field, ordering?.direction]);
+	const results = useAdminBatches(identity, load, postsOf, postKey);
+	const taxonomy = useAdminQuery(
+		useCallback((signal: AbortSignal) => target ? getPostTaxonomy(target, signal) : Promise.resolve(null), [target])
+	).data;
+	const site = useAdminQuery(useCallback(
+		(signal: AbortSignal) => siteId && scope.canEdit === undefined ? getSite(siteId, signal) : Promise.resolve(null),
+		[siteId, scope.canEdit]
+	)).data;
+	const mounted = useRef(false);
+	const reload = useRef(results.reload);
+	reload.current = results.reload;
+	useLayoutEffect(() => {
+		mounted.current = true;
+		return () => { mounted.current = false; };
+	}, []);
+	useLayoutEffect(() => {
+		const content = tableScrollContent(tableRef.current);
+		if (content) content.scrollTop = 0;
+	}, [identity]);
 
 	async function handleDelete(post: Post) {
 		if (!target) return;
-		const currentScope = scopeEpoch.current;
+		const generation = currentAuthGeneration();
+		const current = () => mounted.current && generation === currentAuthGeneration();
 		try {
 			const { etag } = await getPost(target, post.path);
-			if (currentScope !== scopeEpoch.current) return;
+			if (!current()) return;
 			await deletePost(target, post.path, etag);
-			if (currentScope === scopeEpoch.current) await refresh(1, query, pageSize, true, ordering);
+			if (current()) reload.current();
 		} catch (err) {
-			if (currentScope !== scopeEpoch.current) return;
+			if (!current()) return;
 			const key = apiErrorKey(err);
 			if (key) feedback.warning(t(key));
 		}
@@ -154,7 +100,7 @@ export default function PostsPage() {
 	function searchPosts(value: string) {
 		setSearch(value);
 		setQuery(value);
-		void refresh(1, value, pageSize, true, ordering);
+		if (value === query) results.reload();
 	}
 
 	function confirmDelete(post: Post, trigger: HTMLElement) {
@@ -180,7 +126,7 @@ export default function PostsPage() {
 		)));
 	}
 	const searchBox = (
-		<Space wrap>
+		<div className="control-group">
 			<Input.Search
 				className="posts-search"
 				aria-label={t('posts.searchPlaceholder')}
@@ -193,23 +139,18 @@ export default function PostsPage() {
 			<Select
 				aria-label={t('posts.batchSize')}
 				value={pageSize}
-				onChange={(value) => {
-					setPageSize(value);
-					void refresh(1, query, value, true, ordering);
-				}}
+				onChange={setPageSize}
 				options={[10, 20, 50, 100].map((value) => ({
 					value,
 					label: t('posts.batchRows', { count: value })
 				}))}
 			/>
-		</Space>
+		</div>
 	);
 	const newButton = (
-		<Space wrap>
-			<Button type="primary" disabled={!editable} onClick={() => navigate(`${basePath}/new`)}>
-				<Trans text={t('posts.new')} />
-			</Button>
-		</Space>
+		<Button type="primary" disabled={!editable} onClick={() => navigate(`${basePath}/new`)}>
+			<Trans text={t('posts.new')} />
+		</Button>
 	);
 	const headerTabs = <PostWorkspaceTabs current="posts" />;
 	const headerActive = usePageHeader({
@@ -221,21 +162,19 @@ export default function PostsPage() {
 	return (
 		<div className="page-stack page-stack--fill">
 			{!headerActive ? (
-				<Space wrap style={{ width: '100%' }}>
+				<div className="control-group">
 					{headerTabs}
 					{searchBox}
 					{newButton}
-				</Space>
+				</div>
 			) : null}
-			{errorKey ? (
+			{results.error ? (
 				<Alert
 					type="error"
 					showIcon
-					title={t(errorKey)}
-					description={posts !== null ? t('common.staleData') : undefined}
-					action={
-						<RetryButton onClick={() => void refresh(failedPage, query, pageSize, failedPage === 1, ordering)} />
-					}
+					title={t(results.error)}
+					description={results.data ? t('common.staleData') : undefined}
+					action={<RetryButton onClick={results.retry} />}
 				/>
 			) : null}
 			<TablePanel className="fill-height">
@@ -244,23 +183,21 @@ export default function PostsPage() {
 					tableRef={tableRef}
 					manualSorting
 					rowKey="path"
-					dataSource={posts ?? []}
-					loading={loading === 'replace'}
+					dataSource={results.rows}
+					loading={results.loading && !results.data}
 					pagination={false}
-					locale={{ emptyText: errorKey && posts === null ? null : query.trim() ? (
+					locale={{ emptyText: results.error && !results.data ? null : query.trim() ? (
 						<PostSearchEmpty onClear={() => searchPosts('')} />
 					) : t('posts.empty') }}
 					loadMore={{
-						active: hasMore && !errorKey,
-						loading: loading === 'append',
-						onLoad: loadMore,
+						active: results.hasMore && !results.error,
+						loading: results.loadingMore,
+						onLoad: results.loadMore,
 						scrollLabel: t('nav.posts')
 					}}
 					onChange={(_, __, sorter, extra) => {
 						if (extra.action !== 'sort') return;
-						const next = selectedTableSort(sorter) as PostListSort | undefined;
-						setOrdering(next);
-						void refresh(1, query, pageSize, true, next);
+						setOrdering(selectedTableSort(sorter) as PostListSort | undefined);
 					}}
 					columns={[
 						{
@@ -270,7 +207,9 @@ export default function PostsPage() {
 								<>
 									<div>{post.title}</div>
 									<div className="post-row-meta">
-										{categoryLabels(post).map((label) => <StatusTag key={label} kind="neutral">{label}</StatusTag>)}
+										<span className="tag-group">
+											{categoryLabels(post).map((label) => <StatusTag key={label} kind="neutral">{label}</StatusTag>)}
+										</span>
 										<Typography.Text type="secondary" className="post-identifier">{post.slug}</Typography.Text>
 									</div>
 								</>
@@ -304,7 +243,7 @@ export default function PostsPage() {
 							...sortColumn('tags', ordering),
 							dataIndex: 'tags',
 							render: (tags: string[]) => (
-								<span className="panel-tags">
+								<span className="tag-group">
 									{(tags ?? []).map((tag) => (
 										<StatusTag key={tag} kind="neutral">
 											{tag}
@@ -317,7 +256,7 @@ export default function PostsPage() {
 							title: t('admin.actions'),
 							width: 170,
 							render: (_, post) => (
-								<Space wrap size={4}>
+								<div className="control-group">
 									<Button
 										size="small"
 										onClick={() => navigate(`${basePath}/${encodeURIComponent(post.path)}/edit`)}
@@ -329,7 +268,7 @@ export default function PostsPage() {
 											{t('posts.delete')}
 										</Button>
 									) : null}
-								</Space>
+								</div>
 							)
 						}
 					]}

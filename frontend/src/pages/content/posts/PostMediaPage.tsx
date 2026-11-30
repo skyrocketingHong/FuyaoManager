@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Button, Input, Space, Typography } from 'antd';
+import { Alert, Button, Input, Typography } from 'antd';
 import { useFeedback } from '../../../lib/ui/feedback';
 import Icon from '../../../components/icons/Icon';
 import { useContentScope } from '../../../components/ContentScopeProvider';
@@ -17,6 +17,7 @@ import {
 } from '../../../lib/api/management';
 import { useUnsavedGuard } from '../../../lib/editing/useUnsavedGuard';
 import { apiErrorKey } from '../../../lib/i18n/errors';
+import { isTemporaryReadFailure } from '../../../lib/api/client';
 import { t, type MessageKey } from '../../../lib/i18n';
 import { RetryButton } from '../../../components/ActionButton';
 
@@ -46,7 +47,7 @@ export default function PostMediaPage() {
 	const requestEpoch = useRef(0);
 	const scopeEpoch = useRef(0);
 	const controller = useRef<AbortController | null>(null);
-	const editable = (scope.canEdit ?? data?.canEdit) === true && data?.canEdit === true;
+	const editable = !error && (scope.canEdit ?? data?.canEdit) === true && data?.canEdit === true;
 	useUnsavedGuard(progress !== null);
 
 	const load = useCallback(() => {
@@ -65,6 +66,7 @@ export default function PostMediaPage() {
 			})
 			.catch((err) => {
 				if (epoch !== requestEpoch.current || request.signal.aborted) return;
+				if (!isTemporaryReadFailure(err)) setData(null);
 				setError(apiErrorKey(err) ?? 'error.generic');
 				setLoading(false);
 			});
@@ -111,7 +113,7 @@ export default function PostMediaPage() {
 
 	const tabs = <PostWorkspaceTabs current="media" />;
 	const actions = (
-		<Space wrap>
+		<div className="control-group">
 			<Button
 				icon={<Icon name="upload" size={16} />}
 				disabled={!editable || progress !== null}
@@ -126,7 +128,7 @@ export default function PostMediaPage() {
 			>
 				{t('media.importFolder')}
 			</Button>
-		</Space>
+		</div>
 	);
 	const search = (
 		<Input.Search
@@ -145,11 +147,11 @@ export default function PostMediaPage() {
 	return (
 		<div className="page-stack page-stack--fill post-media-page">
 			{!header ? (
-				<Space wrap>
+				<div className="control-group">
 					{tabs}
 					{search}
 					{actions}
-				</Space>
+				</div>
 			) : null}
 			<input
 				ref={input}

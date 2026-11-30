@@ -126,7 +126,7 @@ function MarkdownToolbar({ value, disabled, textarea, onChange, onEmptyToc, cont
 				{...({ focusgroup: 'toolbar wrap' } as Record<string, string>)}
 				aria-label={t('posts.toolbar')} aria-controls={controls}
 				onKeyDown={nativeFocusGroup ? undefined : keyDown}>
-				<div role="group" aria-label={t('posts.toolbar')}>
+				<div className="control-group" role="group" aria-label={t('posts.toolbar')}>
 					{commands.map(({ key, command, label, icon, heading }, index) => (
 						<Button key={key} type="text" title={label} icon={<Icon name={icon} size={16} />}
 							aria-label={label} tabIndex={nativeFocusGroup ? undefined : index === focused ? 0 : -1}
@@ -135,7 +135,7 @@ function MarkdownToolbar({ value, disabled, textarea, onChange, onEmptyToc, cont
 					))}
 				</div>
 			</div>
-			<div className="post-toc-controls">
+			<div className="control-group">
 				<Button type="text" title={t('posts.toolbarToc')} aria-label={t('posts.toolbarToc')}
 					aria-controls={controls} icon={<Icon name="listTree" size={16} />} disabled={disabled}
 					onMouseDown={(event) => event.preventDefault()} onClick={() => apply('toc')} />

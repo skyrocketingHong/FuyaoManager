@@ -25,6 +25,14 @@ This guide applies to web management consoles whose main tasks are finding, comp
 
 For concentric nested surfaces, calculate the inner radius as `max(0, outer radius − actual inset)`. Check the nesting in browsers that support continuous corners and check the standard rounded fallback. Draw a single border around each control where a boundary is needed.
 
+### Spacing between buttons and tags
+
+Set spacing between adjacent items with the group's `gap`. Use `--control-gap` (8px by default) for groups of standalone buttons and groups that mix buttons and tags. Use `--tag-gap` (4px by default) for groups of read-only tags such as roles or statuses. Derive both tokens from the shared spacing scale. Reset the default margins on tags within a group and use container padding for space at the ends.
+
+Measure the gap in CSS pixels between the outer borders of adjacent items. For a row of `n` visible items (`n ≥ 1`), the occupied width is `Σwᵢ + (n − 1) × gap`, where `wᵢ` is an item's border-box width and `gap` is the column gap. Disabled buttons, loading buttons, and buttons with tooltip wrappers each occupy one slot.
+
+Let ordinary groups wrap at the available width and use the same token for row and column gaps. Use a 4px row gap when a compact card header wraps. Fixed single-line top bars can scroll horizontally within their own regions. Segmented controls, split buttons, and inputs with attached buttons keep their component layout and occupy one slot in the surrounding group.
+
 ### Buttons with icons
 
 For buttons with semicircular ends, set the end radius to half the button height. Align the center of the leading icon container with the center of the leading end. If the shape of an arrow or triangle makes it look off-center, adjust the glyph within its container and keep the icon container and text in place.
@@ -53,16 +61,20 @@ Attach motion to the real link, button, or menu item. Decorative SVGs stay out o
 
 From top to bottom, a desktop sidebar contains the brand and sidebar toggle, the current workspace or object, an overview or back link, grouped navigation, and footer information. Give the grouped navigation its own scroll area and keep the shell height and footer alignment stable when the page changes. Use real links for overview, back, and addressable menu destinations so users can open them directly, use browser Back, or open them in a new tab.
 
-From top to bottom, the footer contains an environment label when applicable, the signed-in account button, and product or copyright information when applicable. Keep the account button outside the scrolling navigation. In expanded mode, show the account icon and sign-in name. In icon-rail mode, retain a centered account icon and accessible name. Mouse or keyboard activation opens the account menu upward, aligned to the leading edge. Keep account actions in this menu. Use the environment label to identify the current environment. Give the software version its own fixed entry at the far right of the top bar.
+Place any environment label and copyright information above the signed-in account button. Keep the account button outside the scrolling navigation. In expanded mode, show the account icon and sign-in name. In icon-rail mode, retain a centered account icon and accessible name. Mouse or keyboard activation opens the account menu upward, aligned to the leading edge. Keep account actions in this menu. Use the environment label to identify the current environment. Give the software version its own fixed entry at the far right of the top bar.
 
 | Desktop shell baseline | Dimensions and behavior |
 | --- | --- |
-| Sidebar width | 208px expanded, 52px in icon-rail mode, and no reserved content width when hidden |
-| Navigation row | 36px on desktop, at least 44px with a coarse pointer, and an 8px radius for the selection background |
-| Menu alignment | In expanded mode, place the content alignment line 16px from the leading edge. Separate the 24px icon slot from its label by 8px. Align the wordmark, group headings, and footer content along the content line |
+| Sidebar width | 208px expanded and 52px in icon-rail mode |
+| Navigation row | 40px on desktop, at least 44px with a coarse pointer, and an 8px radius for the selection background |
+| Menu alignment | Center the 24px icon slot 26px from the leading edge. Show group headings in both modes and allow up to two lines in the icon rail |
 | Top bar and controls | 44px top bar, 32px standard controls and capsules, 12px horizontal padding, and 8px between controls on the same row |
 
-Keep the icon rail collapsed on hover. Give the hovered item feedback and offer an individual tooltip where useful. Use an explicit control to expand the sidebar and restore a hidden sidebar from the far left of the top bar. If you offer hover-to-expand as a preference, turn it off by default and put it in personal appearance settings. Retain the current location, accessible names, and visible keyboard focus in all modes.
+Keep the icon rail collapsed on hover by default. Offer tooltips on hover and keyboard focus while only icons are visible, and close them when the labels expand. Put the hover-to-expand preference in personal appearance settings. Retain the current location, accessible names, and visible keyboard focus in both modes.
+
+Keep icon centers on a fixed axis and row heights consistent across expanded and icon-rail modes. Align the brand, current object, and account marks to that axis. Reveal labels in place on expansion and clip them on collapse. Give menu and account controls a full-row hit area, inset the selection background, and mark the boundary to the main content with a thin divider.
+
+Keep the expand and collapse control in the same position in the sidebar header. Transition the sidebar space and the content edge together with about 300ms of ease-in-out timing, and fade labels over about 150ms. Let a quick reversal continue from the current width and update keyboard focus and selection immediately. Show a noninteractive company mark at the start of the top bar while collapsed. Give the expanded wordmark vertical and leading padding. On narrow screens, retain the expanded top panel and left icon rail. Switch the layout directly when the system requests reduced motion.
 
 ### Active labels in the sidebar and tabs
 
@@ -87,6 +99,8 @@ The following values provide a reproducible light and dark shell. When the brand
 
 Use a separate 2px visible outline for keyboard focus. Update the active weight and accessible state together when the route or panel changes. When horizontal space is tight, scroll within the corresponding region until the active tab is fully visible. In forced colors mode, keep a clear selection marker and a distinct focus indicator.
 
+Subtract the actual inset from the track radius to derive the inner radius of a segmented control. Selected items, the moving thumb, and hover and press backgrounds share that inner contour.
+
 **Moving sidebar indicator.** Share one highlight behind the links in each navigation group. When the active item changes, move the highlight from its current rendered position to the target along the menu, starting with `transform 200ms ease-in-out` for gradual acceleration and deceleration. Match the row's actual bounds and clip the highlight to the visible scroll area. During rapid switches, follow the latest target from the current position. Align directly on initial load, when no previous position exists, or when the change comes from scrolling, collapsing, resizing, or switching to another menu group. Under reduced motion, place the highlight on the active item immediately. Keep the highlight out of pointer input and the accessibility tree. Prefer built-in indicator animations for tabs and segmented controls.
 
 ### Top bar item order
@@ -95,7 +109,7 @@ The top bar keeps navigation, filters, and page actions on the left. It keeps st
 
 | Region | Left-to-right order | Usage |
 | --- | --- | --- |
-| Left | Sidebar restore control or compact brand → location and scope switcher → page tabs or views → search and filters → primary and secondary page actions | Show the restore control or compact brand only in its relevant mode. Omit breadcrumbs when the sidebar already makes the location clear. Keep row actions in the row and show bulk actions when a selection exists |
+| Left | Compact brand → location and scope switcher → page tabs or views → search and filters → primary and secondary page actions | Show the compact brand while the sidebar is collapsed. Omit breadcrumbs when the sidebar already makes the location clear. Keep row actions in the row and show bulk actions when a selection exists |
 | Right | Current workspace or system status → pending items → shortcuts for the current object → secondary task capsules for the page or workspace → version entry | Show entries that are useful and authorized in the current scope. On ordinary pages, the version entry may be the only item |
 | Fixed rightmost entry | Source name and monospace version, 12px | Place it outside the right scroll area and keep its position consistent across pages. On activation, show the current page source, application version, and relevant build identifiers. Make the full values copyable |
 
@@ -107,11 +121,19 @@ Let ordinary management pages fill the available width. Apply aspect ratio const
 
 A fixed top bar and a bottom scroll edge can share the same progressive blur, mirrored by direction. Draw the blur on a separate overlay and apply the mask to that layer so content and input remain available. Leave clear space for content at the top and bottom. Show the bottom fade only while more content can be scrolled into view, and reveal the entire last row at the end. Keep the fully opaque segment short to avoid hard edges, repeated solid strips, and extra borders. A sidebar can use a single low-radius blur and a fine divider. Use solid surfaces and clear boundaries where needed under reduced transparency or forced colors. Prefer the browser and system's default scrollbar behavior.
 
+### Platform decoration overlay
+
+Place decoration over eligible management pages and the sidebar, below platform dialogs and feedback. Keep it sparse and translucent and adapt it to the platform light and dark themes. For continuous movement such as snowfall, animate position and opacity within the host's shared overlay and isolated styles. Keep decoration out of pointer and keyboard input and the accessibility tree. Hide it on control surfaces, whenever control is held, and under reduced motion or forced colors.
+
+In Appearance, use a schedule table with controls to enable, edit, delete, and move each rule directly to a priority position. Use the first enabled entry in table order whose time matches and whose effect is available. Schedules include always, an annual holiday, a season, daily hours, and a one-time custom range. Recurring rules may be restricted to an inclusive date range. Daily hours may span midnight. Time intervals include the start and exclude the end. Interpret dates and times in the browser's local clock. Pause and resume in the top bar retain the schedule. Migrate a previous single rule to one row and preserve the new schedule across host rollbacks.
+
 ## 3. Choosing Ant Design components
+
+For new interfaces and remediation of existing ones, apply this guide to host pages, embedded modules, standalone extensions, and driver pages and widgets. Review each actual entry point and refactor the parts that diverge from the guide. Check the latest stable Ant Design release and its current design and component documentation. Use the latest suitable public, non-deprecated APIs supported by the actual runtime. Verify affected consumers before upgrading a dependency. In a constrained or isolated runtime, use the shared or native control that meets the same interaction requirements and verify the bundle limits, accessibility, permissions, and operation feedback.
 
 ### Modern Web Guidance
 
-Before adding or changing a web interface, CSS layout, motion, or browser interaction, look up the user-facing behavior in Modern Web Guidance. Search for one concrete capability at a time with a short English query. Retrieve a matching guide in full, then check MDN, the specification, and support in the target browsers, including any embedded WebViews. Reuse browser features, component libraries, or shared controls that meet the requirements. [Modern Web Guidance](https://github.com/GoogleChrome/modern-web-guidance)
+Before adding or changing a web interface, CSS layout, motion, or browser interaction, look up the user-facing behavior in the latest Modern Web Guidance. Search for one concrete capability at a time with a short English query. Retrieve a matching guide in full, then check MDN, the specification, and support in the target browsers, including any embedded WebViews. Adopt applicable modern browser features with the fallbacks the target runtime requires. Reuse component libraries or shared controls where they meet the requirements. [Modern Web Guidance](https://github.com/GoogleChrome/modern-web-guidance)
 
 ```sh
 npx -y modern-web-guidance@latest search "auto grow textarea"
@@ -136,6 +158,8 @@ Use existing shared components for domain-specific flows. Choose Ant Design prim
 
 Use `ConfigProvider` to map shared semantic CSS variables to Ant Design tokens. Use `App.useApp()` for messages, notifications, and programmatic confirmations so they inherit the current theme, locale, and overlay context. Prefer supported, non-deprecated APIs in the installed version, theme tokens, and public semantic `classNames` and `styles`. Share equivalent controls and global notification containers across pages, and avoid selectors that depend on private DOM structure.
 
+Use the default-size `Switch` and the shared theme in forms and tables. Keep the pill track, round thumb, keyboard focus, and disabled state. Place the setting label outside the track and associate it with the control. Convey state through thumb position, theme color, and the accessible state. Place any essential consequences or disabled reasons beside the switch.
+
 ## 4. Tree tables, expanded rows, and collapsible panels
 
 | What needs to expand | Component pattern | When to use it |
@@ -155,6 +179,7 @@ Use `ConfigProvider` to map shared semantic CSS variables to Ant Design tokens. 
 ## 5. Drag-and-drop reordering
 
 - Enable drag and drop when order affects the task. Use a dedicated, focusable handle that announces its label and current position. Keep links, inputs, and delete buttons independently operable. Once a sortable component is in place, remove always-visible Move up and Move down buttons from each row.
+- In tables with editable row order, place a dedicated drag handle in the leftmost column. Align it with the data rows and keep it reachable during horizontal scrolling. Start row dragging from the handle and leave switches, inputs, links, and other row actions independently operable.
 - Support mouse and touch drag, plus keyboard pickup, move, drop, and cancel. Provide a single-pointer way to reorder without dragging, such as opening the same handle and choosing “Move to position N.” Announce the current item, target position, drop, and cancellation to screen readers.
 - Track the dragged item by its stable business ID and keep valid drop targets available. Follow the pointer directly and reorder the preview only after crossing a valid target. Keep focus on the item after the drop. Allow cancellation during the drag and restore the preview when canceled.
 - In a multi-item editing flow, record the order in the draft and submit it on an explicit Save. When reordering applies immediately, state the outcome and restore the previous order or offer a retry if the server rejects the change. Submit the business operation once the gesture commits.
@@ -235,7 +260,7 @@ With Ant Design, use a semantic slot supported by the installed version to apply
 | State | Presentation |
 | --- | --- |
 | Initial load | Distinguish page, section, and fill scopes. Use `Skeleton` when the structure is known and the shared loading state otherwise. Show one main indicator per loading region |
-| Refresh | Keep loaded content, filters, and selections. For a temporary read failure, explain that the last available data remains on screen and handle stale values according to their actual freshness |
+| Refresh | Keep loaded content, filters, and selections for the same authorized scope and query. For a temporary read failure, explain that the last available data remains on screen and handle stale values according to their actual freshness. Clear outdated results when the account, permission, scope, or query changes |
 | No data, no results, or no access | Show the corresponding state and an available action. Offer to clear filters when search has no results. With insufficient permissions, show useful read-only information or a way back |
 | Brief success or general information | Use the shared `Message` channel and deduplicate by operation ID. Keep frequent updates from generating repeated notices |
 | Warning, failure, or a state needing attention | Use `Notification` or an inline `Alert`. Keep field validation, persistent blockers, and recoverable errors where they occurred |
@@ -250,7 +275,25 @@ If a write result remains unknown after a network timeout or after a notice is d
 - Keep spacing symmetrical when the cards fill the canvas. Where a wide canvas has available space, offer one edit or add control. Use skeletons for actual loading. Give an empty canvas a clear first action.
 - Give users clear entry points for viewing and editing layouts. Preserve card state when resizing or reordering. Scroll the affected card into view after adding, moving, or adjusting it with the keyboard.
 
-## 9. Motion, interface copy, and acceptance
+## 9. Embedded modules and iframes
+
+### Host and module layout
+
+Let the host allocate space and draw the top bar, outer frame, header, and footer. Let the module adapt to its container and preserve mounted content, configuration, and input by stable instance ID. Instruments, video, and maps can fill the frame through a continuous height chain and apply aspect ratios within their own regions. Tables and forms take their natural height. Give tables their own horizontal scroll region and assign vertical scrolling to the layer that owns the content viewport. Let boundary containers shrink with `min-height: 0` and `min-width: 0`. When the host draws the card border, use a transparent embedded root and add fine internal dividers where needed.
+
+Check essential status, primary actions, focus, and touch targets at the smallest supported card size. Put secondary readouts and infrequent settings in the associated details. Where a fixed or sticky header or footer covers content, reserve scroll and focus clearance based on its actual size. Keep received results accessible within the same authorized scope through resizing, reconnection, and temporary read failures.
+
+### Theme, actions, and receipts
+
+Use the host's semantic colors, appearance preferences, and motion settings. When a module uses the host bar, pass short plain-text titles, valid options, state, and action identifiers through a negotiated interface. Keep business actions on the module's existing handlers. Let the host render the common controls and avoid duplicating them inside the frame. When an optional capability is unavailable, offer a local action allowed by current permissions or explain the unavailable state. Verify scope, permissions, and action receipts against the current instance.
+
+Keep dialogs, notices, and navigation tied to their originating frame and action. Coordinate focus restoration and draft handling on close or navigation. Keep emergency actions and original receipt verification available independently. Use receipts or explicit verification to determine the operation outcome. Preserve the instance when moving, resizing, or restyling a component. Give a failed module an inline recovery state and retain its configuration and verifiable receipts.
+
+### Acceptance and size
+
+Check the actual entry points for standalone pages and each embedded presentation. Cover themes, keyboard use, inner and outer scrolling, version source, minimum sizes, load failures, cross-frame focus, permission changes, and unknown results. Compare the cost of controls against the deployed runtime and distribution limits. Verify the final archive and composed document sizes. A constrained simple list can use a lightweight semantic table with headers, stable record IDs, keyboard scrolling, an empty state, and the necessary actions.
+
+## 10. Motion, interface copy, and acceptance
 
 - Start with 100ms for hover, press, and brief feedback, 200ms for component state changes, and 300ms for larger movements. Specialized overlays can have their own entrance and exit timings. Continue from the current position and allow interruption, cancellation, and reversal. Track the pointer directly during a drag. Let actions, navigation, and state update without waiting for decorative motion.
 - Support reduced motion, reduced transparency, and forced colors. Keep names, descriptions, and focus available in compact, icon-only, zoomed, and narrow layouts. Prefer wrapping or local scrolling for long content. If a short label in a fixed-width space needs truncation, give users a focusable or operable way to read its full text. Start marquee scrolling only when the text actually overflows. Pause it when the page is in the background, the text is out of view, the pointer hovers over it, or it receives keyboard focus. Under reduced motion, keep it static and retain access to the full text.

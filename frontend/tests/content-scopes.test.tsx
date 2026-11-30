@@ -236,6 +236,9 @@ it('reorders the album list with the same keyboard handle used for dragging', as
 	const second = screen.getByText('Bravo').closest('tr')!;
 	const handle = getVisibleButton(first, 'Reorder Alpha, position 1 of 2');
 	getVisibleButton(second, 'Reorder Bravo, position 2 of 2');
+	const leadingCell = first.cells[0];
+	expect(leadingCell.contains(handle)).toBe(true);
+	expect(leadingCell.style.insetInlineStart).toBe('0px');
 	first.getBoundingClientRect = () => new DOMRect(0, 0, 600, 60);
 	second.getBoundingClientRect = () => new DOMRect(0, 60, 600, 60);
 	handle.focus();

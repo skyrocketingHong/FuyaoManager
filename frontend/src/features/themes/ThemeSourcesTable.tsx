@@ -196,7 +196,7 @@ export default function ThemeSourcesTable({ onInstalled }: { onInstalled: () => 
 									checked?.state === 'available' &&
 									!(source.task?.state === 'installed' && source.task.commit === checked.commit);
 								return (
-									<Space wrap size={8}>
+									<div className="control-group">
 										<Button
 											size="small"
 											disabled={Boolean(pending) || query.loading || Boolean(query.error)}
@@ -216,7 +216,7 @@ export default function ThemeSourcesTable({ onInstalled }: { onInstalled: () => 
 												{t('themeSources.install')}
 											</Button>
 										)}
-									</Space>
+									</div>
 								);
 							}
 						}

@@ -60,7 +60,7 @@ function mount() {
 				<PageHeaderProvider scope="test">
 					<TopBar
 						navigationSlot={<button type="button">navigation-control</button>}
-						accountSlot={<button type="button">alice</button>}
+						decorationSlot={<button type="button">pause-decoration</button>}
 					/>
 					<Page />
 				</PageHeaderProvider>
@@ -123,7 +123,7 @@ describe('operation bar', () => {
 		// Navigation and the session stay in place on either side.
 		expect(region()!.contains(screen.getByRole('button', { name: 'navigation-control' }))).toBe(false);
 		const session = document.querySelector('.topbar-session');
-		expect(session!.firstElementChild).toBe(screen.getByRole('button', { name: 'alice' }));
+		expect(session!.firstElementChild).toBe(screen.getByRole('button', { name: 'pause-decoration' }));
 		expect(session!.lastElementChild).toBe(session!.querySelector('.topbar-version'));
 		expect(region()!.contains(session)).toBe(false);
 		// Nothing is hidden before the region can scroll.

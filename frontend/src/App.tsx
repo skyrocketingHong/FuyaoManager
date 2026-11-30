@@ -10,6 +10,7 @@ import CaddySitePage from './pages/sites/CaddySitePage';
 import ApiPage from './pages/ApiPage';
 import { initLocale, t } from './lib/i18n';
 import { initTheme } from './lib/theme';
+import { initDecorationPreferences } from './lib/ui/decorationPreferences';
 import { navItems } from './lib/navigation';
 import { authDestination, queryChoice, requestedWorkspace, tabDestination } from './lib/navigation/query';
 import { useDocumentTitle } from './lib/title';
@@ -136,10 +137,12 @@ export default function App() {
 		initLocale();
 		const stopTheme = initTheme();
 		const stopTime = initTimePreferences();
+		const stopDecoration = initDecorationPreferences();
 		void loadSession();
 		return () => {
 			stopTheme?.();
 			stopTime();
+			stopDecoration();
 		};
 	}, []);
 

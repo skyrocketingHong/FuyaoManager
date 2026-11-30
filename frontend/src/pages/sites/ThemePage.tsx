@@ -14,6 +14,7 @@ import {
 	Typography
 } from 'antd';
 import Trans from '../../components/i18n/Trans';
+import { RetryButton } from '../../components/ActionButton';
 import PageLoading from '../../components/PageLoading';
 import StatusTag from '../../components/StatusTag';
 import { Panel } from '../../components/Panel';
@@ -120,6 +121,9 @@ export default function ThemePage({
 			>
 				{phase.kind === 'loading' ? (
 					<PageLoading spec="section" label={t('common.loading')} />
+				) : state.site === null && phase.kind === 'error' ? (
+					<Alert type="error" showIcon title={t(phase.key as never)}
+						action={<RetryButton onClick={() => void store.load(siteId ?? '')} />} />
 				) : (
 					<>
 						{phase.kind === 'saved' ? (

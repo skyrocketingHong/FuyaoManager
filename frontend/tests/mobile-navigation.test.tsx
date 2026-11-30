@@ -1,44 +1,21 @@
-/**
- * Narrow-screen navigation drawer tests: a controllable matchMedia double
- * drives the 991px breakpoint with the real antd Drawer in play, and the
- * real useUnsavedGuard (data-router blocker + AntApp modal) protects the
- * marker page's draft. Covers the Sider/Drawer switch, native close paths
- * with focus restoration across consecutive rounds, blocked/cancelled/
- * confirmed navigation against the drawer, current-page entries closing
- * without a leave confirmation, brand modifier-key passthrough, mask/
- * scroll-lock cleanup on the desktop switch, and scope/permission parity
- * with the desktop sidebar. The suite disables antd motion locally
- * (token.motion → rc-motion) so close callbacks are deterministic in jsdom,
- * and initializes NODE_ENV to development before the antd chain first loads
- * (restored afterwards) so rc-util's module-init selection uses real layout
- * effects like production; the matchMedia replacement is installed per test
- * and restored afterwards so other suites keep the shared stub.
- */
 // @vitest-environment jsdom
-import { describe, expect, it, vi, afterAll, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor, cleanup, act, fireEvent } from '@testing-library/react';
+import { expect, it, vi, afterAll, beforeEach, afterEach } from 'vitest';
+import { render, screen, waitFor, cleanup, fireEvent } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import zh from '../src/lib/i18n/locales/zh-CN.json';
 
-// rc-util chooses React.useLayoutEffect vs React.useEffect at module init
-// from NODE_ENV ('test' degrades to passive effects, which reorders the
-// drawer's opener capture after its autofocus). Set development BEFORE the
-// antd chain is first loaded — static imports would evaluate too early, so
-// the antd-backed modules are imported dynamically here. No module resets
-// (no second React instance) and nothing outside this file is affected.
-// The frontend tsconfig has no node types; vitest runs this file with a
-// real process global.
 declare const process: { env: { NODE_ENV: string | undefined } };
 
 const originalNodeEnv = process.env.NODE_ENV;
 process.env.NODE_ENV = 'development';
-const [{ App: AntApp, ConfigProvider }, { default: App }, { NARROW_MEDIA_QUERY }, { setLocale }] =
+const [{ App: AntApp, ConfigProvider }, { default: App }, { setLocale }] =
 	await Promise.all([
 		import('antd'),
 		import('../src/App'),
-		import('../src/components/layout/AppShell'),
 		import('../src/lib/i18n')
 	]);
+
+const { sidebarModeStorageKey } = await import('../src/components/layout/sidebarMode');
 
 const alice = {
 	id: '11111111-1111-1111-1111-111111111111',
@@ -106,8 +83,7 @@ vi.mock('../src/lib/api/client', () => ({
 }));
 
 // The sites marker runs the real useUnsavedGuard over a draft input and
-// publishes real top-bar slot content, so blocked navigation and breakpoint
-// switches exercise the production protection instead of a stand-in.
+// publishes top-bar slot content for the mode and navigation tests.
 vi.mock('../src/pages/SitesPage', async () => {
 	const { useState } = await import('react');
 	const { useUnsavedGuard } = await import('../src/lib/editing/useUnsavedGuard');
@@ -168,79 +144,6 @@ vi.mock('../src/pages/content/posts/PostsPage', async () => {
 });
 
 
-// --- switchable matchMedia double -------------------------------------------
-const originalMatchMedia = window.matchMedia;
-let narrowMatches = false;
-const mediaListeners = new Set<(event: { matches: boolean }) => void>();
-
-function useNarrowViewport(initial: boolean) {
-	narrowMatches = initial;
-	mediaListeners.clear();
-	Object.defineProperty(window, 'matchMedia', {
-		configurable: true,
-		writable: true,
-		value: (query: string) => ({
-			matches: query === NARROW_MEDIA_QUERY ? narrowMatches : false,
-			media: query,
-			onchange: null,
-			addEventListener: (_type: string, listener: (event: { matches: boolean }) => void) => {
-				mediaListeners.add(listener);
-			},
-			removeEventListener: (_type: string, listener: (event: { matches: boolean }) => void) => {
-				mediaListeners.delete(listener);
-			},
-			addListener: () => undefined,
-			removeListener: () => undefined,
-			dispatchEvent: () => false
-		})
-	});
-}
-
-function switchViewport(narrow: boolean) {
-	narrowMatches = narrow;
-	for (const listener of [...mediaListeners]) listener({ matches: narrow } as MediaQueryListEvent);
-}
-
-// --- drawer helpers -----------------------------------------------------------
-// With token.motion: false the rc-motion steps complete synchronously, so
-// the observable close state (and rc-drawer's native focus restoration) is
-// deterministic. The portal root stays mounted after a normal close
-// (rc-drawer autoDestroy=false): a closed drawer is the
-// open-class/mask/wrapper-hidden state, not a removed node.
-async function openNavigationDrawer() {
-	const button = screen.getByRole('button', { name: zh['app.openNavigation'] });
-	button.focus();
-	fireEvent.click(button);
-	await waitFor(() => expect(document.querySelector('.ant-drawer-open')).not.toBeNull());
-	// The drawer's autofocus has moved focus into the real drawer surface.
-	await waitFor(() =>
-		expect(document.querySelector('.ant-drawer')?.contains(document.activeElement)).toBe(true)
-	);
-	expect(button.getAttribute('aria-expanded')).toBe('true');
-	return button;
-}
-
-async function expectDrawerClosed(button?: HTMLElement) {
-	await waitFor(() => {
-		expect(document.querySelector('.ant-drawer')?.classList.contains('ant-drawer-open')).toBe(
-			false
-		);
-		expect(document.querySelector('.ant-drawer-mask')).toBeNull();
-		expect(
-			document
-				.querySelector('.ant-drawer-content-wrapper')
-				?.classList.contains('ant-drawer-content-wrapper-hidden')
-		).toBe(true);
-		if (button) expect(document.activeElement).toBe(button);
-	});
-}
-
-function bodyHasScrollLockStyle() {
-	return Array.from(document.querySelectorAll('style')).some((tag) =>
-		tag.textContent?.includes('overflow-y: hidden')
-	);
-}
-
 // antd inserts a space between two CJK button characters; compare without
 // whitespace.
 function buttonByName(text: string) {
@@ -272,6 +175,8 @@ function renderAt(path: string) {
 beforeEach(() => {
 	vi.clearAllMocks();
 	localStorage.clear();
+	localStorage.setItem(sidebarModeStorageKey, 'icons');
+	authenticated();
 	setLocale('zh-CN');
 	mockSiteListState = { status: 'ready', sites: [siteAbc], errorKey: null };
 	getSite.mockResolvedValue(siteAbc);
@@ -324,139 +229,42 @@ beforeEach(() => {
 afterEach(() => {
 	cleanup();
 	vi.unstubAllGlobals();
-	Object.defineProperty(window, 'matchMedia', {
-		configurable: true,
-		writable: true,
-		value: originalMatchMedia
-	});
-	mediaListeners.clear();
 });
 
 afterAll(() => {
 	process.env.NODE_ENV = originalNodeEnv;
 });
 
-describe('breakpoint switch', () => {
-	it('renders the desktop Sider and swaps to the drawer trigger below 992px', async () => {
-		useNarrowViewport(false);
-		authenticated();
-		renderAt('/sites');
-		expect(await screen.findByText('page-sites')).toBeDefined();
-		expect(document.querySelector('.app-sider')).not.toBeNull();
-		expect(document.querySelector('.ant-drawer')).toBeNull();
-		const desktopNavigationSlot = document.querySelector('.topbar-navigation');
-		expect(desktopNavigationSlot?.querySelector('button')).toBeNull();
+function sidebar() {
+	return document.querySelector<HTMLElement>('.app-sider')!;
+}
 
-		await act(async () => {
-			switchViewport(true);
-		});
-		expect(document.querySelector('.app-sider')).toBeNull();
-		const button = screen.getByRole('button', { name: zh['app.openNavigation'] });
-		expect(button.getAttribute('aria-expanded')).toBe('false');
-		// A re-entered narrow viewport starts with the drawer closed.
-		expect(document.querySelector('.ant-drawer')).toBeNull();
+it('keeps the same navigation tree, draft and top-bar slots through rail and panel modes', async () => {
+	renderAt('/sites');
+	const input = (await screen.findByRole('textbox', { name: 'draft-value' })) as HTMLInputElement;
+	fireEvent.change(input, { target: { value: 'unsaved' } });
+	const nav = sidebar().querySelector('nav');
+	const toggle = screen.getByRole('button', { name: zh['app.expandSidebar'] });
 
-		await act(async () => {
-			switchViewport(false);
-		});
-		expect(document.querySelector('.app-sider')).not.toBeNull();
-		expect(screen.queryByRole('button', { name: zh['app.openNavigation'] })).toBeNull();
-	});
+	fireEvent.click(toggle);
+	expect(sidebar().dataset.mode).toBe('expanded');
+	expect(sidebar().querySelector('nav')).toBe(nav);
+	expect(document.activeElement).toBe(toggle);
+	expect(screen.getByText('marker-slot-content')).toBeDefined();
+	expect(screen.getByText('marker-slot-action')).toBeDefined();
+	expect(input.value).toBe('unsaved');
 
-	it('keeps the page draft and top-bar slots alive across breakpoint switches', async () => {
-		useNarrowViewport(true);
-		authenticated();
-		renderAt('/sites');
-		const input = (await screen.findByRole('textbox', { name: 'draft-value' })) as HTMLInputElement;
-		fireEvent.change(input, { target: { value: 'unsaved' } });
-		expect(screen.getByText('marker-slot-content')).toBeDefined();
-
-		await act(async () => {
-			switchViewport(false);
-		});
-		expect((screen.getByRole('textbox', { name: 'draft-value' }) as HTMLInputElement).value).toBe(
-			'unsaved'
-		);
-		expect(screen.getByText('marker-slot-content')).toBeDefined();
-		expect(screen.getByText('marker-slot-action')).toBeDefined();
-
-		await act(async () => {
-			switchViewport(true);
-		});
-		// The drawer is closed by default and the page state survives again.
-		expect(document.querySelector('.ant-drawer')).toBeNull();
-		expect((screen.getByRole('textbox', { name: 'draft-value' }) as HTMLInputElement).value).toBe(
-			'unsaved'
-		);
-		expect(screen.getByText('marker-slot-content')).toBeDefined();
-	});
+	fireEvent.click(toggle);
+	expect(sidebar().dataset.mode).toBe('icons');
+	expect(sidebar().querySelector('nav')).toBe(nav);
+	expect(screen.getByRole('textbox', { name: 'draft-value' })).toBe(input);
+	expect(document.activeElement).toBe(toggle);
+	expect(input.value).toBe('unsaved');
 });
 
-describe('native close paths and focus', () => {
-	beforeEach(() => {
-		useNarrowViewport(true);
-		authenticated();
-	});
-
-	it('restores focus to the menu button across consecutive open-close rounds', async () => {
-		renderAt('/sites');
-		await screen.findByText('page-sites');
-
-		// Round 1: Escape.
-		const button = await openNavigationDrawer();
-		const drawer = document.querySelector('.ant-drawer')!;
-		expect(drawer.querySelector('.sidebar-brand a')).not.toBeNull();
-		// The platform scope heads its menu with nothing: no scope card, no
-		// location heading.
-		expect(drawer.querySelector('.sidebar-location')).toBeNull();
-		expect(drawer.querySelector('.sidebar-actions')).not.toBeNull();
-		expect(drawer.querySelector('nav')).not.toBeNull();
-		expect(drawer.querySelector('.sidebar-foot')).not.toBeNull();
-		expect(
-			drawer.querySelector('.sidebar-actions')!.compareDocumentPosition(drawer.querySelector('nav')!) &
-				Node.DOCUMENT_POSITION_FOLLOWING
-		).not.toBe(0);
-		fireEvent.keyDown(window, { key: 'Escape' });
-		await expectDrawerClosed(button);
-
-		// Round 2: native close button, straight after the first cycle.
-		const buttonAgain = await openNavigationDrawer();
-		fireEvent.click(document.querySelector('.ant-drawer-close')!);
-		await expectDrawerClosed(buttonAgain);
-
-		// Round 3: mask click.
-		const buttonThird = await openNavigationDrawer();
-		fireEvent.click(document.querySelector('.ant-drawer-mask')!);
-		await expectDrawerClosed(buttonThird);
-	}, 15000);
-
-	it('cleans the mask and scroll lock when the viewport returns to desktop while open', async () => {
-		renderAt('/sites');
-		await screen.findByText('page-sites');
-		await openNavigationDrawer();
-		expect(document.querySelector('.ant-drawer-mask')).not.toBeNull();
-		expect(bodyHasScrollLockStyle()).toBe(true);
-
-		await act(async () => {
-			switchViewport(false);
-		});
-		// The drawer portal is unmounted with the shell switch, the body scroll
-		// lock style is removed, and the focus never lands on an unmounted node.
-		expect(document.querySelector('.ant-drawer')).toBeNull();
-		expect(bodyHasScrollLockStyle()).toBe(false);
-		expect(document.activeElement === document.body || document.contains(document.activeElement)).toBe(
-			true
-		);
-		expect(document.querySelector('.app-sider')).not.toBeNull();
-	}, 15000);
-});
-
-it('closes the account menu on Escape before closing the navigation drawer', async () => {
-	useNarrowViewport(true);
-	authenticated();
+it('opens the rail account menu and restores focus on Escape', async () => {
 	renderAt('/sites');
 	await screen.findByText('page-sites');
-	const opener = await openNavigationDrawer();
 	const account = screen.getByRole('button', { name: alice.username });
 	fireEvent.click(account);
 	const menu = await screen.findByRole('menu');
@@ -465,167 +273,66 @@ it('closes the account menu on Escape before closing the navigation drawer', asy
 	fireEvent.keyDown(menu, { key: 'Escape', keyCode: 27 });
 	await waitFor(() => expect(account.getAttribute('aria-expanded')).toBe('false'));
 	expect(document.activeElement).toBe(account);
-	expect(opener.getAttribute('aria-expanded')).toBe('true');
+	expect(sidebar().dataset.mode).toBe('icons');
 });
 
-describe('unsaved-changes navigation', () => {
-	beforeEach(() => {
-		useNarrowViewport(true);
-		authenticated();
-	});
+it.each([
+	['/sites', zh['nav.themesCatalog'], 'page-themes'],
+	['/sites/abc/posts', zh['nav.returnPlatform'], 'page-sites']
+])('keeps draft and navigation mode on cancellation from %s and follows the chosen link after confirmation', async (from, label, next) => {
+	renderAt(from);
+	const input = (await screen.findByRole('textbox', { name: 'draft-value' })) as HTMLInputElement;
+	fireEvent.change(input, { target: { value: 'unsaved' } });
+	const link = screen.getByRole('link', { name: label });
+	fireEvent.click(link);
+	await waitFor(() => expect(document.querySelector('.ant-modal-confirm')).not.toBeNull());
+	expect(document.querySelector('.ant-modal')?.contains(document.activeElement)).toBe(true);
+	fireEvent.click(buttonByName(zh['draft.leaveCancel']));
+	await waitFor(() => expect(document.querySelector('.ant-modal-confirm')).toBeNull());
+	expect(input.value).toBe('unsaved');
+	expect(input.isConnected).toBe(true);
+	expect(sidebar().dataset.mode).toBe('icons');
 
-	async function openWithDirtyDraft() {
-		renderAt('/sites');
-		const input = (await screen.findByRole('textbox', { name: 'draft-value' })) as HTMLInputElement;
-		fireEvent.change(input, { target: { value: 'unsaved' } });
-		await openNavigationDrawer();
-		return input;
-	}
+	fireEvent.click(link);
+	await waitFor(() => expect(document.querySelector('.ant-modal-confirm')).not.toBeNull());
+	fireEvent.click(buttonByName(zh['draft.leaveConfirm']));
+	expect(await screen.findByText(next)).toBeDefined();
+	expect(input.isConnected).toBe(false);
+	expect(sidebar().dataset.mode).toBe('icons');
+}, 15000);
 
-	it('keeps the drawer and draft intact when navigation is blocked, then closes after confirming', async () => {
-		const input = await openWithDirtyDraft();
-		const button = screen.getByRole('button', { name: zh['app.openNavigation'] });
-
-		// Cross-page menu click with a dirty page: the blocker dialog appears
-		// while the drawer stays open, and nothing steals the dialog's focus.
-		fireEvent.click(screen.getByRole('link', { name: zh['nav.themesCatalog'] }));
-		await waitFor(() => expect(document.querySelector('.ant-modal-confirm')).not.toBeNull());
-		expect(document.querySelector('.ant-modal-confirm-title')?.textContent).toBe(
-			zh['draft.leaveTitle']
-		);
-		expect(document.querySelector('.ant-drawer')?.classList.contains('ant-drawer-open')).toBe(true);
-		expect(
-			(screen.getByRole('textbox', { name: 'draft-value' }) as HTMLInputElement).value
-		).toBe('unsaved');
-		// The drawer stays open behind the dialog and nothing steals the
-		// dialog's focus.
-		expect(document.querySelector('.ant-modal')?.contains(document.activeElement)).toBe(true);
-
-		// Cancel: route, draft, and drawer state all survive.
-		fireEvent.click(buttonByName(zh['draft.leaveCancel']));
-		await waitFor(() => expect(document.querySelector('.ant-modal-confirm')).toBeNull());
-		expect(screen.getByText('page-sites')).toBeDefined();
-		expect((screen.getByRole('textbox', { name: 'draft-value' }) as HTMLInputElement).value).toBe(
-			'unsaved'
-		);
-		expect(document.querySelector('.ant-drawer')?.classList.contains('ant-drawer-open')).toBe(true);
-		expect(input.isConnected).toBe(true);
-
-		// Confirm: the route changes, the drawer closes, focus returns.
-		fireEvent.click(screen.getByRole('link', { name: zh['nav.themesCatalog'] }));
-		await waitFor(() => expect(document.querySelector('.ant-modal-confirm')).not.toBeNull());
-		fireEvent.click(buttonByName(zh['draft.leaveConfirm']));
-		expect(await screen.findByText('page-themes')).toBeDefined();
-		await expectDrawerClosed(button);
-	}, 15000);
-
-	it('closes the current-page entry directly without a leave confirmation', async () => {
-		await openWithDirtyDraft();
-		const button = screen.getByRole('button', { name: zh['app.openNavigation'] });
-
-		fireEvent.click(screen.getByText(zh['nav.platformHome']).closest('a')!);
-		await expectDrawerClosed(button);
-		// No navigation attempt, so the leave confirmation never appears and
-		// the draft survives.
-		expect(screen.queryByText(zh['draft.leaveTitle'])).toBeNull();
-		expect(screen.getByText('page-sites')).toBeDefined();
-		expect((screen.getByRole('textbox', { name: 'draft-value' }) as HTMLInputElement).value).toBe(
-			'unsaved'
-		);
-	}, 15000);
-
-	it('keeps drawer state on a blocked fixed-action navigation from a dirty site page', async () => {
-		renderAt('/sites/abc/posts');
-		const input = (await screen.findByRole('textbox', { name: 'draft-value' })) as HTMLInputElement;
-		fireEvent.change(input, { target: { value: 'unsaved' } });
-		const button = await openNavigationDrawer();
-
-		// The fixed action targets the platform home; the dirty page blocks it.
-		fireEvent.click(screen.getByText(zh['nav.returnPlatform']).closest('a')!);
-		await waitFor(() => expect(document.querySelector('.ant-modal-confirm')).not.toBeNull());
-		expect(document.querySelector('.ant-drawer')?.classList.contains('ant-drawer-open')).toBe(true);
-		expect((screen.getByRole('textbox', { name: 'draft-value' }) as HTMLInputElement).value).toBe(
-			'unsaved'
-		);
-		expect(document.querySelector('.ant-modal')?.contains(document.activeElement)).toBe(true);
-
-		// Cancel: route, draft, and drawer state all survive.
-		fireEvent.click(buttonByName(zh['draft.leaveCancel']));
-		await waitFor(() => expect(document.querySelector('.ant-modal-confirm')).toBeNull());
-		expect(screen.getByText('page-posts')).toBeDefined();
-		expect((screen.getByRole('textbox', { name: 'draft-value' }) as HTMLInputElement).value).toBe(
-			'unsaved'
-		);
-		expect(document.querySelector('.ant-drawer')?.classList.contains('ant-drawer-open')).toBe(true);
-		expect(input.isConnected).toBe(true);
-
-		// Confirm: the route changes, the drawer closes, focus returns.
-		fireEvent.click(screen.getByText(zh['nav.returnPlatform']).closest('a')!);
-		await waitFor(() => expect(document.querySelector('.ant-modal-confirm')).not.toBeNull());
-		fireEvent.click(buttonByName(zh['draft.leaveConfirm']));
-		expect(await screen.findByText('page-sites')).toBeDefined();
-		await expectDrawerClosed(button);
-		expect(input.isConnected).toBe(false);
-	}, 15000);
-
-	it('passes modifier-key brand clicks to the browser and closes on the current-page plain click', async () => {
-		renderAt('/sites');
-		const input = (await screen.findByRole('textbox', { name: 'draft-value' })) as HTMLInputElement;
-		fireEvent.change(input, { target: { value: 'unsaved' } });
-		const button = await openNavigationDrawer();
-		const link = document.querySelector('.sidebar-brand a')!;
-
-		// Ctrl-click on the current page: the event stays uncancelled for the
-		// browser (new tab), the drawer stays open, nothing navigates.
-		let prevented: boolean | null = null;
-		const record = (event: MouseEvent) => {
-			prevented = event.defaultPrevented;
-		};
-		document.body.addEventListener('click', record);
+it('keeps modifier-key brand clicks native and ignores a plain click to the current page', async () => {
+	renderAt('/sites');
+	const input = (await screen.findByRole('textbox', { name: 'draft-value' })) as HTMLInputElement;
+	fireEvent.change(input, { target: { value: 'unsaved' } });
+	const link = sidebar().querySelector('.sidebar-brand a')!;
+	const record = vi.fn((event: MouseEvent) => event.defaultPrevented);
+	document.body.addEventListener('click', record);
+	try {
 		fireEvent.click(link, { ctrlKey: true });
-		document.body.removeEventListener('click', record);
-		expect(prevented).toBe(false);
-		expect(document.querySelector('.ant-drawer')?.classList.contains('ant-drawer-open')).toBe(true);
-		expect((screen.getByRole('textbox', { name: 'draft-value' }) as HTMLInputElement).value).toBe(
-			'unsaved'
-		);
-		expect(screen.queryByText(zh['draft.leaveTitle'])).toBeNull();
-
-		// Plain click on the current page: closed directly, no leave dialog.
 		fireEvent.click(link);
-		await expectDrawerClosed(button);
-		expect(screen.getByText('page-sites')).toBeDefined();
-		expect(screen.queryByText(zh['draft.leaveTitle'])).toBeNull();
-		expect(
-			(screen.getByRole('textbox', { name: 'draft-value' }) as HTMLInputElement).value
-		).toBe('unsaved');
-	}, 15000);
+	} finally {
+		document.body.removeEventListener('click', record);
+	}
+	expect(record.mock.results.map(({ value }) => value)).toEqual([false, true]);
+	expect(screen.queryByText(zh['draft.leaveTitle'])).toBeNull();
+	expect(input.value).toBe('unsaved');
+});
 
-	it('closes only after the route changes when the brand link navigates away', async () => {
-		// The brand link always targets the platform home; a dirty site page
-		// makes the click a blocked cross-page navigation.
-		renderAt('/sites/abc/posts');
-		const input = (await screen.findByRole('textbox', { name: 'draft-value' })) as HTMLInputElement;
-		fireEvent.change(input, { target: { value: 'unsaved' } });
-		const button = await openNavigationDrawer();
-
-		fireEvent.click(document.querySelector('.sidebar-brand a')!);
-		await waitFor(() => expect(document.querySelector('.ant-modal-confirm')).not.toBeNull());
-		expect(document.querySelector('.ant-drawer')?.classList.contains('ant-drawer-open')).toBe(true);
-		expect((screen.getByRole('textbox', { name: 'draft-value' }) as HTMLInputElement).value).toBe(
-			'unsaved'
-		);
-
-		fireEvent.click(buttonByName(zh['draft.leaveConfirm']));
-		expect(await screen.findByText('page-sites')).toBeDefined();
-		await expectDrawerClosed(button);
-		expect(input.isConnected).toBe(false);
-	}, 15000);
+it('keeps site links and current page visible in the rail and filters admin-only entries for members', async () => {
+	mockSession = { ...mockSession, user: { ...alice, platformRole: 'member' } };
+	renderAt('/sites/abc/posts');
+	expect(await screen.findByText('page-posts')).toBeDefined();
+	expect(sidebar().textContent).toContain(zh['nav.group.content']);
+	expect(screen.getByRole('link', { name: zh['nav.posts'] }).getAttribute('aria-current')).toBe('page');
+	fireEvent.click(screen.getByRole('link', { name: zh['nav.returnPlatform'] }));
+	expect(await screen.findByText('page-sites')).toBeDefined();
+	expect(screen.queryByRole('link', { name: zh['nav.users'] })).toBeNull();
+	expect(screen.queryByRole('link', { name: zh['nav.logs'] })).toBeNull();
+	expect(screen.getByRole('link', { name: zh['nav.appearance'] })).toBeDefined();
 });
 
 it('animates a navigation icon once per activation and respects reduced motion', async () => {
-	useNarrowViewport(false);
-	authenticated();
 	renderAt('/content/posts');
 	expect(await screen.findByText('page-posts')).toBeDefined();
 	const entry = screen.getByRole('link', { name: zh['nav.posts'] });
@@ -644,42 +351,10 @@ it('animates a navigation icon once per activation and respects reduced motion',
 	expect(animate).toHaveBeenCalledTimes(2);
 
 	const matchMedia = window.matchMedia;
-	window.matchMedia = (query) => query === '(prefers-reduced-motion: reduce)'
+	vi.stubGlobal('matchMedia', (query: string) => query === '(prefers-reduced-motion: reduce)'
 		? { ...matchMedia(query), matches: true }
-		: matchMedia(query);
+		: matchMedia(query));
 	fireEvent.click(label);
 	expect(animate).toHaveBeenCalledTimes(2);
 	expect(screen.getByText('page-posts').closest('#workspace')).not.toBeNull();
-});
-
-describe('scopes and permissions in the drawer', () => {
-	beforeEach(() => {
-		useNarrowViewport(true);
-		authenticated();
-	});
-
-	it('keeps site navigation, fixed actions, and the fixed-action route working', async () => {
-		renderAt('/sites/abc/posts');
-		expect(await screen.findByText('page-posts')).toBeDefined();
-		const button = await openNavigationDrawer();
-		const drawer = document.querySelector('.ant-drawer')!;
-		expect(drawer.textContent).toContain(zh['nav.group.content']);
-		expect(drawer.textContent).toContain(zh['nav.posts']);
-		expect(drawer.textContent).not.toContain(zh['nav.themesCatalog']);
-		expect(drawer.textContent).toContain(zh['nav.returnPlatform']);
-
-		fireEvent.click(screen.getByText(zh['nav.returnPlatform']).closest('a')!);
-		expect(await screen.findByText('page-sites')).toBeDefined();
-		await expectDrawerClosed(button);
-	}, 15000);
-
-	it('filters admin-only entries out of the drawer for members', async () => {
-		mockSession = { ...mockSession, user: { ...alice, platformRole: 'member' } };
-		renderAt('/sites');
-		await screen.findByText('page-sites');
-		await openNavigationDrawer();
-		expect(screen.queryByRole('link', { name: zh['nav.users'] })).toBeNull();
-		expect(screen.queryByRole('link', { name: zh['nav.logs'] })).toBeNull();
-		expect(screen.getByRole('link', { name: zh['nav.appearance'] })).toBeDefined();
-	}, 15000);
 });

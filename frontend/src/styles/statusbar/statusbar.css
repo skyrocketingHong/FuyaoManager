@@ -7,7 +7,7 @@
 	z-index: 30;
 	display: flex;
 	align-items: center;
-	gap: var(--space-2);
+	gap: var(--control-gap);
 	height: var(--topbar-height);
 	flex: 0 0 auto;
 	min-width: 0;
@@ -102,7 +102,7 @@
 	flex: 0 1 auto;
 	display: flex;
 	align-items: center;
-	gap: var(--space-2);
+	gap: var(--control-gap);
 	min-width: 0;
 }
 .topbar-navigation:empty {
@@ -134,7 +134,7 @@
 	display: flex;
 	flex-wrap: nowrap;
 	align-items: center;
-	gap: var(--space-2);
+	gap: var(--control-gap);
 	font-size: var(--text-body);
 	color: var(--muted-foreground);
 	min-width: 0;
@@ -154,7 +154,7 @@
 	display: flex;
 	flex: none;
 	align-items: center;
-	gap: var(--space-2);
+	gap: var(--control-gap);
 	width: max-content;
 }
 .topbar-items > * {
@@ -210,12 +210,17 @@
 	display: flex;
 	flex-wrap: nowrap;
 	align-items: center;
-	gap: var(--space-2);
+	gap: var(--control-gap);
 	flex: 0 0 auto;
 }
 .topbar-page-leading,
 .topbar-page-content {
 	min-width: max-content;
+}
+@container (min-width: 720px) {
+	.topbar-items .control-group {
+		flex-wrap: nowrap;
+	}
 }
 /* Narrow containers: the page area spans its own row and wraps. */
 @container (max-width: 719px) {
@@ -246,12 +251,6 @@
 		flex-wrap: wrap;
 		flex: 0 1 auto;
 		min-width: 0;
-		max-width: 100%;
-	}
-	.topbar-page-leading .ant-space,
-	.topbar-page-content .ant-space,
-	.topbar-page-actions .ant-space {
-		flex-wrap: wrap;
 		max-width: 100%;
 	}
 	.topbar-page-actions .ant-space-compact {
@@ -332,7 +331,7 @@
 	flex-wrap: nowrap;
 	align-items: center;
 	justify-content: flex-end;
-	gap: var(--space-2);
+	gap: var(--control-gap);
 	min-width: 0;
 	max-inline-size: 55%;
 }

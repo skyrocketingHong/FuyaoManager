@@ -1,7 +1,5 @@
 import type { ReactNode } from 'react';
-import { Link } from 'react-router-dom';
-import { replayIcon } from '../icons/Icon';
-import type { SidebarLinkClick } from './SidebarNav';
+import SidebarLink from './SidebarLink';
 
 export interface SidebarAction {
 	key: string;
@@ -12,31 +10,25 @@ export interface SidebarAction {
 	active?: boolean;
 }
 
-export default function SidebarActions({ items, ariaLabel, compact, onClick }: {
+export default function SidebarActions({ items, ariaLabel, compact }: {
 	items: SidebarAction[];
 	ariaLabel: string;
 	compact: boolean;
-	onClick: SidebarLinkClick;
 }) {
 	return (
 		<div className="sidebar-actions" role="group" aria-label={ariaLabel}>
 			{items.map(({ key, to, label, icon, trailing, active }) => (
-				<Link
+				<SidebarLink
 					key={key}
 					className="sidebar-row"
 					to={to}
 					aria-current={active ? 'page' : undefined}
-					aria-label={compact ? label : undefined}
-					title={compact ? label : undefined}
-					onClick={(event) => {
-						onClick(event, to);
-						replayIcon(event.currentTarget);
-					}}
+					tooltip={compact ? label : undefined}
 				>
 					<span className="sidebar-icon">{icon}</span>
 					<span className="sidebar-row-label">{label}</span>
 					{trailing && <span className="sidebar-action-trailing">{trailing}</span>}
-				</Link>
+				</SidebarLink>
 			))}
 		</div>
 	);

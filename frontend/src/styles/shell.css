@@ -1,9 +1,16 @@
 /* Responsive host for the robot-platform workspace shell, without its
    device-specific fixed-ratio stage. */
-.app-shell {
+.app-shell.ant-layout {
+	--sidebar-expanded-width: 208px;
+	--sidebar-rail-width: 52px;
+	--sidebar-width: var(--sidebar-expanded-width);
+	flex-direction: row;
 	height: 100%;
 	min-height: 0;
 	overflow: hidden;
+}
+.app-shell[data-sidebar='icons'] {
+	--sidebar-width: var(--sidebar-rail-width);
 }
 .shell-main {
 	position: relative;
@@ -47,18 +54,51 @@
 	transform: translateY(0);
 }
 @media (max-width: 991px) {
-	.app-shell {
+	.app-shell.ant-layout {
+		--sidebar-width: 0px;
+		--sidebar-top-height: clamp(160px, 55dvh, 360px);
+		--sidebar-narrow-width: 100%;
+		--sidebar-narrow-height: var(--sidebar-top-height);
+		display: grid;
+		grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+		grid-template-rows: var(--sidebar-top-height) auto;
+		align-items: start;
 		height: auto;
 		min-height: 100%;
 		overflow: visible;
-		flex-direction: column;
+	}
+	.app-shell[data-sidebar='icons'].ant-layout {
+		--sidebar-width: var(--sidebar-rail-width);
+		--sidebar-top-height: 0px;
+		--sidebar-narrow-width: var(--sidebar-rail-width);
+		--sidebar-narrow-height: 100dvh;
+	}
+	.app-shell > .app-sider {
+		grid-area: 1 / 1 / -1 / -1;
+		inline-size: var(--sidebar-narrow-width);
+		block-size: var(--sidebar-narrow-height);
+	}
+	.app-shell[data-sidebar='icons'] > .app-sider {
+		position: sticky;
+		inset-block-start: 0;
 	}
 	.shell-main {
+		grid-area: 2 / 2;
+		align-self: stretch;
 		height: auto;
 		min-height: 0;
 	}
 	.shell-content {
 		overflow: visible;
+	}
+	@media (prefers-reduced-motion: no-preference) {
+		.app-shell.ant-layout {
+			transition: grid-template-columns var(--motion-slow) ease-in-out,
+				grid-template-rows var(--motion-slow) ease-in-out;
+		}
+		.app-shell > .app-sider {
+			transition: inline-size var(--motion-slow) ease-in-out, block-size var(--motion-slow) ease-in-out;
+		}
 	}
 }
 

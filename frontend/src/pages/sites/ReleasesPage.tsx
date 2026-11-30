@@ -29,7 +29,7 @@ import {
 	type Site,
 	type SiteEdgeState
 } from '../../lib/api/management';
-import { ApiError } from '../../lib/api/client';
+import { ApiError, isTemporaryReadFailure } from '../../lib/api/client';
 import { apiErrorKey } from '../../lib/i18n/errors';
 import { t, type MessageKey } from '../../lib/i18n';
 import { hasSiteWorkspace } from '../../lib/navigation/workspace';
@@ -129,21 +129,26 @@ export default function ReleasesPage() {
 		try {
 			const [releaseList, buildList] = await Promise.all([listReleases(siteId), listBuilds(siteId)]);
 			if (my !== epoch.current || myGen !== generation.current) return;
+			const activeRelease = await getCurrentRelease(siteId).catch((err: unknown) => {
+				if (err instanceof ApiError && err.code === 'no_live_release') return null;
+				throw err;
+			});
+			if (my !== epoch.current || myGen !== generation.current) return;
 			setReleases(releaseList);
 			setSucceeded(
 				buildList.filter(
 					(b) => b.status === 'succeeded' && (b.artifactState ?? 'available') === 'available'
 				)
 			);
-			const activeRelease = await getCurrentRelease(siteId).catch((err: unknown) => {
-				if (err instanceof ApiError && err.code === 'no_live_release') return null;
-				throw err;
-			});
-			if (my !== epoch.current || myGen !== generation.current) return;
 			setCurrent(activeRelease);
 			setErrorKey(null);
 		} catch (err) {
 			if (my !== epoch.current || myGen !== generation.current) return;
+			if (!isTemporaryReadFailure(err)) {
+				setReleases(null);
+				setSucceeded([]);
+				setCurrent(undefined);
+			}
 			const key = apiErrorKey(err);
 			if (key === 'error.unauthenticated') {
 				navigate('/login');
@@ -331,7 +336,7 @@ export default function ReleasesPage() {
 		refresh
 	);
 	const headerActions = (
-		<Space wrap size={8}>
+		<div className="control-group">
 			{deletion.actions}
 			{!isolated && current && current.originUrl ? (
 				<Button href={current.originUrl} target="_blank">
@@ -347,14 +352,14 @@ export default function ReleasesPage() {
 			>
 				<Trans text={t('releases.publish')} />
 			</ActionButton>
-		</Space>
+		</div>
 	);
 	const headerActive = usePageHeader({
 		content: (
-			<Space wrap>
+			<div className="control-group">
 				{tabs}
 				{headerContent}
-			</Space>
+			</div>
 		),
 		actions: headerActions
 	});
@@ -363,7 +368,7 @@ export default function ReleasesPage() {
 		<div className="page-stack page-stack--fill">
 			{deletion.error}
 			{!headerActive ? (
-				<div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>{headerActions}</div>
+				<div className="panel-actions">{headerActions}</div>
 			) : null}
 			{errorKey !== null ? (
 				<Alert
@@ -460,7 +465,7 @@ export default function ReleasesPage() {
 								{
 									title: t('admin.actions'),
 									render: (_, record) => (
-										<Space>
+										<div className="control-group">
 											{deletion.rowAction(record)}
 											{record.failure ? (
 												<Typography.Text type="danger">
@@ -478,7 +483,7 @@ export default function ReleasesPage() {
 													{t('releases.rollback')}
 												</Button>
 											) : null}
-										</Space>
+										</div>
 									)
 								}
 							]}

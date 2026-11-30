@@ -62,14 +62,29 @@ export class EditableDoc<T> {
 		return JSON.stringify(this.state.draft) !== JSON.stringify(this.state.baseline);
 	}
 
-	/** Loads a server document as the new baseline; drops local state. */
-	load(doc: T, etag: string): void {
+	/** Loads a server document as the new baseline. */
+	load(doc: T, etag: string, keepDraft = false): void {
+		if (keepDraft && this.isDirty() && this.state.etag !== etag) {
+			this.set({ conflict: true, loading: false });
+			return;
+		}
 		this.submitted = null;
-		this.set({ baseline: doc, draft: null, etag, saving: false, conflict: false, loading: false });
+		this.set({
+			baseline: doc, draft: keepDraft ? this.state.draft : null, etag,
+			saving: false, conflict: false, loading: false
+		});
 	}
 
 	markLoading(): void {
 		this.set({ loading: true });
+	}
+
+	rejectLoad(keepDocument: boolean): void {
+		if (keepDocument) this.set({ loading: false });
+		else {
+			this.submitted = null;
+			this.set({ baseline: null, draft: null, etag: '', saving: false, conflict: false, loading: false });
+		}
 	}
 
 	/** Applies a local edit to the draft (creating it from the baseline). */

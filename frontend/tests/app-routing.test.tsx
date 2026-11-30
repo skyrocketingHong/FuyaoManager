@@ -70,17 +70,10 @@ vi.mock('../src/lib/api/management', () => ({
 	getPostVocabulary: (...args: unknown[]) => getPostVocabulary(...args),
 	listPostMedia: (...args: unknown[]) => listPostMedia(...args)
 }));
-vi.mock('../src/lib/api/client', () => ({
+vi.mock('../src/lib/api/client', async (original) => ({
+	...(await original<typeof import('../src/lib/api/client')>()),
 	currentAuthGeneration: () => 0,
-	api: (...args: unknown[]) => apiRequest(...args),
-	ApiError: class ApiError extends Error {
-		constructor(
-			public status: number,
-			public code: string
-		) {
-			super(code);
-		}
-	}
+	api: (...args: unknown[]) => apiRequest(...args)
 }));
 
 // Marker doubles keep the test focused on routing, not page internals.
@@ -432,10 +425,7 @@ describe('deep links and menu selection', () => {
 
 	it('renders a not-found state for an unknown site instead of bouncing', async () => {
 		const { ApiError } = await import('../src/lib/api/client');
-		const notFound = new (ApiError as unknown as new (status: number, code: string) => Error)(
-			404,
-			'not_found'
-		);
+		const notFound = new ApiError(404, 'not_found', '', null);
 		getSite.mockRejectedValue(notFound);
 		renderAt('/sites/ghost/posts');
 		await waitFor(() => expect(screen.getByText(zh['site.boundary.notFoundTitle'])).toBeDefined());

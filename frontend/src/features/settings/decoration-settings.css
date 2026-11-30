@@ -1,0 +1,41 @@
+.decoration-rules th,
+.decoration-rules td {
+	white-space: nowrap;
+}
+
+.decoration-rules .control-group {
+	flex-wrap: nowrap;
+}
+
+.decoration-rule-form,
+.decoration-rule-field,
+.decoration-rule-form label,
+.decoration-rule-fields {
+	display: grid;
+	gap: var(--space-1);
+	min-inline-size: 0;
+}
+
+.decoration-rule-form {
+	gap: var(--space-4);
+}
+
+.decoration-rule-fields {
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+	gap: var(--control-gap);
+}
+
+.decoration-rule-fields:is(fieldset) {
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+.decoration-rule-fields > .subtle {
+	grid-column: 1 / -1;
+}
+
+.decoration-rule-error {
+	margin: 0;
+	color: var(--status-danger);
+}

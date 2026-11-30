@@ -2,7 +2,7 @@ import { queryChoice, queryValue, usePageQuery } from '../lib/navigation/query';
 // Table, editor lifecycle and request guards adapted from the reference UsersPage.
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Link } from 'react-router-dom';
-import { Alert, Button, Empty, Input, Modal, Select, Space, Typography } from 'antd';
+import { Alert, Button, Empty, Input, Modal, Select, Typography } from 'antd';
 import { discardDraftOptions, useConfirmDialog } from '../lib/ui/confirmation';
 import Icon from '../components/icons/Icon';
 import { RefreshButton, RetryButton } from '../components/ActionButton';
@@ -117,7 +117,7 @@ export default function UsersPage() {
 		else close();
 	};
 	const content = (
-		<Space wrap size={8}>
+		<div className="control-group">
 			<Input.Search
 				aria-label={t('admin.search')}
 				placeholder={t('admin.search')}
@@ -164,10 +164,10 @@ export default function UsersPage() {
 				onChange={(value) => setParams({ size: value === 50 ? null : String(value) })}
 				options={[25, 50, 100, 200].map((value) => ({ value, label: t('audit.pageRows', { count: value }) }))}
 			/>
-		</Space>
+		</div>
 	);
 	const actions = (
-		<Space wrap size={8}>
+		<div className="control-group">
 			<RefreshButton onClick={query.reload} loading={query.loading} disabled={mutation.busy} />
 			<Button
 				ref={createTrigger}
@@ -181,7 +181,7 @@ export default function UsersPage() {
 			>
 				{t('admin.create')}
 			</Button>
-		</Space>
+		</div>
 	);
 	const inHeader = usePageHeader({ content, actions });
 	const visibleCode = code?.generation === generation ? code : null;

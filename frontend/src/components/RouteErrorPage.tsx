@@ -1,5 +1,5 @@
 import { useEffect, useSyncExternalStore } from 'react';
-import { Button, Card, Result, Space } from 'antd';
+import { Button, Card, Result } from 'antd';
 import { i18nSnapshot, subscribeI18n, t } from '../lib/i18n';
 import { documentTitle } from '../lib/title';
 
@@ -16,12 +16,12 @@ export default function RouteErrorPage() {
 					status="error"
 					title={t('app.pageError')}
 					extra={
-						<Space wrap>
+						<div className="control-group">
 							<Button type="primary" onClick={() => window.location.reload()}>
 								{t('app.reloadPage')}
 							</Button>
 							<Button href="/sites">{t('nav.platformHome')}</Button>
-						</Space>
+						</div>
 					}
 				/>
 			</Card>

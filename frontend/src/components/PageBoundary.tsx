@@ -15,7 +15,7 @@ import {
 	type ReactNode
 } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Button, Result, Space } from 'antd';
+import { Button, Result } from 'antd';
 import { i18nSnapshot, subscribeI18n, t } from '../lib/i18n';
 
 function PageError({ onRetry }: { onRetry: () => void }) {
@@ -28,14 +28,14 @@ function PageError({ onRetry }: { onRetry: () => void }) {
 					status="error"
 					title={t('app.pageError')}
 					extra={
-						<Space wrap>
+						<div className="control-group">
 							<Button type="primary" onClick={onRetry}>
 								{t('common.retry')}
 							</Button>
 							<Link to="/sites">
 								<Button>{t('nav.platformHome')}</Button>
 							</Link>
-						</Space>
+						</div>
 					}
 				/>
 			</div>

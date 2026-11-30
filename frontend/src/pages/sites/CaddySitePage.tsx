@@ -182,7 +182,7 @@ function CaddySiteEditor({ siteId }: { siteId: string }) {
 		else reload();
 	}
 	const actions = (
-		<Space size={8} wrap>
+		<div className="control-group">
 			<RefreshButton onClick={refresh} disabled={mutation.busy} loading={query.loading} />
 			{owner && capabilities?.convert && (
 				<ActionButton type="primary" onClick={() => confirm('convert')} disabled={busy} disabledReason={blockedReason}>
@@ -218,7 +218,7 @@ function CaddySiteEditor({ siteId }: { siteId: string }) {
 					{t('caddy.deploy')}
 				</ActionButton>
 			)}
-		</Space>
+		</div>
 	);
 	const [params, setParams] = usePageQuery();
 	const tab = managed
@@ -313,10 +313,10 @@ function CaddySiteEditor({ siteId }: { siteId: string }) {
 						<div className="workspace-grid">
 							<Panel
 								title={
-									<Space size={8}>
+									<span className="control-group">
 										<CaddyIcon />
 										{t(config.managementMode === 'platform' ? 'sites.platformManagement' : 'sites.caddyManagement')}
-									</Space>
+									</span>
 								}
 								className={managed && draft ? 'workspace-main' : undefined}
 							>

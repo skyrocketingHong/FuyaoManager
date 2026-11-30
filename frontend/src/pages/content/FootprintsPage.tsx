@@ -8,7 +8,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Alert, Button, Descriptions, Empty, Listy, Select, Space } from 'antd';
+import { Alert, Button, Descriptions, Empty, Listy, Select } from 'antd';
 import { RetryButton } from '../../components/ActionButton';
 import { useContentScope } from '../../components/ContentScopeProvider';
 import Icon from '../../components/icons/Icon';
@@ -23,6 +23,7 @@ import { EditableDoc, replaceAt } from '../../lib/editing/EditableDoc';
 import { useUnsavedGuard } from '../../lib/editing/useUnsavedGuard';
 import { i18nSnapshot, t, type MessageKey } from '../../lib/i18n';
 import { apiErrorKey } from '../../lib/i18n/errors';
+import { isTemporaryReadFailure } from '../../lib/api/client';
 import { discardDraftOptions, useConfirmDialog } from '../../lib/ui/confirmation';
 import { useFeedback } from '../../lib/ui/feedback';
 import FootprintEditorDialog from './FootprintEditorDialog';
@@ -73,15 +74,22 @@ export default function FootprintsPage() {
 	useUnsavedGuard(dirty || editDirty || state.saving);
 
 	const load = useCallback(async () => {
-		if (!target) return;
+		if (!target || editor.getSnapshot().saving) return;
 		const request = ++epoch.current;
 		setErrorKey(null);
 		editor.markLoading();
 		try {
 			const result = await getFootprints(target);
-			if (request === epoch.current) editor.load(result.footprints, result.digest);
+			if (request === epoch.current) editor.load(result.footprints, result.digest, true);
 		} catch (error) {
 			if (request !== epoch.current) return;
+			const keepDocument = isTemporaryReadFailure(error);
+			editor.rejectLoad(keepDocument);
+			if (!keepDocument) {
+				setEdit(null);
+				setEditOpen(false);
+				setEditDirty(false);
+			}
 			const key = apiErrorKey(error);
 			if (key === 'error.unauthenticated') navigate('/login');
 			else setErrorKey(key ?? 'error.generic');
@@ -117,7 +125,8 @@ export default function FootprintsPage() {
 	}, [scope.key, load]);
 
 	async function save() {
-		if (!target || editor.getSnapshot().saving || !editor.isDirty()) return;
+		const { loading, saving } = editor.getSnapshot();
+		if (!target || saving || loading || !editor.isDirty()) return;
 		const snapshot = editor.beginSave();
 		if (!snapshot) return;
 		const request = epoch.current;
@@ -230,12 +239,12 @@ export default function FootprintsPage() {
 			icon={<Icon name="plus" size={16} />}>{t('footprints.addCity')}</Button>
 	) : null;
 	const actions = editable && document ? (
-		<Space wrap>
+		<div className="control-group">
 			{addCity}
 			<Button type={dirty ? 'primary' : 'default'} loading={state.saving} disabled={!dirty || state.conflict} onClick={() => void save()}>
 				{t('common.save')}
 			</Button>
-		</Space>
+		</div>
 	) : null;
 	const picker = cities.length ? (
 		<Select
@@ -251,8 +260,11 @@ export default function FootprintsPage() {
 
 	return (
 		<div className="page-stack footprints-workspace">
-			{!header && <Space wrap>{picker}{actions}</Space>}
-			{errorKey && <Alert type="error" showIcon title={t(errorKey)} action={<RetryButton onClick={load} />} />}
+			{!header && <div className="control-group">{picker}{actions}</div>}
+			{errorKey && (
+				<Alert type="error" showIcon title={t(errorKey)} description={document && t('common.staleData')}
+					action={<RetryButton onClick={load} disabled={state.saving} />} />
+			)}
 			{writeError && <Alert type="error" showIcon title={t(writeError)} />}
 			{state.conflict && (
 				<Alert
@@ -260,12 +272,12 @@ export default function FootprintsPage() {
 					showIcon
 					title={t('posts.conflictTitle')}
 					description={t('posts.conflictBody')}
-					action={<Space wrap>
+					action={<div className="control-group">
 						<Button onClick={() => void syncAfterConflict()}>{t('posts.conflictAction')}</Button>
 						<Button danger onClick={async () => {
 							if (await confirmDialog(discardDraftOptions())) editor.discardLocal();
 						}}>{t('posts.discardLocal')}</Button>
-					</Space>}
+					</div>}
 				/>
 			)}
 			{!document && !errorKey && <PageLoading />}
@@ -274,10 +286,10 @@ export default function FootprintsPage() {
 				<>
 					<Panel
 						title={<span ref={heading} tabIndex={-1}>{entryName(city)}</span>}
-						actions={editable && <Space wrap>
+						actions={editable && <>
 							<Button disabled={editBlocked} onClick={() => openEditor({ record: city, cityIndex: selectedIndex, creating: false })}>{t('posts.edit')}</Button>
 							<Button danger disabled={editBlocked} onClick={() => remove(city)}>{t('common.remove')}</Button>
-						</Space>}
+						</>}
 					>
 						<Descriptions size="small" column={{ xs: 1, sm: 2, md: 3 }} items={[
 							{ key: 'zh', label: t('footprints.fieldNameZh'), children: city.name.zh },
@@ -303,10 +315,10 @@ export default function FootprintsPage() {
 											<code>{place.coordinates.lng}, {place.coordinates.lat}</code>
 											{place.description && <span>{place.description}</span>}
 										</div>
-										{editable && <Space wrap>
+										{editable && <div className="control-group">
 											<Button disabled={editBlocked} onClick={() => openEditor({ record: place, cityIndex: selectedIndex, placeIndex: index, creating: false })}>{t('posts.edit')}</Button>
 											<Button danger disabled={editBlocked} onClick={() => remove(place, index)}>{t('common.remove')}</Button>
-										</Space>}
+										</div>}
 									</div>
 								)} />
 							</div>

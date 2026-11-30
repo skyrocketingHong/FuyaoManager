@@ -7,7 +7,7 @@ import { queryChoice, usePageQuery } from '../../lib/navigation/query';
  */
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Alert, Button, Empty, Input, Listy, Space, Tooltip, Typography } from 'antd';
+import { Alert, Button, Empty, Input, Listy, Tooltip, Typography } from 'antd';
 import { useFeedback } from '../../lib/ui/feedback';
 import Icon from '../../components/icons/Icon';
 import Trans from '../../components/i18n/Trans';
@@ -26,6 +26,7 @@ import {
 	type SocialLink
 } from '../../lib/api/management';
 import { apiErrorKey } from '../../lib/i18n/errors';
+import { isTemporaryReadFailure } from '../../lib/api/client';
 import { t, type MessageKey } from '../../lib/i18n';
 import ActionButton, { RetryButton } from '../../components/ActionButton';
 import '../../styles/site-config.css';
@@ -79,6 +80,7 @@ export default function SiteConfigPage() {
 	const [linksDirty, setLinksDirty] = useState(false);
 	const [saving, setSaving] = useState(false);
 	const [conflict, setConflict] = useState(false);
+	const [stale, setStale] = useState(false);
 	const [errorKey, setErrorKey] = useState<MessageKey | null>(null);
 	const [validationError, setValidationError] = useState<MessageKey | null>(null);
 	const feedback = useFeedback();
@@ -117,6 +119,7 @@ export default function SiteConfigPage() {
 	const load = useCallback(async () => {
 		if (!siteId) return;
 		const my = ++epoch.current;
+		setStale(false);
 		try {
 			const [cfgEnv, linkEnv] = await Promise.all([
 				getSiteConfig(siteId),
@@ -138,6 +141,17 @@ export default function SiteConfigPage() {
 			setValidationError(null);
 		} catch (err) {
 			if (my !== epoch.current) return;
+			const keepConfig = isTemporaryReadFailure(err);
+			setStale(keepConfig);
+			if (!keepConfig) {
+				setConfig(null);
+				setForm(null);
+				setLinks([]);
+				setDirty(false);
+				setLinksDirty(false);
+				setSecurityInput('');
+				setConflict(false);
+			}
 			const key = apiErrorKey(err);
 			if (key === 'error.unauthenticated') {
 				navigate('/login');
@@ -359,7 +373,7 @@ export default function SiteConfigPage() {
 	);
 
 	const headerActions = (
-		<Space size={8} wrap>
+		<div className="control-group">
 			{conflict ? (
 				<Button disabled={saving} onClick={() => void load()}>
 					{t('posts.conflictAction')}
@@ -376,7 +390,7 @@ export default function SiteConfigPage() {
 			>
 				<Trans text={t('common.save')} />
 			</ActionButton>
-		</Space>
+		</div>
 	);
 	const headerActive = usePageHeader({ content: tabs, actions: headerActions }, form !== null);
 
@@ -415,7 +429,8 @@ export default function SiteConfigPage() {
 				/>
 			) : null}
 			{errorKey !== null ? (
-				<Alert type="error" showIcon title={t(errorKey)} style={{ marginBottom: 12 }} />
+				<Alert type="error" showIcon title={t(errorKey)} description={stale && t('common.staleData')}
+					style={{ marginBottom: 12 }} />
 			) : null}
 			{validationError && <Alert type="error" showIcon title={t(validationError)} />}
 			{site?.role === 'viewer' && (
@@ -431,7 +446,7 @@ export default function SiteConfigPage() {
 						</div>
 						{effectiveOrigin ? (
 							<>
-								<Space>
+								<div className="control-group">
 									<span className="version-text">{effectiveOrigin}</span>
 									<Tooltip title={t('config.originHint')}>
 										<Button
@@ -441,7 +456,7 @@ export default function SiteConfigPage() {
 											aria-label={t('config.originSection')}
 										/>
 									</Tooltip>
-								</Space>
+								</div>
 							</>
 						) : (
 							<Typography.Text type="secondary">{t('config.originPending')}</Typography.Text>
@@ -511,7 +526,7 @@ export default function SiteConfigPage() {
 					title={t('config.socialSection')}
 					actions={
 						editable ? (
-							<Space>
+							<div className="control-group">
 								<Button
 									size="small"
 									icon={<Icon name="plus" size={15} />}
@@ -524,7 +539,7 @@ export default function SiteConfigPage() {
 								>
 									{t('config.addLink')}
 								</Button>
-							</Space>
+							</div>
 						) : null
 					}
 				>

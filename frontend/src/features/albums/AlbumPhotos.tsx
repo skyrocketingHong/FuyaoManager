@@ -231,10 +231,21 @@ export default function AlbumPhotos({
 				className="albums-table"
 				rowKey="filename"
 				dataSource={photos}
+				scroll={{ x: 630 }}
 				rowClassName={canDrag ? 'reorder-item' : undefined}
 				onChange={(_, __, sorter) => setSorted(Array.isArray(sorter) ? sorter.some((entry) => Boolean(entry.order)) : Boolean(sorter.order))}
 				pagination={false}
 				columns={[
+					...(editable && order.length > 1 ? [{
+						key: 'reorder',
+						title: <span className="sr-only">{t('albums.changeOrder')}</span>,
+						width: 76,
+						fixed: 'start' as const,
+						render: (_: unknown, photo: AlbumPhotoEntry) => canDrag && (
+							<ReorderHandle reorder={reorder} name={photo.title || photo.filename}
+								index={positions.get(photo.filename)!} total={order.length} />
+						)
+					}] : []),
 					{
 						title: t('albums.photoColumn'),
 						sorter: (a, b) => compareTableValues(a.title || a.filename, b.title || b.filename),
@@ -271,14 +282,8 @@ export default function AlbumPhotos({
 								{
 									title: t('admin.actions'),
 									key: 'actions',
-									width: 124,
-									render: (_: unknown, photo: AlbumPhotoEntry) => (
-										<div className="album-list-actions">
-											{canDrag && <ReorderHandle reorder={reorder} name={photo.title || photo.filename}
-												index={positions.get(photo.filename)!} total={order.length} />}
-											{actions(photo)}
-										</div>
-									)
+									width: 96,
+									render: (_: unknown, photo: AlbumPhotoEntry) => actions(photo)
 								}
 							]
 						: [])

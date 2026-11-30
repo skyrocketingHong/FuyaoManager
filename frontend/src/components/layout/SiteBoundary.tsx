@@ -5,10 +5,11 @@
  * (the API answers 404 for both), and transient load failure (with retry).
  * It never bounces back to the list and never substitutes another site.
  */
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Button, Result, Spin } from 'antd';
-import { ApiError } from '../../lib/api/client';
+import { Alert, Button, Result, Spin } from 'antd';
+import { useAdminQuery } from '../../lib/admin/requests';
+import { currentAuthGeneration } from '../../lib/api/client';
 import { getSite, type Site } from '../../lib/api/management';
 import { t } from '../../lib/i18n';
 import { RetryButton } from '../ActionButton';
@@ -20,35 +21,13 @@ export function useCurrentSite(): Site | null {
 	return useContext(SiteContext);
 }
 
-type Phase =
-	| { kind: 'loading' }
-	| { kind: 'ready'; site: Site }
-	| { kind: 'error'; notFound: boolean };
-
 export default function SiteBoundary({ children }: { children: ReactNode }) {
-	const { siteId } = useParams<{ siteId: string }>();
-	const [phase, setPhase] = useState<Phase>({ kind: 'loading' });
-	const [epoch, setEpoch] = useState(0);
+	const { siteId = '' } = useParams<{ siteId: string }>();
+	const load = useCallback((signal: AbortSignal) => getSite(siteId, signal), [siteId]);
+	const query = useAdminQuery(load, { retainOnError: true });
+	const site = query.data;
 
-	useEffect(() => {
-		if (!siteId) return;
-		let cancelled = false;
-		setPhase({ kind: 'loading' });
-		getSite(siteId)
-			.then((site) => {
-				if (!cancelled) setPhase({ kind: 'ready', site });
-			})
-			.catch((err) => {
-				if (cancelled) return;
-				const notFound = err instanceof ApiError && err.status === 404;
-				setPhase({ kind: 'error', notFound });
-			});
-		return () => {
-			cancelled = true;
-		};
-	}, [siteId, epoch]);
-
-	if (phase.kind === 'loading') {
+	if (!site && query.loading) {
 		return (
 			<div className="boundary-loading" role="status">
 				<Spin size="large" />
@@ -56,16 +35,17 @@ export default function SiteBoundary({ children }: { children: ReactNode }) {
 		);
 	}
 
-	if (phase.kind === 'error') {
+	if (!site) {
+		const unavailable = query.error === 'error.notFound' || query.error === 'error.forbidden';
 		return (
 			<Result
-				status={phase.notFound ? '404' : 'warning'}
-				title={t(phase.notFound ? 'site.boundary.notFoundTitle' : 'site.boundary.loadTitle')}
-				subTitle={t(phase.notFound ? 'site.boundary.notFoundBody' : 'site.boundary.loadBody')}
+				status={unavailable ? '404' : 'warning'}
+				title={t(unavailable ? 'site.boundary.notFoundTitle' : 'site.boundary.loadTitle')}
+				subTitle={t(unavailable ? 'site.boundary.notFoundBody' : 'site.boundary.loadBody')}
 				extra={
 					<>
-						{!phase.notFound ? (
-							<RetryButton type="primary" onClick={() => setEpoch((n) => n + 1)} />
+						{!unavailable ? (
+							<RetryButton type="primary" onClick={query.reload} />
 						) : null}
 						<Link to="/sites">
 							<Button>{t('site.boundary.backToSites')}</Button>
@@ -76,5 +56,13 @@ export default function SiteBoundary({ children }: { children: ReactNode }) {
 		);
 	}
 
-	return <SiteContext.Provider value={phase.site}>{children}</SiteContext.Provider>;
+	return (
+		<SiteContext.Provider value={site} key={`${currentAuthGeneration()}:${siteId}:${site.role}`}>
+			{query.error && (
+				<Alert type="warning" showIcon title={t(query.error)}
+					description={t('common.staleData')} action={<RetryButton onClick={query.reload} />} />
+			)}
+			{children}
+		</SiteContext.Provider>
+	);
 }

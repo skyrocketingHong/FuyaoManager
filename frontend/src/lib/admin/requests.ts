@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { ApiError, currentAuthGeneration } from '../api/client';
+import { ApiError, currentAuthGeneration, isTemporaryReadFailure } from '../api/client';
 import { loadSession, sessionSnapshot, subscribeSession } from '../session';
 import { apiErrorKey } from '../i18n/errors';
 import type { MessageKey } from '../i18n';
@@ -7,11 +7,6 @@ import type { MessageKey } from '../i18n';
 function refreshDeniedRole(error: unknown) {
 	if (error instanceof ApiError && error.status === 403 && error.code === 'forbidden')
 		void loadSession();
-}
-
-function temporaryReadFailure(error: unknown) {
-	return !(error instanceof ApiError) || error.status < 400 ||
-		error.status === 408 || error.status === 429 || error.status >= 500;
 }
 
 // Reference UsersPage's request-generation guard, with account generation
@@ -22,6 +17,7 @@ export function useAdminQuery<T>(
 ) {
 	useSyncExternalStore(subscribeSession, sessionSnapshot);
 	const generation = currentAuthGeneration();
+	const latestRevision = useRef(0);
 	const [revision, setRevision] = useState(0);
 	const [result, setResult] = useState<{
 		load: typeof load;
@@ -35,7 +31,7 @@ export function useAdminQuery<T>(
 	useEffect(() => {
 		const controller = new AbortController();
 		let active = true;
-		const current = () => active && generation === currentAuthGeneration();
+		const current = () => active && revision === latestRevision.current && generation === currentAuthGeneration();
 		setResult((previous) => ({
 			load,
 			generation,
@@ -50,7 +46,7 @@ export function useAdminQuery<T>(
 			})
 			.catch((error: unknown) => {
 				if (!current()) return;
-				const temporaryError = temporaryReadFailure(error);
+				const temporaryError = isTemporaryReadFailure(error);
 				setResult((previous) => ({
 					load,
 					generation,
@@ -71,7 +67,7 @@ export function useAdminQuery<T>(
 	const current = result?.load === load && result.generation === generation;
 	const reload = useCallback(() => {
 		setResult((previous) => (previous ? { ...previous, loading: true } : previous));
-		setRevision((value) => value + 1);
+		setRevision(++latestRevision.current);
 	}, []);
 	return {
 		data: current ? result.data : null,
@@ -96,6 +92,10 @@ export function useAdminBatches<T extends { total: number; pageSize: number }, R
 	const query = useAdminQuery(load);
 	const [cache, setCache] = useState<{ scope: string; page: number; data: T; rows: Row[] }>();
 	useEffect(() => {
+		setCursor((previous) => previous.scope === scope ? previous : { scope, page: 1 });
+		setCache((previous) => previous?.scope === scope ? previous : undefined);
+	}, [scope]);
+	useEffect(() => {
 		if (query.error && !query.temporaryError) {
 			setCache((previous) => previous?.scope === scope ? undefined : previous);
 			return;
@@ -115,11 +115,23 @@ export function useAdminBatches<T extends { total: number; pageSize: number }, R
 		if (!current || !hasMore || query.loading || query.error) return;
 		setCursor({ scope, page: current.page + 1 });
 	};
-	const reload = () => {
-		if (page === 1) query.reload();
-		else setCursor({ scope, page: 1 });
+	const reload = useCallback(() => {
+		setCursor((previous) =>
+			previous.scope === scope && previous.page !== 1 ? { scope, page: 1 } : previous
+		);
+		query.reload();
+	}, [scope, query.reload]);
+	return {
+		data: current?.data ?? null,
+		rows: current?.rows ?? [],
+		loading: query.loading,
+		loadingMore: query.loading && page > 1,
+		error: query.error,
+		hasMore,
+		loadMore,
+		reload,
+		retry: query.reload
 	};
-	return { data: current?.data ?? null, rows: current?.rows ?? [], loading: query.loading, error: query.error, hasMore, loadMore, reload, retry: query.reload };
 }
 
 export type RunAdminMutation = <T>(

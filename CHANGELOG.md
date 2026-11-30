@@ -7,6 +7,12 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the
 product uses the `Y.M.P` version scheme. API and theme-contract versions
 are maintained separately.
 
+## 0.12.0 - 2026-11-30
+
+- Display settings can schedule the built-in snowfall effect by priority, holiday, season, daily hours or a one-time range. Six-way branched flakes vary independently. Pause or resume snowfall from the top bar.
+- Align the expanded sidebar and icon rail on a fixed icon axis, with an optional hover expansion. Narrow screens switch between a top menu and a left rail. Button groups, tags, switches and reorderable tables follow the updated management console guide.
+- Preserve results during temporary refresh and preview failures. Discard cached results when the authorized scope or query changes. Use Temporal for schedule evaluation, calendar dates, time zone conversion and audit range filtering.
+
 ## 0.11.0 - 2026-11-29
 
 - Reworked the management shell with link-based navigation, a fixed icon rail, an account menu in the sidebar footer and a fixed version control at the far right of the operation bar.

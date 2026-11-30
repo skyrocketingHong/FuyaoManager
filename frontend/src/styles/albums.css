@@ -4,17 +4,20 @@
 
 .album-toolbar,
 .album-view-label,
-.album-heading-meta,
-.album-list-actions {
+.album-heading-meta {
 	display: flex;
 	align-items: center;
-	gap: var(--space-2);
+	gap: var(--control-gap);
 }
 
 .album-toolbar {
 	flex-wrap: wrap;
 	min-inline-size: 0;
 	max-inline-size: 100%;
+}
+
+.topbar-items .album-toolbar {
+	flex-wrap: inherit;
 }
 
 .album-toolbar--local,
@@ -196,10 +199,6 @@
 	gap: var(--space-2);
 	color: var(--muted-foreground);
 	font-size: var(--text-caption);
-}
-
-.albums-table .ant-table-content > table {
-	min-inline-size: 630px;
 }
 
 .album-row-photo {

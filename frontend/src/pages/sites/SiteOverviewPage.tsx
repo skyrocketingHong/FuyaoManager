@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { Alert, Space, Typography } from 'antd';
+import { Alert, Typography } from 'antd';
 import { Link, useParams } from 'react-router-dom';
 import { useCurrentSite } from '../../components/layout/SiteBoundary';
 import { Panel } from '../../components/Panel';
@@ -34,12 +34,12 @@ function TrafficStatistics({
 			title={t('overview.traffic')}
 			tags={
 				latest && (
-					<Space size={8}>
+					<span className="tag-group">
 						<span>{latest.date}</span>
 						{analytics.cache === 'stale' && (
 							<StatusTag kind="neutral">{t('overview.cachedSnapshot')}</StatusTag>
 						)}
-					</Space>
+					</span>
 				)
 			}
 			actions={latest ? <RefreshButton loading={loading} onClick={reload} /> : undefined}
@@ -104,7 +104,7 @@ function CaddyCurrentRelease({ siteId }: { siteId: string }) {
 				{query.loading && !current ? (
 					<PageLoading spec="section" />
 				) : current ? (
-					<Space wrap>
+					<div className="control-group">
 						<StatusTag kind="success">{t('overview.platformPublished')}</StatusTag>
 						<code>
 							{current.release.theme.themeId} @ {current.release.theme.version}
@@ -117,7 +117,7 @@ function CaddyCurrentRelease({ siteId }: { siteId: string }) {
 							) : (
 								<Typography.Text className="version-text">{current.originUrl}</Typography.Text>
 							))}
-					</Space>
+					</div>
 				) : !query.error ? (
 					<Typography.Text>{t('overview.caddyNotPublished')}</Typography.Text>
 				) : null}
@@ -158,7 +158,7 @@ export default function SiteOverviewPage() {
 				</Panel>
 				{overview && (
 					<Panel title={t('overview.themePanel')} className="workspace-side">
-						<Space wrap>
+						<div className="control-group">
 							{overview.theme.selected && overview.theme.theme ? (
 								<code>
 									{overview.theme.theme.themeId} @ {overview.theme.theme.version}
@@ -178,7 +178,7 @@ export default function SiteOverviewPage() {
 							{allowSitePage(site, 'site.releases') && (
 								<Link to={`/sites/${siteId}/releases`}>{t('nav.releases')}</Link>
 							)}
-						</Space>
+						</div>
 					</Panel>
 				)}
 			</div>}

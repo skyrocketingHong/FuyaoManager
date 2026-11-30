@@ -21,6 +21,11 @@ export class ApiError extends Error {
 	}
 }
 
+export function isTemporaryReadFailure(error: unknown): boolean {
+	return !(error instanceof ApiError) ||
+		error.status === 408 || error.status === 429 || error.status >= 500;
+}
+
 export interface ApiResult<T> {
 	data: T;
 	etag: string | null;

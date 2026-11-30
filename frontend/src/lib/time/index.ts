@@ -1,6 +1,7 @@
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import timezone from 'dayjs/plugin/timezone';
+import { Temporal } from './temporal';
 
 dayjs.extend(utc);
 dayjs.extend(timezone);
@@ -105,10 +106,12 @@ export function timezones(): string[] {
 
 export function validCalendarDate(value: string): boolean {
 	if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-	const [year, month, day] = value.split('-').map(Number);
-	const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
-	const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-	return month >= 1 && month <= 12 && day >= 1 && day <= days[month - 1];
+	try {
+		Temporal.PlainDate.from(value);
+		return true;
+	} catch {
+		return false;
+	}
 }
 
 export function postDateParts(
@@ -137,19 +140,20 @@ export function postDateParts(
 export function dateTimeValue(value: string, zone = preferences.timezone) {
 	const parts = postDateParts(value);
 	if (!parts?.time) return null;
-	const normalizedValue = /(?:Z|[+-]\d{2}:\d{2})$/i.test(value) ? value : `${value}Z`;
-	const parsed = dayjs(normalizedValue);
-	return parsed.isValid() ? parsed.tz(displayTimezone(zone)) : null;
+	const offset = value.match(/(?:Z|[+-]\d{2}:\d{2})$/)?.[0] ?? 'Z';
+	try {
+		const instant = Temporal.Instant.from(`${parts.date}T${parts.time}${parts.fraction.slice(0, 10)}${offset}`);
+		return dayjs(instant.epochMilliseconds).tz(displayTimezone(zone));
+	} catch {
+		return null;
+	}
 }
 
 export function formatTime(value: string): string {
 	if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
 		if (!validCalendarDate(value)) return value;
-		const [year, month, day] = value.split('-').map(Number);
-		const date = new Date(0);
-		date.setUTCFullYear(year, month - 1, day);
-		date.setUTCHours(12, 0, 0, 0);
-		return dayjs.utc(date).format(preferences.dateFormat);
+		const date = Temporal.PlainDate.from(value).toZonedDateTime({ timeZone: 'UTC', plainTime: '12:00' });
+		return dayjs.utc(date.epochMilliseconds).format(preferences.dateFormat);
 	}
 	const date = dateTimeValue(value);
 	return date ? date.format(preferences.dateTimeFormat) : value;
@@ -161,11 +165,14 @@ export function wallTimeToUTC(
 	fraction: string,
 	zone = preferences.timezone
 ): string | null {
-	const wall = `${date}T${time.length === 5 ? `${time}:00` : time}`;
+	const clock = time.length === 5 ? `${time}:00` : time;
+	const parts = postDateParts(`${date}T${clock}${fraction}`);
+	if (parts?.time !== clock || parts.fraction !== fraction) return null;
 	try {
-		const parsed = dayjs.tz(wall, displayTimezone(zone));
-		if (!parsed.isValid() || parsed.format('YYYY-MM-DDTHH:mm:ss') !== wall) return null;
-		return `${parsed.utc().format('YYYY-MM-DDTHH:mm:ss')}${fraction}Z`;
+		const wall = Temporal.PlainDate.from(date).toPlainDateTime(time);
+		const zoned = wall.toZonedDateTime(displayTimezone(zone), { disambiguation: 'compatible' });
+		if (!zoned.toPlainDateTime().equals(wall)) return null;
+		return `${zoned.toInstant().toString({ smallestUnit: 'second' }).slice(0, -1)}${fraction}Z`;
 	} catch {
 		return null;
 	}

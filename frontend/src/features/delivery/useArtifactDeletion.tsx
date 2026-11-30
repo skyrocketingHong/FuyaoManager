@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Alert, Button, Space, type TableProps } from 'antd';
+import { Alert, Button, type TableProps } from 'antd';
 import { useConfirmDialog } from '../../lib/ui/confirmation';
 import { useFeedback } from '../../lib/ui/feedback';
 import Icon from '../../components/icons/Icon';
@@ -123,14 +123,14 @@ export function useArtifactDeletion<Row extends Artifact>(
 	return {
 		rowSelection,
 		actions: ids.length > 0 && (
-			<Space size={8}>
+			<>
 				<Button onClick={() => setSelection(undefined)} disabled={busy}>
 					{t('artifacts.clear')}
 				</Button>
 				<Button danger icon={<Icon name="trash2" size={15} />} loading={busy} onClick={() => confirm(ids)}>
 					{t('artifacts.deleteSelected', { count: ids.length })}
 				</Button>
-			</Space>
+			</>
 		),
 		error: error?.scope === scope && (
 			<Alert

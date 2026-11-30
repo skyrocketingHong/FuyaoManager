@@ -2,7 +2,7 @@ import { useArtifactFilter } from '../../features/delivery/useArtifactFilter';
 import { ArtifactStatus, useArtifactDeletion } from '../../features/delivery/useArtifactDeletion';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Alert, Button, Popconfirm, Space, Typography } from 'antd';
+import { Alert, Button, Popconfirm, Typography } from 'antd';
 import { useFeedback } from '../../lib/ui/feedback';
 import DataTable from '../../components/DataTable';
 import Trans from '../../components/i18n/Trans';
@@ -22,6 +22,7 @@ import {
 	type Site
 } from '../../lib/api/management';
 import { apiErrorKey } from '../../lib/i18n/errors';
+import { isTemporaryReadFailure } from '../../lib/api/client';
 import { t, type MessageKey } from '../../lib/i18n';
 import { siteWorkspace } from '../../lib/navigation/workspace';
 
@@ -92,6 +93,7 @@ export default function BuildsPage() {
 			setErrorKey(null);
 		} catch (err) {
 			if (my !== epoch.current || myGen !== generation.current) return;
+			if (!isTemporaryReadFailure(err)) setBuilds(null);
 			const key = apiErrorKey(err);
 			if (key === 'error.unauthenticated') {
 				navigate('/login');
@@ -272,7 +274,13 @@ export default function BuildsPage() {
 			<Trans text={t('builds.create')} />
 		</Button>
 	);
-	const actions = <Space wrap><RefreshButton loading={refreshing} onClick={() => void refresh()} />{deletion.actions}{createButton}</Space>;
+	const actions = (
+		<div className="control-group">
+			<RefreshButton loading={refreshing} onClick={() => void refresh()} />
+			{deletion.actions}
+			{createButton}
+		</div>
+	);
 	const headerActive = usePageHeader({ content: tabs, actions });
 
 	return (
@@ -364,7 +372,7 @@ export default function BuildsPage() {
 							{
 								title: t('admin.actions'),
 								render: (_, record) => (
-									<Space>
+									<div className="control-group">
 										{deletion.rowAction(record)}
 										{record.failure ? (
 											<Typography.Text type="danger">
@@ -399,7 +407,7 @@ export default function BuildsPage() {
 												</Button>
 											</Popconfirm>
 										) : null}
-									</Space>
+									</div>
 								)
 							}
 						]}

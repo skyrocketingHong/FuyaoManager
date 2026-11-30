@@ -1,7 +1,7 @@
 // Maintenance table and exact-build confirmation adapted from
 // robot-platform/modules/frontend-updates/ui/src/PlatformComponentsPage.tsx.
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Button, Descriptions, Empty, Input, Select, Space, Switch } from 'antd';
+import { Alert, Button, Descriptions, Empty, Input, Select, Switch } from 'antd';
 import { useConfirmDialog } from '../lib/ui/confirmation';
 import { useFeedback } from '../lib/ui/feedback';
 import ActionButton, { RefreshButton, RetryButton } from '../components/ActionButton';
@@ -152,7 +152,7 @@ export default function UpdatesPage() {
 		/>
 	);
 	const actions = (
-		<Space wrap>
+		<div className="control-group">
 			<RefreshButton onClick={() => void manager.refresh()} disabled={busy} />
 			<Button
 				onClick={() => void manager.run({ action: 'check' })}
@@ -169,7 +169,7 @@ export default function UpdatesPage() {
 			>
 				{t('updates.update')}
 			</ActionButton>
-		</Space>
+		</div>
 	);
 	const inHeader = usePageHeader({ actions, content: tabs });
 
@@ -252,7 +252,6 @@ export default function UpdatesPage() {
 							<label>
 								<span>{t('updates.auto')}</span>
 								<Switch
-									aria-label={t('updates.auto')}
 									checked={data.auto}
 									disabled={disabled}
 									onChange={(on) => {
@@ -271,7 +270,6 @@ export default function UpdatesPage() {
 							<label>
 								<span>{t('updates.pin')}</span>
 								<Switch
-									aria-label={t('updates.pin')}
 									checked={data.pinned}
 									disabled={disabled}
 									onChange={(on) => void manager.run({ action: 'pin', on })}

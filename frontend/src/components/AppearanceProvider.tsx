@@ -33,7 +33,11 @@ export default function AppearanceProvider({ children }: { children: ReactNode }
 	}, [appearance, mode]);
 
 	return (
-		<ConfigProvider locale={locale === 'zh-CN' ? zhCN : enUS} theme={reducedMotion ? { ...appearance.config, token: { ...appearance.config.token, motion: false } } : appearance.config}>
+		<ConfigProvider
+			locale={locale === 'zh-CN' ? zhCN : enUS}
+			theme={reducedMotion ? { ...appearance.config, token: { ...appearance.config.token, motion: false } } : appearance.config}
+			modal={{ classNames: { footer: 'dialog-actions' } }}
+		>
 			<AntApp>{children}</AntApp>
 		</ConfigProvider>
 	);

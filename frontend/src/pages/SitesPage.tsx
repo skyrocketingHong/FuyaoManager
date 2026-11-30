@@ -5,7 +5,7 @@
  */
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Link } from 'react-router-dom';
-import { Alert, Button, Empty, Form, Input, Modal, Select, Space } from 'antd';
+import { Alert, Button, Empty, Form, Input, Modal, Select } from 'antd';
 import { api } from '../lib/api/client';
 import { useAdminMutation, useAdminQuery } from '../lib/admin/requests';
 import {
@@ -91,7 +91,7 @@ export default function SitesPage() {
 	}, [session.status, session.user?.id, authGeneration]);
 
 	const actions = (
-		<Space size={8}>
+		<div className="control-group">
 			<RefreshButton loading={siteList.status === 'loading'} onClick={() => void loadSiteList(true)} />
 			{session.user?.platformRole === 'admin' && (
 				<Button
@@ -109,7 +109,7 @@ export default function SitesPage() {
 			<Button type="primary" onClick={() => setCreateOpen(true)}>
 				{t('sites.create')}
 			</Button>
-		</Space>
+		</div>
 	);
 	// The shell's top bar carries the primary action when the provider is
 	// present; standalone rendering (tests) keeps it local.
@@ -250,10 +250,10 @@ export default function SitesPage() {
 				<TablePanel
 					key={group.mode}
 					title={
-						<Space size={8}>
+						<span className="control-group">
 							{group.mode === 'caddy' && <CaddyIcon />}
 							{group.title}
-						</Space>
+						</span>
 					}
 				>
 					{group.records.length === 0 ? (
@@ -326,7 +326,7 @@ export default function SitesPage() {
 										site.kind && site.kind !== 'theme' ? (
 											'—'
 										) : (
-											<span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+											<span className="control-group">
 												<StatusTag kind={provisionKind(site)}>
 													{t(`site.provision.${site.provisionState}` as never)}
 												</StatusTag>

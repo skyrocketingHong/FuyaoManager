@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Button, Empty, Input, Progress, Select, Space, Upload } from 'antd';
+import { Alert, Button, Empty, Input, Progress, Select, Upload } from 'antd';
 import { discardDraftOptions, useConfirmDialog } from '../../lib/ui/confirmation';
 import { useFeedback } from '../../lib/ui/feedback';
 import Icon from '../../components/icons/Icon';
@@ -12,7 +12,7 @@ import AlbumDialogs, { type AlbumDialog } from '../../features/albums/AlbumDialo
 import AlbumPhotos, { type PhotoRemoval } from '../../features/albums/AlbumPhotos';
 import { mergeAlbumDraft, validAlbumCover } from '../../features/albums/mergeAlbumDraft';
 import { useAdminQuery } from '../../lib/admin/requests';
-import { currentAuthGeneration } from '../../lib/api/client';
+import { currentAuthGeneration, isTemporaryReadFailure } from '../../lib/api/client';
 import type { ContentTarget } from '../../lib/api/content';
 import {
 	deleteAlbumPhoto,
@@ -58,13 +58,15 @@ function AlbumWorkspace({ target, canEdit }: { target?: ContentTarget; canEdit?:
 	const view = queryChoice(params, 'view', ['grid', 'gallery', 'list'], 'grid');
 	const search = (queryValue(params, 'q') ?? '').slice(0, 150);
 	const index = useAdminQuery(
-		useCallback((signal) => (target ? getAlbums(target, signal) : Promise.resolve(null)), [target])
+		useCallback((signal) => (target ? getAlbums(target, signal) : Promise.resolve(null)), [target]),
+		{ retainOnError: true }
 	);
 	const tasks = useAdminQuery(
 		useCallback(
 			(signal) => (target ? listMediaTasks(target, signal) : Promise.resolve([])),
 			[target]
-		)
+		),
+		{ retainOnError: true }
 	);
 	const permissions = useAdminQuery(
 		useCallback(
@@ -115,8 +117,13 @@ function AlbumWorkspace({ target, canEdit }: { target?: ContentTarget; canEdit?:
 				const data = await getAlbumYear(target, key, read.signal);
 				if (!read.signal.aborted) setSnapshot({ key, data });
 			} catch (error) {
-				if (!read.signal.aborted)
-					setYearError({ key, message: apiErrorKey(error) ?? 'error.generic' });
+				if (read.signal.aborted) return;
+				if (!isTemporaryReadFailure(error)) {
+					setSnapshot(undefined);
+					setDraft(undefined);
+					setDialogOpen(false);
+				}
+				setYearError({ key, message: apiErrorKey(error) ?? 'error.generic' });
 			} finally {
 				if (activeRead.current === read) {
 					activeRead.current = undefined;
@@ -422,7 +429,7 @@ function AlbumWorkspace({ target, canEdit }: { target?: ContentTarget; canEdit?:
 	);
 	const actions =
 		editable && target ? (
-			<Space wrap size={8}>
+			<div className="control-group">
 				<Upload
 					accept="image/jpeg,image/png,image/webp"
 					multiple
@@ -450,7 +457,7 @@ function AlbumWorkspace({ target, canEdit }: { target?: ContentTarget; canEdit?:
 						{t('common.save')}
 					</Button>
 				)}
-			</Space>
+			</div>
 		) : undefined;
 	const header = usePageHeader({ content: controls, actions });
 	const error = index.error ?? (yearError?.key === year ? yearError.message : null);
@@ -520,7 +527,7 @@ function AlbumWorkspace({ target, canEdit }: { target?: ContentTarget; canEdit?:
 					title={t('posts.conflictTitle')}
 					description={t('albums.conflictBody')}
 					action={
-						<Space wrap>
+						<div className="control-group">
 							{dirty && (
 								<Button size="small" disabled={busy} onClick={() => resolveConflict(true)}>
 									{t('albums.keepDraft')}
@@ -529,7 +536,7 @@ function AlbumWorkspace({ target, canEdit }: { target?: ContentTarget; canEdit?:
 							<Button size="small" disabled={busy} onClick={() => resolveConflict(false)}>
 								{t(dirty ? 'posts.discardLocal' : 'common.refresh')}
 							</Button>
-						</Space>
+						</div>
 					}
 				/>
 			)}
@@ -538,7 +545,7 @@ function AlbumWorkspace({ target, canEdit }: { target?: ContentTarget; canEdit?:
 					type="error"
 					showIcon
 					title={t(error)}
-					description={album || index.data ? t('common.staleData') : undefined}
+					description={(index.error ? index.data : saved) && t('common.staleData')}
 					action={
 						<RetryButton onClick={() => (index.error ? index.reload() : void loadYear(year))} />
 					}

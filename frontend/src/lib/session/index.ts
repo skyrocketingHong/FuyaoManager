@@ -12,6 +12,7 @@
 import {
 	bumpAuthGeneration,
 	currentAuthGeneration,
+	currentCsrfToken,
 	setCsrfToken,
 	setUnauthorizedHandler
 } from '../api/client';
@@ -70,10 +71,17 @@ export async function loadSession(): Promise<void> {
 		const info = await fetchSession();
 		if (myGen !== currentAuthGeneration()) return;
 		if (info.authenticated && info.user) {
-			bumpAuthGeneration();
-			setCsrfToken(info.csrfToken ?? null);
+			const status = info.sessionScope === 'full' ? 'authenticated' : 'restricted';
+			const token = info.csrfToken ?? null;
+			if (
+				state.status !== status ||
+				state.user?.id !== info.user.id ||
+				state.user.platformRole !== info.user.platformRole ||
+				currentCsrfToken() !== token
+			) bumpAuthGeneration();
+			setCsrfToken(token);
 			state = {
-				status: info.sessionScope === 'full' ? 'authenticated' : 'restricted',
+				status,
 				user: info.user,
 				platformInitialized: info.platformInitialized,
 				passkeyBound: info.passkeyBound,

@@ -5,7 +5,7 @@
  * sidebar never flashes empty when navigating between site pages.
  */
 import { listSites, type Site } from '../api/management';
-import { ApiError, currentAuthGeneration } from '../api/client';
+import { currentAuthGeneration, isTemporaryReadFailure } from '../api/client';
 
 export type SiteListStatus = 'idle' | 'loading' | 'ready' | 'error';
 
@@ -68,12 +68,7 @@ export async function loadSiteList(force = false): Promise<void> {
 		})
 		.catch((error: unknown) => {
 			if (!current()) return;
-			const temporary =
-				!(error instanceof ApiError) ||
-				error.status === 408 ||
-				error.status === 429 ||
-				error.status >= 500;
-			state = { status: 'error', sites: temporary ? state.sites : [] };
+			state = { status: 'error', sites: isTemporaryReadFailure(error) ? state.sites : [] };
 		})
 		.finally(() => {
 			if (!current()) return;

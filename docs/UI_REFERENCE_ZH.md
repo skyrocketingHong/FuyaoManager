@@ -6,7 +6,7 @@
 
 已确认的布局、设计令牌、组件用法、交互、可访问性或浏览器兼容变更可跨项目使用时，在同一变更中直接修订或新增指南的中英文对应条款，同步章节、要求、示例与链接。FuyaoManager 的实现决策与例外记录在本参考中。
 
-FuyaoManager 的侧栏保留 208px 展开、52px 图标栏和隐藏三档，按浏览器保存。品牌、当前站点、固定链接、独立滚动导航与页脚从上到下排列。展开态从起始边 16px 对齐，图标栏的图标居中于 26px 轴线。导航行高为 36px，粗指针设备上为 44px。登录账号固定在页脚，菜单向上展开。图标栏保持折叠，通过显式按钮展开，也可从顶栏隐藏。隐藏时从顶栏最左端恢复，账号以图标移至版本入口前。窄屏使用导航抽屉。当前路由在导航中通过 `aria-current` 和字重标出，同组内的背景指示器用 200 毫秒跟随切换。
+FuyaoManager 的侧栏有 208px 展开和 52px 图标栏两档，按浏览器保存。历史隐藏档恢复为图标栏。品牌和切换控件、当前站点、固定链接、独立滚动分组与页脚依次排列。两档图标均居中于距起始边 26px 的轴线。导航行高为 40px，粗指针设备上为 44px。登录账号固定在页脚，菜单向上展开。可在显示设置启用悬停临时展开。低于 992px 时，同一导航可在顶部展开区和左侧图标栏之间切换。当前链接用 `aria-current` 和字重标出，同组背景指示器在 200 毫秒内跟随切换。
 
 操作栏左侧按导航、作用域、页签、筛选和操作排列，应用版本固定在最右端。版本浮层显示当前页面、前端版本、后端版本和提交。浮层从胶囊打开和返回，展开 420 毫秒，收起 300 毫秒，反向操作从当前画面续接，Esc 收起后焦点返回触发按钮。操作栏从 720px 容器起保持单行，页面工具可独立横向滚动。更窄时工具换行。不同路径的页面切换使用旧页 100 毫秒淡出和新页 200 毫秒淡入。查询参数变化、替换导航、减少动态和不支持 View Transition 的浏览器即时切换。登录页和通行密钥绑定页的极光以 7.2 秒循环，并支持暂停及减少动态。
 
@@ -16,14 +16,18 @@ FuyaoManager 的侧栏保留 208px 展开、52px 图标栏和隐藏三档，按�
 
 每个路由槽位由 `PageBoundary` 包裹。页面渲染异常时在工作区内报错并提供重试，侧栏、操作栏和会话保持挂载；位置变化后清除错误状态。
 
+内置飘雪按浏览器本地时钟选择表中首条已启用、效果可用且时间匹配的规则。显示设置提供优先级、启用开关和规则编辑。顶栏暂停及继续均保留规则。飘雪层不接收输入，编辑文章、减少动态或强制配色时隐藏。规则单独存储，应用回滚后仍可恢复使用。`lib/time/temporal.ts` 沿用机器人平台的 Temporal 兼容库。审计筛选比较实际时间点，日期选择器与已有自定义展示格式沿用 Day.js 接口。
+
 ## 组件选用与调用
 
 应用在入口用 `StyleProvider layer` 管理 CSS 级联，通过 `AppearanceProvider` 把同一套配色送入 `ConfigProvider` 和 CSS 变量，Ant Design `App` 提供当前主题下的反馈与确认。Ant Design 基础圆角为 4、8、12px，共享表面轮廓为 6、12、20px。普通文字、主操作填充、选中态和焦点分别使用各自的语义色，状态色独立于强调色。操作栏内容溢出时提供具名的可聚焦滚动区，减少透明度及强制配色使用实色表面。
 
+按钮组使用 `--control-gap`（8px），只读标签组使用 `--tag-gap`（4px），紧凑面板标题区换行时行距为 4px。相册与装饰排班表格的拖柄固定在起始列。
+
 | 场景 | 调用方式 |
 | --- | --- |
 | 页头筛选、页签和操作 | 始终调用 `usePageHeader({ leading, content, actions }, enabled)`。页签使用 `PageTabs` 和 `usePageQuery`。若单独挂载页面，可依 Hook 的返回值渲染本地操作栏 |
-| 信息区、表单和加载 | `Panel` 提供标题、状态、操作和区块加载。字段采用 Ant Design `Form.Item`、`Input` 或 `Select`。页面首载使用 `PageLoading`，刷新时保留已加载的数据与当前选择 |
+| 信息区、表单和加载 | `Panel` 提供标题、状态、操作和区块加载。字段采用 Ant Design `Form.Item`、`Input` 或 `Select`。页面首载使用 `PageLoading`，刷新同一授权范围和查询时保留已加载的数据与当前选择 |
 | 比较同一组字段 | `TablePanel` 管理标题、操作和外框，`DataTable` 管理表头、列及滚动。以稳定业务 ID 作 `rowKey`，分页与续载放在同一面板内。排序在服务端分页前完成 |
 | 浏览和编辑一维条目 | 社交链接采用 Ant Design `Listy`，以稳定的草稿行键保持输入和焦点。记录比较用 `DataTable` |
 | 请求结果和危险确认 | `useFeedback()` 将短反馈交给 `Message`，将错误或持久反馈交给 `Notification`。同一操作可用 ID 更新结果。破坏性操作写明对象、影响及能否恢复，复用 `useConfirmDialog` 让取消按钮优先获焦 |
@@ -47,7 +51,7 @@ FuyaoManager 的侧栏保留 208px 展开、52px 图标栏和隐藏三档，按�
 | 来自 robot-platform 的实现 | FuyaoManager 中的落点 |
 | --- | --- |
 | `docs/架构规范/前端页面布局规范.md`（`b1db1edd`）与 `libraries/ui/styles/panel.css` | `styles/pages.css` 的响应式 12 列网格、常规面板与独立列表 |
-| `frontend/components/platform/sidebar/SideMenu.tsx`、`sidebarMode.ts`、`frontend/styles/sidebar/sidebar.css` 与 `frontend/styles/shared/brand.css`（`aa21ec10`） | `DesktopSidebar`、`sidebarMode.ts` 与 `styles/sidebar/sidebar.css` 的侧栏度量与三档；`tests/sidebar-layout.test.ts` 校验对齐、图标栏垂直度量和选中指示器 |
+| `frontend/components/platform/sidebar/SideMenu.tsx` 与 `frontend/styles/sidebar/sidebar.css`（`68c35993`） | `Sidebar`、`sidebarMode.ts` 与 `styles/sidebar/sidebar.css` 的侧栏双态、固定图标轴和选中指示器 |
 | `frontend/lib/workspaceNavigation.ts`（`4d5a679e`） | `lib/navigation/query.ts`，由页面校验并更新查询参数 |
 | `modules/frontend-updates/ui/src/PlatformComponentsPage.tsx`（`c838b03f`） | 平台更新和 GitHub 主题来源复用维护表格，用应用版本作为主显示 |
 | `frontend/components/platform/operationbar/TopBar.tsx`、`useToolbarScroll.ts` 与 `libraries/ui/operationbar/operationbar.css` | `TopBar`、`useToolbarScroll` 与 `styles/statusbar/statusbar.css` 的单行操作栏；`PlatformVersion` 展开查看运行服务版本和提交 |
@@ -60,6 +64,8 @@ FuyaoManager 的侧栏保留 208px 展开、52px 图标栏和隐藏三档，按�
 | `libraries/ui/styles/panel.css` 与 `surface-geometry.css`（`d3e4e8ff`、`a99193ee`） | 共享列表外框、行分隔线及语义圆角 |
 | `modules/login/ui/src/LoginAurora.tsx`、`LoginSurface.tsx` 与 `login.css`（`b336dd75`） | 登录页与通行密钥绑定页的极光：`AuthAurora`、`lib/ui/aurora.ts` 与 `styles/base.css` |
 | `libraries/platform-ui/components/AppearanceProvider.tsx` 与 `libraries/platform-ui/lib/appearance.ts` | `lib/theme` 的浏览器级明暗模式、12 个强调色预设、自定义颜色和个人内容底色（`3ce49448`） |
+| `modules/decoration.snow`、`PlatformBackground.tsx`（`303a00e6`）和 `modules/frontend-appearance`（`2206b14a`） | `components/decoration` 的内置覆盖层和随机六向分枝雪花，`features/settings` 的装饰排班 |
+| `libraries/core/temporal.ts`（`165a6512`） | `lib/time/temporal.ts` 为本地排班、日历日期、时区换算和审计筛选边界提供 Temporal。兼容库及 JSBI 许可在 `/licenses/` |
 
 页面入口集中在 `App.tsx` 和 `lib/navigation`，页面业务放在 `pages/` 及对应的 `features/`，表格、面板、版本入口和顶栏插槽留在 `components/`。相对导入只指向同层或下层：`lib`、`components`、`features`、`pages` 依次向上依赖，入口文件不受限制，组合多个页面的组件归 `pages/`。`tests/boundaries.test.ts` 校验导入方向，并校验 `App.tsx` 的页面登记表覆盖全部导航项。页面切换过渡由 `withPageTransitions` 在路由器入口（`main.tsx`）集中启用，各导航调用点与链接无须逐个传 `viewTransition`；只对改变路径的前进导航及对应的前进后退生效。应用入口通过 `StyleProvider layer` 让共享样式与组件令牌参与明确的级联。站点权限、会话、日期偏好与静态发布沿用 FuyaoManager 的业务边界。
 
@@ -69,4 +75,4 @@ FuyaoManager 的侧栏保留 208px 展开、52px 图标栏和隐藏三档，按�
 
 后端参考 `43f0f670`、`2b49c132`、`b5223cb8` 按业务归属整理 HTTP 登记，保留同包的运行状态和现有 OpenAPI 契约。源项目的账号授权预设和工作区归档回退（`bd11ea24`、`12d9e487`）基于其工作区及归档模型。FuyaoManager 由平台角色、站点成员角色和工作区能力共同控制访问。整体职责与数据走向见[架构](../README_ZH.md#架构)。
 
-设备、驱动、驾驶舱和监控工作台属于机器人业务。独立前端发行件、沙箱运行库及背景插槽依赖机器人平台的部署与扩展机制。其维护表的树形展开服务于已有父子分组，FuyaoManager 的维护列表按平面记录排列。侧栏链接沿用原生键盘导航和浏览器链接行为，窄屏抽屉保留草稿拦截。
+设备、驱动、驾驶舱和监控工作台属于机器人业务。FuyaoManager 将飘雪登记为随管理台构建交付的内置效果，在覆盖层使用局部样式。构建预览独立打开，以全高 iframe 隔离来源。临时连接失败时保留内容并显示重连状态，探测确认访问失效或租约结束时关闭预览。宽屏与窄屏侧栏均保留浏览器原生链接行为和草稿保护。

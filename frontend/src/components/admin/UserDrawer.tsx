@@ -189,7 +189,7 @@ export default function UserDrawer({
 							</form>
 						</Panel>
 						<Panel title={t('admin.platformRole')}>
-							<Space wrap>
+							<div className="control-group">
 								<Select
 									aria-label={t('admin.platformRole')}
 									value={user.platformRole}
@@ -253,7 +253,7 @@ export default function UserDrawer({
 								>
 									{t('common.delete')}
 								</Button>
-							</Space>
+							</div>
 						</Panel>
 						<TablePanel title={t('admin.sites')}>
 							<DataTable

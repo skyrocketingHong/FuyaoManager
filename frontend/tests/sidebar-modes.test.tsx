@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi, afterAll, afterEach, beforeEach } from 'vitest';
-import { render, screen, cleanup, fireEvent } from '@testing-library/react';
+import { render, screen, cleanup, fireEvent, act, waitFor } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import zh from '../src/lib/i18n/locales/zh-CN.json';
 
@@ -8,13 +8,13 @@ declare const process: { env: { NODE_ENV: string | undefined } };
 
 const originalNodeEnv = process.env.NODE_ENV;
 process.env.NODE_ENV = 'development';
-const [{ App: AntApp, ConfigProvider }, { default: App }, { NARROW_MEDIA_QUERY }, { setLocale }] =
+const [{ App: AntApp, ConfigProvider }, { default: App }, { setLocale }] =
 	await Promise.all([
 		import('antd'),
 		import('../src/App'),
-		import('../src/components/layout/AppShell'),
 		import('../src/lib/i18n')
 	]);
+const { initTheme, setAppearance } = await import('../src/lib/theme');
 const { navItems } = await import('../src/lib/navigation');
 const { sidebarModeStorageKey } = await import('../src/components/layout/sidebarMode');
 
@@ -75,7 +75,7 @@ vi.mock('../src/lib/api/client', () => ({
 vi.mock('../src/pages/SitesPage', () => ({ default: () => <div>page-sites</div> }));
 vi.mock('../src/pages/content/posts/PostsPage', () => ({ default: () => <div>page-posts</div> }));
 
-const originalMatchMedia = window.matchMedia;
+let stopTheme: (() => void) | undefined;
 
 function renderAt(path: string) {
 	const router = createMemoryRouter([{ path: '*', element: <App /> }], { initialEntries: [path] });
@@ -110,17 +110,15 @@ beforeEach(() => {
 	vi.clearAllMocks();
 	localStorage.clear();
 	setLocale('zh-CN');
+	stopTheme = initTheme();
 	apiRequest.mockResolvedValue({ data: {}, etag: null });
 });
 
 afterEach(() => {
 	cleanup();
 	vi.restoreAllMocks();
-	Object.defineProperty(window, 'matchMedia', {
-		configurable: true,
-		writable: true,
-		value: originalMatchMedia
-	});
+	stopTheme?.();
+	vi.unstubAllGlobals();
 });
 
 afterAll(() => {
@@ -128,160 +126,101 @@ afterAll(() => {
 });
 
 describe('sidebar modes', () => {
-	it('starts expanded with the control in the brand row and nothing persisted', async () => {
+	it('keeps the navigation tree, account and focused toggle through repeated explicit changes', async () => {
 		renderAt('/sites');
 		await screen.findByText('page-sites');
 		expect(shell()?.dataset.sidebar).toBe('expanded');
-		expect(sider()?.dataset.mode).toBe('expanded');
-		expect(sider()?.style.flexBasis).toBe('208px');
-		const button = screen.getByRole('button', { name: zh['app.collapseSidebar'] });
-		expect(sider()?.querySelector('.sidebar-brand')?.contains(button)).toBe(true);
-		// The expanded sidebar shows its labels: no tooltip duplicates them.
-		expect(
-			screen.getByRole('link', { name: entryTitle(platformMenuEntry!.id) }).getAttribute('title')
-		).toBeNull();
-		expect(screen.getByRole('link', { name: zh['nav.platformHome'] }).getAttribute('title')).toBeNull();
-		// The top bar's navigation slot stays empty while the sidebar is expanded.
-		expect(document.querySelector('.topbar-navigation button')).toBeNull();
+		const sidebar = sider()!;
+		const toggle = screen.getByRole('button', { name: zh['app.collapseSidebar'] });
+		const entry = screen.getByRole('link', { name: entryTitle(platformMenuEntry!.id) });
+		const footer = sidebar.querySelector('.sidebar-foot')!;
+		expect(sidebar.querySelector('.sidebar-brand')?.contains(toggle)).toBe(true);
+		expect(document.getElementById(toggle.getAttribute('aria-controls')!)?.contains(entry)).toBe(true);
+		expect(footer.lastElementChild).toBe(screen.getByRole('button', { name: 'alice' }));
 		expect(document.querySelector('.topbar-brand-mark')).toBeNull();
 		expect(localStorage.getItem(sidebarModeStorageKey)).toBeNull();
+
+		for (let round = 0; round < 2; round++) {
+			fireEvent.click(toggle);
+			expect(sider()).toBe(sidebar);
+			expect(shell()?.dataset.sidebar).toBe('icons');
+			expect(sidebar.hasAttribute('data-compact')).toBe(true);
+			expect(entry).toBe(screen.getByRole('link', { name: entryTitle(platformMenuEntry!.id) }));
+			expect(entry.getAttribute('href')).toBe(platformMenuEntry!.path);
+			expect(sidebar.querySelector('.sidebar-group-heading')?.textContent).toBeTruthy();
+			expect(toggle).toBe(screen.getByRole('button', { name: zh['app.expandSidebar'] }));
+			expect(toggle.getAttribute('aria-expanded')).toBe('false');
+			expect(document.activeElement).toBe(toggle);
+			expect(localStorage.getItem(sidebarModeStorageKey)).toBe('icons');
+			const brand = document.querySelector('img.topbar-brand-mark');
+			expect(brand?.getAttribute('alt')).toBe(zh['app.title']);
+			expect(brand?.closest('a, button')).toBeNull();
+
+			fireEvent.click(toggle);
+			expect(sidebar.hasAttribute('data-compact')).toBe(false);
+			expect(document.activeElement).toBe(toggle);
+			expect(localStorage.getItem(sidebarModeStorageKey)).toBe('expanded');
+		}
 	});
 
-	it('collapses to the 52px icon rail, keeps names and tooltips, and shows the brand mark', async () => {
-		renderAt('/sites');
-		await screen.findByText('page-sites');
-		// The rail is the expanded tree cut down to its width: the same
-		// regions, in the same order, with the same entries. Only CSS decides
-		// what shows, so no entry moves when the sidebar narrows.
-		const regions = () =>
-			[...sider()!.querySelectorAll('.sidebar-brand, .sidebar-location, .sidebar-actions, nav, .sidebar-foot')].map(
-				(node) => node.className.split(' ')[0] || node.tagName.toLowerCase()
-			);
-		const entries = () =>
-			[
-				...sider()!.querySelectorAll<HTMLElement>('.sidebar-actions a, .sidebar-nav a, .sidebar-foot .sidebar-row')
-			].map((node) => node.getAttribute('aria-label') ?? node.textContent);
-		const expandedRegions = regions();
-		const expandedEntries = entries();
-		expect(expandedRegions).toEqual(['sidebar-brand', 'sidebar-actions', 'sidebar-nav', 'sidebar-foot']);
-
-		fireEvent.click(screen.getByRole('button', { name: zh['app.collapseSidebar'] }));
-
-		expect(shell()?.dataset.sidebar).toBe('icons');
-		expect(sider()?.dataset.mode).toBe('icons');
-		expect(sider()?.style.flexBasis).toBe('52px');
-		expect(localStorage.getItem(sidebarModeStorageKey)).toBe('icons');
-		expect(JSON.stringify(regions())).toBe(JSON.stringify(expandedRegions));
-		expect(JSON.stringify(entries())).toBe(JSON.stringify(expandedEntries));
-		// Group titles keep their text box in both modes.
-		expect(sider()?.querySelector('.sidebar-group-heading .sidebar-group-text')?.textContent).toBeTruthy();
-		// The control stays in the brand row and keeps keyboard focus.
-		const expand = screen.getByRole('button', { name: zh['app.expandSidebar'] });
-		expect(sider()?.querySelector('.sidebar-brand')?.contains(expand)).toBe(true);
-		expect(document.activeElement).toBe(expand);
-
-		// Labels are hidden by CSS, so each entry keeps its name and gains a tooltip.
-		const entry = screen.getByRole('link', { name: entryTitle(platformMenuEntry!.id) });
-		expect(entry.getAttribute('title')).toBe(entryTitle(platformMenuEntry!.id));
-		expect(sider()?.querySelector('.sidebar-group-heading')?.textContent).toBeTruthy();
-		const home = screen.getByRole('link', { name: zh['nav.platformHome'] });
-		expect(home.getAttribute('title')).toBe(zh['nav.platformHome']);
-		expect(sider()?.querySelector('.sidebar-brand a')).not.toBeNull();
-
-		// The rail shows icons only, so the top bar carries the brand mark.
-		const mark = document.querySelector<HTMLImageElement>('.topbar-brand-mark img, img.topbar-brand-mark');
-		expect(mark?.getAttribute('alt')).toBe(zh['app.title']);
-		expect(document.querySelector('.topbar-navigation .sidebar-mode-button')).toBe(
-			screen.getByRole('button', { name: zh['app.hideSidebar'] })
-		);
-		expect(sider()?.querySelector('.sidebar-foot button')).toBe(screen.getByRole('button', { name: 'alice' }));
-		expect(regions()).toEqual(expandedRegions);
-		expect(entries()).toEqual(expandedEntries);
-	});
-
-	it('hides the sidebar and restores it from the top bar, then persists each step', async () => {
-		localStorage.setItem(sidebarModeStorageKey, 'icons');
-		renderAt('/sites');
-		await screen.findByText('page-sites');
-		expect(sider()?.dataset.mode).toBe('icons');
-
-		fireEvent.click(screen.getByRole('button', { name: zh['app.hideSidebar'] }));
-		expect(shell()?.dataset.sidebar).toBe('hidden');
-		expect(sider()).toBeNull();
-		expect(localStorage.getItem(sidebarModeStorageKey)).toBe('hidden');
-		const show = screen.getByRole('button', { name: zh['app.expandSidebar'] });
-		expect(document.querySelector('.topbar-navigation')?.contains(show)).toBe(true);
-		expect(document.activeElement).toBe(show);
-		expect(document.querySelector('img.topbar-brand-mark')).toBeNull();
-		// The page stays reachable and no drawer appears on the desktop.
-		expect(screen.getByText('page-sites')).toBeDefined();
-		expect(document.querySelector('.ant-drawer')).toBeNull();
-
-		fireEvent.click(show);
-		expect(shell()?.dataset.sidebar).toBe('expanded');
-		expect(sider()?.dataset.mode).toBe('expanded');
-		expect(localStorage.getItem(sidebarModeStorageKey)).toBe('expanded');
-		const collapse = screen.getByRole('button', { name: zh['app.collapseSidebar'] });
-		expect(document.activeElement).toBe(collapse);
-		expect(modeButton()).toBe(collapse);
-	});
-
-	it('restores a hidden or collapsed sidebar and ignores unknown saved values', async () => {
+	it('loads the legacy hidden preference as an icon rail and defaults unknown values to expanded', async () => {
 		localStorage.setItem(sidebarModeStorageKey, 'hidden');
 		const first = renderAt('/sites');
 		await screen.findByText('page-sites');
-		expect(shell()?.dataset.sidebar).toBe('hidden');
-		expect(sider()).toBeNull();
-		expect(screen.getByRole('button', { name: zh['app.expandSidebar'] })).toBeDefined();
+		expect(sider()?.dataset.mode).toBe('icons');
+		expect(modeButton()).toBe(screen.getByRole('button', { name: zh['app.expandSidebar'] }));
 		first.unmount();
-		localStorage.clear();
-
 		localStorage.setItem(sidebarModeStorageKey, 'not-a-mode');
 		renderAt('/sites');
-		await screen.findByText('page-sites');
-		expect(shell()?.dataset.sidebar).toBe('expanded');
+		expect(sider()?.dataset.mode).toBe('expanded');
 	});
 
-	it('keeps the icon rail fixed on hover and focus and expands on activation', async () => {
+	it('offers a keyboard-focus tooltip in the rail and closes it on expansion', async () => {
+		localStorage.setItem(sidebarModeStorageKey, 'icons');
+		renderAt('/sites');
+		await screen.findByText('page-sites');
+		const title = entryTitle(platformMenuEntry!.id);
+		const entry = screen.getByRole('link', { name: title });
+		act(() => entry.focus());
+		const tooltip = await screen.findByRole('tooltip');
+		expect(tooltip.textContent).toBe(title);
+		expect(sider()?.dataset.mode).toBe('icons');
+
+		fireEvent.click(modeButton()!);
+		await waitFor(() => expect(entry.getAttribute('aria-describedby')).toBeNull());
+		expect(sider()?.dataset.mode).toBe('expanded');
+	});
+
+	it('keeps hover collapsed by default and shows the optional mouse preview without changing the saved mode', async () => {
+		vi.stubGlobal('PointerEvent', MouseEvent);
+		function moveMouse(type: 'pointerover' | 'pointerout', target: HTMLElement) {
+			const event = new PointerEvent(type, { bubbles: true });
+			Object.defineProperty(event, 'pointerType', { value: 'mouse' });
+			fireEvent(target, event);
+		}
 		localStorage.setItem(sidebarModeStorageKey, 'icons');
 		renderAt('/sites');
 		await screen.findByText('page-sites');
 		const rail = sider()!;
-		const entry = screen.getByRole('link', { name: entryTitle(platformMenuEntry!.id) });
-		expect(entry.getAttribute('href')).toBe(platformMenuEntry!.path);
-		fireEvent.mouseEnter(entry);
-		entry.focus();
-		expect(sider()?.dataset.mode).toBe('icons');
-		expect(rail.style.flexBasis).toBe('52px');
-		fireEvent.click(screen.getByRole('button', { name: zh['app.expandSidebar'] }));
-		expect(sider()?.dataset.mode).toBe('expanded');
-		expect(sider()?.style.flexBasis).toBe('208px');
-		expect(document.activeElement).toBe(screen.getByRole('button', { name: zh['app.collapseSidebar'] }));
-	});
+		moveMouse('pointerover', rail);
+		expect(rail.hasAttribute('data-peeking')).toBe(false);
+		moveMouse('pointerout', rail);
 
-	it('offers only the drawer trigger on narrow screens, whatever the saved mode', async () => {
-		localStorage.setItem(sidebarModeStorageKey, 'hidden');
-		Object.defineProperty(window, 'matchMedia', {
-			configurable: true,
-			writable: true,
-			value: (query: string) => ({
-				matches: query === NARROW_MEDIA_QUERY,
-				media: query,
-				onchange: null,
-				addEventListener: () => undefined,
-				removeEventListener: () => undefined,
-				addListener: () => undefined,
-				removeListener: () => undefined,
-				dispatchEvent: () => false
-			})
-		});
-		renderAt('/sites');
-		await screen.findByText('page-sites');
-		expect(sider()).toBeNull();
-		expect(screen.getByRole('button', { name: zh['app.openNavigation'] })).toBeDefined();
-		expect(modeButton()).toBeNull();
-		expect(document.querySelector('img.topbar-brand-mark')).toBeNull();
-		// The saved desktop mode is kept for the next desktop viewport.
-		expect(localStorage.getItem(sidebarModeStorageKey)).toBe('hidden');
+		act(() => setAppearance({ sidebarHoverExpand: true }));
+		moveMouse('pointerover', rail);
+		expect(rail.hasAttribute('data-peeking')).toBe(true);
+		expect(rail.hasAttribute('data-compact')).toBe(false);
+		expect(shell()?.dataset.sidebar).toBe('icons');
+		expect(localStorage.getItem(sidebarModeStorageKey)).toBe('icons');
+		fireEvent.keyDown(window, { key: 'Escape' });
+		expect(rail.hasAttribute('data-peeking')).toBe(false);
+		moveMouse('pointerout', rail);
+
+		moveMouse('pointerover', rail);
+		expect(rail.hasAttribute('data-peeking')).toBe(true);
+		fireEvent.click(modeButton()!);
+		fireEvent.click(modeButton()!);
+		expect(rail.dataset.mode).toBe('icons');
+		expect(rail.hasAttribute('data-peeking')).toBe(false);
 	});
 });

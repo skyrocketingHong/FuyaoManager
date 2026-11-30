@@ -8,6 +8,7 @@ import { PageHeaderProvider, usePageHeaderContent } from '../src/components/Page
 import { setLocale } from '../src/lib/i18n';
 import * as service from '../src/lib/api/management';
 import { loadSiteList } from '../src/lib/sites/site-list';
+import en from '../src/lib/i18n/locales/en-US.json';
 
 vi.mock('../src/lib/api/management', async (original) => ({
 	...(await original<typeof service>()),
@@ -92,6 +93,17 @@ beforeEach(() => {
 afterEach(() => {
 	cleanup();
 	vi.unstubAllEnvs();
+});
+
+it('retries an unsuccessful selection read without claiming that the site has no theme', async () => {
+	vi.mocked(service.getSiteTheme).mockResolvedValue({ selection: selection(true), etag: '"theme-1"' })
+		.mockRejectedValueOnce(new TypeError('offline'));
+	mount('selection');
+	const retry = await screen.findByRole('button', { name: 'Retry' });
+	expect(screen.queryByText(en['themes.unselected'])).toBeNull();
+	expect(screen.queryByRole('radio', { name: /Test theme/ })).toBeNull();
+	fireEvent.click(retry);
+	expect(await screen.findByRole('radio', { name: /Test theme/ })).toBeDefined();
 });
 
 it('selects a theme without presenting its parameter editor and refreshes workspace capabilities', async () => {

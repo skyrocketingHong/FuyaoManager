@@ -58,7 +58,8 @@ it('validates stored preferences and preserves legacy day/night choices', () => 
 	expect(normalizeAppearance({ mode: 'dark', accent: '#AABBCC' })).toEqual({
 		mode: 'dark',
 		accent: '#aabbcc',
-		contentBackground: null
+		contentBackground: null,
+		sidebarHoverExpand: false
 	});
 	localStorage.setItem('fuyao-admin-theme', 'dark');
 	stop = initTheme();
@@ -67,10 +68,11 @@ it('validates stored preferences and preserves legacy day/night choices', () => 
 	expect(JSON.parse(localStorage.getItem(appearanceStorageKey)!)).toEqual({
 		mode: 'dark',
 		accent: '#16856b',
-		contentBackground: null
+		contentBackground: null,
+		sidebarHoverExpand: false
 	});
 	stop = initTheme();
-	expect(themeSnapshot()).toEqual({ mode: 'dark', dark: true, accent: '#16856b', contentBackground: null });
+	expect(themeSnapshot()).toEqual({ mode: 'dark', dark: true, accent: '#16856b', contentBackground: null, sidebarHoverExpand: false });
 });
 
 it('validates, persists and applies the personal content background', async () => {
@@ -89,7 +91,8 @@ it('validates, persists and applies the personal content background', async () =
 	expect(JSON.parse(localStorage.getItem(appearanceStorageKey)!)).toEqual({
 		mode: 'system',
 		accent: '#1677ff',
-		contentBackground: '#1c6e67'
+		contentBackground: '#1c6e67',
+		sidebarHoverExpand: false
 	});
 	stop = initTheme();
 	expect(themeSnapshot().contentBackground).toBe('#1c6e67');
@@ -120,6 +123,22 @@ it('validates, persists and applies the personal content background', async () =
 	expect(screen.getByRole('button', { name: 'Choose a tint #1677FF' })).toBeDefined();
 });
 
+it('keeps the sidebar hover preference off by default and persists the accessible switch', () => {
+	expect(normalizeAppearance({ sidebarHoverExpand: 'true' }).sidebarHoverExpand).toBe(false);
+	render(
+		<MemoryRouter>
+			<AppearanceProvider>
+				<AppearancePage />
+			</AppearanceProvider>
+		</MemoryRouter>
+	);
+	const toggle = screen.getByRole('switch', { name: 'Expand collapsed sidebar on hover' });
+	expect(toggle.getAttribute('aria-checked')).toBe('false');
+	fireEvent.click(toggle);
+	expect(toggle.getAttribute('aria-checked')).toBe('true');
+	expect(JSON.parse(localStorage.getItem(appearanceStorageKey)!).sidebarHoverExpand).toBe(true);
+});
+
 it('tracks system changes, preserves accent on quick toggles, and synchronizes other tabs', () => {
 	dark = true;
 	onSystem?.();
@@ -130,7 +149,8 @@ it('tracks system changes, preserves accent on quick toggles, and synchronizes o
 		mode: 'light',
 		dark: false,
 		accent: '#722ed1',
-		contentBackground: null
+		contentBackground: null,
+		sidebarHoverExpand: false
 	});
 	onSystem?.();
 	expect(themeSnapshot().dark).toBe(false);
@@ -143,7 +163,8 @@ it('tracks system changes, preserves accent on quick toggles, and synchronizes o
 		mode: 'system',
 		dark: true,
 		accent: '#d4380d',
-		contentBackground: '#030e1f'
+		contentBackground: '#030e1f',
+		sidebarHoverExpand: false
 	});
 });
 
@@ -208,10 +229,10 @@ it('applies the real mode and palette controls to both antd and CSS and resets t
 		setTimePreferences({ timezone: 'Asia/Shanghai' });
 	});
 	expect(screen.getByRole('button', { name: 'Custom color #FFFFFF' })).toBeDefined();
-	fireEvent.click(screen.getByRole('button', { name: 'Restore defaults' }));
+	fireEvent.click(screen.getByRole('button', { name: 'Reset appearance and time' }));
 	await waitFor(() => expect(themeSnapshot()).toEqual({ ...defaultAppearance, dark: false }));
 	expect(timeSnapshot()).toEqual(defaultTimePreferences);
-	expect(screen.getByRole('button', { name: 'Restore defaults' }).getAttribute('aria-disabled')).toBe('true');
+	expect(screen.getByRole('button', { name: 'Reset appearance and time' }).getAttribute('aria-disabled')).toBe('true');
 	expect(document.documentElement.classList.contains('dark')).toBe(false);
 	expect(document.documentElement.style.colorScheme).toBe('light');
 });

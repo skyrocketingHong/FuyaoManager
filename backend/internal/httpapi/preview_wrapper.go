@@ -131,11 +131,102 @@ func (a *API) handlePreviewWrapper(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-var previewWrapperTemplate = template.Must(template.New("preview-wrapper").Parse(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Fuyao Manager - {{.Host}}</title><style>html,body,iframe{margin:0;width:100%;height:100%;border:0}body{background:#f2f5fa;font:14px system-ui;color:#1e293b}p{padding:24px;text-align:center}</style></head><body><iframe id="preview" title="{{.Host}}" sandbox="allow-scripts allow-same-origin"></iframe><script nonce="{{.Nonce}}">
-(()=>{const frame=document.getElementById('preview'),origin={{.Origin}},instance={{.Instance}},prefix={{.Prefix}},probe={{.Probe}};let done=false,busy=false,failures=0,timer=0;
-const finish=()=>{if(done)return;done=true;clearInterval(timer);frame.remove();const p=document.createElement('p');p.textContent=navigator.language.startsWith('zh')?'预览已关闭，请返回管理台重新开启。':'Preview closed. Return to the manager to open another preview.';document.body.append(p);};
-const check=async()=>{if(done||busy)return;busy=true;const c=new AbortController(),timeout=setTimeout(()=>c.abort(),2500);try{const r=await fetch(probe,{credentials:'same-origin',cache:'no-store',signal:c.signal});if(r.status===204)failures=0;else if([401,403,404,410].includes(r.status))finish();else if(++failures>=2)finish();}catch{if(++failures>=2)finish();}finally{clearTimeout(timeout);busy=false;}};
-addEventListener('message',event=>{if(done||event.source!==frame.contentWindow||event.origin!==origin||event.data?.type!=='fuyao-preview-route'||event.data?.instance!==instance||typeof event.data.path!=='string')return;try{const u=new URL(event.data.path,origin);if(u.origin!==origin||!u.pathname.startsWith('/')||u.pathname.startsWith('//')||event.data.path.length>4096)return;const own=new URL(location.href),q=new URLSearchParams(u.search);q.delete('__fuyao_status');q.set('lease',own.searchParams.get('lease'));history.replaceState(null,'',prefix+u.pathname+'?'+q+u.hash);}catch{}});
-const start=()=>{clearInterval(timer);timer=setInterval(check,1500);check();};addEventListener('pagehide',()=>clearInterval(timer));addEventListener('pageshow',start);
-const entry=new URL({{.Entry}});entry.hash=location.hash;frame.src=entry.href;start();
-})();</script></body></html>`))
+var previewWrapperTemplate = template.Must(template.New("preview-wrapper").Parse(`<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Fuyao Manager - {{.Host}}</title>
+<style>
+:root { color-scheme: light dark; }
+html, body { margin: 0; block-size: 100%; }
+body { display: grid; grid-template-rows: auto minmax(0, 1fr); background: Canvas; color: CanvasText; font: 14px system-ui; }
+#notice { grid-row: 1; margin: 0; }
+#notice:not(:empty) { padding: 12px 16px; border-block-end: 1px solid GrayText; }
+#preview { grid-row: 2; display: block; inline-size: 100%; block-size: 100%; min-inline-size: 0; min-block-size: 0; border: 0; }
+</style>
+</head>
+<body>
+<p id="notice" role="status" tabindex="-1"></p>
+<iframe id="preview" title="{{.Host}}" sandbox="allow-scripts allow-same-origin"></iframe>
+<script nonce="{{.Nonce}}">
+(() => {
+	const frame = document.getElementById('preview');
+	const notice = document.getElementById('notice');
+	const origin = {{.Origin}}, instance = {{.Instance}}, prefix = {{.Prefix}}, probe = {{.Probe}};
+	const chinese = navigator.language.startsWith('zh');
+	document.documentElement.lang = chinese ? 'zh-CN' : 'en';
+	let closed = false, busy = false, failures = 0, timer = 0;
+
+	function finish() {
+		closed = true;
+		clearInterval(timer);
+		const focusWasInFrame = document.activeElement === frame;
+		frame.remove();
+		notice.textContent = chinese ? '预览已关闭，请返回管理台重新开启。'
+			: 'Preview closed. Return to the manager to open another preview.';
+		if (focusWasInFrame) notice.focus({ preventScroll: true });
+	}
+
+	function showInterrupted() {
+		if (++failures === 2) {
+			notice.textContent = chinese ? '暂时无法确认预览状态。当前页面保留，正在重新连接。'
+				: 'Cannot verify the preview right now. The page remains open while reconnecting.';
+		}
+	}
+
+	async function check() {
+		if (closed || busy) return;
+		busy = true;
+		const request = new AbortController();
+		const timeout = setTimeout(() => request.abort(), 2500);
+		try {
+			const response = await fetch(probe, { credentials: 'same-origin', cache: 'no-store', signal: request.signal });
+			if (response.status === 204) {
+				if (failures >= 2) notice.textContent = '';
+				failures = 0;
+			} else if ([401, 403, 404, 410].includes(response.status)) {
+				finish();
+			} else {
+				showInterrupted();
+			}
+		} catch {
+			showInterrupted();
+		} finally {
+			clearTimeout(timeout);
+			busy = false;
+		}
+	}
+
+	addEventListener('message', (event) => {
+		if (closed || event.source !== frame.contentWindow || event.origin !== origin ||
+			event.data?.type !== 'fuyao-preview-route' || event.data?.instance !== instance ||
+			typeof event.data.path !== 'string' || event.data.path.length > 4096) return;
+		try {
+			const url = new URL(event.data.path, origin);
+			if (url.origin !== origin || !url.pathname.startsWith('/') || url.pathname.startsWith('//')) return;
+			const own = new URL(location.href);
+			const query = new URLSearchParams(url.search);
+			query.delete('__fuyao_status');
+			query.set('lease', own.searchParams.get('lease'));
+			history.replaceState(null, '', prefix + url.pathname + '?' + query + url.hash);
+		} catch {}
+	});
+
+	function start() {
+		if (closed) return;
+		clearInterval(timer);
+		timer = setInterval(check, 1500);
+		void check();
+	}
+
+	addEventListener('pagehide', () => clearInterval(timer));
+	addEventListener('pageshow', start);
+	const entry = new URL({{.Entry}});
+	entry.hash = location.hash;
+	frame.src = entry.href;
+	start();
+})();
+</script>
+</body>
+</html>`))

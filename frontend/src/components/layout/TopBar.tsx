@@ -6,10 +6,10 @@ import { usePageHeaderContent } from '../PageHeader';
 import { t } from '../../lib/i18n';
 import { useToolbarScroll } from './useToolbarScroll';
 
-export default function TopBar({ navigationSlot, scopeSlot, accountSlot, pageName }: {
+export default function TopBar({ navigationSlot, scopeSlot, decorationSlot, pageName }: {
 	navigationSlot?: ReactNode;
 	scopeSlot?: ReactNode;
-	accountSlot?: ReactNode;
+	decorationSlot?: ReactNode;
 	pageName?: string;
 }) {
 	const header = usePageHeaderContent();
@@ -49,7 +49,7 @@ export default function TopBar({ navigationSlot, scopeSlot, accountSlot, pageNam
 					</div>
 				</div>
 				<div className="topbar-session">
-					{accountSlot}
+					{decorationSlot}
 					<PlatformVersion pageName={pageName} />
 				</div>
 			</header>

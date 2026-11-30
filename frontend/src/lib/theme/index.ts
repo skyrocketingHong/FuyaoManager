@@ -6,6 +6,7 @@ export interface AppearancePreferences {
 	accent: string;
 	/** Personal tint mixed into the content surface; null follows the theme. */
 	contentBackground: string | null;
+	sidebarHoverExpand: boolean;
 }
 export interface ThemeState extends AppearancePreferences {
 	dark: boolean;
@@ -14,7 +15,8 @@ export const appearanceStorageKey = 'fuyao-manager-appearance:v1';
 export const defaultAppearance: AppearancePreferences = {
 	mode: 'system',
 	accent: '#1677ff',
-	contentBackground: null
+	contentBackground: null,
+	sidebarHoverExpand: false
 };
 export const accentPresets = [
 	{ name: 'blue', color: '#1677ff' },
@@ -45,7 +47,8 @@ export function normalizeAppearance(value: unknown): AppearancePreferences {
 		contentBackground:
 			typeof input.contentBackground === 'string' && /^#[\da-f]{6}$/i.test(input.contentBackground)
 				? input.contentBackground.toLowerCase()
-				: null
+				: null,
+		sidebarHoverExpand: input.sidebarHoverExpand === true
 	};
 }
 function readPreferences(): AppearancePreferences {
@@ -119,7 +122,8 @@ export function setAppearance(patch: Partial<AppearancePreferences>): void {
 			JSON.stringify({
 				mode: state.mode,
 				accent: state.accent,
-				contentBackground: state.contentBackground
+				contentBackground: state.contentBackground,
+				sidebarHoverExpand: state.sidebarHoverExpand
 			})
 		);
 	} catch {

@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
-import { Dropdown } from 'antd';
+import { useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
+import { Dropdown, Tooltip } from 'antd';
 import { useNavigate } from 'react-router-dom';
 import { i18nSnapshot, setLocale, subscribeI18n, t } from '../../lib/i18n';
 import { sessionSnapshot, signOut, subscribeSession } from '../../lib/session';
@@ -7,20 +7,13 @@ import { themeSnapshot, subscribeTheme, toggleTheme } from '../../lib/theme';
 import { confirmLeave, revokeLeave } from '../../lib/editing/leaveGuard';
 import Icon, { replayIcon } from '../icons/Icon';
 
-export default function AccountMenu({ sidebar = false, compact = false, enabled = true }: {
-	sidebar?: boolean;
-	compact?: boolean;
-	enabled?: boolean;
-}) {
+export default function AccountMenu({ compact }: { compact: boolean }) {
 	const { locale } = useSyncExternalStore(subscribeI18n, i18nSnapshot);
 	const { dark } = useSyncExternalStore(subscribeTheme, themeSnapshot);
 	const session = useSyncExternalStore(subscribeSession, sessionSnapshot);
 	const navigate = useNavigate();
 	const [open, setOpen] = useState(false);
 	const trigger = useRef<HTMLButtonElement>(null);
-	useEffect(() => {
-		if (!enabled) setOpen(false);
-	}, [enabled]);
 	const closeAndRefocus = () => {
 		setOpen(false);
 		trigger.current?.focus({ preventScroll: true });
@@ -38,10 +31,9 @@ export default function AccountMenu({ sidebar = false, compact = false, enabled 
 
 	return (
 		<Dropdown
-			open={enabled && open}
+			open={open}
 			onOpenChange={setOpen}
-			placement={sidebar ? 'topLeft' : 'bottomRight'}
-			getPopupContainer={sidebar ? (node) => node.closest<HTMLElement>('.drawer-sidebar') ?? document.body : undefined}
+			placement="topLeft"
 			trigger={['click']}
 			autoFocus
 			menu={{
@@ -101,21 +93,22 @@ export default function AccountMenu({ sidebar = false, compact = false, enabled 
 				]
 			}}
 		>
-			<button
-				ref={trigger}
-				type="button"
-				className={sidebar ? 'sidebar-row sidebar-account' : 'topbar-account'}
-				aria-haspopup="menu"
-				aria-expanded={enabled && open}
-				aria-label={name}
-				title={name}
-				onKeyDown={handleEscape}
-				onClick={(event) => replayIcon(event.currentTarget)}
-			>
-				<span className="sidebar-icon"><Icon name="userRound" size={sidebar ? 20 : 16} /></span>
-				{sidebar && <span className="sidebar-row-label">{name}</span>}
-				{sidebar && !compact && <span className="sidebar-action-trailing"><Icon name="chevronsUpDown" size={13} /></span>}
-			</button>
+			<Tooltip title={compact && !open ? name : null} placement="right" trigger={['hover', 'focus']}>
+				<button
+					ref={trigger}
+					type="button"
+					className="sidebar-row sidebar-account"
+					aria-haspopup="menu"
+					aria-expanded={open}
+					aria-label={name}
+					onKeyDown={handleEscape}
+					onClick={(event) => replayIcon(event.currentTarget)}
+				>
+					<span className="sidebar-icon"><Icon name="userRound" size={20} /></span>
+					<span className="sidebar-row-label">{name}</span>
+					<span className="sidebar-action-trailing"><Icon name="chevronsUpDown" size={13} /></span>
+				</button>
+			</Tooltip>
 		</Dropdown>
 	);
 }

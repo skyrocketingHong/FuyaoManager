@@ -22,7 +22,7 @@ import {
 } from '../../../lib/api/management';
 import { useUnsavedGuard } from '../../../lib/editing/useUnsavedGuard';
 import { apiErrorKey } from '../../../lib/i18n/errors';
-import { currentAuthGeneration } from '../../../lib/api/client';
+import { currentAuthGeneration, isTemporaryReadFailure } from '../../../lib/api/client';
 import { t, type MessageKey } from '../../../lib/i18n';
 import { RetryButton } from '../../../components/ActionButton';
 
@@ -75,7 +75,7 @@ export default function PostVocabularyPage({ kind }: { kind: 'categories' | 'tag
 	const epoch = useRef(0);
 	const scopeEpoch = useRef(0);
 	const controller = useRef<AbortController | null>(null);
-	const editable = (scope.canEdit ?? vocabulary?.canEdit) === true && vocabulary?.canEdit === true;
+	const editable = !errorKey && (scope.canEdit ?? vocabulary?.canEdit) === true && vocabulary?.canEdit === true;
 	const directoryDirty =
 		!!directory &&
 		(directory.creating
@@ -105,6 +105,13 @@ export default function PostVocabularyPage({ kind }: { kind: 'categories' | 'tag
 			})
 			.catch((err) => {
 				if (current !== epoch.current || request.signal.aborted) return;
+				if (!isTemporaryReadFailure(err)) {
+					setTaxonomy(null);
+					setVocabulary(null);
+					setEtag('');
+					setDirectory(null);
+					setTagDraft(null);
+				}
 				setErrorKey(apiErrorKey(err) ?? 'error.generic');
 				setLoading(false);
 			});
@@ -357,7 +364,7 @@ export default function PostVocabularyPage({ kind }: { kind: 'categories' | 'tag
 		/>
 	);
 	const actions = (
-		<Space wrap>
+		<div className="control-group">
 			{kind === 'categories' ? (
 				<Button
 					type="primary"
@@ -393,7 +400,7 @@ export default function PostVocabularyPage({ kind }: { kind: 'categories' | 'tag
 					</Button>
 				</Space.Compact>
 			)}
-		</Space>
+		</div>
 	);
 	const header = usePageHeader({ leading: tabs, content: search, actions });
 	const groups = (taxonomy?.categoryGroups ?? (taxonomy ? fallbackGroups(taxonomy) : [])).filter(
@@ -412,11 +419,11 @@ export default function PostVocabularyPage({ kind }: { kind: 'categories' | 'tag
 	return (
 		<div className="page-stack page-stack--fill">
 			{!header ? (
-				<Space wrap>
+				<div className="control-group">
 					{tabs}
 					{search}
 					{actions}
-				</Space>
+				</div>
 			) : null}
 			{errorKey ? (
 				<Alert
@@ -460,7 +467,7 @@ export default function PostVocabularyPage({ kind }: { kind: 'categories' | 'tag
 										vocabulary?.categories.includes(name)
 									);
 									return (
-										<Space wrap>
+										<div className="control-group">
 											{group.directory ? (
 												<Button
 													size="small"
@@ -486,7 +493,7 @@ export default function PostVocabularyPage({ kind }: { kind: 'categories' | 'tag
 													</Button>
 												</Popconfirm>
 											) : null}
-										</Space>
+										</div>
 									);
 								}
 							}
@@ -509,7 +516,7 @@ export default function PostVocabularyPage({ kind }: { kind: 'categories' | 'tag
 								title: t('admin.actions'),
 								width: 180,
 								render: (_, term) => (
-									<Space wrap>
+									<div className="control-group">
 										<Button size="small" disabled={!editable || saving} onClick={() => setTagDraft({ original: term.name, value: term.name })}>
 											{t('posts.edit')}
 										</Button>
@@ -521,7 +528,7 @@ export default function PostVocabularyPage({ kind }: { kind: 'categories' | 'tag
 												{t('taxonomy.remove')}
 											</Button>
 										</Popconfirm>
-									</Space>
+									</div>
 								)
 							}
 						]}

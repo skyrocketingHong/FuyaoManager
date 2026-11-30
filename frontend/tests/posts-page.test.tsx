@@ -311,6 +311,28 @@ describe('PostsPage', () => {
 		expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
 	});
 
+	it('retains the same query on connection failure and hides prior rows immediately on a new query', async () => {
+		mountPosts();
+		await screen.findByText('Hello');
+		const search = screen.getByPlaceholderText('Search title / slug / tag');
+		vi.mocked(management.listPosts).mockRejectedValueOnce(new TypeError('offline'));
+		fireEvent.keyDown(search, { key: 'Enter' });
+		fireEvent.keyUp(search, { key: 'Enter' });
+		await screen.findByText('Showing the last loaded data.');
+		expect(screen.getByText('Hello')).toBeDefined();
+
+		let complete!: (result: management.PostList) => void;
+		vi.mocked(management.listPosts).mockImplementationOnce(() => new Promise((resolve) => { complete = resolve; }));
+		const currentSearch = screen.getByPlaceholderText('Search title / slug / tag');
+		fireEvent.change(currentSearch, { target: { value: 'other' } });
+		fireEvent.keyDown(currentSearch, { key: 'Enter' });
+		expect(management.listPosts).toHaveBeenLastCalledWith(expect.anything(), 'other', 1, 20);
+		expect(screen.queryByText('Hello')).toBeNull();
+		expect(screen.queryByText('Showing the last loaded data.')).toBeNull();
+		await act(async () => complete({ posts: [{ ...samplePost, title: 'Other post' }], total: 1 }));
+		expect(screen.getByText('Other post')).toBeDefined();
+	});
+
 	it('sorts the complete article list and preserves the order while loading more', async () => {
 		vi.mocked(management.listPosts).mockResolvedValue({ posts: [samplePost], total: 25 });
 		mountPosts();

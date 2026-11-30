@@ -545,12 +545,14 @@ describe('BuildsPage generation guards', () => {
 			() => new Promise((resolve) => (resolveCreate = resolve))
 		);
 		mountAt(SITE_A);
-		await waitFor(() => expect(findButton(zh['builds.create'] as string)).toBeDefined());
-
-		// The create button has no confirmation gate anymore.
-		await act(async () => {
-			fireEvent.click(findButtonNth(zh['builds.create'] as string, 0));
+		const create = await waitFor(() => {
+			const button = findButton(zh['builds.create']);
+			expect(button.disabled).toBe(false);
+			return button;
 		});
+
+		fireEvent.click(create);
+		await waitFor(() => expect(createBuild).toHaveBeenCalledWith(SITE_A));
 		await act(async () => {
 			navigateRef?.(`/sites/${SITE_B}/builds`);
 		});
@@ -559,10 +561,8 @@ describe('BuildsPage generation guards', () => {
 
 		await act(async () => {
 			resolveCreate(build(SITE_A, 'created-late'));
-			for (let i = 0; i < 12; i++) await Promise.resolve();
 		});
 
-		expect(vi.mocked(createBuild)).toHaveBeenCalledWith(SITE_A);
 		expect(screen.getByText('bbbbbbbb')).toBeDefined();
 		expect(screen.queryByText('createdl')).toBeNull();
 		expect(vi.mocked(listBuilds).mock.calls.length).toBe(callsAtSwitch);

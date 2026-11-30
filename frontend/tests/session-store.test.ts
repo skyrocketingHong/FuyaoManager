@@ -12,7 +12,8 @@ const finishPasskeyBinding = vi.fn();
 const beginPasskeyLogin = vi.fn();
 const finishPasskeyLogin = vi.fn();
 const logout = vi.fn();
-const setCsrfToken = vi.fn();
+let token: string | null;
+const setCsrfToken = vi.fn((current: string | null) => { token = current; });
 
 vi.mock('../src/lib/api/management', () => ({
 	fetchSession: (...args: unknown[]) => fetchSession(...args),
@@ -25,7 +26,8 @@ vi.mock('../src/lib/api/management', () => ({
 }));
 let authGen = 0;
 vi.mock('../src/lib/api/client', () => ({
-	setCsrfToken: (...args: unknown[]) => setCsrfToken(...args),
+	setCsrfToken,
+	currentCsrfToken: () => token,
 	bumpAuthGeneration: () => {
 		authGen++;
 	},
@@ -47,6 +49,7 @@ beforeEach(() => {
 	vi.clearAllMocks();
 	vi.resetModules();
 	authGen = 0;
+	token = null;
 });
 
 const alice = { id: '11111111-1111-1111-1111-111111111111', username: 'alice', displayName: 'Alice' };
@@ -145,6 +148,25 @@ describe('session store', () => {
 });
 
 describe('session generation guards', () => {
+	it('keeps the generation during an unchanged authorization check and changes it when the role changes', async () => {
+		const info = {
+			authenticated: true,
+			...fullDone(),
+			user: { ...alice, platformRole: 'admin' },
+			platformInitialized: true,
+			passkeyAvailable: true
+		};
+		fetchSession.mockResolvedValue(info);
+		const session = await import('../src/lib/session');
+		await session.loadSession();
+		const initial = authGen;
+		await session.loadSession();
+		expect(authGen).toBe(initial);
+		fetchSession.mockResolvedValue({ ...info, user: { ...info.user, platformRole: 'user' } });
+		await session.loadSession();
+		expect(authGen).toBe(initial + 1);
+	});
+
 	it('a session read landing after a newer ceremony never overwrites the login', async () => {
 		// The stale read starts first and hangs.
 		let resolveRead!: (v: unknown) => void;

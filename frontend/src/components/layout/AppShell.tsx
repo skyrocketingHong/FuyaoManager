@@ -2,21 +2,21 @@ import { observeScrollEdges } from '../../lib/ui/scrollFade';
 // SideMenu's brand → location → actions → scrolling menu → footer skeleton
 // from robot-platform; modules here consume the manager's own site metadata.
 import {
-	useCallback,
 	useEffect,
+	useId,
 	useRef,
 	useState,
 	useSyncExternalStore,
-	type MouseEvent,
 	type ReactNode
 } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Button, Drawer, Layout, Tooltip } from 'antd';
+import { Layout, Tooltip } from 'antd';
 import Icon, { type IconName } from '../icons/Icon';
 import { i18nSnapshot, subscribeI18n, t } from '../../lib/i18n';
 import { sessionSnapshot, subscribeSession } from '../../lib/session';
 import { currentAuthGeneration } from '../../lib/api/client';
 import { loadSiteList, siteListSnapshot, subscribeSiteList } from '../../lib/sites/site-list';
+import { subscribeTheme, themeSnapshot } from '../../lib/theme';
 import {
 	itemPath,
 	matchRoute,
@@ -26,22 +26,14 @@ import {
 	platformNavGroups
 } from '../../lib/navigation';
 import { PageHeaderProvider } from '../PageHeader';
-import SidebarContent from './SidebarContent';
 import type { SidebarNavGroup, SidebarNavItem } from './SidebarNav';
 import type { SidebarAction } from './SidebarActions';
 import TopBar from './TopBar';
+import { usePlatformDecoration } from '../decoration/PlatformDecoration';
 import CaddyIcon from '../CaddyIcon';
-import DesktopSidebar from './DesktopSidebar';
-import AccountMenu from './AccountMenu';
-import { readSidebarMode, writeSidebarMode, type SidebarMode } from './sidebarMode';
+import Sidebar from './Sidebar';
+import { readSidebarMode, writeSidebarMode } from './sidebarMode';
 import { allowSitePage } from '../../lib/navigation/workspace';
-
-/**
- * The shell switches to the navigation drawer below 992px. This query must
- * stay in lockstep with the CSS media queries (shell.css, sidebar.css,
- * pages.css use the same 991px boundary).
- */
-export const NARROW_MEDIA_QUERY = '(max-width: 991px)';
 
 const navIcons: Partial<Record<string, IconName>> = {
 	api: 'code2',
@@ -77,6 +69,7 @@ function menuEntry(itemId: string, siteId: string | null): SidebarNavItem {
 export default function AppShell({ children }: { children: ReactNode }) {
 	const session = useSyncExternalStore(subscribeSession, sessionSnapshot);
 	const siteList = useSyncExternalStore(subscribeSiteList, siteListSnapshot);
+	const { sidebarHoverExpand } = useSyncExternalStore(subscribeTheme, themeSnapshot);
 	useSyncExternalStore(subscribeI18n, i18nSnapshot);
 	const { pathname } = useLocation();
 	const workspaceRef = useRef<HTMLElement>(null);
@@ -91,54 +84,31 @@ export default function AppShell({ children }: { children: ReactNode }) {
 	}, [session.status, session.user?.id, authGeneration]);
 
 	const [sidebarMode, setSidebarMode] = useState(readSidebarMode);
-	const sidebarButtonRef = useRef<HTMLButtonElement>(null);
-	const restoreSidebarFocus = useRef(false);
-	useEffect(() => {
-		if (!restoreSidebarFocus.current) return;
-		restoreSidebarFocus.current = false;
-		sidebarButtonRef.current?.focus({ preventScroll: true });
-	}, [sidebarMode]);
-
-	const changeSidebarMode = (next: SidebarMode) => {
-		restoreSidebarFocus.current = true;
-		writeSidebarMode(next);
-		setSidebarMode(next);
-	};
+	const sidebarId = useId();
 	const sidebarExpanded = sidebarMode === 'expanded';
 	const sidebarAction = t(sidebarExpanded ? 'app.collapseSidebar' : 'app.expandSidebar');
 	const sidebarButton = (
 		<button
-			ref={sidebarButtonRef}
 			type="button"
 			className="sidebar-mode-button"
 			aria-label={sidebarAction}
+			aria-expanded={sidebarExpanded}
+			aria-controls={sidebarId}
 			title={sidebarAction}
-			onClick={() => changeSidebarMode(sidebarExpanded ? 'icons' : 'expanded')}
+			onClick={(event) => {
+				const next = sidebarExpanded ? 'icons' : 'expanded';
+				writeSidebarMode(next);
+				setSidebarMode(next);
+				event.currentTarget.focus({ preventScroll: true });
+			}}
 		>
 			<Icon name={sidebarExpanded ? 'panelLeftClose' : 'panelLeftOpen'} size={18} />
 		</button>
 	);
 
-	// Narrow-viewport state: mirror the CSS breakpoint and follow live
-	// viewport changes so the Sider and the Drawer never mount together.
-	const [narrow, setNarrow] = useState(() => window.matchMedia(NARROW_MEDIA_QUERY).matches);
-	useEffect(() => {
-		const query = window.matchMedia(NARROW_MEDIA_QUERY);
-		const onMediaChange = (event: MediaQueryListEvent) => setNarrow(event.matches);
-		query.addEventListener('change', onMediaChange);
-		setNarrow(query.matches);
-		return () => query.removeEventListener('change', onMediaChange);
-	}, []);
-	// A viewport-width change always resets the drawer (a re-entered narrow
-	// viewport starts closed), and a successful route change closes it —
-	// blocked navigation keeps the drawer open.
-	const [navOpen, setNavOpen] = useState(false);
-	useEffect(() => {
-		setNavOpen(false);
-	}, [narrow, pathname]);
-	const closeNavigation = useCallback(() => setNavOpen(false), []);
-
 	const match = matchRoute(pathname);
+	const editor = match?.item.id.endsWith('.posts.edit') || match?.item.id.endsWith('.posts.new');
+	const decoration = usePlatformDecoration(session.status === 'authenticated' && !editor, authGeneration);
 	const siteId = match?.item.scope === 'site' ? match.siteId : null;
 	const currentSite = siteId ? siteList.sites.find((site) => site.siteId === siteId) : null;
 	const menuGroups: SidebarNavGroup[] = [];
@@ -176,57 +146,10 @@ export default function AppShell({ children }: { children: ReactNode }) {
 	const selected = selectedPath(pathname);
 	const location = currentSite?.name ?? (siteId ? t('nav.overview') : undefined);
 
-	const handleNavigationClick = (event: MouseEvent<HTMLAnchorElement>, to: string) => {
-		if (
-			to === pathname &&
-			event.button === 0 &&
-			!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey
-		) {
-			event.preventDefault();
-			closeNavigation();
-		}
-	};
-
-	const sidebarContent = { location, actions, menuGroups, selected, onNavigationClick: handleNavigationClick };
-
-	// The drawer's native focus lifecycle covers open and leave: rc-drawer
-	// captures the opener during the open commit (layout phase, before the
-	// autofocus) and restores it when the drawer leaves; the focus trap walks
-	// Tab into the content; unmounting on the breakpoint switch cleans mask
-	// and scroll lock without touching focus.
-	const menuButton = (
-		<Button
-			className="topbar-icon"
-			type="text"
-			icon={<Icon name="menu" size={16} />}
-			aria-label={t('app.openNavigation')}
-			aria-haspopup="dialog"
-			aria-expanded={navOpen}
-			onClick={() => setNavOpen(true)}
-		/>
-	);
-
-	const navigationSlot = narrow
-		? menuButton
-		: sidebarMode === 'hidden'
-			? sidebarButton
-			: sidebarMode === 'icons'
-				? (
-					<>
-						<img className="topbar-brand-mark" src="/favicon.svg" alt={t('app.title')} width={28} height={28} />
-						<button
-							type="button"
-							className="sidebar-mode-button topbar-hide-sidebar"
-							aria-label={t('app.hideSidebar')}
-							title={t('app.hideSidebar')}
-							onClick={() => changeSidebarMode('hidden')}
-						>
-							<Icon name="panelLeftDashed" size={16} />
-						</button>
-					</>
-				)
-				: undefined;
-	const scopeSlot = siteId && location && (narrow || !sidebarExpanded)
+	const navigationSlot = !sidebarExpanded ? (
+		<img className="topbar-brand-mark" src="/favicon.svg" alt={t('app.title')} width={28} height={28} />
+	) : undefined;
+	const scopeSlot = siteId && location && !sidebarExpanded
 		? (
 			<Tooltip title={location} trigger={['hover', 'focus']}>
 				<Link to={`/sites/${siteId}`} className="topbar-location">{location}</Link>
@@ -240,39 +163,30 @@ export default function AppShell({ children }: { children: ReactNode }) {
 				{t('app.skipWorkspace')}
 			</a>
 			<Layout className="app-shell" data-sidebar={sidebarMode}>
-				{!narrow && sidebarMode !== 'hidden' && (
-					<DesktopSidebar
-						mode={sidebarMode}
-						modeButton={sidebarButton}
-						{...sidebarContent}
-					/>
-				)}
+				<Sidebar
+					id={sidebarId}
+					mode={sidebarMode}
+					hoverExpand={sidebarHoverExpand}
+					modeButton={sidebarButton}
+					location={location}
+					actions={actions}
+					menuGroups={menuGroups}
+					selected={selected}
+				/>
 				<Layout className="shell-main">
 					<TopBar
 						navigationSlot={navigationSlot}
 						scopeSlot={scopeSlot}
+						decorationSlot={decoration.control}
 						pageName={match ? t(match.item.titleKey) : undefined}
-						accountSlot={!narrow && sidebarMode === 'hidden' ? <AccountMenu compact /> : undefined}
 					/>
 					<Layout.Content id="workspace" ref={workspaceRef} tabIndex={-1} className="shell-content" data-workspace={article ? 'article' : 'console'}>
 						{children}
 					</Layout.Content>
 					<div className="workspace-scroll-edge" aria-hidden="true" />
 				</Layout>
+				{decoration.overlay}
 			</Layout>
-			{narrow && (
-				<Drawer
-					rootClassName="nav-drawer"
-					placement="left"
-					size={320}
-					open={navOpen}
-					onClose={closeNavigation}
-					aria-label={t('app.navigation')}
-					classNames={{ section: 'drawer-sidebar-surface', body: 'drawer-sidebar' }}
-				>
-					<SidebarContent {...sidebarContent} accountEnabled={navOpen} />
-				</Drawer>
-			)}
 		</PageHeaderProvider>
 	);
 }

@@ -1,11 +1,12 @@
 // Adapted from robot-platform's modules/frontend-appearance/ui/src/AppearancePage.tsx.
 import { useId, useSyncExternalStore } from 'react';
-import { Button, ColorPicker, Segmented, Select } from 'antd';
+import { Button, ColorPicker, Segmented, Select, Switch } from 'antd';
 import ActionButton from '../components/ActionButton';
 import Icon from '../components/icons/Icon';
 import { Panel } from '../components/Panel';
 import { usePageHeader, ViewSwitchLabel } from '../components/PageHeader';
 import DateTimeSettings from '../features/settings/DateTimeSettings';
+import DecorationSettings from '../features/settings/DecorationSettings';
 import { t } from '../lib/i18n';
 import {
 	defaultTimePreferences,
@@ -63,11 +64,13 @@ export default function AppearancePage() {
 	const modeLabel = `${id}-mode`;
 	const accentLabel = `${id}-accent`;
 	const backgroundLabel = `${id}-background`;
+	const sidebarHoverId = `${id}-sidebar-hover`;
 	const tint = appearance.contentBackground;
 	const isDefault =
 		appearance.mode === defaultAppearance.mode &&
 		appearance.accent === defaultAppearance.accent &&
 		tint === defaultAppearance.contentBackground &&
+		appearance.sidebarHoverExpand === defaultAppearance.sidebarHoverExpand &&
 		time.timezone === defaultTimePreferences.timezone &&
 		time.preset === defaultTimePreferences.preset &&
 		time.dateFormat === defaultTimePreferences.dateFormat &&
@@ -184,9 +187,22 @@ export default function AppearancePage() {
 							)}
 						</div>
 					</div>
+					<div className="appearance-setting">
+						<label htmlFor={sidebarHoverId} className="appearance-setting-label">
+							{t('appearance.sidebarHoverExpand')}
+						</label>
+						<div className="appearance-setting-controls">
+							<Switch
+								id={sidebarHoverId}
+								checked={appearance.sidebarHoverExpand}
+								onChange={(sidebarHoverExpand) => setAppearance({ sidebarHoverExpand })}
+							/>
+						</div>
+					</div>
 				</div>
 			</Panel>
 			<DateTimeSettings />
+			<DecorationSettings />
 		</div>
 	);
 }

@@ -1,7 +1,6 @@
 // The grouped scroll region follows the robot-platform sidebar layout.
-import { useLayoutEffect, useRef, type MouseEvent, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
-import { replayIcon } from '../icons/Icon';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import SidebarLink from './SidebarLink';
 
 export interface SidebarNavItem {
 	to: string;
@@ -15,13 +14,10 @@ export interface SidebarNavGroup {
 	items: SidebarNavItem[];
 }
 
-export type SidebarLinkClick = (event: MouseEvent<HTMLAnchorElement>, to: string) => void;
-
-function NavigationGroup({ group, selected, compact, onClick }: {
+function NavigationGroup({ group, selected, compact }: {
 	group: SidebarNavGroup;
 	selected: string | null;
 	compact: boolean;
-	onClick: SidebarLinkClick;
 }) {
 	const list = useRef<HTMLUListElement>(null);
 	const previous = useRef<string | null>(null);
@@ -33,29 +29,43 @@ function NavigationGroup({ group, selected, compact, onClick }: {
 		previous.current = selected;
 		if (!node || !row) return;
 
+		let top = row.offsetTop;
+		let height = row.offsetHeight;
+		let width = node.offsetWidth;
 		const position = (moving: boolean) => {
 			node.toggleAttribute('data-slide', moving);
-			node.style.setProperty('--sidebar-selection-top', `${row.offsetTop}px`);
-			node.style.setProperty('--sidebar-selection-height', `${row.offsetHeight}px`);
+			node.style.setProperty('--sidebar-selection-top', `${top}px`);
+			node.style.setProperty('--sidebar-selection-height', `${height}px`);
 		};
-		position(animate);
 		const scroller = node.closest('.sidebar-nav');
+		let scrollDelta = 0;
 		if (scroller) {
 			const bounds = scroller.getBoundingClientRect();
 			const target = row.getBoundingClientRect();
-			if (target.top < bounds.top) scroller.scrollTop += target.top - bounds.top;
-			else if (target.bottom > bounds.bottom) scroller.scrollTop += target.bottom - bounds.bottom;
+			if (target.top < bounds.top) scrollDelta = target.top - bounds.top;
+			else if (target.bottom > bounds.bottom) scrollDelta = target.bottom - bounds.bottom;
+			if (scrollDelta) scroller.scrollTop += scrollDelta;
 		}
+		position(animate && scrollDelta === 0);
+		const onScroll = () => node.removeAttribute('data-slide');
+		scroller?.addEventListener('scroll', onScroll, { passive: true });
 
 		const observer = new ResizeObserver(() => {
-			const top = `${row.offsetTop}px`;
-			const height = `${row.offsetHeight}px`;
-			if (top !== node.style.getPropertyValue('--sidebar-selection-top') ||
-				height !== node.style.getPropertyValue('--sidebar-selection-height')) position(false);
+			const nextTop = row.offsetTop;
+			const nextHeight = row.offsetHeight;
+			const nextWidth = node.offsetWidth;
+			if (top === nextTop && height === nextHeight && width === nextWidth) return;
+			top = nextTop;
+			height = nextHeight;
+			width = nextWidth;
+			position(false);
 		});
 		observer.observe(node);
 		observer.observe(row);
-		return () => observer.disconnect();
+		return () => {
+			observer.disconnect();
+			scroller?.removeEventListener('scroll', onScroll);
+		};
 	}, [compact, selected]);
 
 	return (
@@ -66,20 +76,15 @@ function NavigationGroup({ group, selected, compact, onClick }: {
 			<ul ref={list} className="sidebar-nav-list" aria-label={group.label} data-selected={selected ? '' : undefined}>
 				{group.items.map(({ to, label, icon }) => (
 					<li key={to}>
-						<Link
+						<SidebarLink
 							className="sidebar-row"
 							to={to}
 							aria-current={selected === to ? 'page' : undefined}
-							aria-label={compact ? label : undefined}
-							title={compact ? label : undefined}
-							onClick={(event) => {
-								onClick(event, to);
-								replayIcon(event.currentTarget);
-							}}
+							tooltip={compact ? label : undefined}
 						>
 							<span className="sidebar-icon">{icon}</span>
 							<span className="sidebar-row-label">{label}</span>
-						</Link>
+						</SidebarLink>
 					</li>
 				))}
 			</ul>
@@ -87,12 +92,11 @@ function NavigationGroup({ group, selected, compact, onClick }: {
 	);
 }
 
-export default function SidebarNav({ groups, selected, compact, label, onClick }: {
+export default function SidebarNav({ groups, selected, compact, label }: {
 	groups: SidebarNavGroup[];
 	selected: string | null;
 	compact: boolean;
 	label: string;
-	onClick: SidebarLinkClick;
 }) {
 	return (
 		<nav className="sidebar-nav" aria-label={label}>
@@ -102,7 +106,6 @@ export default function SidebarNav({ groups, selected, compact, label, onClick }
 					group={group}
 					selected={group.items.some(({ to }) => to === selected) ? selected : null}
 					compact={compact}
-					onClick={onClick}
 				/>
 			))}
 		</nav>

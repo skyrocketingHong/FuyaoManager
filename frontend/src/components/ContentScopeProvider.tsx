@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Alert } from 'antd';
 import { useAdminQuery } from '../lib/admin/requests';
+import { currentAuthGeneration } from '../lib/api/client';
 import {
 	getContentSources,
 	getPlatformContent,
@@ -46,25 +47,24 @@ export function ContentScopeProvider({
 				shared && resource === 'footprints' ? await getPlatformContent(signal) : undefined;
 			return { shared, metadata };
 		},
-		[site?.siteId, resource]
+		[site?.siteId, site?.role, resource]
 	);
-	const query = useAdminQuery(load);
+	const query = useAdminQuery(load, { retainOnError: true });
 	const shared = query.data?.shared === true;
 	const target = site?.siteId ?? platformContent;
 	const canEdit =
 		!!query.data &&
-		!query.error &&
 		(site ? site.role !== 'viewer' && !shared : query.data.metadata?.canEdit === true);
+	const key = `${currentAuthGeneration()}:${site?.siteId ?? 'platform'}:${resource}:${site?.role ?? ''}:${shared}:${canEdit}`;
 	return (
-		<Context.Provider
-			value={{ target, key: site?.siteId ?? 'platform', canEdit, amap: query.data?.metadata?.amap }}
-		>
+		<Context.Provider key={key} value={{ target, key, canEdit, amap: query.data?.metadata?.amap }}>
 			<div className={fill ? 'page-stack page-stack--fill' : 'page-stack'}>
 				{query.error && (
 					<Alert
 						type="error"
 						showIcon
 						title={t(query.error)}
+						description={query.data && t('common.staleData')}
 						action={<RetryButton onClick={query.reload} />}
 					/>
 				)}

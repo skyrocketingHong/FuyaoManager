@@ -160,13 +160,17 @@
 .friends-row {
 	display: grid;
 	grid-template-columns:
-		minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr)
+		auto minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr)
 		auto;
-	align-items: end;
-	gap: var(--space-2);
+	gap: var(--control-gap);
 }
 .friends-row .field {
 	min-inline-size: 0;
+}
+.friends-row-drag,
+.friends-row-actions {
+	align-self: end;
+	padding-block-end: 4px;
 }
 .friends-row-actions {
 	justify-self: end;
@@ -208,15 +212,22 @@
 }
 @container (max-width: 800px) {
 	.friends-row {
-		grid-template-columns: repeat(2, minmax(0, 1fr));
+		grid-template-columns: auto repeat(2, minmax(0, 1fr)) auto;
 	}
+	.friends-row-drag,
 	.friends-row-actions {
-		grid-column: 1 / -1;
+		grid-row: 1 / span 2;
+		align-self: center;
 	}
+	.friends-row-actions { grid-column: -2; }
 }
 @container (max-width: 440px) {
 	.friends-row {
-		grid-template-columns: minmax(0, 1fr);
+		grid-template-columns: auto minmax(0, 1fr) auto;
+	}
+	.friends-row-drag,
+	.friends-row-actions {
+		grid-row: 1 / span 4;
 	}
 }
 
@@ -292,18 +303,11 @@
 	padding: 0;
 }
 
-.panel-tags {
-	display: inline-flex;
-	align-items: center;
-	flex-wrap: wrap;
-	gap: var(--space-2);
-	min-width: 0;
-}
 .post-row-meta {
 	display: flex;
 	align-items: center;
 	flex-wrap: wrap;
-	gap: var(--space-2);
+	gap: var(--control-gap);
 	min-width: 0;
 }
 .post-identifier {
@@ -339,10 +343,11 @@
 
 .panel-heading,
 .table-panel-header {
+	--control-row-gap: var(--tag-gap);
 	display: flex;
 	align-items: center;
 	flex-wrap: wrap;
-	gap: var(--space-3);
+	gap: var(--tag-gap) var(--control-gap);
 }
 
 .table-panel > .panel-heading,
@@ -363,10 +368,7 @@
 }
 
 .panel-actions {
-	display: flex;
-	align-items: center;
-	flex-wrap: wrap;
-	gap: var(--space-2);
+	max-inline-size: 100%;
 	margin-inline-start: auto;
 }
 
@@ -652,6 +654,10 @@
 	gap: var(--space-4);
 }
 
+.maintenance-receipt {
+	gap: var(--control-gap);
+}
+
 .maintenance-receipt > .ant-btn {
 	padding-inline: 0;
 }
@@ -659,7 +665,7 @@
 .maintenance-controls > label {
 	display: inline-flex;
 	align-items: center;
-	gap: var(--space-2);
+	gap: var(--control-gap);
 }
 
 .workspace-grid {

@@ -9,6 +9,8 @@
 	--space-3: 10px;
 	--space-4: 12px;
 	--space-5: 16px;
+	--control-gap: var(--space-2);
+	--tag-gap: var(--space-1);
 	--text-caption: 12px;
 	--text-secondary: 13px;
 	--text-body: 14px;
@@ -19,6 +21,43 @@
 	--motion-slow: 300ms;
 	--topbar-height: 44px;
 	--topbar-control-height: 32px;
+}
+
+:is(.control-group, .tag-group) {
+	display: inline-flex;
+	align-items: center;
+	flex-wrap: wrap;
+	min-inline-size: 0;
+	max-inline-size: 100%;
+}
+
+.control-group {
+	gap: var(--control-row-gap, var(--control-gap)) var(--control-gap);
+}
+
+.tag-group {
+	gap: var(--tag-gap);
+}
+
+.tag-group:empty {
+	display: none;
+}
+
+:is(.control-group, .tag-group) > .ant-tag {
+	margin: 0;
+}
+
+/* Ant Design's two confirmation button containers have no footer slot. */
+:is(.dialog-actions, .ant-modal-confirm-btns, .ant-popconfirm-buttons) {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	flex-wrap: wrap;
+	gap: var(--control-gap);
+}
+
+:is(.dialog-actions, .ant-modal-confirm-btns, .ant-popconfirm-buttons) > .ant-btn {
+	margin-inline-start: 0;
 }
 
 html,

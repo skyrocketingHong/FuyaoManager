@@ -3,7 +3,7 @@
 // modules/frontend-updates/ui/src/PlatformComponentsPage.tsx. Poll only
 // original tasks.
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { ApiError, currentAuthGeneration } from '../api/client';
+import { ApiError, currentAuthGeneration, isTemporaryReadFailure } from '../api/client';
 import { loadSession, sessionSnapshot, subscribeSession } from '../session';
 import { t } from '../i18n';
 import { manageUpdates, readUpdates, type UpdateAction, type UpdateStatus } from '../api/updates';
@@ -37,11 +37,10 @@ export function useUpdateManager() {
 				return data;
 			} catch (cause) {
 				if (!current() || signal?.aborted || id !== sequence.current) return null;
-				const accessDenied = cause instanceof ApiError && (cause.status === 401 || cause.status === 403);
 				setState((previous) => ({
 					...previous,
 					generation,
-					data: accessDenied ? null : previous.data,
+					data: isTemporaryReadFailure(cause) ? previous.data : null,
 					error: t('updates.readFailed'),
 					loading: false
 				}));

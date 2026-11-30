@@ -79,6 +79,11 @@
 	corner-shape: var(--surface-corner-shape);
 }
 
+/* Ant Design draws both hover and press on the item's pseudo-element. */
+.ant-segmented:not(.ant-segmented-shape-round) .ant-segmented-item::after {
+	corner-shape: inherit;
+}
+
 :is(.ant-select-dropdown, .ant-dropdown-menu):not(:empty) {
 	--surface-inset: 4px;
 	padding: var(--surface-inset);

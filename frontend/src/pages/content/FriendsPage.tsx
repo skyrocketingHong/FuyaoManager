@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useSyncExternalStore } from 'react';
-import { Alert, Button, Empty, Input, Listy, Popconfirm, Space } from 'antd';
+import { Alert, Button, Empty, Input, Listy, Popconfirm } from 'antd';
 import { RetryButton } from '../../components/ActionButton';
 import { useFeedback } from '../../lib/ui/feedback';
 import Icon from '../../components/icons/Icon';
@@ -18,6 +18,7 @@ import PageLoading from '../../components/PageLoading';
 import { Panel } from '../../components/Panel';
 import { useContentScope } from '../../components/ContentScopeProvider';
 import { getFriends, getSite, putFriends, type Friend, type Site } from '../../lib/api/management';
+import { currentAuthGeneration, isTemporaryReadFailure } from '../../lib/api/client';
 import { EditableDoc } from '../../lib/editing/EditableDoc';
 import { useUnsavedGuard } from '../../lib/editing/useUnsavedGuard';
 import { apiErrorKey } from '../../lib/i18n/errors';
@@ -72,6 +73,9 @@ function FriendsList({
 						);
 						return (
 							<div className="friends-row reorder-item" role="listitem">
+								<div className="friends-row-drag">
+									{rows.length > 1 && <ReorderHandle reorder={reorder} name={name} index={index} total={rows.length} />}
+								</div>
 								{([
 									['name', 'friends.fieldName'],
 									['url', 'config.linkUrl'],
@@ -88,14 +92,13 @@ function FriendsList({
 										/>
 									</label>
 								))}
-								<Space size={0} className="friends-row-actions">
-									{rows.length > 1 && <ReorderHandle reorder={reorder} name={name} index={index} total={rows.length} />}
+								<div className="friends-row-actions">
 									<Popconfirm title={t('friends.removeConfirm')} okText={t('common.remove')} onConfirm={() => onRemove(index)}>
 										<Button size="small" type="text" danger aria-label={t('common.remove')}>
 											<Icon name="x" size={16} />
 										</Button>
 									</Popconfirm>
-								</Space>
+								</div>
 							</div>
 						);
 					}}
@@ -145,17 +148,18 @@ export default function FriendsPage() {
 	);
 
 	const load = useCallback(async () => {
-		if (!target) return;
+		if (!target || editor.getSnapshot().saving) return;
 		const my = ++epoch.current;
 		setErrorKey(null);
 		editor.markLoading();
 		try {
 			const { friends, digest } = await getFriends(target);
 			if (my !== epoch.current) return;
-			editor.load(identifyRows(friends), digest);
+			editor.load(identifyRows(friends, editor.getSnapshot().baseline ?? undefined), digest, true);
 			setErrorKey(null);
 		} catch (err) {
 			if (my !== epoch.current) return;
+			editor.rejectLoad(isTemporaryReadFailure(err));
 			const key = apiErrorKey(err);
 			if (key === 'error.unauthenticated') {
 				navigate('/login');
@@ -215,14 +219,20 @@ export default function FriendsPage() {
 	}
 
 	async function handleSave() {
-		if (!target) return;
+		const { loading, saving } = editor.getSnapshot();
+		if (!target || loading || saving) return;
+		const request = epoch.current;
+		const generation = currentAuthGeneration();
+		const current = () => request === epoch.current && generation === currentAuthGeneration();
 		const snapshot = editor.beginSave();
 		if (snapshot === null) return;
 		try {
 			const saved = await putFriends(target, snapshot, state.etag);
+			if (!current()) return;
 			editor.resolveSave(identifyRows(saved.friends, snapshot), saved.digest);
 			feedback.success(t('friends.saved'));
 		} catch (err) {
+			if (!current()) return;
 			if (apiErrorKey(err) === 'error.conflict') {
 				editor.rejectSave(true);
 			} else {
@@ -255,7 +265,7 @@ export default function FriendsPage() {
 	const rows: FriendsRows | null = state.draft ?? state.baseline;
 
 	const headerActions = (
-		<Space size={8} wrap>
+		<div className="control-group">
 			{state.conflict ? (
 				<>
 					<Button onClick={() => void syncAfterConflict()}>{t('posts.conflictAction')}</Button>
@@ -272,7 +282,7 @@ export default function FriendsPage() {
 			>
 				<Trans text={t('common.save')} />
 			</Button>
-		</Space>
+		</div>
 	);
 	const headerActive = usePageHeader({ actions: headerActions });
 
@@ -323,7 +333,8 @@ export default function FriendsPage() {
 				/>
 			) : null}
 			{errorKey !== null ? (
-				<Alert type="error" showIcon title={t(errorKey)} action={<RetryButton onClick={load} />} />
+					<Alert type="error" showIcon title={t(errorKey)} description={rows && t('common.staleData')}
+						action={<RetryButton onClick={load} disabled={state.saving} />} />
 			) : null}
 			{rows ? <div className="friends-groups">
 				{groupEditor('online')}

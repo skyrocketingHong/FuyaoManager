@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useSyncExternalStore } from 'react';
-import { Alert, Space, Switch, Typography } from 'antd';
+import { Alert, Switch, Typography } from 'antd';
 import { useFeedback } from '../../lib/ui/feedback';
 import { SiteDetail } from '../../lib/sites/site-detail';
 import {
@@ -214,7 +214,7 @@ export default function SiteDetailPage() {
 					<div>
 						<dt>{t('site.provisionState')}</dt>
 						<dd>
-							<span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+							<span className="control-group">
 								<StatusTag
 									kind={
 										site.provisionState === 'ready'
@@ -240,25 +240,29 @@ export default function SiteDetailPage() {
 						</dd>
 					</div>
 					<div>
-						<dt>{t('site.visibility')}</dt>
+						<dt id={`${visibilityNotice}-label`}>{t('site.visibility')}</dt>
 						<dd>
-							<Switch
-								aria-label={t('site.visibility')}
-								aria-describedby={
-									!canEditSite(site) ? `${visibilityNotice}-permission`
-										: isolated && edge.kind !== 'loading' ? visibilityNotice : undefined
-								}
-								checked={site.visibility === 'public'}
-								onChange={(checked) => void handleVisibility(checked)}
-								loading={switching}
-								disabled={!canEditSite(site) || isolated}
-								checkedChildren={t('site.visibility.public')}
-								unCheckedChildren={t('site.visibility.private')}
-							/>
+							<span className="control-group">
+								<Switch
+									aria-labelledby={`${visibilityNotice}-label`}
+									aria-describedby={
+										!canEditSite(site) ? `${visibilityNotice}-permission`
+											: trustedEdge?.isolated || edge.kind === 'error' ? visibilityNotice : undefined
+									}
+									checked={site.visibility === 'public'}
+									onChange={(checked) => void handleVisibility(checked)}
+									loading={switching}
+									disabled={!canEditSite(site) || isolated}
+								/>
+								<span>{t(site.visibility === 'public' ? 'site.visibility.public' : 'site.visibility.private')}</span>
+							</span>
 							{!canEditSite(site) && (
-								<span id={`${visibilityNotice}-permission`} className="sr-only">
+								<div id={`${visibilityNotice}-permission`} className="text-caption subtle">
 									{t('error.forbidden')}
-								</span>
+								</div>
+							)}
+							{trustedEdge?.isolated && (
+								<div id={visibilityNotice} className="text-caption subtle">{t('edge.isolatedNotice')}</div>
 							)}
 						</dd>
 					</div>
@@ -292,26 +296,21 @@ export default function SiteDetailPage() {
 					// facts are on display.
 					<PageLoading spec="section" />
 				) : trustedEdge.isolated ? (
-					<Space orientation="vertical" style={{ width: '100%' }}>
-						<Typography.Text type="secondary" id={visibilityNotice}>{t('edge.isolatedNotice')}</Typography.Text>
-						{trustedEdge.site?.port ? (
-							<Space wrap>
-								{/* Reservation, not a running origin: rendered as plain
-								    text and gated by currentOk, which only says the
-								    on-disk pointer matches the live release. */}
-								<Typography.Text className="version-text">
-									{trustedEdge.site.originUrl}
-								</Typography.Text>
-								<StatusTag kind={trustedEdge.site.currentOk ? 'success' : 'neutral'}>
-									{trustedEdge.site.currentOk ? t('edge.pointerMatch') : t('edge.pointerMismatch')}
-								</StatusTag>
-							</Space>
-						) : (
-							<Typography.Text type="secondary">{t('edge.pendingEntry')}</Typography.Text>
-						)}
-					</Space>
+					trustedEdge.site?.port ? (
+						<div className="control-group">
+							{/* A reserved origin stays plain text while deployment is isolated. */}
+							<Typography.Text className="version-text">
+								{trustedEdge.site.originUrl}
+							</Typography.Text>
+							<StatusTag kind={trustedEdge.site.currentOk ? 'success' : 'neutral'}>
+								{trustedEdge.site.currentOk ? t('edge.pointerMatch') : t('edge.pointerMismatch')}
+							</StatusTag>
+						</div>
+					) : (
+						<Typography.Text type="secondary">{t('edge.pendingEntry')}</Typography.Text>
+					)
 				) : trustedEdge.site?.port ? (
-					<Space wrap>
+					<div className="control-group">
 						<a
 							href={trustedEdge.site.originUrl}
 							target="_blank"
@@ -344,7 +343,7 @@ export default function SiteDetailPage() {
 								{trustedEdge.lastError}
 							</Typography.Text>
 						) : null}
-					</Space>
+					</div>
 				) : (
 					<Typography.Text type="secondary">{t('edge.pendingEntry')}</Typography.Text>
 				)}
@@ -363,7 +362,7 @@ export default function SiteDetailPage() {
 						action={<RetryButton onClick={() => void refreshRelease()} />}
 					/>
 				) : (
-					<Space wrap>
+					<div className="control-group">
 						<StatusTag kind="success">{t('overview.live')}</StatusTag>
 						<span className="version-text">
 							{release.release.theme.themeId} @ {release.release.theme.version}
@@ -375,7 +374,7 @@ export default function SiteDetailPage() {
 								{release.originUrl}
 							</a>
 						)}
-					</Space>
+					</div>
 				)}
 			</Panel>
 		</div>

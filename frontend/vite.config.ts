@@ -33,6 +33,6 @@ export default defineConfig({
 		// Vitest replaces stylesheet imports with empty modules, `?raw`
 		// included. The sidebar and base stylesheets are read as text by the
 		// sidebar layout guard, so they alone go through the normal pipeline.
-		css: { include: [/styles\/(sidebar\/sidebar|base)\.css/] }
+		css: { include: [/styles\/(sidebar\/sidebar|shell|base)\.css/] }
 	}
 });
