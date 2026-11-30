@@ -142,6 +142,8 @@ npx -y modern-web-guidance@latest retrieve form-fields-automatically-fit-content
 
 按实际浏览器范围决定兼容策略，以 Baseline 为参考。对支持范围尚未覆盖目标环境的能力，先保留可用的基础交互，再用 `@supports` 或对应 API 的能力检测启用增强。只有基础交互达不到产品要求时，才补充兼容实现。多行文本框的 `field-sizing` 写法见[表单一节](#多行文本框随内容增高)。
 
+浏览器端的日期与时间逻辑使用 `Temporal`。每个应用统一初始化一次，优先复用原生 `globalThis.Temporal`，缺少原生支持时按需加载随应用构建交付的兼容库。用 `Instant` 表示已存时间点并排序，用 `PlainDate` 和 `PlainTime` 表示日历日期和钟表时间，用 `ZonedDateTime` 处理特定时区内的操作。明确省略偏移量时的输入解释。控件依赖的日期库留在控件适配层。 [MDN Temporal](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Temporal)
+
 采用现有共享业务组件。需要基础控件时，按用户任务选用 Ant Design。需要链接、文档分区和原生键盘行为时，保留相应的原生语义元素。
 
 | 用户任务 | 组件 | 调用约定 |

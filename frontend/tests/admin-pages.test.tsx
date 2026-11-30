@@ -10,6 +10,8 @@ import LogsPage from '../src/pages/LogsPage';
 import { setLocale } from '../src/lib/i18n';
 import { ApiError } from '../src/lib/api/client';
 import * as service from '../src/lib/api/admin';
+import { fromPickerInstant, toPickerInstant } from '../src/lib/time/picker';
+import { Temporal } from '../src/lib/time/temporal';
 import { getVisibleButton } from './visible-button';
 
 const NativeRequest = globalThis.Request;
@@ -406,6 +408,24 @@ it('loads audit batches and preserves the selected order on subsequent requests'
 	expect(params.get('page')).toBe('2');
 	expect(params.get('order')).toBe('asc');
 	expect(screen.queryByLabelText('Page 2')).toBeNull();
+});
+
+it('keeps fractional audit boundaries and resolves offsetless bookmarks in the browser timezone', async () => {
+	vi.spyOn(Temporal.Now, 'timeZoneId').mockReturnValue('America/New_York');
+	const from = Temporal.Instant.from('2026-11-01T04:00:00.000000001Z');
+	const until = '2026-11-01T01:30:00';
+	const bookmarks = new URLSearchParams({ from: from.toString(), until });
+	mount(LogsPage, `?${bookmarks}`);
+	await waitFor(() => {
+		const params = new URLSearchParams(vi.mocked(service.listAudit).mock.calls.at(-1)?.[0]);
+		expect(params.get('from')).toBe(from.toString());
+		expect(params.get('until')).toBe('2026-11-01T05:30:00Z');
+	});
+
+	// An edit to the second endpoint can return both millisecond values.
+	const updated = Temporal.Instant.from('2026-11-01T06:30:00Z');
+	expect(fromPickerInstant(toPickerInstant(from), from).equals(from)).toBe(true);
+	expect(fromPickerInstant(toPickerInstant(updated), from).equals(updated)).toBe(true);
 });
 
 it('filters logs by outcome and expands metadata without inventing record details', async () => {

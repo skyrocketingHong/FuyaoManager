@@ -1,3 +1,4 @@
+import './lib/time/temporal';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { StyleProvider } from '@ant-design/cssinjs';

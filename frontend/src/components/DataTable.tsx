@@ -1,6 +1,8 @@
 import { useEffect, useRef, type RefObject } from 'react';
 import { Table, type TableProps, type TableRef } from 'antd';
 import { observeScrollEdges } from '../lib/ui/scrollFade';
+import { parseBrowserTimestamp } from '../lib/time';
+import { Temporal } from '../lib/time/temporal';
 import LoadMore, { type LoadMoreControls } from './LoadMore';
 
 type SortableTableProps<Row extends object> = TableProps<Row> & {
@@ -20,8 +22,9 @@ export function compareTableValues(left: unknown, right: unknown): number {
 	const a = Array.isArray(left) ? left.join(', ') : String(left);
 	const b = Array.isArray(right) ? right.join(', ') : String(right);
 	if (/^\d{4}-\d{2}-\d{2}T/.test(a) && /^\d{4}-\d{2}-\d{2}T/.test(b)) {
-		const first = Date.parse(a); const second = Date.parse(b);
-		if (!Number.isNaN(first) && !Number.isNaN(second)) return first - second;
+		const first = parseBrowserTimestamp(a);
+		const second = parseBrowserTimestamp(b);
+		if (first && second) return Temporal.Instant.compare(first, second);
 	}
 	return collator.compare(a, b);
 }

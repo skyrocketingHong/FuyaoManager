@@ -1,5 +1,5 @@
 // Scheduling from robot-platform/libraries/platform-ui/lib/presentation/decorationSchedule.ts (2206b14a).
-import { Temporal } from '../time/temporal';
+import { Temporal, type TemporalTypes } from '../time/temporal';
 
 export const decorationHolidays = [
 	{ id: 'new-year', month: 1, day: 1 },
@@ -83,7 +83,7 @@ export function normalizeDecorationSchedule(value: unknown): DecorationSchedule 
 	}
 }
 
-function matchesSchedule(schedule: DecorationSchedule, now: Temporal.PlainDateTime): boolean {
+function matchesSchedule(schedule: DecorationSchedule, now: TemporalTypes.PlainDateTime): boolean {
 	switch (schedule.mode) {
 		case 'always':
 			return true;

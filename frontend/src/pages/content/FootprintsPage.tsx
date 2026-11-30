@@ -24,6 +24,7 @@ import { useUnsavedGuard } from '../../lib/editing/useUnsavedGuard';
 import { i18nSnapshot, t, type MessageKey } from '../../lib/i18n';
 import { apiErrorKey } from '../../lib/i18n/errors';
 import { isTemporaryReadFailure } from '../../lib/api/client';
+import { Temporal } from '../../lib/time/temporal';
 import { discardDraftOptions, useConfirmDialog } from '../../lib/ui/confirmation';
 import { useFeedback } from '../../lib/ui/feedback';
 import FootprintEditorDialog from './FootprintEditorDialog';
@@ -167,9 +168,9 @@ export default function FootprintsPage() {
 
 	function addEntry(kind: Entry['type']) {
 		const id = kind + '-' + crypto.randomUUID().slice(0, 12);
-		const visitDate = new Date().toISOString().slice(0, 10).replace(/-/g, '');
 		const name = { zh: '', en: '' };
 		if (kind === 'city') {
+			const visitDate = Temporal.Now.plainDateISO('UTC').toString().replaceAll('-', '');
 			openEditor({
 				record: { id, type: 'city', name, visitDate, coordinates: { lng: 116.407526, lat: 39.90403 }, places: [] },
 				cityIndex: cities.length,

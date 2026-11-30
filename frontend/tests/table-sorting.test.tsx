@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import DataTable from '../src/components/DataTable';
+import DataTable, { compareTableValues } from '../src/components/DataTable';
+import { Temporal } from '../src/lib/time/temporal';
 
 afterEach(cleanup);
 
@@ -21,6 +22,26 @@ it('cycles ascending, descending and the original order for local rows', () => {
 	fireEvent.click(header);
 	expect(header.getAttribute('aria-sort')).toBeNull();
 	expect(names()).toEqual(['Beta', 'Alpha']);
+});
+
+it('sorts equivalent zoned timestamps at nanosecond precision', () => {
+	const later = '2026-01-02T00:00:00.000000002+08:00';
+	const earlier = '2026-01-01T16:00:00.000000001Z';
+	render(<DataTable rowKey="id" pagination={false} dataSource={[
+		{ id: 'later', timestamp: later }, { id: 'earlier', timestamp: earlier }
+	]} columns={[{ title: 'Updated', dataIndex: 'timestamp' }]} />);
+	fireEvent.click(screen.getByRole('columnheader', { name: /Updated/ }));
+	const rows = within(screen.getAllByRole('rowgroup')[1]).getAllByRole('row');
+	expect(rows.map((row) => row.textContent)).toEqual([earlier, later]);
+});
+
+it('interprets a legacy offsetless timestamp in the system time zone', () => {
+	const timezone = vi.spyOn(Temporal.Now, 'timeZoneId').mockReturnValue('Asia/Shanghai');
+	try {
+		expect(compareTableValues('2026-01-02T00:00:00', '2026-01-01T16:00:00Z')).toBe(0);
+	} finally {
+		timezone.mockRestore();
+	}
 });
 
 it('moves the accessible scroll region from the table content to its fixed body', () => {

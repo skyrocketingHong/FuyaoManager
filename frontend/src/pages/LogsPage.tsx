@@ -1,4 +1,3 @@
-import dayjs from 'dayjs';
 import { queryChoice, queryValue, usePageQuery } from '../lib/navigation/query';
 // Generic table, filters and inline detail anatomy from robot-platform's
 // modules/frontend-logs/ui/src/LogsPage.tsx.
@@ -13,24 +12,13 @@ import { auditLabels, changeValueText, operationText } from '../lib/admin/presen
 import { t } from '../lib/i18n';
 import { listAudit, queryString, type AuditEvent, type AuditPage } from '../lib/api/admin';
 import { selectedTableSort, sortColumn, type TableSort } from '../lib/table-sort';
+import { parseBrowserTimestamp } from '../lib/time';
+import { fromPickerInstant, toPickerInstant } from '../lib/time/picker';
 import { Temporal } from '../lib/time/temporal';
 import '../styles/logs.css';
 
 const entriesOf = (data: AuditPage) => data.entries;
 const entryKey = (event: AuditEvent) => event.id;
-
-function auditBoundary(value: string | null | undefined): Temporal.Instant | undefined {
-	if (!value) return;
-	try {
-		// Older manually entered dates without an offset use the browser's local clock.
-		if (/^\d{4}-\d{2}-\d{2}(?:T[\d:.]+)?$/.test(value)) {
-			return Temporal.PlainDateTime.from(value).toZonedDateTime(Temporal.Now.timeZoneId()).toInstant();
-		}
-		return Temporal.Instant.from(value);
-	} catch {
-		return undefined;
-	}
-}
 
 function recordDetail(event: AuditEvent) {
 	const field = event.details?.field;
@@ -83,8 +71,8 @@ export default function LogsPage() {
 	const [actorInput, setActorInput] = useState(actor);
 	const operation = (queryValue(url, 'operation') ?? '').slice(0, 128);
 	const outcome = queryChoice(url, 'outcome', ['success', 'failure', ''], '');
-	const from = auditBoundary(queryValue(url, 'from'));
-	const until = auditBoundary(queryValue(url, 'until'));
+	const from = parseBrowserTimestamp(queryValue(url, 'from'));
+	const until = parseBrowserTimestamp(queryValue(url, 'until'));
 	const range = from && until && Temporal.Instant.compare(from, until) < 0 ? { from, until } : null;
 	const pageSize = Number(queryChoice(url, 'size', ['25', '50', '100', '200'], '50'));
 	const field = queryValue(url, 'sort');
@@ -172,9 +160,12 @@ export default function LogsPage() {
 			<DatePicker.RangePicker
 				aria-label={t('audit.timeRange')}
 				showTime
-				value={range ? [dayjs(range.from.epochMilliseconds), dayjs(range.until.epochMilliseconds)] : null}
+				value={range ? [toPickerInstant(range.from), toPickerInstant(range.until)] : null}
 				onChange={(value) => {
-					setURL({ from: value?.[0]?.toISOString(), until: value?.[1]?.toISOString() });
+					setURL({
+						from: value?.[0] ? fromPickerInstant(value[0], from).toString() : null,
+						until: value?.[1] ? fromPickerInstant(value[1], until).toString() : null
+					});
 				}}
 			/>
 			<Select

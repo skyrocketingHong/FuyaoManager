@@ -16,7 +16,9 @@ FuyaoManager 的侧栏有 208px 展开和 52px 图标栏两档，按浏览器保
 
 每个路由槽位由 `PageBoundary` 包裹。页面渲染异常时在工作区内报错并提供重试，侧栏、操作栏和会话保持挂载；位置变化后清除错误状态。
 
-内置飘雪按浏览器本地时钟选择表中首条已启用、效果可用且时间匹配的规则。显示设置提供优先级、启用开关和规则编辑。顶栏暂停及继续均保留规则。飘雪层不接收输入，编辑文章、减少动态或强制配色时隐藏。规则单独存储，应用回滚后仍可恢复使用。`lib/time/temporal.ts` 沿用机器人平台的 Temporal 兼容库。审计筛选比较实际时间点，日期选择器与已有自定义展示格式沿用 Day.js 接口。
+内置飘雪按浏览器本地时钟选择表中首条已启用、效果可用且时间匹配的规则。显示设置提供优先级、启用开关和规则编辑。顶栏暂停及继续均保留规则。飘雪层不接收输入，编辑文章、减少动态或强制配色时隐藏。规则单独存储，应用回滚后仍可恢复使用。
+
+`lib/time/temporal.ts` 在应用启动前初始化 `globalThis.Temporal`。支持 Temporal 的浏览器使用原生实现，其余浏览器加载随应用交付的兼容库。日期校验、排序、UTC 时间戳、时区展示和排班均使用 Temporal。Day.js 用于适配 Ant Design 日期选择控件的值。已有日期偏好和自定义格式表达式仍可使用。
 
 ## 组件选用与调用
 
@@ -65,7 +67,7 @@ FuyaoManager 的侧栏有 208px 展开和 52px 图标栏两档，按浏览器保
 | `modules/login/ui/src/LoginAurora.tsx`、`LoginSurface.tsx` 与 `login.css`（`b336dd75`） | 登录页与通行密钥绑定页的极光：`AuthAurora`、`lib/ui/aurora.ts` 与 `styles/base.css` |
 | `libraries/platform-ui/components/AppearanceProvider.tsx` 与 `libraries/platform-ui/lib/appearance.ts` | `lib/theme` 的浏览器级明暗模式、12 个强调色预设、自定义颜色和个人内容底色（`3ce49448`） |
 | `modules/decoration.snow`、`PlatformBackground.tsx`（`303a00e6`）和 `modules/frontend-appearance`（`2206b14a`） | `components/decoration` 的内置覆盖层和随机六向分枝雪花，`features/settings` 的装饰排班 |
-| `libraries/core/temporal.ts`（`165a6512`） | `lib/time/temporal.ts` 为本地排班、日历日期、时区换算和审计筛选边界提供 Temporal。兼容库及 JSBI 许可在 `/licenses/` |
+| `libraries/core/temporal.ts`（`165a6512`） | `lib/time/temporal.ts` 优先使用全局原生 Temporal，回退到同一兼容库。兼容库及 JSBI 许可在 `/licenses/` |
 
 页面入口集中在 `App.tsx` 和 `lib/navigation`，页面业务放在 `pages/` 及对应的 `features/`，表格、面板、版本入口和顶栏插槽留在 `components/`。相对导入只指向同层或下层：`lib`、`components`、`features`、`pages` 依次向上依赖，入口文件不受限制，组合多个页面的组件归 `pages/`。`tests/boundaries.test.ts` 校验导入方向，并校验 `App.tsx` 的页面登记表覆盖全部导航项。页面切换过渡由 `withPageTransitions` 在路由器入口（`main.tsx`）集中启用，各导航调用点与链接无须逐个传 `viewTransition`；只对改变路径的前进导航及对应的前进后退生效。应用入口通过 `StyleProvider layer` 让共享样式与组件令牌参与明确的级联。站点权限、会话、日期偏好与静态发布沿用 FuyaoManager 的业务边界。
 

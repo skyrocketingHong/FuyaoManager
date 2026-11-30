@@ -7,6 +7,11 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the
 product uses the `Y.M.P` version scheme. API and theme-contract versions
 are maintained separately.
 
+## 0.12.1 - 2026-11-30
+
+- Use Temporal across the management console. Browsers load the compatibility code only when native Temporal is unavailable.
+- Preserve nanosecond ordering in tables and audit ranges, while retaining existing date display patterns and date-picker behavior.
+
 ## 0.12.0 - 2026-11-30
 
 - Display settings can schedule the built-in snowfall effect by priority, holiday, season, daily hours or a one-time range. Six-way branched flakes vary independently. Pause or resume snowfall from the top bar.

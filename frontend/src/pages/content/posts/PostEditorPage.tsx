@@ -43,6 +43,7 @@ import {
 import { useUnsavedGuard } from '../../../lib/editing/useUnsavedGuard';
 import { apiErrorKey } from '../../../lib/i18n/errors';
 import { t, type MessageKey } from '../../../lib/i18n';
+import { Temporal } from '../../../lib/time/temporal';
 import { RetryButton } from '../../../components/ActionButton';
 
 const MarkdownPreview = lazy(() => import('../../../features/posts/MarkdownPreview'));
@@ -97,6 +98,10 @@ function toBody(values: PostForm): Partial<Post> {
 
 function sameForm(a: PostForm, b: PostForm): boolean {
 	return JSON.stringify(toBody(a)) === JSON.stringify(toBody(b));
+}
+
+function currentTimestamp(): string {
+	return Temporal.Now.instant().toString({ smallestUnit: 'millisecond' });
 }
 
 export default function PostEditorPage({ mode }: { mode: 'new' | 'edit' }) {
@@ -220,7 +225,7 @@ export default function PostEditorPage({ mode }: { mode: 'new' | 'edit' }) {
 			form.setFieldsValue(values);
 		};
 		if (mode === 'new') {
-			apply(null, toForm({ date: new Date().toISOString() }), '');
+			apply(null, toForm({ date: currentTimestamp() }), '');
 		} else if (postPath) {
 			getPost(target, postPath)
 				.then(({ post, etag }) => apply(post, toForm(post), etag))
@@ -250,7 +255,7 @@ export default function PostEditorPage({ mode }: { mode: 'new' | 'edit' }) {
 		const original = toBody(values);
 		const submitted = {
 			...original,
-			lastmod: touched.current.has('lastmod') ? original.lastmod : new Date().toISOString()
+			lastmod: touched.current.has('lastmod') ? original.lastmod : currentTimestamp()
 		};
 		setSaving(true);
 		try {

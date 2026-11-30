@@ -1,6 +1,7 @@
 import { useCallback, useState, useSyncExternalStore } from 'react';
 import { Button, Tooltip } from 'antd';
 import { t } from '../../lib/i18n';
+import { Temporal } from '../../lib/time/temporal';
 import { decorationSnapshot, subscribeDecoration } from '../../lib/ui/decorationPreferences';
 import { selectDecorationRule } from '../../lib/ui/decorationSchedule';
 import Snowfall from './Snowfall';
@@ -25,7 +26,7 @@ function observeSchedule(checkTime: boolean, changed: () => void) {
 	const update = () => {
 		window.clearTimeout(timer);
 		if (checkTime && !document.hidden && !restrictions.matches) {
-			timer = window.setTimeout(update, 60_000 - (Date.now() % 60_000));
+			timer = window.setTimeout(update, 60_000 - (Temporal.Now.instant().epochMilliseconds % 60_000));
 		}
 		changed();
 	};

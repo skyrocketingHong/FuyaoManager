@@ -1,6 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { DatePicker, Input, TimePicker } from 'antd';
-import dayjs from 'dayjs';
 import { t } from '../../lib/i18n';
 import {
 	dateTimeValue,
@@ -10,14 +9,8 @@ import {
 	postDateParts,
 	wallTimeToUTC
 } from '../../lib/time';
-
-function pickerDate(value: string) {
-	const [year, month, day] = value.split('-').map(Number);
-	const date = new Date(0);
-	date.setFullYear(year, month - 1, day);
-	date.setHours(12, 0, 0, 0);
-	return dayjs(date);
-}
+import { fromPickerDate, fromPickerTime, toPickerDate, toPickerTime } from '../../lib/time/picker';
+import { Temporal, type TemporalTypes } from '../../lib/time/temporal';
 
 export function isValidPostDate(value: string): boolean {
 	return postDateParts(value) !== null;
@@ -53,15 +46,15 @@ export default function PostDateInput({
 			/>
 		);
 	}
-	const date = displayed?.format('YYYY-MM-DD') ?? parts?.date ?? '';
-	const time = displayed ? displayed.format('HH:mm:ss') : '';
-	const clock = time ? dayjs(`2000-01-01T${time}`) : null;
-	const offset = displayed?.format('Z');
+	const date = displayed?.toPlainDate() ?? (parts ? Temporal.PlainDate.from(parts.date) : null);
+	const time = displayed?.toPlainTime() ?? null;
+	const offset = displayed?.offset;
 	const zoneLabel = offset === '+00:00' ? 'UTC' : offset ? `UTC${offset}` : '';
-	function update(wallDate: string, wallTime: string, fraction: string) {
+	function update(wallDate: TemporalTypes.PlainDate, wallTime: TemporalTypes.PlainTime | null, fraction: string) {
+		const dateText = wallDate.toString();
 		const result = wallTime
-			? wallTimeToUTC(wallDate, wallTime, fraction, preferences.timezone)
-			: wallDate;
+			? wallTimeToUTC(dateText, wallTime.toString({ smallestUnit: 'second' }), fraction, preferences.timezone)
+			: dateText;
 		if (result === null) {
 			setInvalidWall(true);
 			return;
@@ -73,7 +66,7 @@ export default function PostDateInput({
 		<div className="post-date-input">
 			<DatePicker
 				id={id}
-				value={date ? pickerDate(date) : null}
+				value={date ? toPickerDate(date) : null}
 				disabled={disabled}
 				onChange={(next) => {
 					if (!next) {
@@ -81,17 +74,17 @@ export default function PostDateInput({
 						onChange?.('');
 						return;
 					}
-					update(next.format('YYYY-MM-DD'), time, parts?.fraction ?? '');
+					update(fromPickerDate(next), time, parts?.fraction ?? '');
 				}}
 			/>
 			<TimePicker
 				aria-label={`${label} ${t('posts.time')}`}
-				value={clock}
+				value={time ? toPickerTime(time) : null}
 				format="HH:mm:ss"
 				disabled={disabled || !parts}
 				onChange={(next) => {
-					if (!parts) return;
-					update(date, next?.format('HH:mm:ss') ?? '', next ? parts.fraction : '');
+					if (!date) return;
+					update(date, next ? fromPickerTime(next) : null, next ? (parts?.fraction ?? '') : '');
 				}}
 			/>
 			{zoneLabel ? (

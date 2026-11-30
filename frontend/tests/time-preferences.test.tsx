@@ -5,6 +5,7 @@ import { ConfigProvider } from 'antd';
 import DateTimeSettings from '../src/features/settings/DateTimeSettings';
 import { setLocale } from '../src/lib/i18n';
 import {
+	dateTimeValue,
 	formatTime,
 	resetTimePreferences,
 	setTimePreferences,
@@ -36,6 +37,24 @@ it('formats UTC instants in the selected timezone and preserves date-only values
 	expect(wallTimeToUTC('2026-11-01', '01:30', '.123456789', 'America/New_York')).toBe(
 		'2026-11-01T05:30:00.123456789Z'
 	);
+});
+
+it('keeps saved pattern tokens, bracket literals and date-only noon', () => {
+	setTimePreferences({
+		timezone: 'Asia/Shanghai',
+		preset: 'custom',
+		dateFormat: 'dddd MMMM Do [at] HH:mm Z',
+		dateTimeFormat: 'ddd, MMM D YY [at] h:mm:ss.SSS A ZZ [Q]Q'
+	});
+	expect(formatTime('2026-09-08')).toBe('Tuesday September 8th at 12:00 +00:00');
+	expect(formatTime('2026-09-08T13:45:00.123456789Z')).toBe('Tue, Sep 8 26 at 9:45:00.123 PM +0800 Q3');
+	expect(formatTime('2026-09-08T05:14:00-04:00')).toBe('Tue, Sep 8 26 at 5:14:00.000 PM +0800 Q3');
+	expect(dateTimeValue('2026-09-08T13:45:00.123456789Z')?.microsecond).toBe(456);
+});
+
+it('formats week numbers and epoch tokens from the same zoned instant', () => {
+	setTimePreferences({ timezone: 'Asia/Shanghai', dateTimeFormat: 'gggg w ww wo [X/x] X x' });
+	expect(formatTime('2026-12-31T12:00:00.123Z')).toBe('2027 1 01 1st X/x 1798718400 1798718400123');
 });
 
 it('saves a custom pattern from the display settings', async () => {

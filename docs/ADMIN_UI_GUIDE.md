@@ -142,6 +142,8 @@ npx -y modern-web-guidance@latest retrieve form-fields-automatically-fit-content
 
 Choose a compatibility strategy for the actual browser support policy. Use Baseline as a reference. When a capability is newer than the target environment, keep a usable basic interaction and enable the enhancement with `@supports` or the relevant API feature check. Add a fallback implementation when the basic interaction falls short of the product requirements. See the [auto-growing text area example](#text-areas-that-grow-with-their-content) for `field-sizing`.
 
+Use `Temporal` for browser date and time logic. Initialize one runtime per application. Reuse native `globalThis.Temporal` where available and load a bundled compatibility module when needed. Use `Instant` for stored timestamps and ordering, `PlainDate` and `PlainTime` for calendar dates and wall-clock times, and `ZonedDateTime` for operations in a specific time zone. Make the interpretation of inputs without offsets explicit. Keep any calendar library required by a UI control at that control's boundary. [MDN Temporal](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Temporal)
+
 Use existing shared components for domain-specific flows. Choose Ant Design primitives by the task the user needs to complete. Keep native semantic elements for links, document sections, and native keyboard behavior.
 
 | User task | Component | Usage |

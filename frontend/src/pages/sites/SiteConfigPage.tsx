@@ -28,6 +28,7 @@ import {
 import { apiErrorKey } from '../../lib/i18n/errors';
 import { isTemporaryReadFailure } from '../../lib/api/client';
 import { t, type MessageKey } from '../../lib/i18n';
+import { validCalendarDate } from '../../lib/time';
 import ActionButton, { RetryButton } from '../../components/ActionButton';
 import '../../styles/site-config.css';
 
@@ -222,10 +223,7 @@ export default function SiteConfigPage() {
 			if (
 				value !== previous &&
 				value &&
-				(!/^\d{4}-\d{2}-\d{2}$/.test(value) ||
-					!Number(value.slice(0, 4)) ||
-					Number.isNaN(Date.parse(`${value}T00:00:00Z`)) ||
-					new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) !== value)
+				(!validCalendarDate(value) || value.startsWith('0000-'))
 			) {
 				setValidationError('config.invalidDate');
 				return;

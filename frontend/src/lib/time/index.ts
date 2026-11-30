@@ -1,10 +1,5 @@
-import dayjs from 'dayjs';
-import utc from 'dayjs/plugin/utc';
-import timezone from 'dayjs/plugin/timezone';
-import { Temporal } from './temporal';
-
-dayjs.extend(utc);
-dayjs.extend(timezone);
+import { formatZonedTime } from './format';
+import { Temporal, type TemporalTypes } from './temporal';
 
 export interface TimePreferences {
 	timezone: string;
@@ -24,7 +19,7 @@ export const defaultTimePreferences: TimePreferences = {
 function validZone(value: string): boolean {
 	if (value === 'system') return true;
 	try {
-		new Intl.DateTimeFormat('en', { timeZone: value });
+		Temporal.Now.instant().toZonedDateTimeISO(value);
 		return true;
 	} catch {
 		return false;
@@ -88,7 +83,7 @@ export function initTimePreferences(): () => void {
 export function displayTimezone(value = preferences.timezone): string {
 	if (value !== 'system') return value;
 	try {
-		return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+		return Temporal.Now.timeZoneId();
 	} catch {
 		return 'UTC';
 	}
@@ -137,15 +132,28 @@ export function postDateParts(
 	};
 }
 
-export function dateTimeValue(value: string, zone = preferences.timezone) {
+export function dateTimeValue(value: string, zone = preferences.timezone): TemporalTypes.ZonedDateTime | null {
 	const parts = postDateParts(value);
 	if (!parts?.time) return null;
 	const offset = value.match(/(?:Z|[+-]\d{2}:\d{2})$/)?.[0] ?? 'Z';
 	try {
 		const instant = Temporal.Instant.from(`${parts.date}T${parts.time}${parts.fraction.slice(0, 10)}${offset}`);
-		return dayjs(instant.epochMilliseconds).tz(displayTimezone(zone));
+		return instant.toZonedDateTimeISO(displayTimezone(zone));
 	} catch {
 		return null;
+	}
+}
+
+export function parseBrowserTimestamp(value: string | null | undefined): TemporalTypes.Instant | undefined {
+	if (!value) return;
+	try {
+		// Legacy filters and table values without an offset use the browser's local clock.
+		if (/^\d{4}-\d{2}-\d{2}(?:T[\d:.]+)?$/.test(value)) {
+			return Temporal.PlainDateTime.from(value).toZonedDateTime(displayTimezone('system')).toInstant();
+		}
+		return Temporal.Instant.from(value);
+	} catch {
+		return undefined;
 	}
 }
 
@@ -153,10 +161,10 @@ export function formatTime(value: string): string {
 	if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
 		if (!validCalendarDate(value)) return value;
 		const date = Temporal.PlainDate.from(value).toZonedDateTime({ timeZone: 'UTC', plainTime: '12:00' });
-		return dayjs.utc(date.epochMilliseconds).format(preferences.dateFormat);
+		return formatZonedTime(date, preferences.dateFormat);
 	}
 	const date = dateTimeValue(value);
-	return date ? date.format(preferences.dateTimeFormat) : value;
+	return date ? formatZonedTime(date, preferences.dateTimeFormat) : value;
 }
 
 export function wallTimeToUTC(

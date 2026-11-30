@@ -43,7 +43,7 @@ describe('post date control', () => {
 				<PostDateInput
 					id="post-date"
 					label="Published"
-					value="2026-11-12T10:00:45.123+08:00"
+					value="2026-11-12T10:00:45.123456789+08:00"
 					onChange={change}
 				/>
 			</ConfigProvider>
@@ -53,8 +53,24 @@ describe('post date control', () => {
 		expect(change).not.toHaveBeenCalled();
 		fireEvent.change(input, { target: { value: '2026-11-13' } });
 		fireEvent.keyDown(input, { key: 'Enter', code: 'Enter' });
-		await waitFor(() => expect(change).toHaveBeenCalledWith('2026-11-13T02:00:45.123Z'));
+		await waitFor(() => expect(change).toHaveBeenCalledWith('2026-11-13T02:00:45.123456789Z'));
 		expect(screen.getByLabelText('Published Time')).toBeDefined();
+	});
+
+	it('rejects a spring-forward time when the date is changed', async () => {
+		setLocale('en-US');
+		setTimePreferences({ timezone: 'America/New_York' });
+		const change = vi.fn();
+		render(
+			<ConfigProvider theme={{ token: { motion: false } }}>
+				<PostDateInput id="post-date" label="Published" value="2026-03-07T07:30:00Z" onChange={change} />
+			</ConfigProvider>
+		);
+		const input = document.querySelector<HTMLInputElement>('#post-date')!;
+		fireEvent.change(input, { target: { value: '2026-03-08' } });
+		fireEvent.keyDown(input, { key: 'Enter', code: 'Enter' });
+		expect(await screen.findByRole('alert')).toBeDefined();
+		expect(change).not.toHaveBeenCalled();
 	});
 
 	it('displays a four-digit year below 100 without changing it', () => {
