@@ -21,6 +21,7 @@ function NavigationGroup({ group, selected, compact }: {
 }) {
 	const list = useRef<HTMLUListElement>(null);
 	const previous = useRef<string | null>(null);
+	const headingLines = compact && /^(\p{Script=Han}{2,3}?)(\p{Script=Han}{2,3})$/u.exec(group.label);
 
 	useLayoutEffect(() => {
 		const node = list.current;
@@ -71,7 +72,14 @@ function NavigationGroup({ group, selected, compact }: {
 	return (
 		<div className="sidebar-group">
 			<p className="sidebar-group-heading" aria-hidden="true">
-				<span className="sidebar-group-text">{group.label}</span>
+				<span className="sidebar-group-text">
+					{headingLines ? (
+						<>
+							<span className="sidebar-group-line">{headingLines[1]}</span>
+							<span className="sidebar-group-line">{headingLines[2]}</span>
+						</>
+					) : group.label}
+				</span>
 			</p>
 			<ul ref={list} className="sidebar-nav-list" aria-label={group.label} data-selected={selected ? '' : undefined}>
 				{group.items.map(({ to, label, icon }) => (

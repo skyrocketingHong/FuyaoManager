@@ -32,9 +32,7 @@ function PageError({ onRetry }: { onRetry: () => void }) {
 							<Button type="primary" onClick={onRetry}>
 								{t('common.retry')}
 							</Button>
-							<Link to="/sites">
-								<Button>{t('nav.platformHome')}</Button>
-							</Link>
+							<Link to="/sites">{t('nav.platformHome')}</Link>
 						</div>
 					}
 				/>

@@ -9,7 +9,7 @@
  */
 // @vitest-environment jsdom
 import { describe, expect, it, vi, afterAll, afterEach, beforeEach } from 'vitest';
-import { render, screen, cleanup, fireEvent } from '@testing-library/react';
+import { act, render, screen, cleanup, fireEvent, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import zh from '../src/lib/i18n/locales/zh-CN.json';
 
@@ -90,13 +90,14 @@ vi.mock('../src/pages/ThemesCatalogPage', () => ({ default: () => <div>page-them
 
 function renderAt(path: string) {
 	const router = createMemoryRouter([{ path: '*', element: <App /> }], { initialEntries: [path] });
-	return render(
+	render(
 		<ConfigProvider theme={{ token: { motion: false } }}>
 			<AntApp>
 				<RouterProvider router={router} />
 			</AntApp>
 		</ConfigProvider>
 	);
+	return router;
 }
 
 function entryTitle(id: string) {
@@ -140,6 +141,46 @@ afterAll(() => {
 });
 
 describe('PageBoundary', () => {
+	it('keeps the console shell and replaces the workspace and page actions on navigation', async () => {
+		const router = renderAt('/account');
+		await screen.findByRole('textbox', { name: zh['account.usernameLabel'] });
+		const toolbar = document.querySelector<HTMLElement>('.topbar')!;
+		const workspace = document.getElementById('workspace')!;
+		const topBarActions = within(toolbar);
+		const saveName = (name: string) => name.replace(/\s/g, '') === zh['common.save'];
+		expect(topBarActions.getByRole('button', { name: saveName })).toBeDefined();
+		const shellParts = [
+			'.app-shell', '.app-sider', '.sidebar-brand a', '.sidebar-account',
+			'.topbar', '.topbar-version', '#workspace'
+		].map((selector) => ({ selector, element: document.querySelector(selector) }));
+		const expectPersistentShell = () => {
+			for (const { selector, element } of shellParts) {
+				expect(element, selector).not.toBeNull();
+				expect(document.querySelector(selector), selector).toBe(element);
+			}
+		};
+
+		const appearance = screen.getByRole('link', { name: entryTitle('appearance') });
+		fireEvent.click(appearance);
+		expect(await within(workspace).findByText(zh['appearance.interface'])).toBeDefined();
+		expect(appearance.getAttribute('aria-current')).toBe('page');
+		expect(topBarActions.getByRole('button', { name: zh['appearance.reset'] })).toBeDefined();
+		expect(topBarActions.queryByRole('button', { name: saveName })).toBeNull();
+		expectPersistentShell();
+
+		await act(async () => { await router.navigate(-1); });
+		expect(within(workspace).getByRole('textbox', { name: zh['account.usernameLabel'] })).toBeDefined();
+		expect(topBarActions.getByRole('button', { name: saveName })).toBeDefined();
+		expect(topBarActions.queryByRole('button', { name: zh['appearance.reset'] })).toBeNull();
+		expect(appearance.getAttribute('aria-current')).toBeNull();
+		expectPersistentShell();
+
+		await act(async () => { await router.navigate(1); });
+		expect(within(workspace).getByText(zh['appearance.interface'])).toBeDefined();
+		expect(topBarActions.getByRole('button', { name: zh['appearance.reset'] })).toBeDefined();
+		expectPersistentShell();
+	});
+
 	it('reports a failed page in the workspace and keeps the shell mounted', async () => {
 		usersMarker.fail = true;
 		renderAt('/users');

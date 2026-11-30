@@ -4,6 +4,7 @@ import { observeScrollEdges } from '../../lib/ui/scrollFade';
 import {
 	useEffect,
 	useId,
+	useLayoutEffect,
 	useRef,
 	useState,
 	useSyncExternalStore,
@@ -32,18 +33,18 @@ import TopBar from './TopBar';
 import { usePlatformDecoration } from '../decoration/PlatformDecoration';
 import CaddyIcon from '../CaddyIcon';
 import Sidebar from './Sidebar';
-import { readSidebarMode, writeSidebarMode } from './sidebarMode';
+import { narrowSidebarViewport, readSidebarMode, writeSidebarMode } from './sidebarMode';
 import { allowSitePage } from '../../lib/navigation/workspace';
 
 const navIcons: Partial<Record<string, IconName>> = {
 	api: 'code2',
 	themes: 'palette',
-	appearance: 'palette',
+	appearance: 'monitor',
 	users: 'usersRound',
 	logs: 'scrollText',
 	updates: 'rocket',
 	'site.settings': 'settings',
-	'site.config': 'userRound',
+	'site.config': 'listChecks',
 	'site.theme': 'palette',
 	'site.theme-config': 'palette',
 	'site.sources': 'link2',
@@ -73,6 +74,13 @@ export default function AppShell({ children }: { children: ReactNode }) {
 	useSyncExternalStore(subscribeI18n, i18nSnapshot);
 	const { pathname } = useLocation();
 	const workspaceRef = useRef<HTMLElement>(null);
+	const previousPath = useRef(pathname);
+	useLayoutEffect(() => {
+		if (previousPath.current !== pathname && document.activeElement === document.body) {
+			workspaceRef.current?.focus({ preventScroll: true });
+		}
+		previousPath.current = pathname;
+	}, [pathname]);
 	const article = /^\/(?:sites\/[^/]+|content)\/posts(?:\/|$)/.test(pathname);
 	useEffect(() => {
 		const node = workspaceRef.current;
@@ -100,6 +108,10 @@ export default function AppShell({ children }: { children: ReactNode }) {
 				writeSidebarMode(next);
 				setSidebarMode(next);
 				event.currentTarget.focus({ preventScroll: true });
+				// The expanded narrow panel sits above the sticky top bar.
+				if (next === 'expanded' && window.scrollY > 0 && window.matchMedia(narrowSidebarViewport).matches) {
+					window.scrollTo({ top: 0, behavior: 'instant' });
+				}
 			}}
 		>
 			<Icon name={sidebarExpanded ? 'panelLeftClose' : 'panelLeftOpen'} size={18} />
@@ -107,6 +119,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
 	);
 
 	const match = matchRoute(pathname);
+	const pageName = match ? t(match.item.titleKey) : undefined;
 	const editor = match?.item.id.endsWith('.posts.edit') || match?.item.id.endsWith('.posts.new');
 	const decoration = usePlatformDecoration(session.status === 'authenticated' && !editor, authGeneration);
 	const siteId = match?.item.scope === 'site' ? match.siteId : null;
@@ -139,16 +152,13 @@ export default function AppShell({ children }: { children: ReactNode }) {
 		actions.push({
 			key: 'site-overview',
 			label: t('nav.overview'),
-			icon: <Icon name="globe" size={20} />,
+			icon: <Icon name="layoutDashboard" size={20} />,
 			active: match?.item.id === 'site.overview',
 			to: `/sites/${siteId}`
 		});
 	const selected = selectedPath(pathname);
 	const location = currentSite?.name ?? (siteId ? t('nav.overview') : undefined);
 
-	const navigationSlot = !sidebarExpanded ? (
-		<img className="topbar-brand-mark" src="/favicon.svg" alt={t('app.title')} width={28} height={28} />
-	) : undefined;
 	const scopeSlot = siteId && location && !sidebarExpanded
 		? (
 			<Tooltip title={location} trigger={['hover', 'focus']}>
@@ -167,7 +177,6 @@ export default function AppShell({ children }: { children: ReactNode }) {
 					id={sidebarId}
 					mode={sidebarMode}
 					hoverExpand={sidebarHoverExpand}
-					modeButton={sidebarButton}
 					location={location}
 					actions={actions}
 					menuGroups={menuGroups}
@@ -175,12 +184,12 @@ export default function AppShell({ children }: { children: ReactNode }) {
 				/>
 				<Layout className="shell-main">
 					<TopBar
-						navigationSlot={navigationSlot}
+						navigationSlot={sidebarButton}
 						scopeSlot={scopeSlot}
 						decorationSlot={decoration.control}
-						pageName={match ? t(match.item.titleKey) : undefined}
+						pageName={pageName}
 					/>
-					<Layout.Content id="workspace" ref={workspaceRef} tabIndex={-1} className="shell-content" data-workspace={article ? 'article' : 'console'}>
+					<Layout.Content id="workspace" ref={workspaceRef} tabIndex={-1} aria-label={pageName} className="shell-content" data-workspace={article ? 'article' : 'console'}>
 						{children}
 					</Layout.Content>
 					<div className="workspace-scroll-edge" aria-hidden="true" />

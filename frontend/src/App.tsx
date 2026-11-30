@@ -1,8 +1,8 @@
 import { useEffect } from 'react';
 import type { ComponentType, ReactNode } from 'react';
-import { Navigate, Route, Routes, useLocation, useParams, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, Route, Routes, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { useSyncExternalStore } from 'react';
-import { Button, Card, Result, Spin } from 'antd';
+import { Card, Result, Spin } from 'antd';
 import AppShell from './components/layout/AppShell';
 import SiteBoundary from './components/layout/SiteBoundary';
 import SiteRoute from './components/layout/SiteRoute';
@@ -211,7 +211,7 @@ export default function App() {
 															<Result
 																status="403"
 																title={t('error.forbidden')}
-																extra={<Button href="/sites">{t('nav.platformHome')}</Button>}
+																extra={<Link to="/sites">{t('nav.platformHome')}</Link>}
 															/>
 														) : item.scope === 'site' ? (
 															<SiteBoundary key={item.id}>

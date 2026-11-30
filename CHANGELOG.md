@@ -7,6 +7,11 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the
 product uses the `Y.M.P` version scheme. API and theme-contract versions
 are maintained separately.
 
+## 0.12.2 - 2026-11-30
+
+- Move the sidebar toggle to the left edge of the top bar and keep the brand in the sidebar. Balance Chinese group headings in the icon rail and distinguish the site heading from its overview link.
+- Keep the shell in place as routes update the sidebar, page actions and workspace. Limit page fades to the desktop workspace and use in-app links for error recovery.
+
 ## 0.12.1 - 2026-11-30
 
 - Use Temporal across the management console. Browsers load the compatibility code only when native Temporal is unavailable.

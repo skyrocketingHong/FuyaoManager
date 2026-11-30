@@ -18,6 +18,7 @@ import {
 	useNavigate
 } from 'react-router-dom';
 import { isPageChange, withPageTransitions } from '../src/lib/navigation/pageTransition';
+import shellStyles from '../src/styles/shell.css?raw';
 
 function Controls() {
 	const { pathname, search } = useLocation();
@@ -107,12 +108,18 @@ describe('page change detection', () => {
 		expect(isPageChange({ pathname: '/sites', search: '?tab=x' }, '/sites')).toBe(false);
 		expect(isPageChange('?tab=x', '/sites/abc')).toBe(false);
 		expect(isPageChange('#details', '/sites')).toBe(false);
-		// Trailing-slash forms of the same page are one page.
-		expect(isPageChange('/sites/', '/sites')).toBe(true);
+		expect(isPageChange('/sites/', '/sites')).toBe(false);
 	});
 });
 
 describe('page change transitions', () => {
+	it('captures the workspace without capturing the document or intercepting shell controls', () => {
+		expect(shellStyles).toMatch(/:root\s*\{\s*view-transition-name:\s*none/);
+		expect(shellStyles).toMatch(/\.shell-content\s*\{\s*view-transition-name:\s*workspace/);
+		expect(shellStyles).toMatch(/::view-transition\s*\{\s*pointer-events:\s*none/);
+		expect(shellStyles).not.toMatch(/::view-transition-(?:new|old)\(root\)/);
+	});
+
 	it('cross-fades a navigation to another page and shows the new page', async () => {
 		const startViewTransition = installViewTransition();
 		mount('/sites');
@@ -167,12 +174,15 @@ describe('page change transitions', () => {
 		await waitFor(() => expect(shownLocation()).toBe('/sites'));
 	});
 
-	it('switches instantly when the system asks to reduce motion', async () => {
+	it.each([
+		['the system asks to reduce motion', 'prefers-reduced-motion'],
+		['the narrow workspace scrolls beneath the status bar', 'max-width']
+	])('switches instantly when %s', async (_description, preference) => {
 		const startViewTransition = installViewTransition();
 		vi.spyOn(window, 'matchMedia').mockImplementation(
 			(query: string) =>
 				({
-					matches: query.includes('reduce'),
+					matches: query.includes(preference),
 					media: query,
 					onchange: null,
 					addEventListener: () => undefined,

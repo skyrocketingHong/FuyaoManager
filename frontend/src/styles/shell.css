@@ -189,10 +189,22 @@
 	}
 }
 
-/* Page change view transition from robot-platform's libraries/ui/styles/
-   stage.css: the outgoing page fades out quickly and the incoming one eases
-   in. The router starts no transition under reduced motion; this rule also
-   stops one that is already running when the preference changes. */
+/* The workspace follows robot-platform's fade timing. Exclude the document's
+   default snapshot so the brand, navigation and toolbar remain live. */
+:root {
+	view-transition-name: none;
+}
+
+@media (min-width: 992px) and (prefers-reduced-motion: no-preference) {
+	.app-sider:not([data-peeking]) + .shell-main > .shell-content {
+		view-transition-name: workspace;
+	}
+}
+
+::view-transition {
+	pointer-events: none;
+}
+
 @keyframes vt-fade-out {
 	to {
 		opacity: 0;
@@ -203,15 +215,17 @@
 		opacity: 0;
 	}
 }
-::view-transition-old(root) {
+::view-transition-group(workspace) {
+	animation-duration: var(--motion-mid);
+}
+::view-transition-old(workspace) {
 	animation: vt-fade-out var(--motion-fast) ease both;
 }
-::view-transition-new(root) {
+::view-transition-new(workspace) {
 	animation: vt-fade-in var(--motion-mid) ease-out both;
 }
 @media (prefers-reduced-motion: reduce) {
-	::view-transition-old(root),
-	::view-transition-new(root) {
-		animation: none !important;
+	::view-transition {
+		display: none;
 	}
 }

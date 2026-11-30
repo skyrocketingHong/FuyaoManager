@@ -60,6 +60,7 @@ function mount() {
 				<PageHeaderProvider scope="test">
 					<TopBar
 						navigationSlot={<button type="button">navigation-control</button>}
+						scopeSlot={<a href="/sites/example">site scope</a>}
 						decorationSlot={<button type="button">pause-decoration</button>}
 					/>
 					<Page />
@@ -121,7 +122,10 @@ describe('operation bar', () => {
 			'leading-control', 'filter-control', 'primary-action'
 		]);
 		// Navigation and the session stay in place on either side.
-		expect(region()!.contains(screen.getByRole('button', { name: 'navigation-control' }))).toBe(false);
+		const navigation = document.querySelector('.topbar-navigation')!;
+		expect(navigation.firstElementChild).toBe(screen.getByRole('button', { name: 'navigation-control' }));
+		expect(navigation.lastElementChild).toBe(screen.getByRole('link', { name: 'site scope' }));
+		expect(navigation.nextElementSibling).toBe(region());
 		const session = document.querySelector('.topbar-session');
 		expect(session!.firstElementChild).toBe(screen.getByRole('button', { name: 'pause-decoration' }));
 		expect(session!.lastElementChild).toBe(session!.querySelector('.topbar-version'));

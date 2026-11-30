@@ -18,7 +18,7 @@
 @container (max-width: 719px) {
 	.topbar {
 		display: grid;
-		grid-template-columns: auto minmax(0, 1fr);
+		grid-template-columns: minmax(0, 1fr) auto;
 		grid-template-areas:
 			'nav session'
 			'scroll scroll';
@@ -109,9 +109,28 @@
 	display: none;
 }
 
-.topbar-brand-mark {
-	display: block;
+.topbar .sidebar-mode-button {
+	display: grid;
+	place-items: center;
 	flex: none;
+	inline-size: var(--topbar-control-height);
+	block-size: var(--topbar-control-height);
+	padding: 0;
+	border: 0;
+	border-radius: var(--radius);
+	background: transparent;
+	color: var(--foreground);
+	cursor: pointer;
+}
+
+@media (hover: hover) {
+	.topbar .sidebar-mode-button:hover {
+		background: var(--muted);
+	}
+}
+
+.topbar .sidebar-mode-button:focus-visible {
+	outline-offset: -2px;
 }
 
 .topbar-location {

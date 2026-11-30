@@ -15,7 +15,7 @@ const [{ App: AntApp, ConfigProvider }, { default: App }, { setLocale }] =
 		import('../src/lib/i18n')
 	]);
 
-const { sidebarModeStorageKey } = await import('../src/components/layout/sidebarMode');
+const { narrowSidebarViewport, sidebarModeStorageKey } = await import('../src/components/layout/sidebarMode');
 
 const alice = {
 	id: '11111111-1111-1111-1111-111111111111',
@@ -240,16 +240,27 @@ function sidebar() {
 }
 
 it('keeps the same navigation tree, draft and top-bar slots through rail and panel modes', async () => {
+	const matchMedia = window.matchMedia;
+	vi.stubGlobal('matchMedia', (query: string) => query === narrowSidebarViewport
+		? { ...matchMedia(query), matches: true }
+		: matchMedia(query));
+	vi.stubGlobal('scrollY', 420);
+	const scrollTo = vi.fn();
+	vi.stubGlobal('scrollTo', scrollTo);
 	renderAt('/sites');
 	const input = (await screen.findByRole('textbox', { name: 'draft-value' })) as HTMLInputElement;
 	fireEvent.change(input, { target: { value: 'unsaved' } });
 	const nav = sidebar().querySelector('nav');
 	const toggle = screen.getByRole('button', { name: zh['app.expandSidebar'] });
+	const navigation = document.querySelector('.topbar-navigation')!;
+	expect(navigation.firstElementChild).toBe(toggle);
 
 	fireEvent.click(toggle);
 	expect(sidebar().dataset.mode).toBe('expanded');
 	expect(sidebar().querySelector('nav')).toBe(nav);
 	expect(document.activeElement).toBe(toggle);
+	expect(navigation.firstElementChild).toBe(toggle);
+	expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'instant' });
 	expect(screen.getByText('marker-slot-content')).toBeDefined();
 	expect(screen.getByText('marker-slot-action')).toBeDefined();
 	expect(input.value).toBe('unsaved');
@@ -259,7 +270,23 @@ it('keeps the same navigation tree, draft and top-bar slots through rail and pan
 	expect(sidebar().querySelector('nav')).toBe(nav);
 	expect(screen.getByRole('textbox', { name: 'draft-value' })).toBe(input);
 	expect(document.activeElement).toBe(toggle);
+	expect(navigation.firstElementChild).toBe(toggle);
+	expect(scrollTo).toHaveBeenCalledTimes(1);
 	expect(input.value).toBe('unsaved');
+});
+
+it('keeps the site scope link after the toggle in rail mode', async () => {
+	renderAt('/sites/abc/posts');
+	await screen.findByText('page-posts');
+	const navigation = document.querySelector('.topbar-navigation')!;
+	const toggle = screen.getByRole('button', { name: zh['app.expandSidebar'] });
+	expect(navigation.firstElementChild).toBe(toggle);
+	expect(toggle.nextElementSibling?.textContent).toBe(siteAbc.name);
+	expect(toggle.nextElementSibling?.getAttribute('href')).toBe('/sites/abc');
+
+	fireEvent.click(toggle);
+	expect(navigation.firstElementChild).toBe(toggle);
+	expect(toggle.nextElementSibling).toBeNull();
 });
 
 it('opens the rail account menu and restores focus on Escape', async () => {

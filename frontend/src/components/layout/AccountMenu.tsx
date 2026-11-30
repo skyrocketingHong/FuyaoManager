@@ -61,7 +61,7 @@ export default function AccountMenu({ compact }: { compact: boolean }) {
 					},
 					{
 						key: 'appearance',
-						icon: <Icon name="palette" size={16} />,
+						icon: <Icon name="monitor" size={16} />,
 						label: t('nav.appearance'),
 						onClick: () => navigate('/appearance')
 					},

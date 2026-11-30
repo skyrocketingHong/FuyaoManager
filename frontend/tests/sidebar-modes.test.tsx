@@ -134,10 +134,14 @@ describe('sidebar modes', () => {
 		const toggle = screen.getByRole('button', { name: zh['app.collapseSidebar'] });
 		const entry = screen.getByRole('link', { name: entryTitle(platformMenuEntry!.id) });
 		const footer = sidebar.querySelector('.sidebar-foot')!;
-		expect(sidebar.querySelector('.sidebar-brand')?.contains(toggle)).toBe(true);
+		const topbar = document.querySelector('.topbar')!;
+		const navigation = topbar.querySelector('.topbar-navigation')!;
+		const brand = sidebar.querySelector('.sidebar-brand img[src="/favicon.svg"]');
+		expect(navigation.firstElementChild).toBe(toggle);
+		expect(brand).not.toBeNull();
 		expect(document.getElementById(toggle.getAttribute('aria-controls')!)?.contains(entry)).toBe(true);
 		expect(footer.lastElementChild).toBe(screen.getByRole('button', { name: 'alice' }));
-		expect(document.querySelector('.topbar-brand-mark')).toBeNull();
+		expect(topbar.querySelector('img[src="/favicon.svg"]')).toBeNull();
 		expect(localStorage.getItem(sidebarModeStorageKey)).toBeNull();
 
 		for (let round = 0; round < 2; round++) {
@@ -152,12 +156,13 @@ describe('sidebar modes', () => {
 			expect(toggle.getAttribute('aria-expanded')).toBe('false');
 			expect(document.activeElement).toBe(toggle);
 			expect(localStorage.getItem(sidebarModeStorageKey)).toBe('icons');
-			const brand = document.querySelector('img.topbar-brand-mark');
-			expect(brand?.getAttribute('alt')).toBe(zh['app.title']);
-			expect(brand?.closest('a, button')).toBeNull();
+			expect(navigation.firstElementChild).toBe(toggle);
+			expect(sidebar.querySelector('.sidebar-brand img[src="/favicon.svg"]')).toBe(brand);
+			expect(topbar.querySelector('img[src="/favicon.svg"]')).toBeNull();
 
 			fireEvent.click(toggle);
 			expect(sidebar.hasAttribute('data-compact')).toBe(false);
+			expect(navigation.firstElementChild).toBe(toggle);
 			expect(document.activeElement).toBe(toggle);
 			expect(localStorage.getItem(sidebarModeStorageKey)).toBe('expanded');
 		}

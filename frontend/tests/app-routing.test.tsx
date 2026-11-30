@@ -5,7 +5,7 @@
  */
 // @vitest-environment jsdom
 import { describe, expect, it, vi, beforeAll, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor, cleanup, act, fireEvent } from '@testing-library/react';
+import { render, screen, waitFor, cleanup, act, fireEvent, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { ConfigProvider } from 'antd';
 import zh from '../src/lib/i18n/locales/zh-CN.json';
@@ -406,6 +406,8 @@ describe('deep links and menu selection', () => {
 			const active = document.querySelector('.sidebar-actions [aria-current="page"]');
 			expect(active?.textContent).toContain(zh['nav.overview']);
 			expect(active?.getAttribute('aria-current')).toBe('page');
+			expect(active?.querySelector('[data-icon="layoutDashboard"]')).not.toBeNull();
+			expect(document.querySelector('.sidebar-location [data-icon="globe"]')).not.toBeNull();
 		});
 		expect(document.querySelector('.sidebar-nav [aria-current="page"]')).toBeNull();
 	});
@@ -461,6 +463,19 @@ describe('sidebar shell', () => {
 		}
 	);
 
+	it('returns from a denied route inside the existing shell and focuses the workspace', async () => {
+		mockSession = { ...mockSession, user: { ...alice, platformRole: 'member' } };
+		renderAt('/users');
+		await screen.findByText(zh['error.forbidden']);
+		const workspace = screen.getByRole('main');
+		const home = within(workspace).getByRole('link', { name: zh['nav.platformHome'] });
+		home.focus();
+		fireEvent.click(home);
+		await screen.findByText('page-sites');
+		expect(screen.getByRole('main')).toBe(workspace);
+		expect(document.activeElement).toBe(workspace);
+	});
+
 	it('renders the favicon brand, the platform menu, and the fixed home action', async () => {
 		renderAt('/sites');
 		await waitFor(() => expect(screen.getByText('page-sites')).toBeDefined());
@@ -468,7 +483,8 @@ describe('sidebar shell', () => {
 		// The platform scope shows no scope card and no site counts.
 		expect(document.querySelector('.sidebar-location')).toBeNull();
 		expect(screen.queryByText(zh['nav.sites'])).toBeNull();
-		expect(screen.getByText(zh['nav.themesCatalog'])).toBeDefined();
+		expect(screen.getByRole('link', { name: zh['nav.themesCatalog'] }).querySelector('[data-icon="palette"]')).not.toBeNull();
+		expect(screen.getByRole('link', { name: zh['nav.appearance'] }).querySelector('[data-icon="monitor"]')).not.toBeNull();
 		const home = screen.getByText(zh['nav.platformHome']).closest('a');
 		expect(home).not.toBeNull();
 		expect(home?.getAttribute('aria-current')).toBe('page');

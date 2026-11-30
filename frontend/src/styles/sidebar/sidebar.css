@@ -37,8 +37,6 @@
 }
 
 .sidebar-brand {
-	display: grid;
-	justify-items: start;
 	flex: none;
 	min-inline-size: 0;
 	padding-block-start: var(--space-2);
@@ -161,7 +159,6 @@
 }
 
 .sidebar-row:focus-visible,
-.sidebar-mode-button:focus-visible,
 .sidebar-brand a:focus-visible {
 	outline-offset: -2px;
 }
@@ -221,25 +218,6 @@
 	font-size: var(--text-caption);
 }
 
-.sidebar-mode-button {
-	display: grid;
-	place-items: center;
-	inline-size: var(--sidebar-row-height);
-	block-size: var(--sidebar-row-height);
-	margin-inline-start: calc((var(--sidebar-rail-width) - var(--sidebar-row-height)) / 2);
-	padding: 0;
-	border: 0;
-	border-radius: var(--sidebar-row-radius);
-	background: transparent;
-	color: var(--foreground);
-	cursor: pointer;
-	font: inherit;
-}
-
-.sidebar-mode-button:hover {
-	background: var(--muted);
-}
-
 .app-sider[data-compact] :is(.sidebar-row-label, .sidebar-action-trailing) {
 	opacity: 0;
 }
@@ -258,11 +236,16 @@
 		overflow-wrap: anywhere;
 		line-height: 1.2;
 	}
+
+	.sidebar-group-line {
+		display: block;
+		white-space: nowrap;
+	}
 }
 
 @media (min-width: 992px) {
 	.app-sider[data-peeking] {
-		z-index: 35;
+		z-index: 20;
 	}
 
 	.app-sider[data-peeking] .sidebar-panel {

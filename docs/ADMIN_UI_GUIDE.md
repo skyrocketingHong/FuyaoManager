@@ -59,7 +59,7 @@ Attach motion to the real link, button, or menu item. Decorative SVGs stay out o
 
 ### Sidebar structure and account entry
 
-From top to bottom, a desktop sidebar contains the brand and sidebar toggle, the current workspace or object, an overview or back link, grouped navigation, and footer information. Give the grouped navigation its own scroll area and keep the shell height and footer alignment stable when the page changes. Use real links for overview, back, and addressable menu destinations so users can open them directly, use browser Back, or open them in a new tab.
+From top to bottom, a desktop sidebar contains the brand, the current workspace or object, an overview or back link, grouped navigation, and footer information. Give the grouped navigation its own scroll area and keep the shell height and footer alignment stable when the page changes. Use real links for overview, back, and addressable menu destinations so users can open them directly, use browser Back, or open them in a new tab. Use distinct icons for the current object and its overview link so both remain recognizable in the rail.
 
 Place any environment label and copyright information above the signed-in account button. Keep the account button outside the scrolling navigation. In expanded mode, show the account icon and sign-in name. In icon-rail mode, retain a centered account icon and accessible name. Mouse or keyboard activation opens the account menu upward, aligned to the leading edge. Keep account actions in this menu. Use the environment label to identify the current environment. Give the software version its own fixed entry at the far right of the top bar.
 
@@ -67,14 +67,14 @@ Place any environment label and copyright information above the signed-in accoun
 | --- | --- |
 | Sidebar width | 208px expanded and 52px in icon-rail mode |
 | Navigation row | 40px on desktop, at least 44px with a coarse pointer, and an 8px radius for the selection background |
-| Menu alignment | Center the 24px icon slot 26px from the leading edge. Show group headings in both modes and allow up to two lines in the icon rail |
+| Menu alignment | Center the 24px icon slot 26px from the leading edge. Show group headings in both modes and allow up to two lines in the icon rail. Split four-, five-, and six-character Chinese headings as 2+2, 2+3, and 3+3 |
 | Top bar and controls | 44px top bar, 32px standard controls and capsules, 12px horizontal padding, and 8px between controls on the same row |
 
 Keep the icon rail collapsed on hover by default. Offer tooltips on hover and keyboard focus while only icons are visible, and close them when the labels expand. Put the hover-to-expand preference in personal appearance settings. Retain the current location, accessible names, and visible keyboard focus in both modes.
 
 Keep icon centers on a fixed axis and row heights consistent across expanded and icon-rail modes. Align the brand, current object, and account marks to that axis. Reveal labels in place on expansion and clip them on collapse. Give menu and account controls a full-row hit area, inset the selection background, and mark the boundary to the main content with a thin divider.
 
-Keep the expand and collapse control in the same position in the sidebar header. Transition the sidebar space and the content edge together with about 300ms of ease-in-out timing, and fade labels over about 150ms. Let a quick reversal continue from the current width and update keyboard focus and selection immediately. Show a noninteractive company mark at the start of the top bar while collapsed. Give the expanded wordmark vertical and leading padding. On narrow screens, retain the expanded top panel and left icon rail. Switch the layout directly when the system requests reduced motion.
+Keep the expand and collapse control at the leading edge of the top bar in both modes. Keep the brand in the sidebar and give the expanded wordmark vertical and leading padding. Transition the sidebar space and the content edge together with about 300ms of ease-in-out timing, and fade labels over about 150ms. Let a quick reversal continue from the current width and update keyboard focus and selection immediately. On narrow screens, retain the expanded top panel and left icon rail. Switch the layout directly when the system requests reduced motion.
 
 ### Active labels in the sidebar and tabs
 
@@ -109,11 +109,13 @@ The top bar keeps navigation, filters, and page actions on the left. It keeps st
 
 | Region | Left-to-right order | Usage |
 | --- | --- | --- |
-| Left | Compact brand → location and scope switcher → page tabs or views → search and filters → primary and secondary page actions | Show the compact brand while the sidebar is collapsed. Omit breadcrumbs when the sidebar already makes the location clear. Keep row actions in the row and show bulk actions when a selection exists |
+| Left | Sidebar toggle → location and scope switcher → page tabs or views → search and filters → primary and secondary page actions | Keep the sidebar toggle reachable before the scrolling page controls. Omit breadcrumbs when the sidebar already makes the location clear. Keep row actions in the row and show bulk actions when a selection exists |
 | Right | Current workspace or system status → pending items → shortcuts for the current object → secondary task capsules for the page or workspace → version entry | Show entries that are useful and authorized in the current scope. On ordinary pages, the version entry may be the only item |
 | Fixed rightmost entry | Source name and monospace version, 12px | Place it outside the right scroll area and keep its position consistent across pages. On activation, show the current page source, application version, and relevant build identifiers. Make the full values copyable |
 
 When space is tight, let the page tools on the left and status capsules on the right overflow within their own regions. Reduce compressible capsules one at a time to named icon buttons, preserving their order and essential direct actions. If needed, scroll within the region and keep the version entry fixed. On narrow screens, wrap lower-priority controls or move them into a clearly labeled More menu to avoid page-wide horizontal scrolling and clipped labels. Give high-risk actions that require immediate access a dedicated entry.
+
+Keep the application shell mounted during in-app navigation. Update the sidebar contents, page actions in the top bar, and the workspace for the current route. Limit any route cross-fade to the workspace, with a direct switch where the animation could cover a sticky or floating control.
 
 ### Backgrounds and scroll edges
 

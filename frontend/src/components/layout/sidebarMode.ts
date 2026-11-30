@@ -2,6 +2,7 @@
 export type SidebarMode = 'expanded' | 'icons';
 
 export const sidebarModeStorageKey = 'fuyao-manager-sidebar:v1';
+export const narrowSidebarViewport = '(max-width: 991px)';
 
 export function readSidebarMode(): SidebarMode {
 	try {
