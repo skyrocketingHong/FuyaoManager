@@ -56,11 +56,33 @@
 		transition: none;
 	}
 }
+/* The expanded row spans the whole table: two columns fill it, the one
+   with the request and response schemas taking the wider share. */
 .api-operation-detail {
-	max-width: 108ch;
+	display: grid;
+	grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+	gap: 0 var(--space-6);
+	align-items: start;
 }
+
+.api-operation-heading,
+.api-operation-detail > .ant-alert,
+.api-operation-detail > .api-description {
+	grid-column: 1 / -1;
+}
+
 .api-operation-detail .ant-table-content {
 	overflow-x: auto;
+}
+
+.api-operation-column {
+	min-width: 0;
+}
+
+@container (max-width: 899px) {
+	.api-operation-detail {
+		grid-template-columns: minmax(0, 1fr);
+	}
 }
 .api-permissions {
 	display: flex;
@@ -95,7 +117,7 @@
 .api-schema {
 	padding: var(--space-3);
 	margin-block: var(--space-2);
-	max-height: 360px;
+	max-height: 480px;
 	overflow: auto;
 	background: var(--surface);
 	border: 1px solid var(--border);

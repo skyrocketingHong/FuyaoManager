@@ -162,12 +162,24 @@ export default function ApiPage() {
 			<Button onClick={downloadContract} disabled={!catalog}>{t('api.download')}</Button>
 		</div>
 	);
-	const header = usePageHeader({ content: filters, actions });
+	// The catalog summary sits in the top bar beside the filters, so the list
+	// starts right under the bar instead of below a caption row.
+	const summary = catalog && (
+		<span className="api-catalog-meta">
+			<span className="text-caption subtle" role="status">
+				{t('api.count', { total: catalog.operations.length, shown: operations.length })}
+			</span>
+			<span className="text-caption subtle">
+				{t('api.contractVersion')} <code>{catalog.version}</code> · OpenAPI <code>{catalog.openapi}</code>
+			</span>
+		</span>
+	);
+	const header = usePageHeader({ leading: summary, content: filters, actions });
 
 	return (
 		<div className="page-stack page-stack--fill api-catalog">
 			<span className="sr-only" role="status" aria-live="polite" aria-atomic="true">{copyStatus}</span>
-			{!header && <div className="table-panel-header">{filters}{actions}</div>}
+			{!header && <div className="table-panel-header">{summary}{filters}{actions}</div>}
 			{result.error && (
 				<Alert
 					type="error"
@@ -179,19 +191,7 @@ export default function ApiPage() {
 			)}
 			{result.loading && !catalog && <PageLoading label={t('api.loading')} />}
 			{catalog && (
-				<TablePanel
-					className="fill-height"
-					tags={
-						<span className="api-catalog-meta">
-							<span className="text-caption subtle" role="status">
-								{t('api.count', { total: catalog.operations.length, shown: operations.length })}
-							</span>
-							<span className="text-caption subtle">
-								{t('api.contractVersion')} <code>{catalog.version}</code> · OpenAPI <code>{catalog.openapi}</code>
-							</span>
-						</span>
-					}
-				>
+				<TablePanel className="fill-height">
 					<DataTable<ApiOperation>
 						className="api-catalog-table"
 						scrollLabel={t('nav.api')}
