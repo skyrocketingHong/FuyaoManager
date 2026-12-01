@@ -7,6 +7,10 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the
 product uses the `Y.M.P` version scheme. API and theme-contract versions
 are maintained separately.
 
+## 0.15.2 - 2026-12-01
+
+- The top and bottom edge blurs are more opaque: the bar's veil rises from 36% to 60%, the bottom edge's from 24% to 42%, and the bottom layers hold a stronger plateau of their blur.
+
 ## 0.15.1 - 2026-12-01
 
 - Pinned list headers sat too low on desktop. The workspace scroller's top inset is now a spacer, so the column header and the list heading pin below the bar's blur zone, and a column header follows its pinned list heading.
