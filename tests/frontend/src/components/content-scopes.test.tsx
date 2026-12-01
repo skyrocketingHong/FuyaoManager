@@ -280,7 +280,8 @@ it('uses a year deep link, shows real thumbnails and keeps photo edits when chan
 	await screen.findByRole('button', { name: 'Open photo Sunrise' });
 	fireEvent.click(screen.getByRole('radio', { name: 'Horizontal gallery' }));
 	await screen.findByRole('region', { name: 'Photo gallery, use arrow keys to browse' });
-	expect(screen.getByText('Unsaved')).toBeTruthy();
+	// A pending edit shows as the Save action in the top bar.
+	expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy();
 	fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 	await waitFor(() => expect(content.putAlbumYear).toHaveBeenCalledWith(
 		{ type: 'platform' }, '2025', [{ filename: 'morning.jpg', title: 'Sunrise', description: '', alt: '' }], '"year"', '', ''
@@ -317,12 +318,69 @@ it('validates a city form and saves only after applying its draft', async () => 
 	fireEvent.change(chineseName, { target: { value: '杭州' } });
 	fireEvent.change(form.getByRole('textbox', { name: /English name/ }), { target: { value: 'Hangzhou' } });
 	fireEvent.click(apply);
-	await screen.findByRole('heading', { name: 'Hangzhou' });
+	// The applied city is a row of the tree table, not a panel of its own.
+	await screen.findByRole('row', { name: /Hangzhou/ });
 	expect(content.putFootprints).not.toHaveBeenCalled();
 	fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 	await waitFor(() => expect(content.putFootprints).toHaveBeenCalledExactlyOnceWith(
 		{ type: 'platform' }, { cities: [expect.objectContaining({ name: { en: 'Hangzhou', zh: '杭州' } })] }, '"places"'
 	));
+});
+
+it('adds a friend to the group chosen in the top bar and removes one from its row', async () => {
+	vi.mocked(content.getFriends).mockResolvedValue({
+		friends: { online: [{ name: 'Alpha', url: 'https://alpha.test' }], offline: [] },
+		digest: '"friends"'
+	});
+	mount(<ContentScopeProvider resource="friends"><FriendsPage /></ContentScopeProvider>, '/content/friends');
+	await screen.findByDisplayValue('Alpha');
+	const groupRows = (group: string) =>
+		document.querySelectorAll(`tr.reorder-item[data-reorder-group="${group}"]`);
+	// The offline group row opens onto the entry added to it.
+	expect(groupRows('offline')).toHaveLength(0);
+	fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+	fireEvent.click(await screen.findByRole('menuitem', { name: 'Offline' }));
+	await waitFor(() => expect(groupRows('offline')).toHaveLength(1));
+	expect(groupRows('online')).toHaveLength(1);
+	expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(false);
+
+	fireEvent.click(screen.getByRole('button', { name: 'Remove Alpha' }));
+	fireEvent.click(await screen.findByRole('button', { name: 'Remove' }));
+	await waitFor(() => expect(groupRows('online')).toHaveLength(0));
+	expect(screen.queryByDisplayValue('Alpha')).toBeNull();
+	expect(content.putFriends).not.toHaveBeenCalled();
+});
+
+it('adds a place and removes it through the row menus of the footprint tree', async () => {
+	vi.mocked(content.putFootprints).mockImplementation(async (_, values) => ({ footprints: values, digest: '"saved"' }));
+	vi.mocked(content.getFootprints).mockResolvedValue({
+		footprints: {
+			cities: [{
+				id: 'hangzhou', type: 'city', name: { zh: '杭州', en: 'Hangzhou' }, visitDate: '20240501',
+				coordinates: { lng: 120.15, lat: 30.27 }, places: []
+			}]
+		},
+		digest: '"places"'
+	});
+	mount(<ContentScopeProvider resource="footprints"><FootprintsPage /></ContentScopeProvider>, '/content/footprints');
+	await screen.findByRole('row', { name: /Hangzhou/ });
+	fireEvent.click(screen.getByRole('button', { name: 'Actions for Hangzhou' }));
+	fireEvent.click(await screen.findByRole('menuitem', { name: 'Add place' }));
+	const dialog = await screen.findByRole('dialog', { name: 'Add place' });
+	fireEvent.change(within(dialog).getByRole('textbox', { name: /Chinese name/ }), { target: { value: '西湖' } });
+	fireEvent.change(within(dialog).getByRole('textbox', { name: /English name/ }), { target: { value: 'West Lake' } });
+	fireEvent.click(within(dialog).getByRole('button', { name: 'Apply to draft' }));
+	const place = await screen.findByRole('row', { name: /West Lake/ });
+	expect(place.querySelector('code')?.textContent).toMatch(/^spot-/);
+	expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(false);
+
+	fireEvent.click(within(place).getByRole('button', { name: 'Actions for West Lake' }));
+	fireEvent.click(await screen.findByRole('menuitem', { name: 'Remove place' }));
+	const confirm = await screen.findByRole('dialog');
+	fireEvent.click(within(confirm).getByRole('button', { name: 'Remove' }));
+	await waitFor(() => expect(screen.queryByRole('row', { name: /West Lake/ })).toBeNull());
+	expect(screen.getByRole('row', { name: /Hangzhou/ })).toBeTruthy();
+	expect(content.putFootprints).not.toHaveBeenCalled();
 });
 
 it('uses the platform permission rather than a site role for platform writes', async () => {

@@ -7,7 +7,6 @@ import { RetryButton } from '../../../components/ActionButton';
 import { useContentScope } from '../../../components/ContentScopeProvider';
 import PageLoading from '../../../components/PageLoading';
 import { PageTabs, usePageHeader } from '../../../components/PageHeader';
-import StatusTag from '../../../components/StatusTag';
 import AlbumDialogs, { type AlbumDialog } from './AlbumDialogs';
 import AlbumPhotos, { type PhotoRemoval } from './AlbumPhotos';
 import { mergeAlbumDraft, validAlbumCover } from './mergeAlbumDraft';
@@ -425,6 +424,9 @@ function AlbumWorkspace({ target, canEdit }: { target?: ContentTarget; canEdit?:
 					/>
 				</>
 			)}
+			{album && (
+				<span className="album-count">{t('albums.photoCount', { count: album.photos.length })}</span>
+			)}
 		</div>
 	);
 	const actions =
@@ -562,16 +564,6 @@ function AlbumWorkspace({ target, canEdit }: { target?: ContentTarget; canEdit?:
 			)}
 			{album && target && (
 				<>
-					<header className="album-heading">
-						<div className="album-heading-identity">
-							<h1>{album.title?.trim() || t('albums.yearHeading', { year })}</h1>
-							<div className="album-heading-meta">
-								{album.title?.trim() && <span>{year}</span>}
-								<span>{t('albums.photoCount', { count: album.photos.length })}</span>
-								{dirty && <StatusTag kind="warning">{t('albums.unsaved')}</StatusTag>}
-							</div>
-						</div>
-					</header>
 					{album.photos.length === 0 ? (
 						<Empty
 							image={Empty.PRESENTED_IMAGE_SIMPLE}

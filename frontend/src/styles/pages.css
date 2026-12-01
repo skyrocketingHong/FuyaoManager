@@ -133,48 +133,67 @@
 .releases-table .ant-table-content > table {
 	min-width: 720px;
 }
-.friends-groups {
-	display: flex;
-	flex-direction: column;
-	gap: var(--space-4);
-}
-.friends-list-item {
-	padding: 0;
-}
-.friends-list-item + .friends-list-item {
-	border-block-start: 1px solid var(--border);
-}
-.friends-row,
-.friends-record {
-	padding: var(--space-3);
-}
-.friends-record {
-	display: grid;
-	gap: var(--space-1);
+/* Friends and footprints read as tree tables: a group or city row
+   summarizes, and the rows under it share one set of column heads. */
+.cell-text {
 	overflow-wrap: anywhere;
 }
-.friends-record-url {
+
+.cell-empty {
 	color: var(--muted-foreground);
-	font-size: var(--text-secondary);
 }
-.friends-row {
+
+.friends-table .friends-group-row > .ant-table-cell {
+	background: var(--surface);
+}
+
+.friends-group {
+	display: inline-flex;
+	align-items: baseline;
+	gap: var(--space-2);
+}
+
+.friends-group-count {
+	color: var(--muted-foreground);
+	font-size: var(--text-caption);
+	font-weight: 400;
+}
+
+.friends-table .friends-handle-cell,
+.friends-table .friends-actions-cell,
+.footprints-table .friends-actions-cell {
+	padding-inline: var(--space-2);
+}
+
+.friends-table .ant-table-row-expand-icon-cell {
+	padding-inline-end: 0;
+}
+
+.footprint-identity {
 	display: grid;
-	grid-template-columns:
-		auto minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr)
-		auto;
-	gap: var(--control-gap);
+	gap: 2px;
 }
-.friends-row .field {
-	min-inline-size: 0;
+
+.footprint-city-row .footprint-identity .cell-text {
+	font-weight: 600;
 }
-.friends-row-drag,
-.friends-row-actions {
-	align-self: end;
-	padding-block-end: 4px;
+
+.footprint-cell-id,
+.footprint-coordinates {
+	font-family: var(--font-mono);
+	font-size: var(--text-caption);
+	overflow-wrap: anywhere;
 }
-.friends-row-actions {
-	justify-self: end;
+
+.footprint-cell-id {
+	color: var(--muted-foreground);
 }
+
+.dropdown-caret {
+	margin-inline-start: var(--space-1);
+	rotate: 90deg;
+}
+
 .reorder-handle.ant-btn {
 	cursor: grab;
 	touch-action: none;
@@ -196,7 +215,8 @@
 	transition: none;
 }
 @media (any-pointer: coarse) {
-	.friends-row-actions .ant-btn,
+	.friends-actions-cell .ant-btn,
+	.footprint-row-actions.ant-btn,
 	.reorder-handle.ant-btn {
 		min-inline-size: 44px;
 		min-block-size: 44px;
@@ -210,27 +230,6 @@
 		scale: none;
 	}
 }
-@container (max-width: 800px) {
-	.friends-row {
-		grid-template-columns: auto repeat(2, minmax(0, 1fr)) auto;
-	}
-	.friends-row-drag,
-	.friends-row-actions {
-		grid-row: 1 / span 2;
-		align-self: center;
-	}
-	.friends-row-actions { grid-column: -2; }
-}
-@container (max-width: 440px) {
-	.friends-row {
-		grid-template-columns: auto minmax(0, 1fr) auto;
-	}
-	.friends-row-drag,
-	.friends-row-actions {
-		grid-row: 1 / span 4;
-	}
-}
-
 /* Themes catalog fill table: same local-min-width approach as the posts
    table — the existing content node carries both axes without scroll.x. */
 .themes-table .ant-table-content > table {
@@ -578,29 +577,8 @@
 	font-variant-numeric: tabular-nums;
 }
 
-.footprint-city-select {
-	min-inline-size: 10rem;
-	max-inline-size: min(100%, 18rem);
-}
-
-.footprint-place {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	justify-content: space-between;
-	gap: var(--space-3);
-}
-
-.footprint-place-facts {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: baseline;
-	gap: var(--space-2);
-	overflow-wrap: anywhere;
-}
-
-.footprint-place-facts > span {
-	flex: 1 0 100%;
+.footprints-table .ant-table-row-expand-icon-cell {
+	padding-inline-end: 0;
 }
 
 .footprint-fields {

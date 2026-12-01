@@ -14,6 +14,7 @@ interface Drag {
 	row: HTMLElement;
 	handle: HTMLElement;
 	name: string;
+	group?: string;
 	from: number;
 	to: number;
 	pitch: number;
@@ -33,8 +34,11 @@ function translate(offset: number) {
 	return `0px ${offset}px`;
 }
 
-function reorderRows(list: HTMLElement) {
-	return Array.from(list.querySelectorAll<HTMLElement>('.reorder-item'));
+// Rows carry their reorder scope in data-reorder-group; a drag or move never
+// crosses from one group into another (a tree table holds several).
+function reorderRows(list: HTMLElement, group?: string) {
+	const rows = Array.from(list.querySelectorAll<HTMLElement>('.reorder-item'));
+	return group === undefined ? rows : rows.filter((row) => row.dataset.reorderGroup === group);
 }
 
 function position(drag: Drag, offset: number) {
@@ -61,7 +65,7 @@ function scrollContainer(row: HTMLElement) {
 	return (document.scrollingElement as HTMLElement | null) ?? document.documentElement;
 }
 
-export function useReorder(enabled: boolean, onMove: (from: number, to: number) => void) {
+export function useReorder(enabled: boolean, onMove: (from: number, to: number, group?: string) => void) {
 	const listRef = useRef<HTMLDivElement>(null);
 	const onMoveRef = useRef(onMove);
 	onMoveRef.current = onMove;
@@ -103,12 +107,12 @@ export function useReorder(enabled: boolean, onMove: (from: number, to: number) 
 		}
 	}
 
-	function commitOrder(handle: HTMLElement, name: string, from: number, to: number, total: number, focus: boolean) {
+	function commitOrder(handle: HTMLElement, name: string, group: string | undefined, from: number, to: number, total: number, focus: boolean) {
 		let restoredFocus = false;
 		if (from !== to) {
 			// React owns row order. Commit the new order with the transform cleanup
 			// before paint, then restore focus if moving the keyed node blurred it.
-			flushSync(() => onMoveRef.current(from, to));
+			flushSync(() => onMoveRef.current(from, to, group));
 			if (focus && document.activeElement !== handle) {
 				handle.focus({ preventScroll: true });
 				restoredFocus = true;
@@ -123,22 +127,24 @@ export function useReorder(enabled: boolean, onMove: (from: number, to: number) 
 	function moveTo(from: number, to: number, name: string) {
 		const list = listRef.current;
 		if (!list) return;
-		const items = reorderRows(list);
+		const scoped = reorderRows(list);
+		const group = scoped[from]?.dataset.reorderGroup;
+		const items = reorderRows(list, group);
 		const handle = items[from]?.querySelector<HTMLElement>('.reorder-handle');
 		if (!handle || from === to || to < 0 || to >= items.length) return;
 		cancel();
-		commitOrder(handle, name, from, to, items.length, true);
+		commitOrder(handle, name, group, from, to, items.length, true);
 		handle.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
 	}
 
 	function drop(drag: Drag) {
 		if (active.current !== drag) return;
-		const { row, handle, name, from, to, items } = drag;
+		const { row, handle, name, group, from, to, items } = drag;
 		const focused = document.activeElement === handle;
 		const animate = !window.matchMedia(reducedMotion).matches && typeof row.animate === 'function';
 		const start = animate ? row.getBoundingClientRect().top : 0;
 		clear(drag);
-		commitOrder(handle, name, from, to, items.length, focused);
+		commitOrder(handle, name, group, from, to, items.length, focused);
 		if (!animate || !row.isConnected) return;
 
 		const offset = start - row.getBoundingClientRect().top;
@@ -163,7 +169,8 @@ export function useReorder(enabled: boolean, onMove: (from: number, to: number) 
 		const list = listRef.current;
 		const row = handle.closest<HTMLElement>('.reorder-item');
 		if (!list || !row) return;
-		const items = reorderRows(list);
+		const group = row.dataset.reorderGroup;
+		const items = reorderRows(list, group);
 		const from = items.indexOf(row);
 		if (from === -1 || items.length < 2) return;
 		const bounds = items.map((item) => item.getBoundingClientRect());
@@ -201,10 +208,11 @@ export function useReorder(enabled: boolean, onMove: (from: number, to: number) 
 			items,
 			row,
 			handle,
-			name,
-			from,
-			to: from,
-			pitch,
+				name,
+				group,
+				from,
+				to: from,
+				pitch,
 			offset: 0,
 			pointer: tracking
 		};
@@ -304,7 +312,7 @@ export function useReorder(enabled: boolean, onMove: (from: number, to: number) 
 	useLayoutEffect(() => {
 		const drag = active.current;
 		if (!drag) return;
-		const items = reorderRows(drag.list);
+		const items = reorderRows(drag.list, drag.group);
 		if (!enabled || items.length !== drag.items.length || drag.items.some((item, index) => item !== items[index])) {
 			cancel();
 		}

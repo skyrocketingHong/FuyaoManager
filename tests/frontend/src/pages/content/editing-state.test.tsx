@@ -10,7 +10,7 @@ import React from 'react';
 import { App as AntApp } from 'antd';
 import { beforeAll, beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
-import { render, screen, fireEvent, waitFor, cleanup, act, within } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, cleanup, act } from '@testing-library/react';
 import FriendsPage from '../../../../../frontend/src/pages/content/friends/FriendsPage';
 import PostsPage from '../../../../../frontend/src/pages/content/posts/PostsPage';
 import PostEditorPage from '../../../../../frontend/src/pages/content/posts/PostEditorPage';
@@ -140,17 +140,21 @@ async function mountReorderableFriends() {
 	const handle = await screen.findByRole('button', {
 		name: t('reorder.handle', { name: 'Alpha', position: 1, total: 3 })
 	});
-	const online = within(screen.getByRole('list', { name: t('friends.online') }));
-	const items = online.getAllByRole('listitem');
+	// The online group is the reorderable rows of one tree table, below its
+	// group row; the offline rows never take part in the drag.
+	const body = handle.closest('tbody')!;
+	const rows = () =>
+		Array.from(body.querySelectorAll<HTMLElement>('tr.reorder-item[data-reorder-group="online"]'));
+	const items = rows();
 	items.forEach((item, index) => {
 		item.getBoundingClientRect = () => new DOMRect(0, index * 48, 500, 40);
 	});
-	return { friends, handle, online, items };
+	return { friends, handle, rows, items };
 }
 
 describe('editing state (R5)', () => {
 	it('moves a friend without dragging through the handle menu and retains the draft', async () => {
-		const { handle, online, items } = await mountReorderableFriends();
+		const { handle, rows, items } = await mountReorderableFriends();
 		const capture = new Set<number>();
 		Object.assign(handle, {
 			setPointerCapture: (id: number) => capture.add(id),
@@ -166,7 +170,7 @@ describe('editing state (R5)', () => {
 		});
 		destination.focus();
 		fireEvent.click(destination);
-		expect(online.getAllByRole('listitem')).toEqual([items[1], items[2], items[0]]);
+		expect(rows()).toEqual([items[1], items[2], items[0]]);
 		expect(document.activeElement).toBe(handle);
 		expect(handle.getAttribute('aria-expanded')).toBe('false');
 		expect(handle.getAttribute('aria-label')).toBe(t('reorder.handle', { name: 'Alpha', position: 3, total: 3 }));
@@ -176,7 +180,7 @@ describe('editing state (R5)', () => {
 
 	it('previews keyboard sorting, cancels with Escape, and saves the final group order once', async () => {
 		reduceMotion = true;
-		const { friends, handle, online, items } = await mountReorderableFriends();
+		const { friends, handle, rows, items } = await mountReorderableFriends();
 		const [alpha, bravo, charlie] = items;
 		const animate = vi.fn();
 		alpha.animate = animate;
@@ -188,7 +192,7 @@ describe('editing state (R5)', () => {
 		).toBeTruthy();
 		fireEvent.keyDown(handle, { key: 'ArrowDown' });
 		expect(bravo.style.translate).toBe('0px -48px');
-		expect(online.getAllByRole('listitem')).toEqual(items);
+		expect(rows()).toEqual(items);
 		expect(button(t('common.save')).disabled).toBe(true);
 		fireEvent.keyDown(handle, { key: 'Escape' });
 		expect(bravo.style.translate).toBe('');
@@ -202,7 +206,7 @@ describe('editing state (R5)', () => {
 			screen.getByText(t('reorder.moved', { name: 'Alpha', position: 3, total: 3 }))
 		).toBeTruthy();
 		fireEvent.keyDown(handle, { key: 'Enter' });
-		expect(online.getAllByRole('listitem')).toEqual([bravo, charlie, alpha]);
+		expect(rows()).toEqual([bravo, charlie, alpha]);
 		expect(document.activeElement).toBe(handle);
 		expect(items.every((item) => item.style.translate === '')).toBe(true);
 		expect(animate).not.toHaveBeenCalled();
@@ -216,11 +220,11 @@ describe('editing state (R5)', () => {
 		fireEvent.click(button(t('common.save')));
 		await waitFor(() => expect(button(t('common.save')).disabled).toBe(true));
 		expect(api.putFriends).toHaveBeenCalledExactlyOnceWith(site.siteId, reordered, 'friends-v1');
-		expect(online.getAllByRole('listitem')).toEqual([bravo, charlie, alpha]);
+		expect(rows()).toEqual([bravo, charlie, alpha]);
 	});
 
 	it('previews with transforms and commits the draft on pointer up while landing animates', async () => {
-		const { handle, online, items } = await mountReorderableFriends();
+		const { handle, rows, items } = await mountReorderableFriends();
 		const [alpha, bravo, charlie] = items;
 		const animation = { cancel: vi.fn(), onfinish: undefined };
 		const animate = vi.fn(() => animation);
@@ -242,7 +246,7 @@ describe('editing state (R5)', () => {
 		expect(animate).not.toHaveBeenCalled();
 		fireEvent.pointerCancel(handle, pointer);
 		expect(capture.has(7)).toBe(false);
-		expect(online.getAllByRole('listitem')).toEqual(items);
+		expect(rows()).toEqual(items);
 
 		fireEvent.pointerDown(handle, { ...pointer, clientY: 20 });
 		fireEvent.pointerUp(handle, { ...pointer, clientY: 100 });
@@ -253,7 +257,7 @@ describe('editing state (R5)', () => {
 		fireEvent.lostPointerCapture(handle, pointer);
 		fireEvent.click(handle);
 		expect(handle.getAttribute('aria-expanded')).toBe('false');
-		expect(online.getAllByRole('listitem')).toEqual([bravo, charlie, alpha]);
+		expect(rows()).toEqual([bravo, charlie, alpha]);
 		expect(items.every((item) => item.style.translate === '')).toBe(true);
 		expect(button(t('common.save')).disabled).toBe(false);
 		expect(

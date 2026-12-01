@@ -4,18 +4,22 @@
  * A save confirms only its submitted snapshot (edits made while the request
  * is in flight stay dirty), conflict sync refreshes the baseline and ETag
  * without discarding local edits, and discarding them is an explicit action.
+ * Both groups live in one tree table: a group row summarizes its entries,
+ * friend rows edit in place under shared column headings, and dragging
+ * reorders within the row's own group only.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type HTMLAttributes, type Key } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { useSyncExternalStore } from 'react';
-import { Alert, Button, Empty, Input, Listy, Popconfirm } from 'antd';
+import { Alert, Button, Dropdown, Input, Popconfirm, type TableProps } from 'antd';
 import { RetryButton } from '../../../components/ActionButton';
 import { useFeedback } from '../../../lib/ui/feedback';
 import Icon from '../../../components/icons/Icon';
 import Trans from '../../../components/i18n/Trans';
 import { usePageHeader } from '../../../components/PageHeader';
 import PageLoading from '../../../components/PageLoading';
-import { Panel } from '../../../components/Panel';
+import { TablePanel } from '../../../components/Panel';
+import DataTable from '../../../components/DataTable';
+import { ReorderFeedback, ReorderHandle } from '../../../components/ReorderHandle';
 import { useContentScope } from '../../../components/ContentScopeProvider';
 import { getFriends, getSite, putFriends, type Friend, type Site } from '../../../lib/api/management';
 import { currentAuthGeneration, isTemporaryReadFailure } from '../../../lib/api/client';
@@ -24,88 +28,175 @@ import { useUnsavedGuard } from '../../../lib/editing/useUnsavedGuard';
 import { apiErrorKey } from '../../../lib/i18n/errors';
 import { t, type MessageKey } from '../../../lib/i18n/index';
 import { useReorder } from '../../../lib/ui/useReorder';
-import { ReorderFeedback, ReorderHandle } from '../../../components/ReorderHandle';
 
 type Group = 'online' | 'offline';
+type FriendField = 'name' | 'url' | 'description' | 'avatar';
 
 interface FriendsRows {
 	online: Friend[];
 	offline: Friend[];
 }
 
-function FriendsList({
+type FriendRow = { kind: 'friend'; group: Group; value: Friend; index: number };
+type GroupRow = { kind: 'group'; group: Group; children: FriendRow[] };
+type FriendNode = GroupRow | FriendRow;
+
+const groups: readonly Group[] = ['online', 'offline'];
+const groupRowKey = (group: Group) => `group:${group}`;
+
+const fields = [
+	['name', 'friends.fieldName'],
+	['url', 'config.linkUrl'],
+	['description', 'friends.fieldDescription'],
+	['avatar', 'friends.fieldAvatar']
+] as const satisfies readonly (readonly [FriendField, MessageKey])[];
+
+function groupLabel(group: Group) {
+	return t(group === 'online' ? 'friends.online' : 'friends.offline');
+}
+
+function toTree(rows: FriendsRows): GroupRow[] {
+	return groups.map((group) => ({
+		kind: 'group',
+		group,
+		children: rows[group].map((value, index): FriendRow => ({ kind: 'friend', group, value, index }))
+	}));
+}
+
+function FriendsTable({
 	rows,
 	editable,
-	label,
+	busy,
 	rowKeys,
+	expandedKeys,
+	onExpandedKeysChange,
 	onUpdate,
 	onRemove,
 	onMove
 }: {
-	rows: Friend[];
+	rows: FriendsRows;
 	editable: boolean;
-	label: string;
+	busy: boolean;
 	rowKeys: WeakMap<Friend, number>;
-	onUpdate: (index: number, patch: Partial<Friend>) => void;
-	onRemove: (index: number) => void;
-	onMove: (from: number, to: number) => void;
+	expandedKeys: Key[];
+	onExpandedKeysChange: (keys: Key[]) => void;
+	onUpdate: (group: Group, index: number, patch: Partial<Friend>) => void;
+	onRemove: (group: Group, index: number) => void;
+	onMove: (group: Group, from: number, to: number) => void;
 }) {
-	const reorder = useReorder(editable, onMove);
+	const reorder = useReorder(editable && !busy, (from, to, group) => onMove(group as Group, from, to));
+	const tree = useMemo(() => toTree(rows), [rows]);
+	const nodeKey = (node: FriendNode) =>
+		node.kind === 'group' ? groupRowKey(node.group) : `friend:${rowKeys.get(node.value)!}`;
+	const nodeName = (node: FriendRow) =>
+		node.value.name.trim() || t('friends.reorderUnnamed', { position: node.index + 1 });
+	// Only data columns follow the leading handle; a group row spans them all.
+	const spanned = fields.length + (editable ? 1 : 0);
+
+	function cell(node: FriendRow, field: FriendField, label: MessageKey) {
+		const value = node.value[field] ?? '';
+		if (!editable) {
+			if (!value) return <span className="cell-empty">—</span>;
+			return field === 'name' ? <strong>{value}</strong> : <span className="cell-text">{value}</span>;
+		}
+		return (
+			<Input
+				variant="borderless"
+				aria-label={t(label)}
+				name={field}
+				inputMode={field === 'url' || field === 'avatar' ? 'url' : undefined}
+				value={value}
+				onChange={(event) => onUpdate(node.group, node.index, { [field]: event.target.value })}
+			/>
+		);
+	}
+
+	function groupCell(node: GroupRow) {
+		return (
+			<span className="friends-group">
+				<strong>{groupLabel(node.group)}</strong>
+				<span className="friends-group-count">
+					{node.children.length ? t('friends.groupCount', { count: node.children.length }) : t('friends.emptyGroup')}
+				</span>
+			</span>
+		);
+	}
+
+	const columns: NonNullable<TableProps<FriendNode>['columns']> = [
+		...(editable
+			? [{
+					key: 'reorder',
+					title: <span className="sr-only">{t('reorder.column')}</span>,
+					width: 64,
+					fixed: 'start' as const,
+					className: 'friends-handle-cell',
+					render: (_: unknown, node: FriendNode) =>
+						node.kind === 'friend' && rows[node.group].length > 1 && (
+							<ReorderHandle
+								reorder={reorder}
+								name={nodeName(node)}
+								index={node.index}
+								total={rows[node.group].length}
+							/>
+						)
+				}]
+			: []),
+		...fields.map(([field, label]) => ({
+			key: field,
+			title: t(label),
+			className: field === 'description' ? 'friends-description-cell' : undefined,
+			render: (_: unknown, node: FriendNode) => {
+				if (node.kind === 'group') return field === 'name' ? groupCell(node) : null;
+				return cell(node, field, label);
+			},
+			onCell: (node: FriendNode) => (node.kind === 'group' ? { colSpan: field === 'name' ? spanned : 0 } : {})
+		})),
+		...(editable
+			? [{
+					key: 'actions',
+					title: t('admin.actions'),
+					width: 72,
+					align: 'end' as const,
+					className: 'friends-actions-cell',
+					render: (_: unknown, node: FriendNode) =>
+						node.kind === 'friend' && (
+							<Popconfirm
+								title={t('friends.removeConfirm')}
+								okText={t('common.remove')}
+								onConfirm={() => onRemove(node.group, node.index)}
+							>
+								<Button
+									size="small"
+									type="text"
+									danger
+									aria-label={t('friends.removeEntry', { name: nodeName(node) })}
+									icon={<Icon name="x" size={16} />}
+								/>
+							</Popconfirm>
+						)
+				}]
+			: [])
+	];
 
 	return (
-		<>
-			<div ref={reorder.listRef} className="friends-list" role="list" aria-label={label}>
-				<Listy
-					items={rows}
-					rowKey={(row) => rowKeys.get(row)!}
-					virtual={false}
-					rowHoverable={false}
-					classNames={{ item: 'friends-list-item' }}
-					itemRender={(row, index) => {
-						const name = row.name.trim() || t('friends.reorderUnnamed', { position: index + 1 });
-						if (!editable) return (
-							<div role="listitem" className="friends-record">
-								<strong>{name}</strong>
-								<span className="friends-record-url">{row.url}</span>
-								{row.description && <span>{row.description}</span>}
-								{row.avatar && <span className="friends-record-url">{t('friends.fieldAvatar')} {row.avatar}</span>}
-							</div>
-						);
-						return (
-							<div className="friends-row reorder-item" role="listitem">
-								<div className="friends-row-drag">
-									{rows.length > 1 && <ReorderHandle reorder={reorder} name={name} index={index} total={rows.length} />}
-								</div>
-								{([
-									['name', 'friends.fieldName'],
-									['url', 'config.linkUrl'],
-									['description', 'friends.fieldDescription'],
-									['avatar', 'friends.fieldAvatar']
-								] as const).map(([field, text]) => (
-									<label className="field" key={field}>
-										<span className="field-label">{t(text)}</span>
-										<Input
-											name={field}
-											inputMode={field === 'url' || field === 'avatar' ? 'url' : undefined}
-											value={row[field] ?? ''}
-											onChange={(event) => onUpdate(index, { [field]: event.target.value })}
-										/>
-									</label>
-								))}
-								<div className="friends-row-actions">
-									<Popconfirm title={t('friends.removeConfirm')} okText={t('common.remove')} onConfirm={() => onRemove(index)}>
-										<Button size="small" type="text" danger aria-label={t('common.remove')}>
-											<Icon name="x" size={16} />
-										</Button>
-									</Popconfirm>
-								</div>
-							</div>
-						);
-					}}
-				/>
-			</div>
-			{editable && <ReorderFeedback reorder={reorder} />}
-		</>
+		<TablePanel className="friends-table" contentRef={reorder.listRef}>
+			<DataTable<FriendNode>
+				scrollLabel={t('nav.friends')}
+				rowKey={nodeKey}
+				dataSource={tree}
+				columns={columns}
+				scroll={{ x: 640 }}
+				pagination={false}
+				expandable={{
+					expandedRowKeys: expandedKeys,
+					onExpandedRowsChange: (keys) => onExpandedKeysChange([...keys]),
+					indentSize: 18
+				}}
+				rowClassName={(node) => (node.kind === 'friend' ? 'reorder-item' : 'friends-group-row')}
+				onRow={(node) => ({ 'data-reorder-group': node.group } as unknown as HTMLAttributes<HTMLElement>)}
+			/>
+			<ReorderFeedback reorder={reorder} />
+		</TablePanel>
 	);
 }
 
@@ -116,6 +207,7 @@ export default function FriendsPage() {
 	const navigate = useNavigate();
 	const [site, setSite] = useState<Site | null>(null);
 	const [errorKey, setErrorKey] = useState<MessageKey | null>(null);
+	const [expandedKeys, setExpandedKeys] = useState<Key[]>(groups.map(groupRowKey));
 	const feedback = useFeedback();
 	// A fresh store per site keeps data and error state from surviving a
 	// switch between sites; the epoch guards late responses against that
@@ -201,8 +293,11 @@ export default function FriendsPage() {
 		);
 	}
 
+	// A new entry lands in the chosen group and that group opens, so the
+	// blank row is never added out of sight.
 	function addRow(group: Group) {
 		mutate(group, (rows) => [...rows, identifyRow({ name: '', url: '' })]);
+		setExpandedKeys((keys) => (keys.includes(groupRowKey(group)) ? keys : [...keys, groupRowKey(group)]));
 	}
 
 	function removeRow(group: Group, index: number) {
@@ -264,6 +359,20 @@ export default function FriendsPage() {
 	useUnsavedGuard(dirty);
 	const rows: FriendsRows | null = state.draft ?? state.baseline;
 
+	const addEntry = editable ? (
+		<Dropdown
+			trigger={['click']}
+			menu={{
+				items: groups.map((group) => ({ key: group, label: groupLabel(group) })),
+				onClick: ({ key }) => addRow(key as Group)
+			}}
+		>
+			<Button icon={<Icon name="plus" size={16} />} iconPosition="start">
+				{t('friends.add')}
+				<Icon name="chevronRight" size={14} className="dropdown-caret" />
+			</Button>
+		</Dropdown>
+	) : null;
 	const headerActions = (
 		<div className="control-group">
 			{state.conflict ? (
@@ -274,6 +383,7 @@ export default function FriendsPage() {
 					</Button>
 				</>
 			) : null}
+			{addEntry}
 			<Button
 				type="primary"
 				loading={state.saving}
@@ -286,40 +396,8 @@ export default function FriendsPage() {
 	);
 	const headerActive = usePageHeader({ actions: headerActions });
 
-	function groupEditor(group: Group) {
-		const groupRows = rows ? rows[group] : null;
-		const label = group === 'online' ? t('friends.online') : t('friends.offline');
-		return (
-			<Panel
-				title={label}
-				actions={
-					editable ? (
-						<Button size="small" onClick={() => addRow(group)}>
-							{t('friends.add')}
-						</Button>
-					) : null
-				}
-			>
-				{groupRows === null || groupRows.length === 0 ? (
-					<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('friends.emptyGroup')} />
-				) : (
-					<FriendsList
-						key={`${scope.key}:${group}`}
-						rows={groupRows}
-						editable={editable}
-						label={label}
-						rowKeys={rowKeys}
-						onUpdate={(index, patch) => updateRow(group, index, patch)}
-						onRemove={(index) => removeRow(group, index)}
-						onMove={(from, to) => moveRow(group, from, to)}
-					/>
-				)}
-			</Panel>
-		);
-	}
-
 	return (
-		<div className="page-stack page-stack--fill">
+		<div className="page-stack">
 			{!headerActive ? (
 				<div style={{ display: 'flex', justifyContent: 'flex-end' }}>{headerActions}</div>
 			) : null}
@@ -333,13 +411,22 @@ export default function FriendsPage() {
 				/>
 			) : null}
 			{errorKey !== null ? (
-					<Alert type="error" showIcon title={t(errorKey)} description={rows && t('common.staleData')}
-						action={<RetryButton onClick={load} disabled={state.saving} />} />
+				<Alert type="error" showIcon title={t(errorKey)} description={rows && t('common.staleData')}
+					action={<RetryButton onClick={load} disabled={state.saving} />} />
 			) : null}
-			{rows ? <div className="friends-groups">
-				{groupEditor('online')}
-				{groupEditor('offline')}
-			</div> : !errorKey && <PageLoading />}
+			{rows ? (
+				<FriendsTable
+					rows={rows}
+					editable={editable}
+					busy={state.saving}
+					rowKeys={rowKeys}
+					expandedKeys={expandedKeys}
+					onExpandedKeysChange={setExpandedKeys}
+					onUpdate={updateRow}
+					onRemove={removeRow}
+					onMove={moveRow}
+				/>
+			) : !errorKey && <PageLoading />}
 		</div>
 	);
 }

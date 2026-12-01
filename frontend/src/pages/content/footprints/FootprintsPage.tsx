@@ -1,20 +1,23 @@
 /**
  * FootprintsPage: the site's footprint points (cities and their places) as
- * one validated document. Editing uses plain coordinate inputs plus an
+ * one validated document. Cities and places share one set of fields, so they
+ * read as a tree table: a city row opens onto its place rows, and each row
+ * edits through the shared dialog with plain coordinate inputs plus an
  * optional AMap picker (the site's own browser key); the picker reports
  * key/whitelist problems accurately instead of pretending the map works.
  * Stored coordinates are GCJ-02 — exactly what the theme's AMap view
  * consumes, so no conversion happens anywhere.
  */
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type Key } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Alert, Button, Descriptions, Empty, Listy, Select } from 'antd';
+import { Alert, Button, Dropdown, Empty, type TableProps, type TableRef } from 'antd';
 import { RetryButton } from '../../../components/ActionButton';
 import { useContentScope } from '../../../components/ContentScopeProvider';
 import Icon from '../../../components/icons/Icon';
 import PageLoading from '../../../components/PageLoading';
 import { usePageHeader } from '../../../components/PageHeader';
-import { Panel } from '../../../components/Panel';
+import { TablePanel } from '../../../components/Panel';
+import DataTable, { compareTableValues, tableScrollContent } from '../../../components/DataTable';
 import {
 	getFootprints, getSite, getSiteConfig, putFootprints,
 	type FootprintCity, type FootprintPlace, type Site
@@ -37,6 +40,24 @@ type Edit = {
 	placeIndex?: number;
 	creating: boolean;
 };
+type CityNode = {
+	kind: 'city';
+	key: string;
+	entry: FootprintCity;
+	cityIndex: number;
+	children: PlaceNode[];
+};
+type PlaceNode = {
+	kind: 'place';
+	key: string;
+	entry: FootprintPlace;
+	cityIndex: number;
+	placeIndex: number;
+};
+type FootprintNode = CityNode | PlaceNode;
+
+const cityKey = (index: number) => `city:${index}`;
+const placeKey = (cityIndex: number, placeIndex: number) => `place:${cityIndex}:${placeIndex}`;
 
 function entryName(entry: Entry) {
 	return (i18nSnapshot().locale === 'zh-CN' ? entry.name.zh : entry.name.en) || entry.name.zh || entry.name.en || entry.id;
@@ -44,6 +65,22 @@ function entryName(entry: Entry) {
 
 function entryDate(entry: Entry) {
 	return entry.visitDate.replace(/^(\d{4})(\d{2})(\d{2})$/, '$1-$2-$3');
+}
+
+function toTree(cities: FootprintCity[]): CityNode[] {
+	return cities.map((entry, cityIndex): CityNode => ({
+		kind: 'city',
+		key: cityKey(cityIndex),
+		entry,
+		cityIndex,
+		children: (entry.places ?? []).map((place, placeIndex): PlaceNode => ({
+			kind: 'place',
+			key: placeKey(cityIndex, placeIndex),
+			entry: place,
+			cityIndex,
+			placeIndex
+		}))
+	}));
 }
 
 export default function FootprintsPage() {
@@ -57,19 +94,18 @@ export default function FootprintsPage() {
 	const [amap, setAMap] = useState<{ key: string; serviceHost: string }>();
 	const [errorKey, setErrorKey] = useState<MessageKey | null>(null);
 	const [writeError, setWriteError] = useState<MessageKey | null>(null);
-	const [cityIndex, setCityIndex] = useState(0);
+	const [expandedKeys, setExpandedKeys] = useState<Key[]>([]);
 	const [edit, setEdit] = useState<Edit | null>(null);
 	const [editOpen, setEditOpen] = useState(false);
 	const [editDirty, setEditDirty] = useState(false);
 	const epoch = useRef(0);
-	const heading = useRef<HTMLSpanElement>(null);
+	const tableRef = useRef<TableRef>(null);
 	const editor = useMemo(() => new EditableDoc<{ cities: FootprintCity[] }>(), [scope.key]);
 	const state = useSyncExternalStore(editor.subscribe, editor.getSnapshot);
 	const dirty = editor.isDirty();
 	const document = state.draft ?? state.baseline;
 	const cities = document?.cities ?? [];
-	const selectedIndex = Math.max(0, Math.min(cityIndex, cities.length - 1));
-	const city = cities[selectedIndex];
+	const tree = useMemo(() => toTree(cities), [cities]);
 	const editable = scope.canEdit ?? (site?.role === 'owner' || site?.role === 'editor');
 	const editBlocked = state.saving || state.conflict;
 	useUnsavedGuard(dirty || editDirty || state.saving);
@@ -100,7 +136,7 @@ export default function FootprintsPage() {
 	useEffect(() => {
 		setSite(null);
 		setAMap(undefined);
-		setCityIndex(0);
+		setExpandedKeys([]);
 		setEdit(null);
 		setEditOpen(false);
 		setEditDirty(false);
@@ -124,6 +160,15 @@ export default function FootprintsPage() {
 			active = false;
 		};
 	}, [scope.key, load]);
+
+	// Every city opens once its rows exist; later collapses are the user's.
+	const openedOnce = useRef(false);
+	useEffect(() => {
+		if (!openedOnce.current && cities.length) {
+			openedOnce.current = true;
+			setExpandedKeys(cities.map((_, index) => cityKey(index)));
+		}
+	}, [cities]);
 
 	async function save() {
 		const { loading, saving } = editor.getSnapshot();
@@ -166,24 +211,41 @@ export default function FootprintsPage() {
 		setEditOpen(true);
 	}
 
-	function addEntry(kind: Entry['type']) {
-		const id = kind + '-' + crypto.randomUUID().slice(0, 12);
-		const name = { zh: '', en: '' };
-		if (kind === 'city') {
-			const visitDate = Temporal.Now.plainDateISO('UTC').toString().replaceAll('-', '');
-			openEditor({
-				record: { id, type: 'city', name, visitDate, coordinates: { lng: 116.407526, lat: 39.90403 }, places: [] },
-				cityIndex: cities.length,
-				creating: true
-			});
-		} else if (city) {
-			openEditor({
-				record: { id, type: 'spot', name, visitDate: city.visitDate, coordinates: city.coordinates },
-				cityIndex: selectedIndex,
-				placeIndex: city.places?.length ?? 0,
-				creating: true
-			});
-		}
+	function newId(kind: Entry['type']) {
+		return kind + '-' + crypto.randomUUID().slice(0, 12);
+	}
+
+	function addCity() {
+		const visitDate = Temporal.Now.plainDateISO('UTC').toString().replaceAll('-', '');
+		openEditor({
+			record: {
+				id: newId('city'),
+				type: 'city',
+				name: { zh: '', en: '' },
+				visitDate,
+				coordinates: { lng: 116.407526, lat: 39.90403 },
+				places: []
+			},
+			cityIndex: cities.length,
+			creating: true
+		});
+	}
+
+	function addPlace(cityIndex: number) {
+		const city = cities[cityIndex];
+		if (!city) return;
+		openEditor({
+			record: {
+				id: newId('spot'),
+				type: 'spot',
+				name: { zh: '', en: '' },
+				visitDate: city.visitDate,
+				coordinates: city.coordinates
+			},
+			cityIndex,
+			placeIndex: city.places?.length ?? 0,
+			creating: true
+		});
 	}
 
 	function apply(fields: EntryFields) {
@@ -203,7 +265,8 @@ export default function FootprintsPage() {
 				places: creating ? [...places, next] : replaceAt(places, placeIndex, next)
 			}) };
 		});
-		setCityIndex(cityIndex);
+		// The edited row must be on screen: open its city when it was collapsed.
+		setExpandedKeys((keys) => (keys.includes(cityKey(cityIndex)) ? keys : [...keys, cityKey(cityIndex)]));
 		setEditDirty(false);
 		setEditOpen(false);
 	}
@@ -214,7 +277,7 @@ export default function FootprintsPage() {
 		setEditOpen(false);
 	}
 
-	function remove(record: Entry, placeIndex?: number) {
+	function remove(record: Entry, cityIndex: number, placeIndex?: number) {
 		void confirmDialog({
 			title: t('footprints.removeEntry', { name: entryName(record) }),
 			content: t(placeIndex === undefined ? 'footprints.removeCityConfirm' : 'footprints.removePlaceConfirm'),
@@ -222,46 +285,128 @@ export default function FootprintsPage() {
 			cancelText: t('common.cancel'),
 			okButtonProps: { danger: true },
 			onOk: () => editor.mutate(({ cities: current }) => {
-				if (placeIndex === undefined) return { cities: current.filter((_, i) => i !== selectedIndex) };
-				const parent = current[selectedIndex];
-				return { cities: replaceAt(current, selectedIndex, {
+				if (placeIndex === undefined) return { cities: current.filter((_, i) => i !== cityIndex) };
+				const parent = current[cityIndex];
+				return { cities: replaceAt(current, cityIndex, {
 					...parent,
 					places: parent.places?.filter((_, i) => placeIndex !== i)
 				}) };
 			}),
 			afterClose: () => {
-				if (window.document.activeElement === window.document.body) heading.current?.focus();
+				if (window.document.activeElement === window.document.body) {
+					tableScrollContent(tableRef.current)?.focus({ preventScroll: true });
+				}
 			}
 		});
 	}
 
-	const addCity = editable && document ? (
-		<Button type={dirty ? 'default' : 'primary'} disabled={editBlocked} onClick={() => addEntry('city')}
-			icon={<Icon name="plus" size={16} />}>{t('footprints.addCity')}</Button>
-	) : null;
+	function rowActions(node: FootprintNode) {
+		if (!editable) return null;
+		const { entry, cityIndex } = node;
+		const city = node.kind === 'city';
+		const items = [
+			{
+				key: 'edit',
+				label: t(city ? 'footprints.editCity' : 'footprints.editPlace'),
+				disabled: editBlocked,
+				onClick: () => openEditor(city
+					? { record: entry as FootprintCity, cityIndex, creating: false }
+					: { record: entry as FootprintPlace, cityIndex, placeIndex: node.placeIndex, creating: false })
+			},
+			...(city ? [{
+				key: 'add-place',
+				label: t('footprints.addPlace'),
+				disabled: editBlocked,
+				onClick: () => addPlace(cityIndex)
+			}] : []),
+			{ type: 'divider' as const },
+			{
+				key: 'remove',
+				label: t(city ? 'footprints.removeCity' : 'footprints.removePlace'),
+				danger: true,
+				disabled: editBlocked,
+				onClick: () => remove(entry, cityIndex, city ? undefined : node.placeIndex)
+			}
+		];
+		return (
+			<Dropdown menu={{ items }} trigger={['click']} placement="bottomRight" disabled={editBlocked}>
+				<Button
+					type="text"
+					className="footprint-row-actions"
+					aria-haspopup="menu"
+					aria-label={t('footprints.entryActions', { name: entryName(entry) })}
+					icon={<Icon name="ellipsis" size={16} />}
+				/>
+			</Dropdown>
+		);
+	}
+
+	function text(value: string | undefined) {
+		return <span className={value ? 'cell-text' : 'cell-empty'}>{value || '—'}</span>;
+	}
+
+	const columns: NonNullable<TableProps<FootprintNode>['columns']> = [
+		{
+			key: 'name-zh',
+			title: t('footprints.fieldNameZh'),
+			sorter: (a, b) => compareTableValues(a.entry.name.zh, b.entry.name.zh),
+			render: (_, node) => (
+				<span className="footprint-identity">
+					{text(node.entry.name.zh)}
+					<code className="footprint-cell-id">{node.entry.id}</code>
+				</span>
+			)
+		},
+		{
+			key: 'name-en',
+			title: t('footprints.fieldNameEn'),
+			sorter: (a, b) => compareTableValues(a.entry.name.en, b.entry.name.en),
+			render: (_, node) => text(node.entry.name.en)
+		},
+		{
+			key: 'date',
+			title: t('footprints.visitDate'),
+			width: 132,
+			sorter: (a, b) => compareTableValues(a.entry.visitDate, b.entry.visitDate),
+			render: (_, node) => <time dateTime={entryDate(node.entry)}>{entryDate(node.entry)}</time>
+		},
+		{
+			key: 'coordinates',
+			title: t('footprints.coordinates'),
+			width: 200,
+			render: (_, node) => (
+				<code className="footprint-coordinates">{node.entry.coordinates.lng}, {node.entry.coordinates.lat}</code>
+			)
+		},
+		{
+			key: 'description',
+			title: t('footprints.description'),
+			render: (_, node) => text(node.entry.description)
+		},
+		...(editable ? [{
+			key: 'actions',
+			title: t('admin.actions'),
+			width: 72,
+			align: 'end' as const,
+			className: 'friends-actions-cell',
+			render: (_: unknown, node: FootprintNode) => rowActions(node)
+		}] : [])
+	];
+
 	const actions = editable && document ? (
 		<div className="control-group">
-			{addCity}
+			<Button type={dirty ? 'default' : 'primary'} disabled={editBlocked} onClick={addCity}
+				icon={<Icon name="plus" size={16} />}>{t('footprints.addCity')}</Button>
 			<Button type={dirty ? 'primary' : 'default'} loading={state.saving} disabled={!dirty || state.conflict} onClick={() => void save()}>
 				{t('common.save')}
 			</Button>
 		</div>
 	) : null;
-	const picker = cities.length ? (
-		<Select
-			className="footprint-city-select"
-			aria-label={t('footprints.city')}
-			showSearch={{ optionFilterProp: 'label' }}
-			value={selectedIndex}
-			options={cities.map((entry, index) => ({ value: index, label: entryName(entry) }))}
-			onChange={setCityIndex}
-		/>
-	) : null;
-	const header = usePageHeader({ content: picker, actions });
+	const header = usePageHeader({ actions });
 
 	return (
 		<div className="page-stack footprints-workspace">
-			{!header && <div className="control-group">{picker}{actions}</div>}
+			{!header && actions && <div className="control-group">{actions}</div>}
 			{errorKey && (
 				<Alert type="error" showIcon title={t(errorKey)} description={document && t('common.staleData')}
 					action={<RetryButton onClick={load} disabled={state.saving} />} />
@@ -282,50 +427,27 @@ export default function FootprintsPage() {
 				/>
 			)}
 			{!document && !errorKey && <PageLoading />}
-			{document && !city && <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('footprints.empty')} />}
-			{city && (
-				<>
-					<Panel
-						title={<span ref={heading} tabIndex={-1}>{entryName(city)}</span>}
-						actions={editable && <>
-							<Button disabled={editBlocked} onClick={() => openEditor({ record: city, cityIndex: selectedIndex, creating: false })}>{t('posts.edit')}</Button>
-							<Button danger disabled={editBlocked} onClick={() => remove(city)}>{t('common.remove')}</Button>
-						</>}
-					>
-						<Descriptions size="small" column={{ xs: 1, sm: 2, md: 3 }} items={[
-							{ key: 'zh', label: t('footprints.fieldNameZh'), children: city.name.zh },
-							{ key: 'en', label: t('footprints.fieldNameEn'), children: city.name.en },
-							{ key: 'date', label: t('footprints.visitDate'), children: <time dateTime={entryDate(city)}>{entryDate(city)}</time> },
-							{ key: 'id', label: t('footprints.fieldId'), children: <code>{city.id}</code> },
-							{ key: 'lng', label: t('footprints.longitude'), children: <code>{city.coordinates.lng}</code> },
-							{ key: 'lat', label: t('footprints.latitude'), children: <code>{city.coordinates.lat}</code> },
-							...(city.description ? [{ key: 'notes', label: t('footprints.description'), span: 'filled' as const, children: city.description }] : [])
-						]} />
-					</Panel>
-					<Panel title={t('footprints.places')} actions={editable && (
-						<Button disabled={editBlocked} icon={<Icon name="plus" size={16} />} onClick={() => addEntry('spot')}>{t('footprints.addPlace')}</Button>
-					)}>
-						{!city.places?.length ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('footprints.emptyPlaces')} /> : (
-							<div role="list" aria-label={t('footprints.places')}>
-								<Listy items={city.places} rowKey="id" rowHoverable={false} itemRender={(place, index) => (
-									<div className="footprint-place" role="listitem">
-										<div className="footprint-place-facts">
-											<strong>{entryName(place)}</strong>
-											<code>{place.id}</code>
-											<time dateTime={entryDate(place)}>{entryDate(place)}</time>
-											<code>{place.coordinates.lng}, {place.coordinates.lat}</code>
-											{place.description && <span>{place.description}</span>}
-										</div>
-										{editable && <div className="control-group">
-											<Button disabled={editBlocked} onClick={() => openEditor({ record: place, cityIndex: selectedIndex, placeIndex: index, creating: false })}>{t('posts.edit')}</Button>
-											<Button danger disabled={editBlocked} onClick={() => remove(place, index)}>{t('common.remove')}</Button>
-										</div>}
-									</div>
-								)} />
-							</div>
-						)}
-					</Panel>
-				</>
+			{document && !cities.length && (
+				<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('footprints.empty')} />
+			)}
+			{document && cities.length > 0 && (
+				<TablePanel className="footprints-table">
+					<DataTable<FootprintNode>
+						tableRef={tableRef}
+						scrollLabel={t('nav.footprints')}
+						rowKey={(node) => node.key}
+						dataSource={tree}
+						columns={columns}
+						scroll={{ x: 860 }}
+						pagination={false}
+						expandable={{
+							expandedRowKeys: expandedKeys,
+							onExpandedRowsChange: (keys) => setExpandedKeys([...keys]),
+							indentSize: 20
+						}}
+						rowClassName={(node) => (node.kind === 'city' ? 'footprint-city-row' : 'footprint-place-row')}
+					/>
+				</TablePanel>
 			)}
 			{edit && <FootprintEditorDialog
 				open={editOpen}
