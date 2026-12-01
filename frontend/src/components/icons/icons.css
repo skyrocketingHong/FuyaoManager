@@ -1,3 +1,6 @@
+/* Icon motion comes from the Kubai Line engine (Icon.tsx): it moves the
+   icon's layers through transforms of their own, so the glyph itself gets
+   no CSS transition and never takes pointer events. */
 .functional-icon {
 	display: inline-flex;
 	flex: none;
@@ -10,25 +13,4 @@
 
 .functional-icon > svg {
 	display: block;
-	transform-box: view-box;
-	transform-origin: center;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-	.functional-icon > svg {
-		transition: transform var(--motion-mid) ease-in-out;
-	}
-
-	:where(button:enabled, a[href], [role='button'], [role='menuitem']):not([aria-disabled='true']):active
-		.functional-icon > svg {
-		transform: var(--icon-motion);
-	}
-
-	@media (hover: hover) and (pointer: fine) {
-		:where(button:enabled, a[href], [role='button'], [role='menuitem']):not([aria-disabled='true']):hover
-			.functional-icon > svg {
-			--icon-hover: var(--icon-motion);
-			transform: var(--icon-hover);
-		}
-	}
 }

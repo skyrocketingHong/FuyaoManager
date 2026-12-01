@@ -359,7 +359,7 @@ it('keeps site links and current page visible in the rail and filters admin-only
 	expect(screen.getByRole('link', { name: zh['nav.appearance'] })).toBeDefined();
 });
 
-it('animates a navigation icon once per activation and respects reduced motion', async () => {
+it('plays a navigation icon motion once per activation and returns to rest', async () => {
 	renderAt('/content/posts');
 	expect(await screen.findByText('page-posts')).toBeDefined();
 	const entry = screen.getByRole('link', { name: zh['nav.posts'] });
@@ -367,21 +367,37 @@ it('animates a navigation icon once per activation and respects reduced motion',
 	const label = entry.querySelector('.sidebar-row-label')!;
 	expect(icon.getAttribute('viewBox')).toBe('0 0 24 24');
 	expect(icon.getAttribute('focusable')).toBe('false');
-	const cancel = vi.fn();
-	const animate = vi.fn(() => ({ cancel }));
-	Object.assign(icon, { animate });
-
+	// The Kubai Line engine moves the icon's layers. The shell's other frame
+	// work shares the queue, so the layers are watched, not the queue itself.
+	// A layer moves when a stroke is being drawn or its transform is not an
+	// identity about some origin.
+	const moving = () => [...icon.querySelectorAll('[data-l]')].some((layer) => {
+		if (layer.hasAttribute('stroke-dasharray')) return true;
+		const transform = layer.getAttribute('transform');
+		if (transform === null) return false;
+		const match = /^translate\(([-\d.]+) ([-\d.]+)\) rotate\(([-\d.]+)\) scale\(([-\d.]+) ([-\d.]+)\) translate\(([-\d.]+) ([-\d.]+)\)$/.exec(transform);
+		if (!match) return true;
+		const [x, y, r, sx, sy, x2, y2] = match.slice(1).map(Number);
+		return x + x2 !== 0 || y + y2 !== 0 || r !== 0 || sx !== 1 || sy !== 1;
+	});
+expect(moving()).toBe(false);
 	fireEvent.click(label);
-	expect(animate).toHaveBeenCalledTimes(1);
-	fireEvent.click(label);
-	expect(cancel).toHaveBeenCalledTimes(1);
-	expect(animate).toHaveBeenCalledTimes(2);
+	await waitFor(() => expect(moving()).toBe(true));
+	await waitFor(() => expect(moving()).toBe(false), { timeout: 3000 });
+	expect(screen.getByText('page-posts').closest('#workspace')).not.toBeNull();
+});
 
+it('keeps navigation icons still under reduced motion', async () => {
+	// The engine reads the preference when the icon mounts.
 	const matchMedia = window.matchMedia;
 	vi.stubGlobal('matchMedia', (query: string) => query === '(prefers-reduced-motion: reduce)'
 		? { ...matchMedia(query), matches: true }
 		: matchMedia(query));
-	fireEvent.click(label);
-	expect(animate).toHaveBeenCalledTimes(2);
-	expect(screen.getByText('page-posts').closest('#workspace')).not.toBeNull();
+	renderAt('/content/posts');
+	expect(await screen.findByText('page-posts')).toBeDefined();
+	const entry = screen.getByRole('link', { name: zh['nav.posts'] });
+	const icon = entry.querySelector<SVGSVGElement>('svg[data-icon="posts"]')!;
+	fireEvent.click(entry.querySelector('.sidebar-row-label')!);
+	await new Promise((resolve) => setTimeout(resolve, 120));
+	expect([...icon.querySelectorAll('[data-l]')].every((layer) => !layer.hasAttribute('transform'))).toBe(true);
 });

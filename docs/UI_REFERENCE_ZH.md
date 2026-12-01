@@ -34,9 +34,9 @@ FuyaoManager 的侧栏有 208px 展开和 52px 图标栏两档，按浏览器保
 | 浏览和编辑一维条目 | 社交链接采用 Ant Design `Listy`，以稳定的草稿行键保持输入和焦点。记录比较用 `DataTable` |
 | 请求结果和危险确认 | `useFeedback()` 将短反馈交给 `Message`，将错误或持久反馈交给 `Notification`。同一操作可用 ID 更新结果。破坏性操作写明对象、影响及能否恢复，复用 `useConfirmDialog` 让取消按钮优先获焦 |
 | 状态、读数和机器标识 | 使用 `StatusTag` 表达有文字的状态，用 `NumericReadout` 保留读数和缺测的区别，用 `VersionText`、`VersionBadge` 表达版本和标识。顶栏仅为需要持续保留的版本入口使用 `VersionPopover` |
-| 功能图标 | 从 `components/icons/Icon` 使用 `<Icon name="refreshCw" size={16} />`，由所在控件提供可访问名称。使用 MIT 许可的 Kubai Line v2.1.0 单色轮廓，悬停或实际激活时可播放一次动效，减少动态时保持静止 |
+| 功能图标 | 从 `components/icons/Icon` 使用 `<Icon name="refreshCw" size={16} />`，由所在控件提供可访问名称。使用 MIT 许可的 Kubai Line v2.1.0 单色轮廓；鼠标进入所在控件或实际激活时，由 Kubai Line 动效引擎按图层播放该图标的语义动效（旋转、绘制、跳动等）并回到静态，触屏与触控笔只在激活时播放，减少动态时保持静止 |
 
-管理台使用 Kubai Line v2.1.0 的 MIT 许可轮廓图标数据。许可随前端发布在 `/licenses/kubai-icons.txt`。Ant Design 内部的控件语义图标由组件维护，Simple Icons 和项目资源用于品牌标识。
+管理台使用 Kubai Line v2.1.0 的 MIT 许可轮廓图层与动效定义，图标表 `components/icons/kubai/line-icons.ts` 由同一版本的 `icons-line` 生成；动效引擎 `line-motion.js` 按 Kubai Icons License 使用，不再使用 CSS 位移。两份许可随前端发布在 `/licenses/kubai-icons.txt` 与 `/licenses/kubai-icons-license.txt`。Ant Design 内部的控件语义图标由组件维护，Simple Icons 和项目资源用于品牌标识。
 
 共有的前端依赖按机器人平台 `12d9e487` 的声明基线同步，继续使用兼容版本范围。
 
@@ -69,6 +69,7 @@ FuyaoManager 的侧栏有 208px 展开和 52px 图标栏两档，按浏览器保
 | `modules/decoration.snow`、`PlatformBackground.tsx`（`303a00e6`）和 `modules/frontend-appearance`（`2206b14a`） | `components/decoration` 的内置覆盖层和随机六向分枝雪花，`pages/appearance` 的装饰排班 |
 | `frontend/styles/shell.css` 的 `.workspace-surface`、`.workspace` 与 `scroll-edge-blur` | `styles/shell.css` 的到边滚动：桌面端滚动面上探至顶栏下方并延伸到窗口底边，列表随正文滚动、表头吸顶于模糊带下方，编辑器伸展页贴到窗口底边 |
 | `libraries/core/temporal.ts`（`165a6512`） | `lib/time/temporal.ts` 优先使用全局原生 Temporal，回退到同一兼容库。兼容库及 JSBI 许可在 `/licenses/` |
+| `frontend/components/platform/sidebar/kubai/line.js` 与 `line-motion.js` | `components/icons/kubai/` 的 Kubai Line 渲染器与动效引擎；`Icon` 挂载时把悬停与激活动效绑定到所在控件 |
 
 页面入口集中在 `App.tsx` 和 `lib/navigation`，页面位于 `pages/`，按路由路径逐级分目录，页面专属控件、逻辑与样式随页存放；表格、面板、版本入口和顶栏插槽留在 `components/`。相对导入只指向同层或下层：`lib`、`components`、`pages` 依次向上依赖，入口文件不受限制，组合多个页面的组件归 `pages/`。`tests/frontend/src/boundaries.test.ts` 校验导入方向，并校验 `App.tsx` 的页面登记表覆盖全部导航项。页面切换过渡由 `withPageTransitions` 在路由器入口（`main.tsx`）集中启用，各导航调用点与链接无须逐个传 `viewTransition`；只对改变路径的前进导航及对应的前进后退生效。应用入口通过 `StyleProvider layer` 让共享样式与组件令牌参与明确的级联。站点权限、会话、日期偏好与静态发布沿用 FuyaoManager 的业务边界。
 
