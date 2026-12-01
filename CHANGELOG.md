@@ -7,6 +7,10 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the
 product uses the `Y.M.P` version scheme. API and theme-contract versions
 are maintained separately.
 
+## 0.15.7 - 2026-12-01
+
+- Keep the left icon rail and right-hand version capsule in place on narrow screens. Page tools stay on one row and respond to a vertical mouse wheel by scrolling sideways. The workspace scrolls vertically, wide tables scroll horizontally within their frames, and cards wrap to the available width.
+
 ## 0.15.6 - 2026-12-01
 
 - Match the top and bottom scroll-edge blur to the reference gradient. The transparency slider now runs from 0% clear to 100% opaque at the edge and migrates saved preferences.
