@@ -120,6 +120,53 @@ it('shows the completed update check as an antd message without moving the page'
 	);
 });
 
+it('updates and rolls back the console on its own behind its pointer', async () => {
+	const consoleState = { ...initial(), frontend: { managed: true, previous: null, current: initial().current } };
+	const running: service.UpdateStatus = {
+		...consoleState,
+		updating: true,
+		task: { id: 'task-console', status: 'running', phase: 'accepted', component: 'frontend', commit: 'b'.repeat(40), startedAt: '' }
+	};
+	// The first read serves the page and the second the pre-confirmation
+	// refresh; later reads report the admitted task.
+	vi.mocked(service.readUpdates)
+		.mockResolvedValueOnce(consoleState)
+		.mockResolvedValueOnce(consoleState)
+		.mockResolvedValue(running);
+	vi.mocked(service.manageUpdates).mockResolvedValue(running);
+	mount();
+	await screen.findByText('Console');
+	expect(screen.queryByText(/The console switches together with the application release/)).toBeNull();
+	// No console release to go back to yet.
+	expect(button('Roll back console').hasAttribute('disabled')).toBe(true);
+	fireEvent.click(button('Update console'));
+	const dialog = await screen.findByRole('dialog', { name: 'Update the console?' });
+	expect(within(dialog).getByText(/Only the console assets switch/)).toBeTruthy();
+	expect(service.manageUpdates).not.toHaveBeenCalled();
+	fireEvent.click(within(dialog).getByRole('button', { name: 'Update console' }));
+	await waitFor(() => expect(service.manageUpdates).toHaveBeenCalledWith({ action: 'update-frontend' }));
+	expect(await screen.findByText('task-console')).toBeTruthy();
+	expect(screen.getByText('Console', { selector: '.status-tag' })).toBeTruthy();
+});
+
+it('refuses a console rollback whose previous release changed before confirmation', async () => {
+	const previous = { ...initial().current, version: '0.6.0', commit: 'c'.repeat(40) };
+	const consoleState = { ...initial(), frontend: { managed: true, previous, current: initial().current } };
+	// Another client moved the console pointer before the confirmation was
+	// confirmed, so the previous console release listed is no longer there.
+	vi.mocked(service.readUpdates)
+		.mockResolvedValueOnce(consoleState)
+		.mockResolvedValue({ ...consoleState, frontend: { ...consoleState.frontend, previous: null } });
+	vi.mocked(service.manageUpdates).mockResolvedValue(consoleState);
+	mount();
+	await screen.findByText('Previous console');
+	fireEvent.click(button('Roll back console'));
+	const dialog = await screen.findByRole('dialog', { name: 'Roll back the console?' });
+	fireEvent.click(within(dialog).getByRole('button', { name: 'Roll back console' }));
+	await screen.findByText('Update source or running version changed. Check updates again.');
+	expect(service.manageUpdates).not.toHaveBeenCalled();
+});
+
 it('requires confirmation and sends a checked commit and run, then retains the task receipt', async () => {
 	vi.mocked(service.manageUpdates).mockImplementation(async (action) => ({
 		...initial(),

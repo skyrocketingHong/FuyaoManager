@@ -101,3 +101,7 @@ operator action and must preserve external theme dependency references.
 The three npm version manifests and the default Go version are synchronized
 from the root package version with `npm run version:set -- Y.M.P`. Apply the
 repository's authorization rules before changing the annual or major segment.
+
+## Separate console updates
+
+The updater manages the console behind its own pointer: `/srv/fuyao-admin/ui/current` names a release’s `frontend/dist` and `ui/previous` keeps the one before it. Once the service’s `FUYAO_ADMIN_UI_DIR` names `ui/current`, `update-frontend` and `rollback-frontend` only rewrite that pointer atomically: no command runs and the service is not restarted, while `update` and `rollback` still switch the service together with the console. A `null` `frontend` in the status means the installation has no pointer yet (the console follows the service release); finish one full update and point `FUYAO_ADMIN_UI_DIR` at `ui/current` first. A console update needs a version not older than the active console and a different commit; a console rollback needs the previous console release to remain under `releases/`.

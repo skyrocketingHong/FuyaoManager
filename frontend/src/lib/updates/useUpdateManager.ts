@@ -85,7 +85,13 @@ export function useUpdateManager() {
 			if (current()) {
 				const unknown =
 					action.action !== 'check' && (!(cause instanceof ApiError) || cause.status >= 500);
-				const hasTask = action.action === 'deploy' || action.action === 'rollback';
+				// Every switching action is admitted as a task whose outcome the
+				// receipt decides; settings changes fail or succeed at once.
+				const hasTask =
+					action.action === 'deploy' ||
+					action.action === 'rollback' ||
+					action.action === 'update-frontend' ||
+					action.action === 'rollback-frontend';
 				setNote({
 					type: 'warning',
 					text: unknown

@@ -52,6 +52,17 @@ func Handler(api http.Handler, uiDir string, previewHost ...string) http.Handler
 			return
 		}
 		info, err := os.Stat(candidate)
+		fromPrevious := false
+		if err != nil && strings.HasPrefix(clean, "/assets/") && filepath.Base(root) == "current" {
+			// The updater keeps the console's previous release beside the
+			// pointer; hashed assets requested by a tab opened before a
+			// console update are served from there.
+			if previous, statErr := os.Stat(filepath.Join(filepath.Dir(root), "previous", clean)); statErr == nil && !previous.IsDir() {
+				candidate = filepath.Join(filepath.Dir(root), "previous", clean)
+				info, err = previous, nil
+				fromPrevious = true
+			}
+		}
 		if err != nil || info.IsDir() {
 			serveIndex(w, r, indexFile)
 			return
@@ -62,6 +73,10 @@ func Handler(api http.Handler, uiDir string, previewHost ...string) http.Handler
 			w.Header().Set("Cache-Control", "public, max-age=86400")
 		} else {
 			w.Header().Set("Cache-Control", "no-store")
+		}
+		if fromPrevious {
+			http.ServeFile(w, r, candidate)
+			return
 		}
 		fileServer.ServeHTTP(w, r)
 	})

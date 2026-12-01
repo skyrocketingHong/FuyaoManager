@@ -2196,6 +2196,16 @@ export interface components {
             startedAt: string;
             finishedAt?: string;
             error?: string;
+            /**
+             * @description Present when the task switched the console assets alone; the service kept running.
+             * @enum {string}
+             */
+            component?: "frontend";
+        };
+        PlatformUpdateComponent: {
+            current: components["schemas"]["PlatformUpdateVersion"];
+            previous: components["schemas"]["PlatformUpdateVersion"] | null;
+            managed: boolean;
         };
         PlatformUpdateStatus: {
             enabled: boolean;
@@ -2212,13 +2222,24 @@ export interface components {
             previous: components["schemas"]["PlatformUpdateVersion"] | null;
             versions: components["schemas"]["PlatformUpdateVersion"][];
             task: components["schemas"]["PlatformUpdateTask"] | null;
+            /**
+             * @description The console release behind the updater's console pointer
+             *     (`ui/current`), absent or null while the installation has no
+             *     pointer and the console still follows the service release.
+             */
+            frontend?: components["schemas"]["PlatformUpdateComponent"] | null;
             lastCheck: string;
             lastError: string;
             logs: string[];
         };
         PlatformUpdateAction: {
-            /** @enum {string} */
-            action: "check" | "update" | "deploy" | "rollback" | "channel" | "auto" | "pin" | "token";
+            /**
+             * @description `update`/`rollback` switch the service with its console;
+             *     `update-frontend`/`rollback-frontend` re-point the console assets
+             *     alone (no restart) and need the console pointer of the installation.
+             * @enum {string}
+             */
+            action: "check" | "update" | "deploy" | "rollback" | "update-frontend" | "rollback-frontend" | "channel" | "auto" | "pin" | "token";
             /** Format: int64 */
             runId?: number;
             commit?: string;

@@ -93,33 +93,55 @@ export default function UpdatesPage() {
 		validVersion.test(latest.version) &&
 		validVersion.test(currentVersion) &&
 		numericVersion.compare(latest.version, currentVersion) > 0;
+	// The console assets sit behind their own pointer: a console action only
+	// re-points it (the service keeps running) and may install a rebuild of the
+	// active console version, so the commit decides whether anything changes.
+	const consoleState = data?.frontend ?? null;
+	const consoleVersion = consoleState?.current.version ?? '';
+	const canUpdateConsole =
+		!!consoleState &&
+		!!latest &&
+		validVersion.test(latest.version) &&
+		validVersion.test(consoleVersion) &&
+		numericVersion.compare(latest.version, consoleVersion) >= 0 &&
+		latest.commit !== consoleState.current.commit;
 	const confirm = (action: UpdateAction, version?: UpdateVersion) => {
 		setConfirmationError('');
 		const repository = data?.repository;
 		const source = data?.channel;
-		const commit = data?.current.commit;
+		const console = action.action === 'update-frontend' || action.action === 'rollback-frontend';
+		const rollback = action.action === 'rollback' || action.action === 'rollback-frontend';
+		const commit = console ? consoleState?.current.commit : data?.current.commit;
+		const active = console ? consoleVersion : currentVersion;
+		const title = console
+			? rollback ? 'updates.confirmConsoleRollback' : 'updates.confirmConsoleUpdate'
+			: rollback ? 'updates.confirmRollback' : 'updates.confirmDeploy';
+		const okText = console
+			? rollback ? 'updates.rollbackConsole' : 'updates.updateConsole'
+			: rollback ? 'updates.rollback' : 'updates.deploy';
 		void confirmDialog({
-			title: t(action.action === 'rollback' ? 'updates.confirmRollback' : 'updates.confirmDeploy'),
+			title: t(title),
 			content: (
 				<div className="version-facts">
-					<span>{t('updates.current')} <VersionText>{currentVersion || t('updates.versionUnknown')}</VersionText></span>
+					<span>{t('updates.current')} <VersionText>{active || t('updates.versionUnknown')}</VersionText></span>
 					{version && (
 						<span>{t('updates.targetVersion')} <VersionText>{version.version || t('updates.versionUnknown')}</VersionText></span>
 					)}
-					<span>{t('updates.restartNotice')}</span>
+					<span>{t(console ? 'updates.consoleNotice' : 'updates.restartNotice')}</span>
 					{version && <BuildDetails {...version} />}
 				</div>
 			),
-			okText: t(action.action === 'rollback' ? 'updates.rollback' : 'updates.deploy'),
+			okText: t(okText),
 			okButtonProps: { danger: true },
 			cancelText: t('common.cancel'),
 			onOk: async () => {
 				const current = await manager.refresh();
+				const activeNow = console ? current?.frontend?.current.commit : current?.current.commit;
 				if (
 					!current?.enabled ||
 					current.repository !== repository ||
 					current.channel !== source ||
-					current.current.commit !== commit ||
+					activeNow !== commit ||
 					current.updating ||
 					current.checking ||
 					current.task?.status === 'recovery_required' ||
@@ -128,7 +150,8 @@ export default function UpdatesPage() {
 						!current.versions.some(
 							(v) => v.runId === action.runId && v.commit === action.commit
 						)) ||
-					(action.action === 'rollback' && current.previous?.commit !== version?.commit)
+					(action.action === 'rollback' && current.previous?.commit !== version?.commit) ||
+					(action.action === 'rollback-frontend' && current.frontend?.previous?.commit !== version?.commit)
 				) {
 					setConfirmationError(t('updates.changed'));
 					return;
@@ -197,6 +220,70 @@ export default function UpdatesPage() {
 			{data && !data.enabled && <Empty description={t('updates.unavailable')} />}
 			{data?.enabled && tab === 'versions' && (
 				<>
+					<Panel
+						title={t('updates.console')}
+						actions={
+							consoleState && (
+								<div className="control-group">
+									<Button
+										danger
+										disabled={deployDisabled || !consoleState.previous}
+										onClick={() => confirm({ action: 'rollback-frontend' }, consoleState.previous ?? undefined)}
+									>
+										{t('updates.rollbackConsole')}
+									</Button>
+									<ActionButton
+										type="primary"
+										disabled={deployDisabled || !canUpdateConsole}
+										disabledReason={data.pinned ? t('updates.pinnedReason') : undefined}
+										onClick={() => latest && confirm({ action: 'update-frontend' }, latest)}
+									>
+										{t('updates.updateConsole')}
+									</ActionButton>
+								</div>
+							)
+						}
+					>
+						{consoleState ? (
+							<Descriptions
+								column={{ xs: 1, sm: 2, xl: 3 }}
+								items={[
+									{
+										key: 'current',
+										label: t('updates.current'),
+										children: (
+											<VersionBadge
+												version={consoleVersion || t('updates.versionUnknown')}
+												details={<BuildDetails commit={consoleState.current.commit} />}
+											/>
+										)
+									},
+									{
+										key: 'latest',
+										label: t('updates.latest'),
+										children: latest ? (
+											<VersionBadge
+												version={latest.version || t('updates.versionUnknown')}
+												details={<BuildDetails {...latest} />}
+											/>
+										) : t(data.lastCheck ? 'updates.noBuilds' : 'updates.notChecked')
+									},
+									{
+										key: 'previous',
+										label: t('updates.previousConsole'),
+										children: consoleState.previous ? (
+											<VersionBadge
+												version={consoleState.previous.version || t('updates.versionUnknown')}
+												details={<BuildDetails {...consoleState.previous} />}
+											/>
+										) : t('updates.noPrevious')
+									}
+								]}
+							/>
+						) : (
+							<p className="subtle">{t('updates.consoleFollows')}</p>
+						)}
+					</Panel>
 					<Panel title={t('updates.application')}>
 						<Descriptions
 							column={{ xs: 1, sm: 2, xl: 3 }}
@@ -280,7 +367,12 @@ export default function UpdatesPage() {
 					{data.task && (
 						<Panel
 							title={t('updates.task')}
-							tags={<StatusTag kind={taskTones[data.task.status]}>{t(`updates.task.${data.task.status}` as MessageKey)}</StatusTag>}
+							tags={
+								<>
+									{data.task.component === 'frontend' && <StatusTag kind="neutral">{t('updates.console')}</StatusTag>}
+									<StatusTag kind={taskTones[data.task.status]}>{t(`updates.task.${data.task.status}` as MessageKey)}</StatusTag>
+								</>
+							}
 							actions={<Button size="small" onClick={() => setParams({ tab: 'activity' })}>{t('updates.activity')}</Button>}
 						>
 							<div className="maintenance-receipt" role="status">

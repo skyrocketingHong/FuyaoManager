@@ -10,6 +10,7 @@ Deployment artifacts for the Fuyao management platform on the target server. The
 /srv/fuyao-admin/
 ├── current -> releases/<commit-sha>     # the deployed version
 ├── releases/<commit-sha>/               # program: binary + console + contracts
+├── ui/                                 # console pointer: current -> a release's frontend/dist, previous keeps the one before
 │   ├── fuyao-admin                      # linux/amd64 binary
 │   ├── frontend/                        # built React console (vite dist)
 │   └── contracts/                       # management HTTP and theme contracts

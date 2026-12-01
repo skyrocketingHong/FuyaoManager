@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func testConfig(t *testing.T) Config {
@@ -186,6 +187,148 @@ func TestRecoverInterruptedSwitchWithoutResubmitting(t *testing.T) {
 	current, _ := m.currentPath()
 	if current != previous || m.state.Task.Status != "rolled_back" || len(commands) != 2 {
 		t.Fatal("did not recover only the original switch", commands)
+	}
+}
+
+// waitForTask polls a task started by Action until it leaves running.
+func waitForTask(t *testing.T, m *Manager) *Task {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		if task := m.Info().Task; task != nil && task.Status != "running" {
+			return task
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	t.Fatal("update task did not finish")
+	return nil
+}
+
+func TestConsoleSwitchRunsNoServiceCommandAndRollsBack(t *testing.T) {
+	cfg := testConfig(t)
+	previous, _ := fixture(t, cfg, "previous", strings.Repeat("a", 40))
+	candidate, v := fixture(t, cfg, "candidate", strings.Repeat("b", 40))
+	if err := os.Symlink(previous, filepath.Join(cfg.Root, "current")); err != nil {
+		t.Fatal(err)
+	}
+	m, err := New(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.Info().Frontend != nil {
+		t.Fatal("an installation without a console pointer reported a managed console")
+	}
+	m.versions = []Version{v}
+	if err = m.Action(t.Context(), Action{Action: actionUpdateFrontend}); err == nil || !strings.Contains(err.Error(), "console pointer is not configured") {
+		t.Fatalf("console update without pointer was not rejected: %v", err)
+	}
+	commands := []string{}
+	m.run = func(_ context.Context, name string, args ...string) error {
+		commands = append(commands, name+" "+strings.Join(args, " "))
+		return nil
+	}
+	m.health = func(context.Context, string) error { return nil }
+	restarts := 0
+	m.SetRestart(func() { restarts++ })
+	// A full deploy creates the pointer; its success path needs no network.
+	m.state.Task = &Task{ID: "full", Status: "running", Phase: "accepted", Commit: v.Commit, Previous: previous}
+	m.deploy(v, true, candidate)
+	if task := m.Info().Task; task.Status != "succeeded" {
+		t.Fatalf("deploy did not succeed: %+v", task)
+	}
+	if link, _ := os.Readlink(filepath.Join(cfg.Root, "ui", "current")); link != filepath.Join(candidate, "frontend", "dist") {
+		t.Fatalf("console pointer=%s", link)
+	}
+	if state := m.Info().Frontend; state == nil || !state.Managed || state.Current.Commit != v.Commit {
+		t.Fatalf("console state not reported: %+v", state)
+	}
+
+	// The console-only update re-points the console without touching the service.
+	// From here on the service must not be touched: no command, no restart.
+	commands = nil
+	if err = m.Action(t.Context(), Action{Action: actionUpdateFrontend}); err == nil || !strings.Contains(err.Error(), "already active") {
+		t.Fatalf("re-applying the active console was not rejected: %v", err)
+	}
+	if current, _ := m.currentPath(); current != candidate {
+		t.Fatalf("service release moved: %s", current)
+	}
+	older := v
+	older.Commit = strings.Repeat("a", 40)
+	older.Version = "0.6.0"
+	m.versions = []Version{older}
+	if err = m.Action(t.Context(), Action{Action: actionUpdateFrontend}); err == nil || !strings.Contains(err.Error(), "no newer console version") {
+		t.Fatalf("older console was accepted: %v", err)
+	}
+	m.versions = []Version{}
+	if err = m.Action(t.Context(), Action{Action: actionRollbackFrontend}); err != nil {
+		t.Fatal(err)
+	}
+	if task := waitForTask(t, m); task.Status != "succeeded" || task.Component != "frontend" {
+		t.Fatalf("console rollback did not succeed: %+v", task)
+	}
+	if link, _ := os.Readlink(filepath.Join(cfg.Root, "ui", "current")); link != filepath.Join(previous, "frontend", "dist") {
+		t.Fatalf("console pointer after rollback=%s", link)
+	}
+	if link, _ := os.Readlink(filepath.Join(cfg.Root, "ui", "previous")); link != filepath.Join(candidate, "frontend", "dist") {
+		t.Fatalf("previous console link=%s", link)
+	}
+	if current, _ := m.currentPath(); current != candidate || restarts != 1 || len(commands) != 0 {
+		t.Fatalf("console rollback touched the service: current=%s restarts=%d commands=%v", current, restarts, commands)
+	}
+	if state := m.Info().Frontend; state == nil || state.Current.Commit != older.Commit || state.Previous == nil || state.Previous.Commit != v.Commit {
+		t.Fatalf("console state after rollback: %+v", state)
+	}
+	reloaded, err := New(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if reloaded.Info().Frontend == nil || reloaded.Info().Frontend.Previous == nil {
+		t.Fatal("console pointers lost after restart")
+	}
+	// Rolling back again returns to the release just left.
+	if err = reloaded.Action(t.Context(), Action{Action: actionRollbackFrontend}); err != nil {
+		t.Fatal(err)
+	}
+	if task := waitForTask(t, reloaded); task.Status != "succeeded" {
+		t.Fatalf("console roll forward failed: %+v", task)
+	}
+	if link, _ := os.Readlink(filepath.Join(cfg.Root, "ui", "current")); link != filepath.Join(candidate, "frontend", "dist") {
+		t.Fatalf("console pointer after roll forward=%s", link)
+	}
+	if _, err := os.Lstat(filepath.Join(cfg.Root, "ui", "previous.tmp")); !os.IsNotExist(err) {
+		t.Fatal("console switch left a temporary link behind")
+	}
+}
+
+func TestConsoleRecoveryNeverTouchesTheService(t *testing.T) {
+	cfg := testConfig(t)
+	previous, _ := fixture(t, cfg, "previous", strings.Repeat("a", 40))
+	candidate, v := fixture(t, cfg, "candidate", strings.Repeat("b", 40))
+	_ = os.Symlink(previous, filepath.Join(cfg.Root, "current"))
+	_ = os.MkdirAll(filepath.Join(cfg.Root, "ui"), 0755)
+	if err := os.Symlink(filepath.Join(previous, "frontend", "dist"), filepath.Join(cfg.Root, "ui", "current")); err != nil {
+		t.Fatal(err)
+	}
+	_ = os.Mkdir(filepath.Join(cfg.Root, "update"), 0700)
+	m := &Manager{cfg: cfg, state: diskState{Channel: "main", Task: &Task{ID: "interrupted", Status: "running", Phase: "switching", Component: "frontend", Commit: v.Commit, Candidate: candidate}}}
+	commands := []string{}
+	m.run = func(_ context.Context, name string, args ...string) error {
+		commands = append(commands, name)
+		return errors.New("the service must not be touched")
+	}
+	if err := m.recover(); err != nil || m.state.Task.Status != "failed" || len(commands) != 0 {
+		t.Fatalf("interrupted console switch not reported: %v %+v %v", err, m.state.Task, commands)
+	}
+	// Once the rename landed the task is complete, whatever the interruption.
+	if err := os.Remove(filepath.Join(cfg.Root, "ui", "current")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(candidate, "frontend", "dist"), filepath.Join(cfg.Root, "ui", "current")); err != nil {
+		t.Fatal(err)
+	}
+	m.state.Task = &Task{ID: "landed", Status: "running", Phase: "switching", Component: "frontend", Commit: v.Commit, Candidate: candidate}
+	if err := m.recover(); err != nil || m.state.Task.Status != "succeeded" || len(commands) != 0 {
+		t.Fatalf("landed console switch not confirmed: %v %+v %v", err, m.state.Task, commands)
 	}
 }
 

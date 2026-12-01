@@ -55,7 +55,7 @@ FuyaoManager 的侧栏有 208px 展开和 52px 图标栏两档，按浏览器保
 | `docs/架构规范/前端页面布局规范.md`（`b1db1edd`）与 `libraries/ui/styles/panel.css` | `styles/pages.css` 的响应式 12 列网格、常规面板与独立列表 |
 | `frontend/components/platform/sidebar/SideMenu.tsx` 与 `frontend/styles/sidebar/sidebar.css`（`68c35993`） | `Sidebar`、`sidebarMode.ts` 与 `styles/sidebar/sidebar.css` 的侧栏双态、固定图标轴和选中指示器 |
 | `frontend/lib/workspaceNavigation.ts`（`4d5a679e`） | `lib/navigation/query.ts`，由页面校验并更新查询参数 |
-| `modules/frontend-updates/ui/src/PlatformComponentsPage.tsx`（`c838b03f`） | 平台更新和 GitHub 主题来源复用维护表格，用应用版本作为主显示 |
+| `modules/frontend-updates/ui/src/PlatformComponentsPage.tsx`（`c838b03f`） | 平台更新和 GitHub 主题来源复用维护表格，用应用版本作为主显示。参考平台没有更新日志视图；本仓的更新日志为更新器任务流水，用 `--font-mono` 等宽排版并随工作区整体滚动，控制台与程序版本分列并各自更新、回滚（控制台只切换更新器指针，见 [CI_UPDATES_ZH.md](./CI_UPDATES_ZH.md#前后端分离更新)） |
 | `frontend/components/platform/operationbar/TopBar.tsx`、`useToolbarScroll.ts` 与 `libraries/ui/operationbar/operationbar.css` | `TopBar`、`useToolbarScroll` 与 `styles/statusbar/statusbar.css` 的单行操作栏；`PlatformVersion` 展开查看运行服务版本和提交 |
 | `libraries/ui/ProgressiveBlur.tsx` 与 `libraries/ui/styles/progressive-blur.css` | `components/layout/ProgressiveBlur.tsx` 与 `styles/shell.css`：顶栏与窗口底边的分层模糊、实色回退 |
 | `libraries/ui-sdk/src/scrollFade.ts` 与 `scroll-fade.css` | `lib/ui/scrollFade.ts` 的滚动边缘计算，驱动底边模糊的显隐 |

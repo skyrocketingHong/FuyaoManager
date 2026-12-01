@@ -10,6 +10,8 @@ Fuyao 管理平台在目标服务器上的部署产物。部署刻意采用文�
 /srv/fuyao-admin/
 ├── current -> releases/<commit-sha>     # 当前部署版本
 ├── releases/<commit-sha>/               # 程序：二进制 + 控制台 + 权威契约
+├── ui/                                 # 控制台指针：current → 某个 release 的 frontend/dist，previous 保留上一份
+
 │   ├── fuyao-admin                      # linux/amd64 二进制
 │   ├── frontend/                        # 构建后的 React 控制台（vite dist）
 │   └── contracts/                       # 管理 HTTP 与主题契约

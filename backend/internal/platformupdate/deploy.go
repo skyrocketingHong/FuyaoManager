@@ -31,49 +31,12 @@ func (m *Manager) deploy(v Version, rollback bool, rollbackPath string) {
 	defer cancel()
 	candidate := rollbackPath
 	if !rollback {
-		if err := m.phase("downloading", ""); err != nil {
-			m.finish("failed", err)
-			return
-		}
-		work, err := os.MkdirTemp(filepath.Join(m.cfg.Root, "update"), "download-*")
+		staged, err := m.stage(ctx, v)
 		if err != nil {
 			m.finish("failed", err)
 			return
 		}
-		defer os.RemoveAll(work)
-		archive := filepath.Join(work, "release.tar.gz")
-		if err = m.github().download(ctx, v, archive); err != nil {
-			m.finish("failed", err)
-			return
-		}
-		stage, err := os.MkdirTemp(filepath.Join(m.cfg.Root, "releases"), ".staging-*")
-		if err != nil {
-			m.finish("failed", err)
-			return
-		}
-		defer os.RemoveAll(stage)
-		if err = extractArchive(archive, stage); err != nil {
-			m.finish("failed", err)
-			return
-		}
-		if _, err = verifyRelease(stage, m.cfg.Repository, v); err != nil {
-			m.finish("failed", err)
-			return
-		}
-		if err = os.Chmod(stage, 0755); err != nil {
-			m.finish("failed", err)
-			return
-		}
-		candidate = filepath.Join(m.cfg.Root, "releases", releaseTag(v)+"-"+v.Commit[:12])
-		if _, err = os.Lstat(candidate); os.IsNotExist(err) {
-			if err = os.Rename(stage, candidate); err != nil {
-				m.finish("failed", err)
-				return
-			}
-		} else if err != nil {
-			m.finish("failed", err)
-			return
-		}
+		candidate = staged
 	}
 	manifest, err := verifyRelease(candidate, m.cfg.Repository, v)
 	if err != nil {
@@ -129,10 +92,118 @@ func (m *Manager) deploy(v Version, rollback bool, rollbackPath string) {
 		m.finish("rolled_back", saveErr)
 		return
 	}
+	// The console pointer follows a full update; a failure here leaves the
+	// console on its previous release, which stays reachable and listed.
+	if err := m.switchConsole(candidate, previous); err != nil {
+		m.mu.Lock()
+		m.logLocked("console pointer kept on the previous console release")
+		_ = m.saveLocked()
+		m.mu.Unlock()
+	}
 	m.finish("succeeded", nil)
 	if m.restartSelf != nil {
 		m.restartSelf()
 	}
+}
+
+// stage downloads a release from GitHub, verifies it and moves it into the
+// releases directory under its immutable name.
+func (m *Manager) stage(ctx context.Context, v Version) (string, error) {
+	if err := m.phase("downloading", ""); err != nil {
+		return "", err
+	}
+	work, err := os.MkdirTemp(filepath.Join(m.cfg.Root, "update"), "download-*")
+	if err != nil {
+		return "", err
+	}
+	defer os.RemoveAll(work)
+	archive := filepath.Join(work, "release.tar.gz")
+	if err = m.github().download(ctx, v, archive); err != nil {
+		return "", err
+	}
+	stage, err := os.MkdirTemp(filepath.Join(m.cfg.Root, "releases"), ".staging-*")
+	if err != nil {
+		return "", err
+	}
+	defer os.RemoveAll(stage)
+	if err = extractArchive(archive, stage); err != nil {
+		return "", err
+	}
+	if _, err = verifyRelease(stage, m.cfg.Repository, v); err != nil {
+		return "", err
+	}
+	if err = os.Chmod(stage, 0755); err != nil {
+		return "", err
+	}
+	candidate := filepath.Join(m.cfg.Root, "releases", releaseTag(v)+"-"+v.Commit[:12])
+	if _, err = os.Lstat(candidate); os.IsNotExist(err) {
+		return candidate, os.Rename(stage, candidate)
+	} else if err != nil {
+		return "", err
+	}
+	return candidate, nil
+}
+
+// deployFrontend switches the console assets alone: the service keeps
+// running, no command runs and nothing is restarted. A console update
+// stages its release first; a console rollback needs the earlier release
+// to still be staged.
+func (m *Manager) deployFrontend(v Version, rollback bool) {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+	defer cancel()
+	candidate, staged := m.stagedRelease(v)
+	if !staged {
+		if rollback {
+			m.finish("failed", errors.New("console release is no longer staged"))
+			return
+		}
+		downloaded, err := m.stage(ctx, v)
+		if err != nil {
+			m.finish("failed", err)
+			return
+		}
+		candidate = downloaded
+	}
+	if _, err := verifyRelease(candidate, m.cfg.Repository, v); err != nil {
+		m.finish("failed", err)
+		return
+	}
+	if err := m.phase("switching", candidate); err != nil {
+		m.finish("failed", err)
+		return
+	}
+	if err := m.switchConsole(candidate, ""); err != nil {
+		m.finish("failed", err)
+		return
+	}
+	m.finish("succeeded", nil)
+}
+
+// switchConsole points the console pointer at a staged release's
+// frontend/dist and keeps the link that was active as the previous console,
+// so a console rollback and the assets of open console tabs stay reachable.
+// fallbackPrevious names the service release a full update leaves behind; it
+// becomes the previous console only when no console link existed yet.
+func (m *Manager) switchConsole(candidate, fallbackPrevious string) error {
+	if !m.releasePath(candidate) {
+		return errors.New("invalid managed release")
+	}
+	if err := os.MkdirAll(m.consoleDir(), 0755); err != nil {
+		return err
+	}
+	current := m.consoleCurrent()
+	previous := m.consolePrevious()
+	if _, err := os.Lstat(current); err == nil {
+		_ = os.Remove(previous)
+		if err := os.Rename(current, previous); err != nil {
+			return err
+		}
+	} else if _, err := os.Lstat(previous); err != nil && fallbackPrevious != "" && fallbackPrevious != candidate && m.releasePath(fallbackPrevious) {
+		if err := os.Symlink(filepath.Join(fallbackPrevious, "frontend", "dist"), previous); err != nil && !os.IsExist(err) {
+			return err
+		}
+	}
+	return replaceLink(current, filepath.Join(candidate, "frontend", "dist"), filepath.Join(m.cfg.Root, ".console-update"))
 }
 
 func (m *Manager) activate(ctx context.Context, candidate, commit string) error {
@@ -152,13 +223,17 @@ func (m *Manager) switchLink(target string) error {
 	if !m.releasePath(target) {
 		return errors.New("invalid managed release")
 	}
-	tmp := filepath.Join(m.cfg.Root, ".current-update")
+	return replaceLink(filepath.Join(m.cfg.Root, "current"), target, filepath.Join(m.cfg.Root, ".current-update"))
+}
+
+// replaceLink atomically repoints link at target through a temporary link.
+func replaceLink(link, target, tmp string) error {
 	_ = os.Remove(tmp)
 	if err := os.Symlink(target, tmp); err != nil {
 		return err
 	}
 	defer os.Remove(tmp)
-	return os.Rename(tmp, filepath.Join(m.cfg.Root, "current"))
+	return os.Rename(tmp, link)
 }
 
 func (m *Manager) restore(previous string) error {
@@ -242,6 +317,15 @@ func (m *Manager) installSupervisor(candidate string) error {
 func (m *Manager) recover() error {
 	task := m.state.Task
 	if task == nil || task.Status != "running" {
+		return nil
+	}
+	if task.Component == "frontend" {
+		// The console switch is one rename; it either happened or did not.
+		if current, ok := m.releaseOfConsoleLink(m.consoleCurrent()); ok && current != "" && current == task.Candidate {
+			m.finish("succeeded", nil)
+		} else {
+			m.finish("failed", errors.New("console update interrupted before the console switch"))
+		}
 		return nil
 	}
 	if task.Phase == "switching" {

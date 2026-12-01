@@ -15,11 +15,17 @@
 	flex: 1 1 260px;
 	min-width: 0;
 }
+/* The update journal is machine text: monospace, one entry per line, in
+   the page flow so the workspace scrolls it edge to edge instead of
+   clipping it in a box. */
 .updates-logs {
 	margin: 0;
 	padding-inline-start: 24px;
-	max-height: 320px;
-	overflow: auto;
+	font-family: var(--font-mono);
+	font-size: var(--text-secondary);
+	font-variant-numeric: tabular-nums;
+	line-height: 1.7;
+	white-space: pre-wrap;
 	overflow-wrap: anywhere;
 }
 .updates-page .ant-descriptions-item-content {

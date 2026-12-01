@@ -122,7 +122,70 @@ func (m *Manager) Info() Status {
 	if info, err := os.Stat(filepath.Join(m.cfg.Root, "update", "github-token")); err == nil {
 		s.TokenSet = info.Size() > 0
 	}
+	s.Frontend = m.frontendStateLocked()
 	return s
+}
+
+const (
+	actionUpdateFrontend   = "update-frontend"
+	actionRollbackFrontend = "rollback-frontend"
+)
+
+func (m *Manager) consoleDir() string      { return filepath.Join(m.cfg.Root, "ui") }
+func (m *Manager) consoleCurrent() string  { return filepath.Join(m.consoleDir(), "current") }
+func (m *Manager) consolePrevious() string { return filepath.Join(m.consoleDir(), "previous") }
+
+// releaseOfConsoleLink maps a console pointer to the release whose
+// frontend/dist it serves; false when the link is missing or leaves the
+// managed releases.
+func (m *Manager) releaseOfConsoleLink(link string) (string, bool) {
+	target, err := filepath.EvalSymlinks(link)
+	if err != nil || filepath.Base(target) != "dist" || filepath.Base(filepath.Dir(target)) != "frontend" {
+		return "", false
+	}
+	release := filepath.Dir(filepath.Dir(target))
+	return release, m.releasePath(release)
+}
+
+// frontendStateLocked reports the console release behind the updater's own
+// pointer; nil when the installation has none and the console follows the
+// service release.
+func (m *Manager) frontendStateLocked() *ComponentState {
+	current, ok := m.releaseOfConsoleLink(m.consoleCurrent())
+	if !ok {
+		return nil
+	}
+	manifest, err := readManifest(current)
+	if err != nil {
+		return nil
+	}
+	state := &ComponentState{Current: manifest.Version, Managed: true}
+	if previous, ok := m.releaseOfConsoleLink(m.consolePrevious()); ok && previous != current {
+		if old, err := readManifest(previous); err == nil {
+			state.Previous = &old.Version
+		}
+	}
+	return state
+}
+
+// stagedRelease finds the verified release directory of a version that was
+// downloaded earlier, whatever name the directory carries.
+func (m *Manager) stagedRelease(v Version) (string, bool) {
+	entries, err := os.ReadDir(filepath.Join(m.cfg.Root, "releases"))
+	if err != nil {
+		return "", false
+	}
+	for _, entry := range entries {
+		dir := filepath.Join(m.cfg.Root, "releases", entry.Name())
+		if !m.releasePath(dir) {
+			continue
+		}
+		if manifest, err := readManifest(dir); err == nil && manifest.Commit == v.Commit &&
+			manifest.RunID == v.RunID && manifest.Attempt == v.Attempt {
+			return dir, true
+		}
+	}
+	return "", false
 }
 
 func (m *Manager) Check(ctx context.Context) error {
@@ -196,6 +259,44 @@ func (m *Manager) Action(ctx context.Context, action Action) error {
 		}
 		m.versions = []Version{}
 		m.state.LastCheck = ""
+	case actionUpdateFrontend, actionRollbackFrontend:
+		if m.state.Pinned {
+			return errors.New("version is pinned")
+		}
+		active := m.frontendStateLocked()
+		if active == nil {
+			return errors.New("the console pointer is not configured: update the application once and serve the console from ui/current")
+		}
+		var selected Version
+		if action.Action == actionRollbackFrontend {
+			if active.Previous == nil {
+				return errors.New("no previous console release")
+			}
+			selected = *active.Previous
+		} else {
+			if len(m.versions) == 0 {
+				return errors.New("check updates before selecting a release")
+			}
+			selected = m.versions[0]
+			if selected.Version != active.Current.Version && !newerProductVersion(selected.Version, active.Current.Version) {
+				return errors.New("no newer console version is available")
+			}
+		}
+		if selected.Commit == active.Current.Commit {
+			return errors.New("selected commit is already active")
+		}
+		previous, _ := m.releaseOfConsoleLink(m.consoleCurrent())
+		task := &Task{ID: fmt.Sprintf("%d", time.Now().UnixNano()), Status: "running", Phase: "accepted", Component: "frontend", Commit: selected.Commit, Version: selected.Version, Previous: previous, StartedAt: now()}
+		m.state.Task = task
+		m.state.LastError = ""
+		m.logLocked("Accepted " + action.Action + " " + selected.Commit)
+		if err := m.saveLocked(); err != nil {
+			m.state.Task = nil
+			return err
+		}
+		unlock = false
+		go func() { defer m.op.Unlock(); m.deployFrontend(selected, action.Action == actionRollbackFrontend) }()
+		return nil
 	case "update", "deploy", "rollback":
 		if m.state.Pinned {
 			return errors.New("version is pinned")

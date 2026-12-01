@@ -67,7 +67,10 @@ type Action struct {
 }
 
 type Task struct {
-	Version    string `json:"version,omitempty"`
+	Version string `json:"version,omitempty"`
+	// Component names the part a task switches: empty for the service with
+	// its console, "frontend" for the console assets alone.
+	Component  string `json:"component,omitempty"`
 	ID         string `json:"id"`
 	Status     string `json:"status"`
 	Phase      string `json:"phase"`
@@ -94,9 +97,23 @@ type Status struct {
 	Previous       *Version  `json:"previous"`
 	Versions       []Version `json:"versions"`
 	Task           *Task     `json:"task"`
-	LastCheck      string    `json:"lastCheck"`
-	LastError      string    `json:"lastError"`
-	Logs           []string  `json:"logs"`
+	// Frontend reports the console release behind the updater's own console
+	// pointer; nil means the installation has no pointer yet and the
+	// console still follows the service release.
+	Frontend  *ComponentState `json:"frontend,omitempty"`
+	LastCheck string          `json:"lastCheck"`
+	LastError string          `json:"lastError"`
+	Logs      []string        `json:"logs"`
+}
+
+// ComponentState reports which release one part of the installation
+// serves: here the console assets.
+type ComponentState struct {
+	Current  Version  `json:"current"`
+	Previous *Version `json:"previous"`
+	// Managed is always true while the pointer exists; it is kept explicit
+	// so clients can tell a managed console from a following one.
+	Managed bool `json:"managed"`
 }
 
 type diskState struct {

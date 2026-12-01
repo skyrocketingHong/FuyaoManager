@@ -42,3 +42,7 @@ fuyao-manager-updater stage ARCHIVE NEW_RELEASE_DIR OWNER/REPO COMMIT RUN_ID ATT
 安装后核对两个服务及 `/api/v1/version`，并确认应用账号不能写安装目录或读取令牌。后续从“平台设置 → 平台更新”操作。运维核验完成前保留备份与上一程序；清理旧 release 时须保留外部主题的依赖引用。
 
 三个 npm 版本清单及 Go 默认版本通过 `npm run version:set -- Y.M.P` 从根产品版本统一同步。修改年度标识和第二段前，继续遵循仓库的授权规则。
+
+## 前后端分离更新
+
+更新器以独立指针管理控制台：`/srv/fuyao-admin/ui/current` 指向某个 release 的 `frontend/dist`，`ui/previous` 保留上一份。服务的 `FUYAO_ADMIN_UI_DIR` 指向 `ui/current` 后，`update-frontend` 与 `rollback-frontend` 只原子改写指针，不执行命令、不重启服务；`update` 与 `rollback` 仍同时切换程序与控制台。状态中的 `frontend` 为 `null` 表示安装尚无指针（控制台随程序 release），此时需先完成一次完整更新并把 `FUYAO_ADMIN_UI_DIR` 改为 `ui/current`。控制台更新要求目标版本不低于当前控制台版本且提交不同；回滚要求上一份控制台 release 仍保留在 `releases/`。

@@ -5380,6 +5380,20 @@ components:
         startedAt: { type: string }
         finishedAt: { type: string }
         error: { type: string }
+        component:
+          type: string
+          enum: [frontend]
+          description: Present when the task switched the console assets alone; the service kept running.
+    PlatformUpdateComponent:
+      type: object
+      required: [current, previous, managed]
+      properties:
+        current: { $ref: '#/components/schemas/PlatformUpdateVersion' }
+        previous:
+          oneOf:
+            - $ref: '#/components/schemas/PlatformUpdateVersion'
+            - enum: [null]
+        managed: { type: boolean }
     PlatformUpdateStatus:
       type: object
       required:
@@ -5424,6 +5438,14 @@ components:
           oneOf:
             - $ref: '#/components/schemas/PlatformUpdateTask'
             - enum: [null]
+        frontend:
+          oneOf:
+            - $ref: '#/components/schemas/PlatformUpdateComponent'
+            - enum: [null]
+          description: |
+            The console release behind the updater's console pointer
+            (`ui/current`), absent or null while the installation has no
+            pointer and the console still follows the service release.
         lastCheck: { type: string }
         lastError: { type: string }
         logs:
@@ -5436,7 +5458,11 @@ components:
       properties:
         action:
           type: string
-          enum: [check, update, deploy, rollback, channel, auto, pin, token]
+          enum: [check, update, deploy, rollback, update-frontend, rollback-frontend, channel, auto, pin, token]
+          description: |
+            `update`/`rollback` switch the service with its console;
+            `update-frontend`/`rollback-frontend` re-point the console assets
+            alone (no restart) and need the console pointer of the installation.
         runId: { type: integer, format: int64, minimum: 1 }
         commit: { type: string, pattern: '^[a-f0-9]{40}$' }
         channel: { type: string, enum: [main, dev] }
