@@ -254,7 +254,6 @@ export function appearanceTheme(
 			Select: fieldColors,
 			Segmented: {
 				trackBg: p.muted,
-				boxShadowTertiary: 'none',
 				itemSelectedBg: selected,
 				itemSelectedColor: primaryText
 			},

@@ -69,7 +69,9 @@
 	}
 
 	.shell-content .table-panel-content:has(> .data-table) {
-		overflow: clip;
+		overflow-x: clip;
+		overflow-y: visible;
+		overflow-clip-margin: var(--space-2);
 	}
 
 	.shell-content .ant-table:not(.ant-table-scroll-horizontal) > .ant-table-container > .ant-table-content .ant-table-thead > tr > th {
@@ -118,6 +120,12 @@
 
 .cell-empty {
 	color: var(--muted-foreground);
+}
+
+/* Identifiers and names that must not break: the column keeps its width
+   and the value stays on one line. */
+.cell-nowrap {
+	white-space: nowrap;
 }
 
 .friends-table .friends-group-row > .ant-table-cell {
@@ -335,13 +343,37 @@
 	gap: var(--tag-gap) var(--control-gap);
 }
 
-.table-panel > .panel-heading,
 .table-panel-header {
+	justify-content: space-between;
 	margin-bottom: var(--space-3);
 }
 
-.table-panel-header {
-	justify-content: space-between;
+/* The list heading is the first row inside the frame: it keeps the
+   card's top radius and pins under the top bar with the table header
+   (robot-platform libraries/ui-sdk/src/card.css). */
+.table-panel-content > .panel-heading {
+	position: sticky;
+	top: 0;
+	z-index: 3;
+	min-block-size: 36px;
+	padding: var(--space-1) var(--space-3);
+	margin-bottom: var(--space-2);
+	border-block-end: 1px solid var(--border);
+	border-start-start-radius: calc(var(--radius-lg) - 1px);
+	border-start-end-radius: calc(var(--radius-lg) - 1px);
+	corner-shape: var(--surface-corner-shape);
+	background: var(--card);
+}
+
+@media (min-width: 992px) {
+	.shell-content .table-panel-content > .panel-heading {
+		top: var(--scroll-edge-depth);
+	}
+}
+
+/* The table header follows the pinned list heading, not the window edge. */
+.table-panel-content > .panel-heading ~ .data-table .ant-table-thead > tr > th {
+	top: 0;
 }
 
 .panel-heading h2,
@@ -362,7 +394,8 @@
 	overflow-x: auto;
 }
 
-.table-panel-content:has(> .data-table) {
+.table-panel-content:has(> .data-table),
+.table-panel-content:has(> .panel-heading) {
 	background: var(--card);
 	border: 1px solid var(--border);
 	border-radius: var(--radius-lg);
@@ -373,7 +406,8 @@
 }
 
 .table-panel-content > .data-table :is(.ant-table, .ant-table-container, .ant-table-header, .ant-table-content),
-.table-panel-content > .data-table :is(.ant-table-content, .ant-table-header) > table > thead > tr:first-child > th {
+.table-panel-content > .data-table :is(.ant-table-content, .ant-table-header) > table > thead > tr:first-child > th,
+.table-panel-content:has(> .panel-heading) > .data-table {
 	border-start-start-radius: 0;
 	border-start-end-radius: 0;
 }
@@ -386,6 +420,17 @@
 .table-panel-content > .data-table .ant-table-container > :is(.ant-table-content, .ant-table-body)
 	> table > tbody > :is(.ant-table-row, .ant-table-expanded-row) ~ :is(.ant-table-row, .ant-table-expanded-row) > td {
 	border-block-start: 1px solid var(--border);
+}
+
+/* Ant Design draws a divider after every header cell but the last. Next
+   to the narrow expand column or the reorder handle it floats in empty
+   space, so those neighbours go without one. */
+.ant-table-thead > tr > :is(.ant-table-row-expand-icon-cell, .friends-handle-cell, [class*='-reorder']) + th::before {
+	display: none;
+}
+
+.ant-table-tbody > tr > .ant-table-row-expand-icon-cell {
+	padding-inline-end: 0;
 }
 
 /* Table density: compact header and cell metrics shared by every list page

@@ -3,7 +3,8 @@
    both window edges (frontend/styles/shell.css): content passes under the
    top bar, and each edge is a stacked backdrop overlay rather than a mask. */
 :root {
-	--topbar-fade-height: min(12px, var(--space-4));
+	/* How far the bar's blur reaches past the bar itself. */
+	--topbar-fade-height: min(20px, var(--space-5));
 	--scroll-edge-depth: calc(var(--topbar-height) + var(--topbar-fade-height));
 }
 .app-shell.ant-layout {
@@ -226,8 +227,29 @@
 	--blur-mask: linear-gradient(var(--blur-direction), #000 5%, rgb(0 0 0 / 20%) 40%, transparent 90%);
 }
 
-/* The top overlay covers the bar plus its fade zone below; the bottom one
-   only appears while content still remains below the viewport. */
+/* The bar's overlay is as tall as the bar plus its fade zone: fully
+   blurred across the bar, easing out over the zone below it. */
+.topbar > .scroll-edge-blur[data-edge='top'] > span {
+		--blur-mask: linear-gradient(
+			to bottom,
+			#000 var(--topbar-height),
+			#000 calc(var(--topbar-height) + 2px),
+			rgb(0 0 0 / 35%) calc(var(--topbar-height) + var(--topbar-fade-height) * 0.55),
+			transparent
+		);
+	}
+
+	.topbar > .scroll-edge-blur[data-edge='top']::after {
+		background: linear-gradient(
+			to bottom,
+			color-mix(in oklab, var(--progressive-blur-color) var(--progressive-blur-tint), transparent) var(--topbar-height),
+			transparent
+		);
+	}
+
+/* The top overlay covers the whole bar and reaches a little past its lower
+   edge; the bottom one only appears while content still remains below the
+   viewport. */
 /* Sized by the bar (one row on desktop, two when narrow) plus the fade
    zone below it. */
 .topbar > .scroll-edge-blur {

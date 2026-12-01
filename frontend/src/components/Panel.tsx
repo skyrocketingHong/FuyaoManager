@@ -2,7 +2,9 @@
  * Panel and TablePanel: the two content surfaces of the console. Panel is
  * the standard card (title + optional tags + body); TablePanel is for
  * standalone lists — its content area supplies the list's outer frame
- * around the table and its pagination or load-more control. The table section carries an aria-labelledby binding for
+ * around the heading, the table and its pagination or load-more control,
+ * so the heading sits inside the frame (robot-platform libraries/ui/Panel.tsx)
+ * and pins with the table header when the list scrolls under the top bar. The table section carries an aria-labelledby binding for
  * its header (ported from the robot platform's libraries/ui/Panel.tsx,
  * read-only reference) — no workspace grid rounding, which belongs to that
  * platform's 16:9 stage.
@@ -83,8 +85,10 @@ export function TablePanel({
 			data-card-template="table"
 			aria-labelledby={title ? titleId : undefined}
 		>
+			<div className="table-panel-content" ref={contentRef}>
 			<PanelHeading title={title} titleId={titleId} tags={tags} actions={actions} />
-			<div className="table-panel-content" ref={contentRef}>{children}</div>
+			{children}
+		</div>
 		</section>
 	);
 }
