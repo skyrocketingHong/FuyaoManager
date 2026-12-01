@@ -7,6 +7,14 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the
 product uses the `Y.M.P` version scheme. API and theme-contract versions
 are maintained separately.
 
+## 0.17.0 - 2026-12-02
+
+- Create and adopt eligible Caddy static, redirect and reverse proxy websites from the console. Configure domains, IP addresses, listeners and HTTPS, verify the entrance, disable it, or roll back its configuration.
+- Upload a static website ZIP or a single-page application package for isolated preview, publication and rollback. Themes can build a preview or deploy directly. Deployment status remains available after a refresh.
+- The content library shows affected websites and their live input revisions, with per-site preview and deployment. Editors can compare article revisions and load a selected revision into the editor.
+- Platform settings can test saved map and model configurations. Sign-in directs users to their administrator for a code, and audit entries link to related websites or tasks.
+- Apply database migrations 0025, 0026 and 0029 and update the console, backend and Caddy control program together. Website entrance management uses the operating policy installed on the server.
+
 ## 0.16.0 - 2026-12-02
 
 - Shorten the bottom scroll fade to 16px. Both edges fade in or out as the workspace scrolls, including after more articles load. Fix the extra column and off-center drag handles in Friends.
