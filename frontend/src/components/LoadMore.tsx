@@ -1,5 +1,4 @@
-import { useEffect, type RefObject } from 'react';
-import { Button, Spin, Typography, type TableRef } from 'antd';
+import { Button, Spin } from 'antd';
 import { t } from '../lib/i18n/index';
 
 export type LoadMoreControls = {
@@ -9,39 +8,18 @@ export type LoadMoreControls = {
 };
 
 type LoadMoreProps = LoadMoreControls & {
-	tableRef: RefObject<TableRef | null>;
 	rows: readonly object[] | undefined;
 };
 
 /**
- * Reaching the last loaded row loads the next batch. The footer follows Ant
- * Design's infinite-loading example for `Listy`: one area of fixed height
- * that shows a small `Spin` while loading and a secondary hint otherwise, so
- * the table below never jumps between the two states. A browser without
- * IntersectionObserver gets the button in the same place.
+ * The footer under a batched list: a "Load more" button while a further
+ * batch exists, a small indicator while one loads, and a count once the
+ * last batch is in. The three states share one height, so the list does not
+ * jump between them, and nothing loads on its own: reaching the end of the
+ * list is the reader's cue to ask for the next batch.
  */
-export default function LoadMore({ active, loading, onLoad, tableRef, rows }: LoadMoreProps) {
-	const automatic = typeof IntersectionObserver !== 'undefined';
-	useEffect(() => {
-		if (!automatic || !active || loading || !rows?.length) return;
-		const lastRow = tableRef.current?.nativeElement.querySelector('tbody > tr[data-row-key]:last-of-type');
-		if (!lastRow) return;
-		let observing = true;
-		const observer = new IntersectionObserver((entries) => {
-			if (!observing || !entries.some((entry) => entry.isIntersecting)) return;
-			stop();
-			onLoad();
-		}, { rootMargin: '200px 0px' });
-		function stop() {
-			if (!observing) return;
-			observing = false;
-			observer.disconnect();
-		}
-		observer.observe(lastRow);
-		return stop;
-	}, [automatic, active, loading, onLoad, tableRef, rows]);
+export default function LoadMore({ active, loading, onLoad, rows }: LoadMoreProps) {
 	if (!rows?.length) return null;
-	const count = rows.length;
 	return (
 		<div className="table-load-more" role="status" aria-live="polite">
 			{loading ? (
@@ -49,12 +27,14 @@ export default function LoadMore({ active, loading, onLoad, tableRef, rows }: Lo
 					<Spin size="small" />
 					<span className="sr-only">{t('common.loading')}</span>
 				</>
-			) : automatic || !active ? (
-				<Typography.Text type="secondary">
-					{t(active ? 'common.loadedCount' : 'common.allLoaded', { count })}
-				</Typography.Text>
+			) : active ? (
+				<Button size="small" onClick={onLoad}>
+					{t('common.loadMore')}
+				</Button>
 			) : (
-				<Button onClick={onLoad}>{t('common.loadMore')}</Button>
+				<span className="table-load-more-count">
+					{t('common.allLoaded', { count: rows.length })}
+				</span>
 			)}
 		</div>
 	);

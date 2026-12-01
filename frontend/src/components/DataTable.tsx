@@ -92,7 +92,7 @@ export default function DataTable<Row extends object>(props: SortableTableProps<
 				columns={columns && !manualSorting ? sortableColumns(columns) : columns}
 				className={['data-table', className].filter(Boolean).join(' ')}
 			/>
-			{loadMore && <LoadMore {...loadMore} tableRef={ref} rows={tableProps.dataSource} />}
+			{loadMore && <LoadMore {...loadMore} rows={tableProps.dataSource} />}
 		</>
 	);
 }

@@ -227,19 +227,21 @@
 	width: 260px;
 	max-width: 100%;
 }
-/* One height for the loading indicator and the hint (Ant Design's Listy
-   infinite-loading example uses 24px); only the fallback button shown
-   without IntersectionObserver grows the area. */
+/* The footer under a batched list. The button, the loading indicator
+   and the final count share one height and equal space above and below,
+   so the list does not jump when the state changes. */
 .table-load-more {
 	display: flex;
 	justify-content: center;
 	align-items: center;
-	block-size: 24px;
+	block-size: 40px;
+	margin-block: var(--space-2) var(--space-3);
 }
 
-.table-load-more:has(> .ant-btn) {
-	block-size: auto;
-	padding: var(--space-2);
+.table-load-more-count {
+	color: var(--muted-foreground);
+	font-size: var(--text-secondary);
+	font-variant-numeric: tabular-nums;
 }
 
 .data-table :is(.ant-table-content, .ant-table-body)[role='region']:focus-visible {

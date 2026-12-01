@@ -108,7 +108,6 @@
 	"app.signOut": "Sign out",
 	"common.loading": "Loading…",
 	"common.loadMore": "Load more",
-	"common.loadedCount": "{count} loaded",
 	"common.allLoaded": "All {count} loaded",
 	"common.retry": "Retry",
 	"common.save": "Save",

@@ -368,11 +368,9 @@ it('loads user batches without pagination and resets them when sorting changes',
 	await waitFor(() => expect(screen.queryByText('second')).toBeNull());
 });
 
-it('requests another user batch when the last row enters view', async () => {
-	let notify: IntersectionObserverCallback | undefined;
+it('requests another user batch only when asked', async () => {
 	const observe = vi.fn();
 	vi.stubGlobal('IntersectionObserver', class {
-		constructor(callback: IntersectionObserverCallback) { notify = callback; }
 		observe = observe;
 		disconnect = vi.fn();
 	});
@@ -382,8 +380,10 @@ it('requests another user batch when the last row enters view', async () => {
 	});
 	mount();
 	await screen.findByText('account-1');
-	await waitFor(() => expect(observe).toHaveBeenCalledWith(screen.getByText('account-1').closest('tr')));
-	act(() => notify?.([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver));
+	// The last row is in view; nothing loads until the footer button is used.
+	expect(observe).not.toHaveBeenCalled();
+	expect(service.listUsers).toHaveBeenCalledTimes(1);
+	fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
 	expect(await screen.findByText('account-2')).toBeDefined();
 });
 

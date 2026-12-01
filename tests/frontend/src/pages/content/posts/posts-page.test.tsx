@@ -250,7 +250,6 @@ describe('PostsPage', () => {
 	});
 
 	it('loads further batches without pagination and resets after a search', async () => {
-		vi.stubGlobal('IntersectionObserver', undefined);
 		vi.mocked(management.listPosts).mockResolvedValue({ posts: [samplePost], total: 25 });
 		mountPosts();
 		await screen.findByText('Hello');
@@ -341,15 +340,13 @@ describe('PostsPage', () => {
 		await waitFor(() => expect(management.listPosts).toHaveBeenLastCalledWith(expect.anything(), '', 1, 20));
 	});
 
-	it('loads the next batch when the last article enters the viewport', async () => {
-		let trigger: IntersectionObserverCallback | undefined;
+	it('loads the next batch only on request and never on its own', async () => {
+		// A browser with IntersectionObserver must behave like one without it:
+		// reaching the last row loads nothing until the button is used.
 		const observe = vi.fn();
 		vi.stubGlobal(
 			'IntersectionObserver',
 			class {
-				constructor(callback: IntersectionObserverCallback) {
-					trigger = callback;
-				}
 				observe = observe;
 				disconnect = vi.fn();
 			}
@@ -371,26 +368,24 @@ describe('PostsPage', () => {
 			</div>
 		);
 		mountPosts();
-		const lastRow = (await screen.findByText('Post 19')).closest('tr');
-		await waitFor(() => expect(observe).toHaveBeenCalledWith(lastRow));
-		// The footer (Ant Design's Listy infinite-loading example) holds one
-		// height: a small spin while the batch loads, a hint before and after.
+		await screen.findByText('Post 19');
+		expect(observe).not.toHaveBeenCalled();
+		expect(management.listPosts).toHaveBeenCalledTimes(1);
+		// The footer holds one height for the button, the indicator and the
+		// final count, with equal space above and below.
 		const footer = document.querySelector('.table-load-more')!;
-		expect(pagesCss).toMatch(/\.table-load-more\s*\{[^}]*block-size:\s*24px/);
-		const notify = trigger!;
-		const entries = [{ isIntersecting: true } as IntersectionObserverEntry];
-		act(() => notify(entries, {} as IntersectionObserver));
+		expect(pagesCss).toMatch(/\.table-load-more\s*\{[^}]*block-size:\s*40px/);
+		expect(pagesCss).toMatch(/\.table-load-more\s*\{[^}]*margin-block:\s*var\(--space-2\) var\(--space-3\)/);
+		fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
 		await waitFor(() => expect(footer.querySelector('.ant-spin')).not.toBeNull());
+		expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
 		await act(async () => finishBatch({ posts: [{ ...samplePost, path: 'tech/20.md', title: 'Post 20' }], total: 21 }));
 		expect(screen.getByText('Post 20')).toBeDefined();
 		expect(footer.querySelector('.ant-spin')).toBeNull();
 		expect(footer.textContent).toContain('All 21 loaded');
 		expect(management.listPosts).toHaveBeenLastCalledWith(ownerSite.siteId, '', 2, 20);
 		expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
-		act(() => notify(entries, {} as IntersectionObserver));
-		expect(management.listPosts).toHaveBeenCalledTimes(2);
 	});
-
 	it('picks taxonomy candidates in the editor and saves arrays, refreshing after the save', async () => {
 		let finishCreate!: () => void;
 		vi.mocked(management.createPost).mockImplementationOnce(async (_target, post) => {
