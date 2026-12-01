@@ -265,14 +265,6 @@
 
 }
 
-/* Scrolled content passes under the bar on every width: the overlay carries
-   the bar's legibility, so the bar itself loses its opaque fill and edge. */
-@supports (backdrop-filter: blur(2px)) and (mask-image: linear-gradient(black, transparent)) {
-	.topbar {
-		background: transparent;
-		border-bottom: 0;
-	}
-}
 
 @media (prefers-reduced-transparency: reduce) {
 	.topbar {

@@ -15,6 +15,16 @@
 	border-bottom: 1px solid var(--border);
 	background: var(--card);
 }
+/* Scrolled content passes under the bar (shell.css pulls the workspace up
+   beneath it). Where backdrop layers exist, the progressive blur overlay
+   inside the bar carries its legibility, so the bar itself turns
+   transparent and loses its hard edge; other setups keep the solid bar. */
+@supports (backdrop-filter: blur(2px)) and (mask-image: linear-gradient(black, transparent)) {
+	.topbar {
+		background: transparent;
+		border-bottom: 0;
+	}
+}
 @container (max-width: 719px) {
 	.topbar {
 		display: grid;
