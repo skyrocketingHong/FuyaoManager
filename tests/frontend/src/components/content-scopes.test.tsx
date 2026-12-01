@@ -208,7 +208,7 @@ it('moves the selected photo in the underlying album after sorting its table', a
 	] };
 	vi.mocked(content.getAlbumYear).mockResolvedValue({ year, digest: '"year"' });
 	vi.mocked(content.putAlbumYear).mockResolvedValue({ year, digest: '"saved"' });
-	mount(<ContentScopeProvider resource="albums"><AlbumsPage /></ContentScopeProvider>, '/content/albums?view=list');
+	mount(<ContentScopeProvider resource="albums"><AlbumsPage /></ContentScopeProvider>, '/content/albums');
 	await screen.findByText('Charlie');
 	fireEvent.click(screen.getByRole('columnheader', { name: /Photo/ }));
 	const row = screen.getByText('Bravo').closest('tr')!;
@@ -231,7 +231,7 @@ it('reorders the album list with the same keyboard handle used for dragging', as
 	});
 	vi.mocked(content.getAlbumYear).mockResolvedValue({ year, digest: '"year"' });
 	vi.mocked(content.putAlbumYear).mockResolvedValue({ year, digest: '"saved"' });
-	mount(<ContentScopeProvider resource="albums"><AlbumsPage /></ContentScopeProvider>, '/content/albums?view=list');
+	mount(<ContentScopeProvider resource="albums"><AlbumsPage /></ContentScopeProvider>, '/content/albums');
 	const first = (await screen.findByText('Alpha')).closest('tr')!;
 	const second = screen.getByText('Bravo').closest('tr')!;
 	const handle = getVisibleButton(first, 'Reorder Alpha, position 1 of 2');
@@ -254,7 +254,7 @@ it('reorders the album list with the same keyboard handle used for dragging', as
 	expect(vi.mocked(content.putAlbumYear).mock.calls[0][2].map((photo) => photo.filename)).toEqual(['b.jpg', 'a.jpg']);
 });
 
-it('uses a year deep link, shows real thumbnails and keeps photo edits when changing the view', async () => {
+it('uses a year deep link, shows real thumbnails and keeps photo edits', async () => {
 	vi.stubGlobal('Request', class extends NativeRequest {
 		constructor(input: RequestInfo | URL, init?: RequestInit) {
 			super(input, { ...init, signal: undefined });
@@ -278,8 +278,8 @@ it('uses a year deep link, shows real thumbnails and keeps photo edits when chan
 	fireEvent.change(within(editor).getByRole('textbox', { name: 'Title' }), { target: { value: 'Sunrise' } });
 	fireEvent.click(within(editor).getByRole('button', { name: 'Apply changes' }));
 	await screen.findByRole('button', { name: 'Open photo Sunrise' });
-	fireEvent.click(screen.getByRole('radio', { name: 'Horizontal gallery' }));
-	await screen.findByRole('region', { name: 'Photo gallery, use arrow keys to browse' });
+	// The list is the only view: no layout switch is offered.
+	expect(screen.queryByRole('radio', { name: /gallery|grid|list/i })).toBeNull();
 	// A pending edit shows as the Save action in the top bar.
 	expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy();
 	fireEvent.click(screen.getByRole('button', { name: 'Save' }));

@@ -3,63 +3,10 @@ import { Alert, Button, Form, Input, InputNumber, Modal } from 'antd';
 import Icon from '../../../components/icons/Icon';
 import PageLoading from '../../../components/PageLoading';
 import { t } from '../../../lib/i18n/index';
+import { loadAMap, type AMapLike } from '../../../lib/ui/amap';
 import type { FootprintCity, FootprintPlace } from '../../../lib/api/management';
 
 type FootprintFields = Pick<FootprintCity | FootprintPlace, 'id' | 'name' | 'visitDate' | 'coordinates' | 'description'>;
-
-interface AMapLike {
-	Map: new (
-		el: HTMLElement,
-		opts?: Record<string, unknown>
-	) => {
-		on: (
-			event: string,
-			cb: (e: { lnglat: { getLng: () => number; getLat: () => number } }) => void
-		) => void;
-		destroy?: () => void;
-	};
-}
-
-declare global {
-	interface Window {
-		AMap?: AMapLike;
-		_AMapSecurityConfig?: { serviceHost?: string; securityJsCode?: string };
-	}
-}
-
-// The console always loads the map through its own same-origin service
-// proxy (the backend forwards to AMap and adds the stored security code), so
-// the browser never handles the code and the CSP needs no AMap data host.
-// The SDK reads the security config once, at script load, so the proxy is
-// the only mode the console uses.
-const amapServiceHost = `${window.location.origin}/_AMapService`;
-let amapLoad: Promise<AMapLike | null> | undefined;
-function loadAMap(key: string): Promise<AMapLike | null> {
-	if (!key) return Promise.resolve(null);
-	if (amapLoad) return amapLoad;
-	amapLoad = new Promise<AMapLike | null>((resolve) => {
-		window._AMapSecurityConfig = { serviceHost: amapServiceHost };
-		const existing = document.querySelector<HTMLScriptElement>('script[data-amap-key]');
-		const settle = () => {
-			if (window.AMap) resolve(window.AMap);
-			else resolve(null);
-		};
-		if (existing) {
-			existing.addEventListener('load', settle);
-			existing.addEventListener('error', () => resolve(null));
-			if (window.AMap) settle();
-			return;
-		}
-		const script = document.createElement('script');
-		script.src = `https://webapi.amap.com/maps?v=2.0&key=${encodeURIComponent(key)}`;
-		script.async = true;
-		script.dataset.amapKey = key;
-		script.addEventListener('load', settle);
-		script.addEventListener('error', () => resolve(null));
-		document.head.appendChild(script);
-	});
-	return amapLoad;
-}
 
 export default function FootprintEditorDialog({
 	open,

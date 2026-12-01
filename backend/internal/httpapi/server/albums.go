@@ -149,12 +149,10 @@ func (a *API) handlePutAlbumYear(w http.ResponseWriter, r *http.Request, auth st
 		next := make([]content.AlbumPhoto, 0, len(body.Photos))
 		for _, edit := range body.Photos {
 			photo := byFilename[edit.Filename]
-			next = append(next, content.AlbumPhoto{
-				Filename: photo.Filename, Path: photo.Path, Date: photo.Date, GPS: photo.GPS,
-				CoordType: photo.CoordType, Make: photo.Make, Model: photo.Model,
-				Width: photo.Width, Height: photo.Height, Variants: photo.Variants,
-				Title: edit.Title, Description: edit.Description, Alt: edit.Alt,
-			})
+			// The stored entry is the base, so every importer-owned field (EXIF
+			// included) is carried; only the managed fields come from the edit.
+			photo.Title, photo.Description, photo.Alt = edit.Title, edit.Description, edit.Alt
+			next = append(next, photo)
 		}
 		doc.Photos = next
 		return nil

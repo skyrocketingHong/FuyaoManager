@@ -2938,8 +2938,32 @@ export interface components {
             coordType?: string;
             make?: string;
             model?: string;
+            lensModel?: string;
             width?: number;
             height?: number;
+            /** @description Position as the camera recorded it, in the system named by `coordType`. */
+            gps?: {
+                /** Format: double */
+                latitude: number;
+                /** Format: double */
+                longitude: number;
+            };
+            /** Format: double */
+            altitude?: number;
+            /** Format: double */
+            focalLength?: number;
+            focalLengthIn35mm?: number;
+            /** Format: double */
+            aperture?: number;
+            /** Format: double */
+            exposureTime?: number;
+            /** Format: double */
+            exposureCompensation?: number;
+            iso?: number;
+            exposureProgram?: number;
+            meteringMode?: number;
+            flash?: number;
+            whiteBalance?: number;
             variants?: {
                 path?: string;
                 width?: number;

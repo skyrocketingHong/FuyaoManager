@@ -6592,8 +6592,27 @@ components:
         coordType: { type: string }
         make: { type: string }
         model: { type: string }
+        lensModel: { type: string }
         width: { type: integer }
         height: { type: integer }
+        gps:
+          type: object
+          description: Position as the camera recorded it, in the system named by `coordType`.
+          required: [latitude, longitude]
+          properties:
+            latitude: { type: number, format: double, minimum: -90, maximum: 90 }
+            longitude: { type: number, format: double, minimum: -180, maximum: 180 }
+        altitude: { type: number, format: double }
+        focalLength: { type: number, format: double }
+        focalLengthIn35mm: { type: integer }
+        aperture: { type: number, format: double }
+        exposureTime: { type: number, format: double }
+        exposureCompensation: { type: number, format: double }
+        iso: { type: integer }
+        exposureProgram: { type: integer }
+        meteringMode: { type: integer }
+        flash: { type: integer }
+        whiteBalance: { type: integer }
         variants:
           type: array
           items:

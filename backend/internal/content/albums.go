@@ -28,9 +28,19 @@ type AlbumIndex struct {
 	Devices       []any  `json:"devices"`
 }
 
+// AlbumCoordinates is a photo's position as its camera recorded it. The
+// coordinate system is named by the photo's CoordType (the indexer stores
+// WGS-84); consumers convert for the map they draw on.
+type AlbumCoordinates struct {
+	Latitude  float64 `json:"latitude"`
+	Longitude float64 `json:"longitude"`
+}
+
 // AlbumPhoto is one entry of a year metadata file. Only title, description,
 // alt, and ordering are editable through the API; the importer owns the
-// identity and variant fields.
+// identity, variant and EXIF fields. The EXIF fields mirror what the theme's
+// album indexer reads from the original with exifr; each is absent when the
+// photo carries no such tag.
 type AlbumPhoto struct {
 	Filename    string          `json:"filename"`
 	Path        string          `json:"path"`
@@ -39,14 +49,39 @@ type AlbumPhoto struct {
 	CoordType   string          `json:"coordType,omitempty"`
 	Make        string          `json:"make,omitempty"`
 	Model       string          `json:"model,omitempty"`
+	LensModel   string          `json:"lensModel,omitempty"`
 	Width       int             `json:"width,omitempty"`
 	Height      int             `json:"height,omitempty"`
 	Variants    []AlbumVariant  `json:"variants,omitempty"`
 	Title       string          `json:"title,omitempty"`
 	Description string          `json:"description,omitempty"`
 	Alt         string          `json:"alt,omitempty"`
-	Extra       json.RawMessage `json:"-"`
-	raw         map[string]any
+	// Camera settings at capture.
+	FocalLength          *float64        `json:"focalLength,omitempty"`
+	FocalLengthIn35mm    int             `json:"focalLengthIn35mm,omitempty"`
+	Aperture             *float64        `json:"aperture,omitempty"`
+	ExposureTime         *float64        `json:"exposureTime,omitempty"`
+	ExposureCompensation *float64        `json:"exposureCompensation,omitempty"`
+	ISO                  int             `json:"iso,omitempty"`
+	ExposureProgram      int             `json:"exposureProgram,omitempty"`
+	MeteringMode         int             `json:"meteringMode,omitempty"`
+	Flash                int             `json:"flash,omitempty"`
+	WhiteBalance         int             `json:"whiteBalance,omitempty"`
+	Altitude             *float64        `json:"altitude,omitempty"`
+	Extra                json.RawMessage `json:"-"`
+}
+
+// Coordinates returns the photo's recorded position, or false when the
+// photo has none or the stored value is not a latitude/longitude pair.
+func (p AlbumPhoto) Coordinates() (AlbumCoordinates, bool) {
+	if len(p.GPS) == 0 {
+		return AlbumCoordinates{}, false
+	}
+	var c AlbumCoordinates
+	if err := json.Unmarshal(p.GPS, &c); err != nil {
+		return AlbumCoordinates{}, false
+	}
+	return c, c.Latitude >= -90 && c.Latitude <= 90 && c.Longitude >= -180 && c.Longitude <= 180
 }
 
 // AlbumVariant is one rendered thumbnail.

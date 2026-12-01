@@ -6,9 +6,10 @@ import Icon from '../../../components/icons/Icon';
 import { RetryButton } from '../../../components/ActionButton';
 import { useContentScope } from '../../../components/ContentScopeProvider';
 import PageLoading from '../../../components/PageLoading';
-import { PageTabs, usePageHeader } from '../../../components/PageHeader';
+import { usePageHeader } from '../../../components/PageHeader';
 import AlbumDialogs, { type AlbumDialog } from './AlbumDialogs';
 import AlbumPhotos, { type PhotoRemoval } from './AlbumPhotos';
+import AlbumMap from './AlbumMap';
 import { mergeAlbumDraft, validAlbumCover } from './mergeAlbumDraft';
 import { useAdminQuery } from '../../../lib/admin/requests';
 import { currentAuthGeneration, isTemporaryReadFailure } from '../../../lib/api/client';
@@ -28,7 +29,7 @@ import {
 import { useUnsavedGuard } from '../../../lib/editing/useUnsavedGuard';
 import { t, type MessageKey } from '../../../lib/i18n/index';
 import { apiErrorKey } from '../../../lib/i18n/errors';
-import { queryChoice, queryValue, usePageQuery } from '../../../lib/navigation/query';
+import { queryValue, usePageQuery } from '../../../lib/navigation/query';
 import './albums.css';
 
 type AlbumSnapshot = Awaited<ReturnType<typeof getAlbumYear>>;
@@ -46,15 +47,15 @@ export default function AlbumsPage() {
 			key={`${scope.key}:${currentAuthGeneration()}`}
 			target={scope.target}
 			canEdit={scope.canEdit}
+			mapKey={scope.amap?.browserKey ?? ''}
 		/>
 	);
 }
 
-function AlbumWorkspace({ target, canEdit }: { target?: ContentTarget; canEdit?: boolean }) {
+function AlbumWorkspace({ target, canEdit, mapKey }: { target?: ContentTarget; canEdit?: boolean; mapKey: string }) {
 	const confirmDialog = useConfirmDialog();
 	const feedback = useFeedback();
 	const [params, setParams] = usePageQuery();
-	const view = queryChoice(params, 'view', ['grid', 'gallery', 'list'], 'grid');
 	const search = (queryValue(params, 'q') ?? '').slice(0, 150);
 	const index = useAdminQuery(
 		useCallback((signal) => (target ? getAlbums(target, signal) : Promise.resolve(null)), [target]),
@@ -363,6 +364,14 @@ function AlbumWorkspace({ target, canEdit }: { target?: ContentTarget; canEdit?:
 				)
 		) ?? [];
 	const cover = album ? validAlbumCover(album) || album.photos[0]?.filename : undefined;
+	// Photos with a recorded position are plotted on the map above the list.
+	const located = photos.filter((photo) => photo.gps?.latitude !== undefined && photo.gps?.longitude !== undefined).length;
+	const openPhoto = (photo: AlbumPhotoEntry) =>
+		openDialog({
+			kind: 'photo',
+			photo,
+			values: { title: photo.title, description: photo.description, alt: photo.alt }
+		});
 	const controls = (
 		<div className="album-toolbar">
 			{years.length > 0 && (
@@ -377,52 +386,16 @@ function AlbumWorkspace({ target, canEdit }: { target?: ContentTarget; canEdit?:
 				/>
 			)}
 			{album && album.photos.length > 0 && (
-				<>
-					<PageTabs
-						value={view}
-						ariaLabel={t('albums.view')}
-						options={[
-							{
-								value: 'grid',
-								label: (
-									<span className="album-view-label">
-										<Icon name="layoutGrid" size={14} />
-										{t('albums.grid')}
-									</span>
-								)
-							},
-							{
-								value: 'gallery',
-								label: (
-									<span className="album-view-label">
-										<Icon name="panelsTopLeft" size={14} />
-										{t('albums.gallery')}
-									</span>
-								)
-							},
-							{
-								value: 'list',
-								label: (
-									<span className="album-view-label">
-										<Icon name="list" size={15} />
-										{t('albums.list')}
-									</span>
-								)
-							}
-						]}
-						onChange={(value) => setParams({ view: value === 'grid' ? null : value })}
-					/>
-					<Input
-						className="album-search"
-						prefix={<Icon name="search" size={16} />}
-						aria-label={t('albums.search')}
-						placeholder={t('albums.search')}
-						allowClear
-						value={search}
-						maxLength={150}
-						onChange={(event) => setParams({ q: event.target.value }, true)}
-					/>
-				</>
+				<Input
+					className="album-search"
+					prefix={<Icon name="search" size={16} />}
+					aria-label={t('albums.search')}
+					placeholder={t('albums.search')}
+					allowClear
+					value={search}
+					maxLength={150}
+					onChange={(event) => setParams({ q: event.target.value }, true)}
+				/>
 			)}
 			{album && (
 				<span className="album-count">{t('albums.photoCount', { count: album.photos.length })}</span>
@@ -574,27 +547,25 @@ function AlbumWorkspace({ target, canEdit }: { target?: ContentTarget; canEdit?:
 							<Button onClick={() => setParams({ q: null })}>{t('albums.clearSearch')}</Button>
 						</Empty>
 					) : (
-						<AlbumPhotos
-							target={target}
-							photos={photos}
-							order={album.photos}
-							view={view}
-							cover={cover}
-							savedCover={album.cover}
-							editable={editable}
-							busy={busy}
-							dirty={dirty || conflict}
-							onOpen={(photo) =>
-								openDialog({
-									kind: 'photo',
-									photo,
-									values: { title: photo.title, description: photo.description, alt: photo.alt }
-								})
-							}
-							onCover={(filename) => updateAlbum({ ...album, cover: filename })}
-							onMove={move}
-							onRemove={confirmRemoval}
-						/>
+						<>
+							{located > 0 && (
+								<AlbumMap photos={photos} mapKey={mapKey} onSelect={openPhoto} />
+							)}
+							<AlbumPhotos
+								target={target}
+								photos={photos}
+								order={album.photos}
+								cover={cover}
+								savedCover={album.cover}
+								editable={editable}
+								busy={busy}
+								dirty={dirty || conflict}
+								onOpen={openPhoto}
+								onCover={(filename) => updateAlbum({ ...album, cover: filename })}
+								onMove={move}
+								onRemove={confirmRemoval}
+							/>
+						</>
 					)}
 					{dialog && (
 						<AlbumDialogs

@@ -1,5 +1,6 @@
 import { Input, Modal, Select } from 'antd';
-import { AlbumThumbnail } from './AlbumPhotos';
+import { AlbumThumbnail } from './AlbumThumbnail';
+import { cameraFacts, photoId } from './albumPhoto';
 import type { ChangeEvent } from 'react';
 import type { ContentTarget } from '../../../lib/api/content';
 import type { AlbumPhotoEntry, AlbumYear } from '../../../lib/api/management';
@@ -104,11 +105,27 @@ export default function AlbumDialogs({
 				<AlbumThumbnail target={target} photo={photo} size="detail" eager />
 				<div className="album-dialog-fields">
 					<div className="album-file-facts">
-						<span className="version-text">{photo.path || photo.filename}</span>
+						<span>
+							{t('albums.id')} <span className="version-text">{photoId(photo)}</span>
+						</span>
+						<span className="version-text">{photo.path}</span>
 						{photo.date && (
-							<time dateTime={photo.date.slice(0, 10)}>{photo.date.slice(0, 10)}</time>
+							<time dateTime={photo.date}>{photo.date}</time>
+						)}
+						{photo.width && photo.height && (
+							<span>{photo.width} × {photo.height}</span>
 						)}
 					</div>
+					{cameraFacts(photo).length > 0 && (
+						<dl className="album-photo-properties">
+							{cameraFacts(photo).map((fact) => (
+								<div key={fact.label}>
+									<dt>{t(`albums.fact.${fact.label}`)}</dt>
+									<dd>{fact.value}</dd>
+								</div>
+							))}
+						</dl>
+					)}
 					{editable ? (
 						fields.map((field) => {
 							const control = {
