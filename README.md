@@ -211,6 +211,7 @@ pointer determines which static output it serves.
 backend/               Go service, CLI, storage and tests
 frontend/src/pages/    Route pages, one directory per route path; page-private controls, logic and styles live with their page
 frontend/src/components/  Shared controls and application shell
+tests/                  Frontend suites mirroring frontend/src, plus shared fixtures
 contracts/             HTTP and theme contracts
 scripts/               Repository maintenance and version tooling
 deploy/                Service and proxy templates

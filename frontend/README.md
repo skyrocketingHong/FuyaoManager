@@ -16,4 +16,4 @@ npm run api:generate
 npm run api:check
 ```
 
-The development server proxies `/api` to the local backend. Setup and authentication are documented in the [project README](../README.md). `src/lib/api/schema.d.ts` is generated from `contracts/openapi/openapi.yaml`.
+The development server proxies `/api` to the local backend. Setup and authentication are documented in the [project README](../README.md). `src/lib/api/schema.d.ts` is generated from `contracts/openapi/openapi.yaml`. Test suites live under `tests/` at the repository root and mirror `src/`; see the [tests README](../tests/README.md).

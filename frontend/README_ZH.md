@@ -16,4 +16,4 @@ npm run api:generate
 npm run api:check
 ```
 
-开发服务器将 `/api` 代理到本地后端。环境配置与登录方式见[项目说明](../README_ZH.md)。`src/lib/api/schema.d.ts` 由 `contracts/openapi/openapi.yaml` 生成。
+开发服务器将 `/api` 代理到本地后端。环境配置与登录方式见[项目说明](../README_ZH.md)。`src/lib/api/schema.d.ts` 由 `contracts/openapi/openapi.yaml` 生成。测试位于仓库根目录 `tests/`，镜像 `src/` 结构，见[测试说明](../tests/README_ZH.md)。

@@ -145,6 +145,7 @@ FUYAO_TEST_THEME_ROOT=/path/to/FuyaoHomepage/site \
 backend/               Go 服务、CLI、存储与测试
 frontend/src/pages/    路由页面，按路由路径逐级分目录；页面专属控件、逻辑与样式随页存放
 frontend/src/components/  共用控件与应用框架
+tests/                  镜像 frontend/src 的前端测试与共用夹具
 contracts/             HTTP 与主题契约
 scripts/               仓库维护和版本工具
 deploy/                服务及反向代理模板

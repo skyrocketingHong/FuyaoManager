@@ -16,7 +16,19 @@
 		"skipLibCheck": true,
 		"sourceMap": true,
 		"noEmit": true,
-		"types": ["vite/client"]
+		"types": ["vite/client"],
+		// The suites under ../tests import the same packages as src/; map bare
+		// specifiers to this package's node_modules for files outside it. A
+		// mapped path does not fall back to @types/, so react and react-dom
+		// name their declaration packages directly.
+		"baseUrl": ".",
+		"paths": {
+			"react": ["node_modules/@types/react"],
+			"react/*": ["node_modules/@types/react/*"],
+			"react-dom": ["node_modules/@types/react-dom"],
+			"react-dom/*": ["node_modules/@types/react-dom/*"],
+			"*": ["node_modules/*"]
+		}
 	},
-	"include": ["src", "tests"]
+	"include": ["src", "../tests"]
 }

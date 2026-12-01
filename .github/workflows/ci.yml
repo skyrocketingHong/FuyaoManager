@@ -6,6 +6,7 @@ on:
     paths:
       - 'backend/**'
       - 'frontend/**'
+      - 'tests/**'
       - 'contracts/**'
       - 'scripts/**'
       - 'deploy/fuyao-admin/**'
