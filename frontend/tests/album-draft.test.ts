@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { mergeAlbumDraft } from '../src/features/albums/mergeAlbumDraft';
+import { mergeAlbumDraft } from '../src/pages/content/albums/mergeAlbumDraft';
 import type { AlbumPhotoEntry, AlbumYear } from '../src/lib/api/management';
 
 function photo(name: string, fields: Partial<AlbumPhotoEntry> = {}): AlbumPhotoEntry {

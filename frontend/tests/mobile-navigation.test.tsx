@@ -12,7 +12,7 @@ const [{ App: AntApp, ConfigProvider }, { default: App }, { setLocale }] =
 	await Promise.all([
 		import('antd'),
 		import('../src/App'),
-		import('../src/lib/i18n')
+		import('../src/lib/i18n/index')
 	]);
 
 const { narrowSidebarViewport, sidebarModeStorageKey } = await import('../src/components/layout/sidebarMode');
@@ -46,7 +46,7 @@ let mockSession: {
 	passkeyAvailable: boolean;
 };
 
-vi.mock('../src/lib/session', () => ({
+vi.mock('../src/lib/session/index', () => ({
 	subscribeSession: () => () => undefined,
 	sessionSnapshot: () => mockSession,
 	signInWithCode: vi.fn(),
@@ -84,7 +84,7 @@ vi.mock('../src/lib/api/client', () => ({
 
 // The sites marker runs the real useUnsavedGuard over a draft input and
 // publishes top-bar slot content for the mode and navigation tests.
-vi.mock('../src/pages/SitesPage', async () => {
+vi.mock('../src/pages/sites/SitesPage', async () => {
 	const { useState } = await import('react');
 	const { useUnsavedGuard } = await import('../src/lib/editing/useUnsavedGuard');
 	const { usePageHeader } = await import('../src/components/PageHeader');
@@ -113,10 +113,10 @@ vi.mock('../src/pages/SitesPage', async () => {
 		}
 	};
 });
-vi.mock('../src/pages/ThemesCatalogPage', () => ({ default: () => <div>page-themes</div> }));
-vi.mock('../src/pages/UsersPage', () => ({ default: () => <div>page-users</div> }));
-vi.mock('../src/pages/LogsPage', () => ({ default: () => <div>page-logs</div> }));
-vi.mock('../src/pages/sites/SiteDetailPage', () => ({ default: () => <div>page-overview</div> }));
+vi.mock('../src/pages/themes/ThemesCatalogPage', () => ({ default: () => <div>page-themes</div> }));
+vi.mock('../src/pages/users/UsersPage', () => ({ default: () => <div>page-users</div> }));
+vi.mock('../src/pages/logs/LogsPage', () => ({ default: () => <div>page-logs</div> }));
+vi.mock('../src/pages/sites/[siteId]/SiteDetailPage', () => ({ default: () => <div>page-overview</div> }));
 // The posts marker carries the real guard too, so the brand link's
 // cross-page navigation (site page → platform home) can be blocked.
 vi.mock('../src/pages/content/posts/PostsPage', async () => {

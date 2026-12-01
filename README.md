@@ -209,8 +209,7 @@ pointer determines which static output it serves.
 
 ```text
 backend/               Go service, CLI, storage and tests
-frontend/src/pages/    Route pages: content/ for shared content, sites/ for site workspaces
-frontend/src/features/ Feature-specific UI and behavior
+frontend/src/pages/    Route pages, one directory per route path; page-private controls, logic and styles live with their page
 frontend/src/components/  Shared controls and application shell
 contracts/             HTTP and theme contracts
 scripts/               Repository maintenance and version tooling

@@ -1,6 +1,6 @@
 import { Button, Popover, type ButtonProps } from 'antd';
 import type { ReactNode } from 'react';
-import { t } from '../lib/i18n';
+import { t } from '../lib/i18n/index';
 import VersionText from './VersionText';
 
 export default function VersionBadge({

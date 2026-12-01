@@ -4,9 +4,9 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { App as AntApp, ConfigProvider } from 'antd';
 import { createMemoryRouter, Outlet, RouterProvider, useLocation } from 'react-router-dom';
 import { PageHeaderProvider, usePageHeaderContent } from '../src/components/PageHeader';
-import SiteConfigPage from '../src/pages/sites/SiteConfigPage';
+import SiteConfigPage from '../src/pages/sites/[siteId]/config/SiteConfigPage';
 import * as management from '../src/lib/api/management';
-import { setLocale } from '../src/lib/i18n';
+import { setLocale } from '../src/lib/i18n/index';
 
 vi.mock('../src/lib/api/management', async (original) => ({
 	...(await original<typeof management>()),

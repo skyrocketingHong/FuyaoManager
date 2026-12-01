@@ -3,8 +3,8 @@ import { afterAll, afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { App as AntApp, ConfigProvider } from 'antd';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
-import SitesPage from '../src/pages/SitesPage';
-import { setLocale } from '../src/lib/i18n';
+import SitesPage from '../src/pages/sites/SitesPage';
+import { setLocale } from '../src/lib/i18n/index';
 import { createSite, type Site } from '../src/lib/api/management';
 vi.hoisted(() => {
 	vi.stubEnv('NODE_ENV', 'development');
@@ -28,7 +28,7 @@ const runtime = vi.hoisted(() => ({
 	state: { status: 'authenticated', user: { id: 'admin', platformRole: 'admin' } },
 	sites: { status: 'ready', sites: [] as Site[] }
 }));
-vi.mock('../src/lib/session', () => ({
+vi.mock('../src/lib/session/index', () => ({
 	sessionSnapshot: () => runtime.state,
 	subscribeSession: () => () => undefined,
 	loadSession: vi.fn()

@@ -5,7 +5,7 @@ import { authDestination, queryChoice, requestedWorkspace } from '../src/lib/nav
  * derived from the same source, so drift shows up here.
  */
 import { describe, expect, it } from 'vitest';
-import { itemPath, matchRoute, navItems, selectedPath } from '../src/lib/navigation';
+import { itemPath, matchRoute, navItems, selectedPath } from '../src/lib/navigation/index';
 import { allowSitePage, type SiteWorkspace } from '../src/lib/navigation/workspace';
 import type { Site } from '../src/lib/api/management';
 

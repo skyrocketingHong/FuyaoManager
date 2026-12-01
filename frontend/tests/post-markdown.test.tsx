@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import MarkdownPreview from '../src/features/posts/MarkdownPreview';
-import { buildTableOfContents } from '../src/features/posts/markdown';
+import MarkdownPreview from '../src/pages/content/posts/MarkdownPreview';
+import { buildTableOfContents } from '../src/pages/content/posts/markdown';
 
 afterEach(() => {
 	cleanup();

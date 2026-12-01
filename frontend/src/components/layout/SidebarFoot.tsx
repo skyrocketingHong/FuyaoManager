@@ -1,6 +1,6 @@
 import { siGithub } from 'simple-icons';
 import { Tooltip } from 'antd';
-import { t } from '../../lib/i18n';
+import { t } from '../../lib/i18n/index';
 import AccountMenu from './AccountMenu';
 
 export default function SidebarFoot({ compact }: { compact: boolean }) {

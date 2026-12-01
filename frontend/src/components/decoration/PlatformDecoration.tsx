@@ -1,6 +1,6 @@
 import { useCallback, useState, useSyncExternalStore } from 'react';
 import { Button, Tooltip } from 'antd';
-import { t } from '../../lib/i18n';
+import { t } from '../../lib/i18n/index';
 import { Temporal } from '../../lib/time/temporal';
 import { decorationSnapshot, subscribeDecoration } from '../../lib/ui/decorationPreferences';
 import { selectDecorationRule } from '../../lib/ui/decorationSchedule';

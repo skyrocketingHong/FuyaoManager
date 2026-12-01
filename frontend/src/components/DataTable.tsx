@@ -1,7 +1,7 @@
 import { useEffect, useRef, type RefObject } from 'react';
 import { Table, type TableProps, type TableRef } from 'antd';
 import { observeScrollEdges } from '../lib/ui/scrollFade';
-import { parseBrowserTimestamp } from '../lib/time';
+import { parseBrowserTimestamp } from '../lib/time/index';
 import { Temporal } from '../lib/time/temporal';
 import LoadMore, { type LoadMoreControls } from './LoadMore';
 

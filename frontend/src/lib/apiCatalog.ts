@@ -1,7 +1,7 @@
 // Catalogue model and filtering follow
 // robot-platform/modules/frontend-api-catalog/ui/src/apiCatalog.ts.
 // The manager consumes its authenticated OpenAPI JSON instead of a second catalogue API.
-import { t } from './i18n';
+import { t } from './i18n/index';
 
 type ObjectValue = Record<string, unknown>;
 export interface ApiParameter {

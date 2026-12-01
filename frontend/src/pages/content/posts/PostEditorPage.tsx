@@ -24,11 +24,11 @@ import Icon from '../../../components/icons/Icon';
 import type { TextAreaRef } from 'antd/es/input/TextArea';
 import { PageTabs, usePageHeader } from '../../../components/PageHeader';
 import { useContentScope } from '../../../components/ContentScopeProvider';
-import PostDateInput, { isValidPostDate } from '../../../features/posts/PostDateInput';
+import PostDateInput, { isValidPostDate } from './PostDateInput';
 import PageLoading from '../../../components/PageLoading';
 import StatusTag from '../../../components/StatusTag';
-import MarkdownToolbar from '../../../features/posts/MarkdownToolbar';
-import { useMarkdownSync } from '../../../features/posts/useMarkdownSync';
+import MarkdownToolbar from './MarkdownToolbar';
+import { useMarkdownSync } from './useMarkdownSync';
 import {
 	createPost,
 	getPost,
@@ -42,11 +42,11 @@ import {
 } from '../../../lib/api/management';
 import { useUnsavedGuard } from '../../../lib/editing/useUnsavedGuard';
 import { apiErrorKey } from '../../../lib/i18n/errors';
-import { t, type MessageKey } from '../../../lib/i18n';
+import { t, type MessageKey } from '../../../lib/i18n/index';
 import { Temporal } from '../../../lib/time/temporal';
 import { RetryButton } from '../../../components/ActionButton';
 
-const MarkdownPreview = lazy(() => import('../../../features/posts/MarkdownPreview'));
+const MarkdownPreview = lazy(() => import('./MarkdownPreview'));
 
 interface PostForm {
 	category: string;

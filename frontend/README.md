@@ -2,7 +2,7 @@
 
 # FuyaoManager frontend
 
-The React, TypeScript and Ant Design console manages platform content, site workspaces, users, audit history and application updates. Shared content pages live in `src/pages/content/`; site-specific pages live in `src/pages/sites/`. Feature-specific editor controls live in `src/features/`.
+The React, TypeScript and Ant Design console manages platform content, site workspaces, users, audit history and application updates. Pages live in `src/pages/`, one directory per route path (`src/pages/sites/[siteId]/` for the site workspace, `src/pages/content/` for pages shared by `/content/*` and `/sites/:siteId/*`); page-private controls, logic and styles stay next to their page, while `src/components/` and `src/lib/` hold cross-page code.
 
 From the repository root:
 

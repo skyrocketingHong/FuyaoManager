@@ -53,7 +53,7 @@ let sessionState: SessionState;
 const signOutMock = vi.fn();
 const siteListState = { status: 'ready', sites: [siteAbc], errorKey: null };
 
-vi.mock('../src/lib/session', () => ({
+vi.mock('../src/lib/session/index', () => ({
 	subscribeSession: (listener: () => void) => {
 		sessionListeners.add(listener);
 		return () => {
@@ -87,7 +87,7 @@ vi.mock('../src/lib/api/client', () => ({
 }));
 vi.mock('../src/lib/api/management', () => ({ getSite: vi.fn() }));
 // The sites marker runs the real useUnsavedGuard over a draft input.
-vi.mock('../src/pages/SitesPage', async () => {
+vi.mock('../src/pages/sites/SitesPage', async () => {
 	const { useState } = await import('react');
 	const { useUnsavedGuard } = await import('../src/lib/editing/useUnsavedGuard');
 	return {
@@ -110,12 +110,12 @@ vi.mock('../src/pages/SitesPage', async () => {
 		}
 	};
 });
-vi.mock('../src/pages/LoginPage', () => ({ default: () => <div>page-login</div> }));
+vi.mock('../src/pages/login/LoginPage', () => ({ default: () => <div>page-login</div> }));
 
 const [{ App: AntApp, ConfigProvider }, { default: App }, { setLocale }] = await Promise.all([
 	import('antd'),
 	import('../src/App'),
-	import('../src/lib/i18n')
+	import('../src/lib/i18n/index')
 ]);
 
 function renderAt(path: string) {

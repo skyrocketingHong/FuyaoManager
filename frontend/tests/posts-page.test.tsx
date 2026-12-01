@@ -4,7 +4,7 @@
  * bound to the typed API, the draft gate is visible, and viewers get no
  * create action.
  */
-import PostWorkspace from '../src/pages/content/PostWorkspace';
+import PostWorkspace from '../src/pages/content/posts/PostWorkspace';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
 	MemoryRouter,
@@ -18,7 +18,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import * as management from '../src/lib/api/management';
 import { ApiError } from '../src/lib/api/client';
 import type { Site } from '../src/lib/api/management';
-import { initLocale } from '../src/lib/i18n';
+import { initLocale } from '../src/lib/i18n/index';
 
 // rc-util otherwise gives every modal the same test-id, breaking dialog names.
 declare const process: { env: { NODE_ENV: string | undefined } };

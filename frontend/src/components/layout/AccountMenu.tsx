@@ -1,9 +1,9 @@
 import { useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
 import { Dropdown, Tooltip } from 'antd';
 import { useNavigate } from 'react-router-dom';
-import { i18nSnapshot, setLocale, subscribeI18n, t } from '../../lib/i18n';
-import { sessionSnapshot, signOut, subscribeSession } from '../../lib/session';
-import { themeSnapshot, subscribeTheme, toggleTheme } from '../../lib/theme';
+import { i18nSnapshot, setLocale, subscribeI18n, t } from '../../lib/i18n/index';
+import { sessionSnapshot, signOut, subscribeSession } from '../../lib/session/index';
+import { themeSnapshot, subscribeTheme, toggleTheme } from '../../lib/theme/index';
 import { confirmLeave, revokeLeave } from '../../lib/editing/leaveGuard';
 import Icon, { replayIcon } from '../icons/Icon';
 

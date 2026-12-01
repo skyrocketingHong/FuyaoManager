@@ -1,6 +1,6 @@
 import { App, type ModalFuncProps } from 'antd';
 import { useCallback, useLayoutEffect, useRef } from 'react';
-import { t } from '../i18n';
+import { t } from '../i18n/index';
 
 type ConfirmOptions = Omit<ModalFuncProps, 'onCancel' | 'onOk' | 'focusable'> & {
 	onOk?: () => unknown;

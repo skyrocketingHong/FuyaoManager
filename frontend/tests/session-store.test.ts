@@ -36,8 +36,8 @@ vi.mock('../src/lib/api/client', () => ({
 }));
 const createPasskey = vi.fn();
 const getPasskeyAssertion = vi.fn();
-vi.mock('../src/lib/webauthn', async (importOriginal) => {
-	const actual = await importOriginal<typeof import('../src/lib/webauthn')>();
+vi.mock('../src/lib/webauthn/index', async (importOriginal) => {
+	const actual = await importOriginal<typeof import('../src/lib/webauthn/index')>();
 	return {
 		...actual,
 		createPasskey: (...args: unknown[]) => createPasskey(...args),
@@ -69,7 +69,7 @@ describe('session store', () => {
 			passkeyBound: false,
 			passkeyAvailable: true
 		});
-		const session = await import('../src/lib/session');
+		const session = await import('../src/lib/session/index');
 		await session.loadSession();
 		expect(session.sessionSnapshot().status).toBe('restricted');
 		expect(session.sessionSnapshot().passkeyBound).toBe(false);
@@ -86,7 +86,7 @@ describe('session store', () => {
 			passkeyBound: true,
 			passkeyAvailable: true
 		});
-		const session = await import('../src/lib/session');
+		const session = await import('../src/lib/session/index');
 		await session.loadSession();
 		expect(session.sessionSnapshot().status).toBe('authenticated');
 		expect(session.sessionSnapshot().passkeyBound).toBe(true);
@@ -94,7 +94,7 @@ describe('session store', () => {
 
 	it('keeps a failed session read as an explicit error, never anonymous', async () => {
 		fetchSession.mockRejectedValue(new TypeError('fetch failed'));
-		const session = await import('../src/lib/session');
+		const session = await import('../src/lib/session/index');
 		await session.loadSession();
 		expect(session.sessionSnapshot().status).toBe('error');
 	});
@@ -106,7 +106,7 @@ describe('session store', () => {
 			passkeyBound: false,
 			passkeyAvailable: true
 		});
-		const session = await import('../src/lib/session');
+		const session = await import('../src/lib/session/index');
 		await session.loadSession();
 		expect(session.sessionSnapshot().status).toBe('anonymous');
 		expect(session.sessionSnapshot().platformInitialized).toBe(false);
@@ -119,7 +119,7 @@ describe('session store', () => {
 			sessionScope: 'restricted',
 			passkeyBound: false
 		});
-		const session = await import('../src/lib/session');
+		const session = await import('../src/lib/session/index');
 		const status = await session.signInWithCode('XXXX-XXXX-XXXX-XXXX');
 		expect(status).toBe('restricted');
 		expect(session.sessionSnapshot().status).toBe('restricted');
@@ -129,7 +129,7 @@ describe('session store', () => {
 		beginPasskeyBinding.mockResolvedValue({ publicKey: { challenge: 'Y2hhbGxlbmdl' } });
 		createPasskey.mockResolvedValue({ id: 'cred' });
 		finishPasskeyBinding.mockResolvedValue(fullDone());
-		const session = await import('../src/lib/session');
+		const session = await import('../src/lib/session/index');
 		const status = await session.bindPasskey();
 		expect(status).toBe('authenticated');
 		expect(session.sessionSnapshot().passkeyBound).toBe(true);
@@ -141,7 +141,7 @@ describe('session store', () => {
 		beginPasskeyLogin.mockResolvedValue({ publicKey: { challenge: 'Y2hhbGxlbmdl' } });
 		getPasskeyAssertion.mockResolvedValue({ id: 'cred' });
 		finishPasskeyLogin.mockResolvedValue(fullDone());
-		const session = await import('../src/lib/session');
+		const session = await import('../src/lib/session/index');
 		const status = await session.signInWithPasskey();
 		expect(status).toBe('authenticated');
 	});
@@ -157,7 +157,7 @@ describe('session generation guards', () => {
 			passkeyAvailable: true
 		};
 		fetchSession.mockResolvedValue(info);
-		const session = await import('../src/lib/session');
+		const session = await import('../src/lib/session/index');
 		await session.loadSession();
 		const initial = authGen;
 		await session.loadSession();
@@ -176,7 +176,7 @@ describe('session generation guards', () => {
 					resolveRead = resolve;
 				})
 		);
-		const session = await import('../src/lib/session');
+		const session = await import('../src/lib/session/index');
 		const stale = session.loadSession();
 
 		// A fresh login completes while the read is in flight.
@@ -201,7 +201,7 @@ describe('session generation guards', () => {
 					resolveLogout = resolve;
 				})
 		);
-		const session = await import('../src/lib/session');
+		const session = await import('../src/lib/session/index');
 		const pending = session.signOut();
 
 		exchangeAuthCode.mockResolvedValue(fullDone());
@@ -216,7 +216,7 @@ describe('session generation guards', () => {
 
 	it('expireSession returns an authenticated store to anonymous and clears the CSRF token', async () => {
 		exchangeAuthCode.mockResolvedValue(fullDone());
-		const session = await import('../src/lib/session');
+		const session = await import('../src/lib/session/index');
 		await session.signInWithCode('code-1');
 		expect(session.sessionSnapshot().status).toBe('authenticated');
 

@@ -1,5 +1,5 @@
 import { api, type ApiResult } from './client';
-import type { MessageKey } from '../i18n';
+import type { MessageKey } from '../i18n/index';
 import type { components } from './schema';
 
 export type CaddySettings = components['schemas']['CaddySettings'];

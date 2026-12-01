@@ -22,8 +22,8 @@ vi.mock('../src/lib/api/management', async (importOriginal) => {
 });
 
 import { getSite, getSettings, updateSettings } from '../src/lib/api/management';
-import SettingsPage from '../src/pages/sites/SettingsPage';
-import { setLocale } from '../src/lib/i18n';
+import SettingsPage from '../src/pages/sites/[siteId]/settings/SettingsPage';
+import { setLocale } from '../src/lib/i18n/index';
 import zh from '../src/lib/i18n/locales/zh-CN.json';
 
 const baseSite: Site = {

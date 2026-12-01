@@ -1,5 +1,5 @@
 import { Button, Space } from 'antd';
-import { t } from '../../../lib/i18n';
+import { t } from '../../../lib/i18n/index';
 
 export default function PostSearchEmpty({ onClear }: { onClear: () => void }) {
 	return (

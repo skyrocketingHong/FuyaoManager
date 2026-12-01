@@ -4,16 +4,16 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { App as AntApp, ConfigProvider } from 'antd';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { PageHeaderProvider, usePageHeaderContent } from '../src/components/PageHeader';
-import CaddySitePage from '../src/pages/sites/CaddySitePage';
+import CaddySitePage from '../src/pages/sites/[siteId]/caddy/CaddySitePage';
 import { ApiError } from '../src/lib/api/client';
-import { setLocale } from '../src/lib/i18n';
+import { setLocale } from '../src/lib/i18n/index';
 import * as service from '../src/lib/api/caddy';
 
 const runtime = vi.hoisted(() => ({
 	role: 'owner',
 	state: { status: 'authenticated', user: { id: 'admin', platformRole: 'admin' } }
 }));
-vi.mock('../src/lib/session', () => ({
+vi.mock('../src/lib/session/index', () => ({
 	sessionSnapshot: () => runtime.state,
 	subscribeSession: () => () => undefined,
 	loadSession: vi.fn()

@@ -12,10 +12,10 @@ const [{ App: AntApp, ConfigProvider }, { default: App }, { setLocale }] =
 	await Promise.all([
 		import('antd'),
 		import('../src/App'),
-		import('../src/lib/i18n')
+		import('../src/lib/i18n/index')
 	]);
-const { initTheme, setAppearance } = await import('../src/lib/theme');
-const { navItems } = await import('../src/lib/navigation');
+const { initTheme, setAppearance } = await import('../src/lib/theme/index');
+const { navItems } = await import('../src/lib/navigation/index');
 const { sidebarModeStorageKey } = await import('../src/components/layout/sidebarMode');
 
 const alice = {
@@ -43,7 +43,7 @@ const siteAbc = {
 // useSyncExternalStore re-renders without end.
 const sessionState = { status: 'authenticated', user: alice, platformInitialized: true };
 const siteListState = { status: 'ready', sites: [siteAbc], errorKey: null };
-vi.mock('../src/lib/session', () => ({
+vi.mock('../src/lib/session/index', () => ({
 	subscribeSession: () => () => undefined,
 	sessionSnapshot: () => sessionState,
 	signInWithCode: vi.fn(),
@@ -72,7 +72,7 @@ vi.mock('../src/lib/api/client', () => ({
 	}
 }));
 // Marker doubles keep the suite on the shell, not page internals.
-vi.mock('../src/pages/SitesPage', () => ({ default: () => <div>page-sites</div> }));
+vi.mock('../src/pages/sites/SitesPage', () => ({ default: () => <div>page-sites</div> }));
 vi.mock('../src/pages/content/posts/PostsPage', () => ({ default: () => <div>page-posts</div> }));
 
 let stopTheme: (() => void) | undefined;

@@ -8,15 +8,15 @@ import { ContentScopeProvider } from '../src/components/ContentScopeProvider';
 import { PageHeaderProvider, usePageHeaderContent } from '../src/components/PageHeader';
 import PostsPage from '../src/pages/content/posts/PostsPage';
 import PostEditorPage from '../src/pages/content/posts/PostEditorPage';
-import AlbumsPage from '../src/pages/content/AlbumsPage';
-import FriendsPage from '../src/pages/content/FriendsPage';
-import FootprintsPage from '../src/pages/content/FootprintsPage';
-import ContentSourcesPage from '../src/pages/sites/ContentSourcesPage';
-import SiteOverviewPage from '../src/pages/sites/SiteOverviewPage';
+import AlbumsPage from '../src/pages/content/albums/AlbumsPage';
+import FriendsPage from '../src/pages/content/friends/FriendsPage';
+import FootprintsPage from '../src/pages/content/footprints/FootprintsPage';
+import ContentSourcesPage from '../src/pages/sites/[siteId]/content-sources/ContentSourcesPage';
+import SiteOverviewPage from '../src/pages/sites/[siteId]/SiteOverviewPage';
 import { ApiError } from '../src/lib/api/client';
 import * as service from '../src/lib/api/content';
 import * as content from '../src/lib/api/management';
-import { setLocale } from '../src/lib/i18n';
+import { setLocale } from '../src/lib/i18n/index';
 import { getVisibleButton } from './visible-button';
 
 const NativeRequest = globalThis.Request;
@@ -38,7 +38,7 @@ const runtime = vi.hoisted(() => ({
 		}
 	}
 }));
-vi.mock('../src/lib/session', () => ({
+vi.mock('../src/lib/session/index', () => ({
 	sessionSnapshot: () => runtime.state,
 	subscribeSession: () => () => undefined,
 	loadSession: vi.fn()

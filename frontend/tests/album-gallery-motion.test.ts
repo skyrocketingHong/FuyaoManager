@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import {
 	mountAlbumHorizontalScroll,
 	staggerAlbumCards
-} from '../src/features/albums/galleryMotion';
+} from '../src/pages/content/albums/galleryMotion';
 
 function motionPreference(initial: boolean) {
 	const preference = Object.assign(new EventTarget(), { matches: initial });

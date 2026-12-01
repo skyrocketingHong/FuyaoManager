@@ -27,8 +27,8 @@ import {
 	type CeremonyDone,
 	type User
 } from '../api/management';
-import { createPasskey, getPasskeyAssertion } from '../webauthn';
-import type { CreationOptionsJSON, RequestOptionsJSON } from '../webauthn';
+import { createPasskey, getPasskeyAssertion } from '../webauthn/index';
+import type { CreationOptionsJSON, RequestOptionsJSON } from '../webauthn/index';
 
 export type SessionStatus = 'loading' | 'error' | 'anonymous' | 'restricted' | 'authenticated';
 

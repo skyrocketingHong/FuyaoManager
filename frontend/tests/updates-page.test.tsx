@@ -4,8 +4,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { App as AntApp, ConfigProvider } from 'antd';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { PageHeaderProvider, usePageHeaderContent } from '../src/components/PageHeader';
-import UpdatesPage from '../src/pages/UpdatesPage';
-import { setLocale } from '../src/lib/i18n';
+import UpdatesPage from '../src/pages/updates/UpdatesPage';
+import { setLocale } from '../src/lib/i18n/index';
 import * as service from '../src/lib/api/updates';
 
 declare const process: { env: { NODE_ENV: string | undefined } };

@@ -1,5 +1,5 @@
 import type { ContentCounts } from '../lib/api/content';
-import { t, type MessageKey } from '../lib/i18n';
+import { t, type MessageKey } from '../lib/i18n/index';
 import NumericReadout from './NumericReadout';
 
 const counters: (keyof ContentCounts)[] = ['posts', 'albums', 'photos', 'places', 'friends'];

@@ -42,7 +42,7 @@ let mockSession: {
 	passkeyAvailable: boolean;
 };
 
-vi.mock('../src/lib/session', () => ({
+vi.mock('../src/lib/session/index', () => ({
 	subscribeSession: () => () => undefined,
 	sessionSnapshot: () => mockSession,
 	signInWithCode: vi.fn(),
@@ -91,26 +91,26 @@ vi.mock('../src/lib/api/client', () => ({
 }));
 
 // Marker doubles keep the test focused on the tab title, not page internals.
-vi.mock('../src/pages/LoginPage', () => ({ default: () => <div>page-login</div> }));
-vi.mock('../src/pages/BindPasskeyPage', () => ({ default: () => <div>page-bind</div> }));
-vi.mock('../src/pages/SitesPage', () => ({ default: () => <div>page-sites</div> }));
-vi.mock('../src/pages/ThemesCatalogPage', () => ({ default: () => <div>page-themes</div> }));
-vi.mock('../src/pages/UsersPage', () => ({ default: () => <div>page-users</div> }));
-vi.mock('../src/pages/LogsPage', () => ({ default: () => <div>page-logs</div> }));
-vi.mock('../src/pages/AppearancePage', () => ({ default: () => <div>page-appearance</div> }));
-vi.mock('../src/pages/sites/SiteDetailPage', () => ({ default: () => <div>page-overview</div> }));
-vi.mock('../src/pages/sites/SettingsPage', () => ({ default: () => <div>page-settings</div> }));
-vi.mock('../src/pages/sites/SiteConfigPage', () => ({ default: () => <div>page-config</div> }));
+vi.mock('../src/pages/login/LoginPage', () => ({ default: () => <div>page-login</div> }));
+vi.mock('../src/pages/register-passkey/BindPasskeyPage', () => ({ default: () => <div>page-bind</div> }));
+vi.mock('../src/pages/sites/SitesPage', () => ({ default: () => <div>page-sites</div> }));
+vi.mock('../src/pages/themes/ThemesCatalogPage', () => ({ default: () => <div>page-themes</div> }));
+vi.mock('../src/pages/users/UsersPage', () => ({ default: () => <div>page-users</div> }));
+vi.mock('../src/pages/logs/LogsPage', () => ({ default: () => <div>page-logs</div> }));
+vi.mock('../src/pages/appearance/AppearancePage', () => ({ default: () => <div>page-appearance</div> }));
+vi.mock('../src/pages/sites/[siteId]/SiteDetailPage', () => ({ default: () => <div>page-overview</div> }));
+vi.mock('../src/pages/sites/[siteId]/settings/SettingsPage', () => ({ default: () => <div>page-settings</div> }));
+vi.mock('../src/pages/sites/[siteId]/config/SiteConfigPage', () => ({ default: () => <div>page-config</div> }));
 vi.mock('../src/pages/content/posts/PostsPage', () => ({ default: () => <div>page-posts</div> }));
-vi.mock('../src/pages/content/FriendsPage', () => ({ default: () => <div>page-friends</div> }));
-vi.mock('../src/pages/content/AlbumsPage', () => ({ default: () => <div>page-albums</div> }));
-vi.mock('../src/pages/content/FootprintsPage', () => ({ default: () => <div>page-footprints</div> }));
-vi.mock('../src/pages/sites/ThemePage', () => ({ default: () => <div>page-theme</div> }));
-vi.mock('../src/pages/sites/BuildsPage', () => ({ default: () => <div>page-builds</div> }));
-vi.mock('../src/pages/sites/ReleasesPage', () => ({ default: () => <div>page-releases</div> }));
+vi.mock('../src/pages/content/friends/FriendsPage', () => ({ default: () => <div>page-friends</div> }));
+vi.mock('../src/pages/content/albums/AlbumsPage', () => ({ default: () => <div>page-albums</div> }));
+vi.mock('../src/pages/content/footprints/FootprintsPage', () => ({ default: () => <div>page-footprints</div> }));
+vi.mock('../src/pages/sites/[siteId]/theme/ThemePage', () => ({ default: () => <div>page-theme</div> }));
+vi.mock('../src/pages/sites/[siteId]/builds/BuildsPage', () => ({ default: () => <div>page-builds</div> }));
+vi.mock('../src/pages/sites/[siteId]/releases/ReleasesPage', () => ({ default: () => <div>page-releases</div> }));
 
 import App from '../src/App';
-import { setLocale } from '../src/lib/i18n';
+import { setLocale } from '../src/lib/i18n/index';
 
 beforeAll(() => {
 	if (!window.matchMedia) {

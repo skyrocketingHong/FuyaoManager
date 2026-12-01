@@ -24,8 +24,8 @@ vi.mock('../src/lib/ui/aurora', async (importOriginal) => ({
 
 const [{ default: AuthAurora }, { default: AuthLayout }, { setLocale }] = await Promise.all([
 	import('../src/components/auth/AuthAurora'),
-	import('../src/components/layout/AuthLayout'),
-	import('../src/lib/i18n')
+	import('../src/components/auth/AuthLayout'),
+	import('../src/lib/i18n/index')
 ]);
 
 type Frame = (time: number) => void;

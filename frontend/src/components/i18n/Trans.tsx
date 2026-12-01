@@ -5,7 +5,7 @@
  * is disabled entirely under prefers-reduced-motion via app.css.
  */
 import { useSyncExternalStore } from 'react';
-import { i18nSnapshot, subscribeI18n } from '../../lib/i18n';
+import { i18nSnapshot, subscribeI18n } from '../../lib/i18n/index';
 
 export default function Trans({ text }: { text: string }) {
 	const { locale } = useSyncExternalStore(subscribeI18n, i18nSnapshot);

@@ -11,12 +11,12 @@ import { App as AntApp } from 'antd';
 import { beforeAll, beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { render, screen, fireEvent, waitFor, cleanup, act, within } from '@testing-library/react';
-import FriendsPage from '../src/pages/content/FriendsPage';
+import FriendsPage from '../src/pages/content/friends/FriendsPage';
 import PostsPage from '../src/pages/content/posts/PostsPage';
 import PostEditorPage from '../src/pages/content/posts/PostEditorPage';
 import * as api from '../src/lib/api/management';
 import type { Site } from '../src/lib/api/management';
-import { initLocale, t } from '../src/lib/i18n';
+import { initLocale, t } from '../src/lib/i18n/index';
 import { ApiError } from '../src/lib/api/client';
 
 vi.mock('../src/lib/api/management', async (importOriginal) => ({

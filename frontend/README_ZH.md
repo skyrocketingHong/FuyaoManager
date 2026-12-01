@@ -2,7 +2,7 @@
 
 # FuyaoManager 前端
 
-React、TypeScript 和 Ant Design 管理台提供平台内容、站点工作区、用户、操作日志及程序更新管理。平台和站点共用的内容页面位于 `src/pages/content/`，站点专属页面位于 `src/pages/sites/`，功能专属编辑控件位于 `src/features/`。
+React、TypeScript 和 Ant Design 管理台提供平台内容、站点工作区、用户、操作日志及程序更新管理。页面位于 `src/pages/`，按路由路径逐级分目录（站点工作区为 `src/pages/sites/[siteId]/`，`/content/*` 与 `/sites/:siteId/*` 共用的页面为 `src/pages/content/`）；页面专属控件、逻辑和样式随页存放，`src/components/` 与 `src/lib/` 只放跨页共用代码。
 
 在仓库根目录执行：
 

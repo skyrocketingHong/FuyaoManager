@@ -12,7 +12,7 @@ import {
 	type PlatformContentMeta
 } from '../lib/api/content';
 import type { Site } from '../lib/api/management';
-import { t } from '../lib/i18n';
+import { t } from '../lib/i18n/index';
 import PageLoading from './PageLoading';
 import { RetryButton } from './ActionButton';
 

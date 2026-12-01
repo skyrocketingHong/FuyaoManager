@@ -1,7 +1,7 @@
 import { Button, Tooltip, type ButtonProps } from 'antd';
 import { useId } from 'react';
 import Icon, { replayIcon } from './icons/Icon';
-import { t } from '../lib/i18n';
+import { t } from '../lib/i18n/index';
 
 // robot-platform/libraries/ui/ActionButton.tsx.
 export default function ActionButton({

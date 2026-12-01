@@ -25,7 +25,7 @@ const mockSignInWithPasskey = vi.fn();
 const mockBindPasskey = vi.fn();
 const mockSignOut = vi.fn();
 
-vi.mock('../src/lib/session', () => ({
+vi.mock('../src/lib/session/index', () => ({
 	subscribeSession: () => () => undefined,
 	sessionSnapshot: () => mockSession,
 	signInWithCode: (...args: unknown[]) => mockSignInWithCode(...args),
@@ -35,9 +35,9 @@ vi.mock('../src/lib/session', () => ({
 	loadSession: vi.fn()
 }));
 
-import LoginPage from '../src/pages/LoginPage';
-import BindPasskeyPage from '../src/pages/BindPasskeyPage';
-import { setLocale } from '../src/lib/i18n';
+import LoginPage from '../src/pages/login/LoginPage';
+import BindPasskeyPage from '../src/pages/register-passkey/BindPasskeyPage';
+import { setLocale } from '../src/lib/i18n/index';
 
 beforeAll(() => {
 	if (!window.matchMedia) {

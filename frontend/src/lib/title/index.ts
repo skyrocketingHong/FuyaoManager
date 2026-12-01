@@ -8,9 +8,9 @@
 import { useEffect } from 'react';
 import { useSyncExternalStore } from 'react';
 import { useLocation } from 'react-router-dom';
-import { i18nSnapshot, subscribeI18n, t, type MessageKey } from '../i18n';
-import { matchRoute } from '../navigation';
-import type { SessionStatus } from '../session';
+import { i18nSnapshot, subscribeI18n, t, type MessageKey } from '../i18n/index';
+import { matchRoute } from '../navigation/index';
+import type { SessionStatus } from '../session/index';
 
 /** The brand stays locale-independent; only the page segment translates. */
 const BRAND = 'Fuyao Manager';

@@ -3,7 +3,7 @@
  * selected state, and page positioning all consume this module — no
  * hand-maintained regexes or parallel lists elsewhere.
  */
-import type { MessageKey } from '../i18n';
+import type { MessageKey } from '../i18n/index';
 
 export type NavScope = 'platform' | 'site';
 

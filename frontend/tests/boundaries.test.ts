@@ -2,10 +2,11 @@
  * Source-level boundaries for the frontend layering (the robot platform keeps
  * the same kind of guard next to each library):
  *
- * - Imports only point down: lib ← components ← features ← pages, with the
- *   entry files (App.tsx, main.tsx) free to import anything. A page is the
- *   only layer that may compose other pages, so page-level compositors live
- *   under pages/.
+ * - Imports only point down: lib ← components ← pages, with the entry files
+ *   (App.tsx, main.tsx) free to import anything. A page is the only layer
+ *   that may compose other pages, so page-level compositors live under
+ *   pages/. Page-private modules (components, hooks, styles) sit next to
+ *   their page directory, mirroring the route path.
  * - The route table's page registry (pageByNavId in App.tsx) and the
  *   navigation metadata (navItems) are maintained by hand in parallel; the
  *   registry must cover every navigation item exactly once.
@@ -14,7 +15,7 @@
  * in the plain node environment without mounting any component.
  */
 import { describe, expect, it } from 'vitest';
-import { navItems } from '../src/lib/navigation';
+import { navItems } from '../src/lib/navigation/index';
 
 const sources = import.meta.glob('../src/**/*.{ts,tsx}', {
 	query: '?raw',
@@ -22,9 +23,14 @@ const sources = import.meta.glob('../src/**/*.{ts,tsx}', {
 	eager: true
 }) as Record<string, string>;
 
-// Keys look like '../src/components/layout/TopBar.tsx'.
+// Keys look like '../src/components/layout/TopBar.tsx'; the part after the
+// last `/src/` is the path inside the frontend source root.
+function sourcePath(key: string): string {
+	return key.slice(key.lastIndexOf('/src/') + 5);
+}
+
 function layer(key: string): string {
-	const segment = key.split('/')[2];
+	const segment = sourcePath(key).split('/')[0];
 	return /\.(ts|tsx)$/.test(segment) ? 'entry' : segment;
 }
 
@@ -60,9 +66,8 @@ function relativeSpecifiers(source: string): string[] {
 const allowedTargets: Record<string, string[]> = {
 	lib: ['lib'],
 	components: ['components', 'lib'],
-	features: ['features', 'components', 'lib'],
-	pages: ['pages', 'features', 'components', 'lib'],
-	entry: ['entry', 'pages', 'features', 'components', 'lib']
+	pages: ['pages', 'components', 'lib'],
+	entry: ['entry', 'pages', 'components', 'lib']
 };
 
 function findViolations(all: Record<string, string>): string[] {
@@ -73,7 +78,7 @@ function findViolations(all: Record<string, string>): string[] {
 		for (const spec of relativeSpecifiers(source)) {
 			const target = resolveSpecifier(all, key, spec);
 			if (target && !allowedTargets[from].includes(layer(target)))
-				violations.push(`${key.slice(3)} imports ${spec}`);
+				violations.push(`${sourcePath(key)} imports ${spec}`);
 		}
 	}
 	return violations;
@@ -94,7 +99,7 @@ describe('layer boundaries', () => {
 				'../src/components/B.tsx': "export const b = 1;\nexport { d } from '../../lib/d';",
 				'../src/lib/d.ts': 'export const d = 1;'
 			})
-		).toEqual(['src/lib/a.ts imports ../components/B']);
+		).toEqual(['lib/a.ts imports ../components/B']);
 	});
 
 	it('resolves specifiers the way the bundler does', () => {
@@ -104,7 +109,7 @@ describe('layer boundaries', () => {
 			resolveSpecifier(sources, '../src/components/layout/TopBar.tsx', '../../lib/i18n')
 		).toBe('../src/lib/i18n/index.ts');
 		expect(
-			resolveSpecifier(sources, '../src/pages/content/PostWorkspace.tsx', './posts/PostsPage')
+			resolveSpecifier(sources, '../src/pages/content/posts/PostWorkspace.tsx', './PostsPage')
 		).toBe('../src/pages/content/posts/PostsPage.tsx');
 		expect(
 			relativeSpecifiers(

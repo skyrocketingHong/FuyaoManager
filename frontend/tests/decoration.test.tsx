@@ -4,9 +4,9 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, expect, it } from 'vitest';
 import { usePlatformDecoration } from '../src/components/decoration/PlatformDecoration';
-import DecorationSettings from '../src/features/settings/DecorationSettings';
-import { setLocale } from '../src/lib/i18n';
-import { appearanceStorageKey } from '../src/lib/theme';
+import DecorationSettings from '../src/pages/appearance/DecorationSettings';
+import { setLocale } from '../src/lib/i18n/index';
+import { appearanceStorageKey } from '../src/lib/theme/index';
 import { Temporal } from '../src/lib/time/temporal';
 import {
 	decorationSnapshot, decorationStorageKey, initDecorationPreferences, readDecorationRules, updateDecorationRules

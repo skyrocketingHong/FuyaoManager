@@ -13,11 +13,11 @@ import {
 import { Link, useLocation } from 'react-router-dom';
 import { Layout, Tooltip } from 'antd';
 import Icon, { type IconName } from '../icons/Icon';
-import { i18nSnapshot, subscribeI18n, t } from '../../lib/i18n';
-import { sessionSnapshot, subscribeSession } from '../../lib/session';
+import { i18nSnapshot, subscribeI18n, t } from '../../lib/i18n/index';
+import { sessionSnapshot, subscribeSession } from '../../lib/session/index';
 import { currentAuthGeneration } from '../../lib/api/client';
 import { loadSiteList, siteListSnapshot, subscribeSiteList } from '../../lib/sites/site-list';
-import { subscribeTheme, themeSnapshot } from '../../lib/theme';
+import { subscribeTheme, themeSnapshot } from '../../lib/theme/index';
 import {
 	itemPath,
 	matchRoute,
@@ -25,7 +25,7 @@ import {
 	selectedPath,
 	siteNavGroups,
 	platformNavGroups
-} from '../../lib/navigation';
+} from '../../lib/navigation/index';
 import { PageHeaderProvider } from '../PageHeader';
 import type { SidebarNavGroup, SidebarNavItem } from './SidebarNav';
 import type { SidebarAction } from './SidebarActions';

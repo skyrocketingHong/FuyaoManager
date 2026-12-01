@@ -4,8 +4,8 @@
 // original tasks.
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ApiError, currentAuthGeneration, isTemporaryReadFailure } from '../api/client';
-import { loadSession, sessionSnapshot, subscribeSession } from '../session';
-import { t } from '../i18n';
+import { loadSession, sessionSnapshot, subscribeSession } from '../session/index';
+import { t } from '../i18n/index';
 import { manageUpdates, readUpdates, type UpdateAction, type UpdateStatus } from '../api/updates';
 
 export function useUpdateManager() {

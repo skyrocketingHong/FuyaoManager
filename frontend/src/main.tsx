@@ -13,9 +13,9 @@ import './styles/shell.css';
 import './styles/sidebar/sidebar.css';
 import './styles/statusbar/statusbar.css';
 import './styles/pages.css';
-import './styles/post-editor.css';
-import './styles/appearance.css';
-import './styles/admin.css';
+import './pages/content/posts/post-editor.css';
+import './pages/appearance/appearance.css';
+import './pages/users/users.css';
 
 // A data router is required for the unsaved-changes navigation blocker, and
 // runs the cross-fade for page changes.

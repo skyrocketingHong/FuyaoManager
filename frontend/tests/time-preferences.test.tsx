@@ -2,8 +2,8 @@
 import { afterEach, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { ConfigProvider } from 'antd';
-import DateTimeSettings from '../src/features/settings/DateTimeSettings';
-import { setLocale } from '../src/lib/i18n';
+import DateTimeSettings from '../src/pages/appearance/DateTimeSettings';
+import { setLocale } from '../src/lib/i18n/index';
 import {
 	dateTimeValue,
 	formatTime,
@@ -12,7 +12,7 @@ import {
 	timeSnapshot,
 	timeStorageKey,
 	wallTimeToUTC
-} from '../src/lib/time';
+} from '../src/lib/time/index';
 
 afterEach(() => {
 	cleanup();

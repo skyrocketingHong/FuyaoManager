@@ -1,6 +1,6 @@
 import { useEffect, type RefObject } from 'react';
 import { Button, type TableRef } from 'antd';
-import { t } from '../lib/i18n';
+import { t } from '../lib/i18n/index';
 
 export type LoadMoreControls = {
 	active: boolean;

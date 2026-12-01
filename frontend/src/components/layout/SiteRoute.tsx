@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Button, Result } from 'antd';
 import { Link } from 'react-router-dom';
 import { useCurrentSite } from './SiteBoundary';
-import { t } from '../../lib/i18n';
+import { t } from '../../lib/i18n/index';
 import { allowSitePage } from '../../lib/navigation/workspace';
 import { ContentScopeProvider } from '../ContentScopeProvider';
 import type { ContentResource } from '../../lib/api/content';

@@ -16,7 +16,7 @@ import {
 } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Button, Result } from 'antd';
-import { i18nSnapshot, subscribeI18n, t } from '../lib/i18n';
+import { i18nSnapshot, subscribeI18n, t } from '../lib/i18n/index';
 
 function PageError({ onRetry }: { onRetry: () => void }) {
 	// Re-render on locale switches so the message follows the interface.

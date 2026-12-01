@@ -4,18 +4,18 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { App as AntApp, ConfigProvider } from 'antd';
 import SiteBoundary from '../src/components/layout/SiteBoundary';
-import SiteOverviewPage from '../src/pages/sites/SiteOverviewPage';
+import SiteOverviewPage from '../src/pages/sites/[siteId]/SiteOverviewPage';
 import { PageHeaderProvider } from '../src/components/PageHeader';
 import { ApiError } from '../src/lib/api/client';
 import * as service from '../src/lib/api/management';
 import * as overviewService from '../src/lib/api/content';
-import { setLocale } from '../src/lib/i18n';
+import { setLocale } from '../src/lib/i18n/index';
 import en from '../src/lib/i18n/locales/en-US.json';
 
 const runtime = vi.hoisted(() => ({
 	state: { status: 'authenticated', user: { id: 'admin', platformRole: 'admin' } }
 }));
-vi.mock('../src/lib/session', () => ({
+vi.mock('../src/lib/session/index', () => ({
 	sessionSnapshot: () => runtime.state,
 	subscribeSession: () => () => undefined,
 	loadSession: vi.fn()

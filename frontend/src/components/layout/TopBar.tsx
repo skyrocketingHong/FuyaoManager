@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { ConfigProvider } from 'antd';
 import PlatformVersion from './PlatformVersion';
 import { usePageHeaderContent } from '../PageHeader';
-import { t } from '../../lib/i18n';
+import { t } from '../../lib/i18n/index';
 import { useToolbarScroll } from './useToolbarScroll';
 
 export default function TopBar({ navigationSlot, scopeSlot, decorationSlot, pageName }: {

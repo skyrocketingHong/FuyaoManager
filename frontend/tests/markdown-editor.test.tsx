@@ -2,11 +2,11 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { useCallback, useRef, useState } from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import MarkdownPreview from '../src/features/posts/MarkdownPreview';
-import MarkdownToolbar from '../src/features/posts/MarkdownToolbar';
-import { markdownCommand } from '../src/features/posts/markdownCommands';
-import { interpolateScroll, useMarkdownSync } from '../src/features/posts/useMarkdownSync';
-import { setLocale } from '../src/lib/i18n';
+import MarkdownPreview from '../src/pages/content/posts/MarkdownPreview';
+import MarkdownToolbar from '../src/pages/content/posts/MarkdownToolbar';
+import { markdownCommand } from '../src/pages/content/posts/markdownCommands';
+import { interpolateScroll, useMarkdownSync } from '../src/pages/content/posts/useMarkdownSync';
+import { setLocale } from '../src/lib/i18n/index';
 
 const options = { text: 'Text', linkText: 'Link text', imageText: 'Image description', tableColumn: 'Column', tableValue: 'Value', heading: 3, depth: 2 };
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });

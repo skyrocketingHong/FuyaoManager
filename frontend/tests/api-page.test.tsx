@@ -3,17 +3,17 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { App as AntApp, ConfigProvider } from 'antd';
 import { MemoryRouter } from 'react-router-dom';
-import ApiPage from '../src/pages/ApiPage';
+import ApiPage from '../src/pages/api-reference/ApiPage';
 import { PageHeaderProvider, usePageHeaderContent } from '../src/components/PageHeader';
 import { api } from '../src/lib/api/client';
-import { setLocale } from '../src/lib/i18n';
+import { setLocale } from '../src/lib/i18n/index';
 import { getVisibleButton } from './visible-button';
 
 vi.mock('../src/lib/api/client', async (original) => ({
 	...(await original<typeof import('../src/lib/api/client')>()),
 	api: vi.fn()
 }));
-vi.mock('../src/lib/session', () => {
+vi.mock('../src/lib/session/index', () => {
 	const session = {
 		status: 'authenticated',
 		user: { id: 'admin', username: 'admin', platformRole: 'admin' }

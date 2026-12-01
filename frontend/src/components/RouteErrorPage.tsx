@@ -1,8 +1,8 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { Button, Card, Result } from 'antd';
 import { Link } from 'react-router-dom';
-import { i18nSnapshot, subscribeI18n, t } from '../lib/i18n';
-import { documentTitle } from '../lib/title';
+import { i18nSnapshot, subscribeI18n, t } from '../lib/i18n/index';
+import { documentTitle } from '../lib/title/index';
 
 export default function RouteErrorPage() {
 	const { locale } = useSyncExternalStore(subscribeI18n, i18nSnapshot);

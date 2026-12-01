@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ApiError, currentAuthGeneration, isTemporaryReadFailure } from '../api/client';
-import { loadSession, sessionSnapshot, subscribeSession } from '../session';
+import { loadSession, sessionSnapshot, subscribeSession } from '../session/index';
 import { apiErrorKey } from '../i18n/errors';
-import type { MessageKey } from '../i18n';
+import type { MessageKey } from '../i18n/index';
 
 function refreshDeniedRole(error: unknown) {
 	if (error instanceof ApiError && error.status === 403 && error.code === 'forbidden')

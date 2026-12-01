@@ -32,8 +32,8 @@ vi.mock('../src/lib/api/management', async (importOriginal) => {
 		updateAccountProfile: vi.fn()
 	};
 });
-vi.mock('../src/lib/session', async (importOriginal) => {
-	const actual = await importOriginal<typeof import('../src/lib/session')>();
+vi.mock('../src/lib/session/index', async (importOriginal) => {
+	const actual = await importOriginal<typeof import('../src/lib/session/index')>();
 	return {
 		...actual,
 		sessionSnapshot: () => mockSession,
@@ -48,7 +48,7 @@ vi.mock('../src/lib/session', async (importOriginal) => {
 });
 
 import { updateAccountProfile } from '../src/lib/api/management';
-import AccountSettingsPage from '../src/pages/AccountSettingsPage';
+import AccountSettingsPage from '../src/pages/account/AccountSettingsPage';
 
 beforeAll(() => {
 	if (!window.matchMedia) {

@@ -1,4 +1,4 @@
-import { appearanceStorageKey } from '../theme';
+import { appearanceStorageKey } from '../theme/index';
 import {
 	normalizeDecorationDateRange,
 	normalizeDecorationSchedule,

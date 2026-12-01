@@ -11,7 +11,7 @@ import { Alert, Button, Result, Spin } from 'antd';
 import { useAdminQuery } from '../../lib/admin/requests';
 import { currentAuthGeneration } from '../../lib/api/client';
 import { getSite, type Site } from '../../lib/api/management';
-import { t } from '../../lib/i18n';
+import { t } from '../../lib/i18n/index';
 import { RetryButton } from '../ActionButton';
 
 const SiteContext = createContext<Site | null>(null);

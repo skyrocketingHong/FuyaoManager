@@ -34,7 +34,7 @@ import {
 	getCurrentRelease,
 	createRelease
 } from '../src/lib/api/management';
-import ReleasesPage from '../src/pages/sites/ReleasesPage';
+import ReleasesPage from '../src/pages/sites/[siteId]/releases/ReleasesPage';
 import zh from '../src/lib/i18n/locales/zh-CN.json';
 
 const SITE = '11111111-1111-1111-1111-111111111111';

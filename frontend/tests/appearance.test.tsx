@@ -3,9 +3,9 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import AppearanceProvider from '../src/components/AppearanceProvider';
-import AppearancePage from '../src/pages/AppearancePage';
-import { setLocale } from '../src/lib/i18n';
-import { defaultTimePreferences, resetTimePreferences, setTimePreferences, timeSnapshot } from '../src/lib/time';
+import AppearancePage from '../src/pages/appearance/AppearancePage';
+import { setLocale } from '../src/lib/i18n/index';
+import { defaultTimePreferences, resetTimePreferences, setTimePreferences, timeSnapshot } from '../src/lib/time/index';
 import {
 	accentPresets,
 	appearanceStorageKey,
@@ -15,7 +15,7 @@ import {
 	setAppearance,
 	themeSnapshot,
 	toggleTheme
-} from '../src/lib/theme';
+} from '../src/lib/theme/index';
 import { appearanceTheme, contrastRatio, mixColor, readableColor } from '../src/lib/theme/appearance';
 
 let stop: (() => void) | undefined;

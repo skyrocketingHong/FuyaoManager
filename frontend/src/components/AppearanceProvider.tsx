@@ -8,8 +8,8 @@ import { useLayoutEffect, useMemo, useSyncExternalStore, type ReactNode } from '
 import { App as AntApp, ConfigProvider } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
 import enUS from 'antd/locale/en_US';
-import { i18nSnapshot, subscribeI18n } from '../lib/i18n';
-import { subscribeTheme, themeSnapshot } from '../lib/theme';
+import { i18nSnapshot, subscribeI18n } from '../lib/i18n/index';
+import { subscribeTheme, themeSnapshot } from '../lib/theme/index';
 import { appearanceTheme } from '../lib/theme/appearance';
 import { useReducedMotion } from '../lib/ui/useReducedMotion';
 

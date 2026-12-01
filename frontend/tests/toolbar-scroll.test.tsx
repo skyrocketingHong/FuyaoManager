@@ -26,7 +26,7 @@ const alice = {
 };
 // External-store snapshots keep one reference across calls.
 const sessionState = { status: 'authenticated', user: alice, platformInitialized: true };
-vi.mock('../src/lib/session', () => ({
+vi.mock('../src/lib/session/index', () => ({
 	subscribeSession: () => () => undefined,
 	sessionSnapshot: () => sessionState,
 	signInWithCode: vi.fn(),

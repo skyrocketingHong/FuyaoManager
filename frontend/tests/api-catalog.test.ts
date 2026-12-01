@@ -1,6 +1,6 @@
 import { beforeEach, expect, it } from 'vitest';
 import { apiAuthentication, filterApiOperations, parseApiCatalog } from '../src/lib/apiCatalog';
-import { setLocale } from '../src/lib/i18n';
+import { setLocale } from '../src/lib/i18n/index';
 
 export const document = {
 	openapi: '3.0.3',

@@ -5,9 +5,9 @@ import { App as AntApp, ConfigProvider } from 'antd';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { PageHeaderProvider, usePageHeaderContent } from '../src/components/PageHeader';
 import TopBar from '../src/components/layout/TopBar';
-import UsersPage from '../src/pages/UsersPage';
-import LogsPage from '../src/pages/LogsPage';
-import { setLocale } from '../src/lib/i18n';
+import UsersPage from '../src/pages/users/UsersPage';
+import LogsPage from '../src/pages/logs/LogsPage';
+import { setLocale } from '../src/lib/i18n/index';
 import { ApiError } from '../src/lib/api/client';
 import * as service from '../src/lib/api/admin';
 import { fromPickerInstant, toPickerInstant } from '../src/lib/time/picker';
@@ -32,7 +32,7 @@ const runtime = vi.hoisted(() => ({
 	},
 	listeners: new Set<() => void>()
 }));
-vi.mock('../src/lib/session', () => ({
+vi.mock('../src/lib/session/index', () => ({
 	sessionSnapshot: () => runtime.state,
 	subscribeSession: (listener: () => void) => {
 		runtime.listeners.add(listener);

@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { ConfigProvider } from 'antd';
 import { createMemoryRouter, RouterProvider, useLocation } from 'react-router-dom';
 import RouteErrorPage from '../src/components/RouteErrorPage';
-import { setLocale } from '../src/lib/i18n';
+import { setLocale } from '../src/lib/i18n/index';
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 

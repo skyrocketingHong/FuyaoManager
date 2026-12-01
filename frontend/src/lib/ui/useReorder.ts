@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { FocusEvent, KeyboardEvent, PointerEvent } from 'react';
 import { flushSync } from 'react-dom';
-import { t } from '../i18n';
+import { t } from '../i18n/index';
 
 const duration = 200;
 const easing = 'cubic-bezier(0.2, 0, 0, 1)';

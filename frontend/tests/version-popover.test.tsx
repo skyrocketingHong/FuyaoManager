@@ -38,7 +38,7 @@ const [
 	import('antd'),
 	import('../src/components/layout/PlatformVersion'),
 	import('../src/components/layout/VersionPopover'),
-	import('../src/lib/i18n')
+	import('../src/lib/i18n/index')
 ]);
 
 const capsuleSize = { width: 96, height: 32 };

@@ -1,5 +1,5 @@
-import { t, type MessageKey } from '../i18n';
-import { formatTime } from '../time';
+import { t, type MessageKey } from '../i18n/index';
+import { formatTime } from '../time/index';
 
 export function timeText(value: string | null): string {
 	if (!value) return t('admin.never');

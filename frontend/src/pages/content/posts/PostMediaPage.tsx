@@ -6,7 +6,7 @@ import { useContentScope } from '../../../components/ContentScopeProvider';
 import DataTable from '../../../components/DataTable';
 import { usePageHeader } from '../../../components/PageHeader';
 import { TablePanel } from '../../../components/Panel';
-import PostWorkspaceTabs from '../../../features/posts/PostWorkspaceTabs';
+import PostWorkspaceTabs from './PostWorkspaceTabs';
 import PostSearchEmpty from './PostSearchEmpty';
 import {
 	importPostMedia,
@@ -18,7 +18,7 @@ import {
 import { useUnsavedGuard } from '../../../lib/editing/useUnsavedGuard';
 import { apiErrorKey } from '../../../lib/i18n/errors';
 import { isTemporaryReadFailure } from '../../../lib/api/client';
-import { t, type MessageKey } from '../../../lib/i18n';
+import { t, type MessageKey } from '../../../lib/i18n/index';
 import { RetryButton } from '../../../components/ActionButton';
 
 function legacyPath(file: File): string | undefined {

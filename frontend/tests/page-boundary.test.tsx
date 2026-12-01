@@ -25,9 +25,9 @@ const usersMarker = { fail: false };
 const [{ App: AntApp, ConfigProvider }, { default: App }, { setLocale }] = await Promise.all([
 	import('antd'),
 	import('../src/App'),
-	import('../src/lib/i18n')
+	import('../src/lib/i18n/index')
 ]);
-const { navItems } = await import('../src/lib/navigation');
+const { navItems } = await import('../src/lib/navigation/index');
 
 const alice = {
 	id: '11111111-1111-1111-1111-111111111111',
@@ -53,7 +53,7 @@ const siteAbc = {
 // External-store snapshots keep one reference across calls.
 const sessionState = { status: 'authenticated', user: alice, platformInitialized: true };
 const siteListState = { status: 'ready', sites: [siteAbc], errorKey: null };
-vi.mock('../src/lib/session', () => ({
+vi.mock('../src/lib/session/index', () => ({
 	subscribeSession: () => () => undefined,
 	sessionSnapshot: () => sessionState,
 	signInWithCode: vi.fn(),
@@ -80,13 +80,13 @@ vi.mock('../src/lib/api/client', () => ({
 		}
 	}
 }));
-vi.mock('../src/pages/UsersPage', () => ({
+vi.mock('../src/pages/users/UsersPage', () => ({
 	default: function UsersMarker() {
 		if (usersMarker.fail) throw new Error('users page failed to render');
 		return <div>page-users</div>;
 	}
 }));
-vi.mock('../src/pages/ThemesCatalogPage', () => ({ default: () => <div>page-themes</div> }));
+vi.mock('../src/pages/themes/ThemesCatalogPage', () => ({ default: () => <div>page-themes</div> }));
 
 function renderAt(path: string) {
 	const router = createMemoryRouter([{ path: '*', element: <App /> }], { initialEntries: [path] });

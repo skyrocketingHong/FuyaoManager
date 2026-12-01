@@ -149,7 +149,7 @@ describe('unified business-401 handling', () => {
 describe('business-401 session integration', () => {
 	it('expires an authenticated session so routing can reach the login screen', async () => {
 		const client = await import('../src/lib/api/client');
-		const session = await import('../src/lib/session');
+		const session = await import('../src/lib/session/index');
 		fetchMock.mockResolvedValueOnce(
 			jsonResponse({
 				authenticated: true,
@@ -198,7 +198,7 @@ describe('session CSRF writes behind the generation guard', () => {
 
 	it('a successful session load installs its CSRF token', async () => {
 		const client = await import('../src/lib/api/client');
-		const session = await import('../src/lib/session');
+		const session = await import('../src/lib/session/index');
 		fetchMock.mockImplementation((input: RequestInfo | URL) => {
 			const path = String(input);
 			if (path === '/api/v1/session') {
@@ -214,7 +214,7 @@ describe('session CSRF writes behind the generation guard', () => {
 	it('a stale session load never erases the CSRF token of a newer login', async () => {
 		const client = await import('../src/lib/api/client');
 		const management = await import('../src/lib/api/management');
-		const session = await import('../src/lib/session');
+		const session = await import('../src/lib/session/index');
 		let resolveSessionGet!: (v: Response) => void;
 		fetchMock.mockImplementation((input: RequestInfo | URL) => {
 			const path = String(input);
@@ -249,7 +249,7 @@ describe('session CSRF writes behind the generation guard', () => {
 	it('a logout finishing after a newer ceremony never clears the fresh CSRF token', async () => {
 		let resolveLogout!: (v: Response) => void;
 		const client = await import('../src/lib/api/client');
-		const session = await import('../src/lib/session');
+		const session = await import('../src/lib/session/index');
 		fetchMock.mockImplementation((input: RequestInfo | URL) => {
 			const path = String(input);
 			if (path === '/api/v1/auth/exchange') {

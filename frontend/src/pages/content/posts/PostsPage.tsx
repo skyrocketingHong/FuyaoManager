@@ -12,7 +12,7 @@ import { TablePanel } from '../../../components/Panel';
 import { useContentScope } from '../../../components/ContentScopeProvider';
 import { useAdminBatches, useAdminQuery } from '../../../lib/admin/requests';
 import { currentAuthGeneration } from '../../../lib/api/client';
-import PostWorkspaceTabs from '../../../features/posts/PostWorkspaceTabs';
+import PostWorkspaceTabs from './PostWorkspaceTabs';
 import PostSearchEmpty from './PostSearchEmpty';
 import {
 	deletePost,
@@ -25,7 +25,7 @@ import {
 	type PostListSort
 } from '../../../lib/api/management';
 import { apiErrorKey } from '../../../lib/i18n/errors';
-import { t } from '../../../lib/i18n';
+import { t } from '../../../lib/i18n/index';
 import { selectedTableSort, sortColumn } from '../../../lib/table-sort';
 import { RetryButton } from '../../../components/ActionButton';
 

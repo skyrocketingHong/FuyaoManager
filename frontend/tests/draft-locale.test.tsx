@@ -20,9 +20,9 @@ vi.mock('../src/lib/api/management', async (importOriginal) => {
 });
 
 import { getSite, getSettings } from '../src/lib/api/management';
-import SettingsPage from '../src/pages/sites/SettingsPage';
-import { initLocale, setLocale } from '../src/lib/i18n';
-import { initTheme, toggleTheme } from '../src/lib/theme';
+import SettingsPage from '../src/pages/sites/[siteId]/settings/SettingsPage';
+import { initLocale, setLocale } from '../src/lib/i18n/index';
+import { initTheme, toggleTheme } from '../src/lib/theme/index';
 
 const baseSite: Site = {
 	siteId: '11111111-1111-1111-1111-111111111111',

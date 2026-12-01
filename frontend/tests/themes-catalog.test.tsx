@@ -30,13 +30,13 @@ const mockSession = {
 	passkeyBound: true,
 	passkeyAvailable: true
 };
-vi.mock('../src/lib/session', () => ({
+vi.mock('../src/lib/session/index', () => ({
 	subscribeSession: () => () => undefined,
 	sessionSnapshot: () => mockSession
 }));
 
-import ThemesCatalogPage from '../src/pages/ThemesCatalogPage';
-import { setLocale } from '../src/lib/i18n';
+import ThemesCatalogPage from '../src/pages/themes/ThemesCatalogPage';
+import { setLocale } from '../src/lib/i18n/index';
 import { ApiError } from '../src/lib/api/client';
 
 beforeAll(() => {

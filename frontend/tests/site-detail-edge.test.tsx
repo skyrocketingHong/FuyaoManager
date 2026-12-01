@@ -28,7 +28,7 @@ vi.mock('../src/lib/api/management', async (importOriginal) => {
 
 import { getCurrentRelease, getSite, getSiteEdge } from '../src/lib/api/management';
 import { ApiError } from '../src/lib/api/client';
-import SiteDetailPage from '../src/pages/sites/SiteDetailPage';
+import SiteDetailPage from '../src/pages/sites/[siteId]/SiteDetailPage';
 
 const SITE_A = '11111111-1111-1111-1111-111111111111';
 const SITE_B = '22222222-2222-2222-2222-222222222222';

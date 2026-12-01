@@ -1,7 +1,7 @@
 // Layout and temporary hover expansion follow the robot-platform sidebar.
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { Tooltip } from 'antd';
-import { t } from '../../lib/i18n';
+import { t } from '../../lib/i18n/index';
 import Icon from '../icons/Icon';
 import SidebarNav, { type SidebarNavGroup } from './SidebarNav';
 import SidebarActions, { type SidebarAction } from './SidebarActions';

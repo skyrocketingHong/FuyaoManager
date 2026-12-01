@@ -7,7 +7,7 @@
  * assistive technology so the label is the single announcement.
  */
 import { Spin } from 'antd';
-import { t } from '../lib/i18n';
+import { t } from '../lib/i18n/index';
 
 export default function PageLoading({
 	spec = 'page',

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Button, Dropdown } from 'antd';
-import { t } from '../lib/i18n';
+import { t } from '../lib/i18n/index';
 import type { useReorder } from '../lib/ui/useReorder';
 import Icon from './icons/Icon';
 

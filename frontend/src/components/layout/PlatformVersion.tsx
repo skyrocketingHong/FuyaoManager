@@ -3,7 +3,7 @@ import { version } from '../../../package.json';
 import VersionPopover from './VersionPopover';
 import VersionText from '../VersionText';
 import { api } from '../../lib/api/client';
-import { t } from '../../lib/i18n';
+import { t } from '../../lib/i18n/index';
 
 type RuntimeVersion = { version: string; commit: string };
 
