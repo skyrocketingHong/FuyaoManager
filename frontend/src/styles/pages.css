@@ -693,3 +693,15 @@
 	.workspace-grid > .workspace-side { grid-column: span 4; }
 	.workspace-grid > .workspace-half { grid-column: span 6; }
 }
+
+/* The AI action: the button, and the failure notice under it when one. */
+.ai-action {
+	display: grid;
+	gap: var(--space-2);
+	justify-items: start;
+	margin-block-end: var(--space-3);
+}
+
+.ai-action .ant-alert {
+	justify-self: stretch;
+}

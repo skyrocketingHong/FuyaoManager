@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { App as AntApp, ConfigProvider } from 'antd';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { ContentScopeProvider } from '../../../../../../frontend/src/components/ContentScopeProvider';
@@ -8,6 +8,7 @@ import { PageHeaderProvider } from '../../../../../../frontend/src/components/Pa
 import AlbumsPage from '../../../../../../frontend/src/pages/content/albums/AlbumsPage';
 import * as content from '../../../../../../frontend/src/lib/api/management';
 import * as service from '../../../../../../frontend/src/lib/api/content';
+import { ApiError } from '../../../../../../frontend/src/lib/api/client';
 import { setLocale } from '../../../../../../frontend/src/lib/i18n/index';
 import { formatAperture, formatExposure, formatFocalLength, formatCoordinate, photoPosition } from '../../../../../../frontend/src/pages/content/albums/albumPhoto';
 import { wgs84ToGcj02, gcj02ToWgs84 } from '../../../../../../frontend/src/lib/geo/coordinates';
@@ -29,7 +30,9 @@ vi.mock('../../../../../../frontend/src/lib/api/management', async (original) =>
 }));
 vi.mock('../../../../../../frontend/src/lib/api/content', async (original) => ({
 	...(await original<typeof service>()),
-	getPlatformContent: vi.fn()
+	getPlatformContent: vi.fn(),
+	describePhoto: vi.fn(),
+	draftPost: vi.fn()
 }));
 
 const photo = {
@@ -129,4 +132,27 @@ it('converts photo positions between WGS-84 and GCJ-02 and leaves the rest of th
 	expect(wgs84ToGcj02(hongKong)).toEqual(hongKong);
 	const london = { latitude: 51.5074, longitude: -0.1278 };
 	expect(wgs84ToGcj02(london)).toEqual(london);
+});
+
+it('fills the photo fields from the model and leaves applying to the administrator', async () => {
+	vi.mocked(service.describePhoto).mockResolvedValue({ title: 'Harbour at dawn', description: 'Boats resting beside a quay in low light.', alt: 'Moored boats at a stone quay' });
+	mount();
+	fireEvent.click(await screen.findByRole('button', { name: 'Open photo Harbour' }));
+	const dialog = await screen.findByRole('dialog', { name: 'Edit photo' });
+	fireEvent.click(within(dialog).getByRole('button', { name: 'Generate with AI' }));
+	await waitFor(() => expect(service.describePhoto).toHaveBeenCalledWith('2025', 'a1b2c3d4e5'));
+	await waitFor(() => expect((within(dialog).getByRole('textbox', { name: 'Title' }) as HTMLInputElement).value).toBe('Harbour at dawn'));
+	expect((within(dialog).getByRole('textbox', { name: 'Description' }) as HTMLTextAreaElement).value).toBe('Boats resting beside a quay in low light.');
+	// Nothing is saved by the button: the draft waits for Apply changes.
+	expect(content.putAlbumYear).not.toHaveBeenCalled();
+});
+
+it('shows the model failure next to the button', async () => {
+	vi.mocked(service.describePhoto).mockRejectedValue(new ApiError(503, 'ai_unconfigured', 'No model is configured for the platform. Set one in Platform settings.', null));
+	mount();
+	fireEvent.click(await screen.findByRole('button', { name: 'Open photo Harbour' }));
+	const dialog = await screen.findByRole('dialog', { name: 'Edit photo' });
+	fireEvent.click(within(dialog).getByRole('button', { name: 'Generate with AI' }));
+	await within(dialog).findByText('No model is configured for the platform. Set one in Platform settings.');
+	expect((within(dialog).getByRole('textbox', { name: 'Title' }) as HTMLInputElement).value).toBe('Harbour');
 });

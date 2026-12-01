@@ -5255,6 +5255,60 @@ paths:
                 $ref: '#/components/schemas/Problem'
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/ai/draft-post:
+    post:
+      operationId: platformDraftPost
+      tags:
+        - Platform content
+      summary: Draft a summary and tag suggestions for an article with the configured model
+      description: |
+        A full platform administrator session and CSRF are required. The
+        backend sends the article's title and the opening of its body to the
+        configured model and returns a summary with up to six tags as a
+        draft; nothing is saved. The provider's API key never reaches the
+        browser.
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/CSRFTokenHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DraftPostRequest'
+      responses:
+        '200':
+          description: The drafted metadata.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DraftPostResult'
+        '400':
+          description: The body is not a single strict JSON object, the article body is empty, or the model returned no usable answer.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '502':
+          description: The model service refused the call (`ai_rejected`) or could not be reached (`ai_unavailable`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: No model is configured (`ai_unconfigured`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/content:
     get:
       operationId: getPlatformContent
@@ -7491,6 +7545,22 @@ components:
         title: { type: string }
         description: { type: string }
         alt: { type: string }
+    DraftPostRequest:
+      type: object
+      additionalProperties: false
+      required: [body]
+      properties:
+        title: { type: string, maxLength: 500 }
+        body: { type: string }
+    DraftPostResult:
+      type: object
+      required: [description, tags]
+      properties:
+        description: { type: string }
+        tags:
+          type: array
+          maxItems: 6
+          items: { type: string }
     PlatformAMapWrite:
       type: object
       required:

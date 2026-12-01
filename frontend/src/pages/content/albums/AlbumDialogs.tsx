@@ -1,5 +1,7 @@
 import { Input, Modal, Select } from 'antd';
 import { AlbumThumbnail } from './AlbumThumbnail';
+import AiAction from '../../../components/AiAction';
+import { describePhoto } from '../../../lib/api/content';
 import { cameraFacts, photoId } from './albumPhoto';
 import type { ChangeEvent } from 'react';
 import type { ContentTarget } from '../../../lib/api/content';
@@ -125,6 +127,24 @@ export default function AlbumDialogs({
 								</div>
 							))}
 						</dl>
+					)}
+					{editable && (
+						<AiAction
+							label={t('ai.describePhoto')}
+							title={t('ai.describeTitle')}
+							disabled={busy}
+							run={async () => {
+								const draft = await describePhoto(String(album.year), photo.filename);
+								onChange({
+									...dialog,
+									values: {
+										title: draft.title || values.title,
+										description: draft.description || values.description,
+										alt: draft.alt || values.alt
+									}
+								});
+							}}
+						/>
 					)}
 					{editable ? (
 						fields.map((field) => {

@@ -60,6 +60,27 @@ export async function getPlatformAMap(signal?: AbortSignal): Promise<ApiResult<P
 export async function putPlatformAMap(body: PlatformAMapWrite, etag: string): Promise<PlatformAMap> {
 	return (await api<PlatformAMap>('PUT', '/api/v1/content/amap', { body, etag })).data;
 }
+export type PlatformAI = components['schemas']['PlatformAI'];
+export type PlatformAIWrite = components['schemas']['PlatformAIWrite'];
+export type DescribePhotoResult = components['schemas']['DescribePhotoResult'];
+export type DraftPostResult = components['schemas']['DraftPostResult'];
+/** The platform library's model configuration; the response ETag guards the save. */
+export async function getPlatformAI(signal?: AbortSignal): Promise<ApiResult<PlatformAI>> {
+	const response = await api<PlatformAI>('GET', '/api/v1/content/ai', { signal });
+	if (!response.etag) throw new Error('Missing platform model configuration ETag');
+	return response;
+}
+export async function putPlatformAI(body: PlatformAIWrite, etag: string): Promise<PlatformAI> {
+	return (await api<PlatformAI>('PUT', '/api/v1/content/ai', { body, etag })).data;
+}
+/** Asks the configured model for a title, description and alt text; the key stays on the backend. */
+export async function describePhoto(year: string, filename: string): Promise<DescribePhotoResult> {
+	return (await api<DescribePhotoResult>('POST', '/api/v1/ai/describe-photo', { body: { year, filename } })).data;
+}
+/** Asks the configured model for a summary and tags for an article. */
+export async function draftPost(title: string, body: string): Promise<DraftPostResult> {
+	return (await api<DraftPostResult>('POST', '/api/v1/ai/draft-post', { body: { title, body } })).data;
+}
 export async function getSiteOverview(siteId: string, signal?: AbortSignal): Promise<SiteOverview> {
 	return (
 		await api<SiteOverview>('GET', `/api/v1/sites/${encodeURIComponent(siteId)}/overview`, {

@@ -24,6 +24,8 @@ import Icon from '../../../components/icons/Icon';
 import type { TextAreaRef } from 'antd/es/input/TextArea';
 import { PageTabs, usePageHeader } from '../../../components/PageHeader';
 import { useContentScope } from '../../../components/ContentScopeProvider';
+import AiAction from '../../../components/AiAction';
+import { draftPost } from '../../../lib/api/content';
 import PostDateInput, { isValidPostDate } from './PostDateInput';
 import PageLoading from '../../../components/PageLoading';
 import StatusTag from '../../../components/StatusTag';
@@ -505,6 +507,24 @@ export default function PostEditorPage({ mode }: { mode: 'new' | 'edit' }) {
 						</div>
 					</section>
 					<aside className="post-editor-properties" aria-label={t('posts.properties')}>
+						{editable && (
+							<AiAction
+								label={t('ai.draftPost')}
+								title={t('ai.draftTitle')}
+								disabled={saving}
+								run={async () => {
+									const title = String(form.getFieldValue('title') ?? '');
+									const body = String(form.getFieldValue('body') ?? '');
+									const draft = await draftPost(title, body);
+									const tags = (form.getFieldValue('tags') as string[] | undefined) ?? [];
+									form.setFieldsValue({
+										description: draft.description || form.getFieldValue('description'),
+										// Suggested tags join the existing ones; duplicates and blanks are dropped.
+										tags: [...new Set([...tags, ...draft.tags].map((tag) => tag.trim()).filter(Boolean))]
+									});
+								}}
+							/>
+						)}
 						<Form.Item
 							name="date"
 							label={t('posts.fieldDate')}

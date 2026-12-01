@@ -2167,6 +2167,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ai/draft-post": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Draft a summary and tag suggestions for an article with the configured model
+         * @description A full platform administrator session and CSRF are required. The
+         *     backend sends the article's title and the opening of its body to the
+         *     configured model and returns a summary with up to six tags as a
+         *     draft; nothing is saved. The provider's API key never reaches the
+         *     browser.
+         */
+        post: operations["platformDraftPost"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/content": {
         parameters: {
             query?: never;
@@ -3394,6 +3418,14 @@ export interface components {
             title: string;
             description: string;
             alt: string;
+        };
+        DraftPostRequest: {
+            title?: string;
+            body: string;
+        };
+        DraftPostResult: {
+            description: string;
+            tags: string[];
         };
         PlatformAMapWrite: {
             browserKey: string;
@@ -8869,6 +8901,63 @@ export interface operations {
                 };
             };
             /** @description No model is configured (`ai_unconfigured`) or the platform content library is not configured (`content_unavailable`). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    platformDraftPost: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description CSRF token bound to the session. */
+                "X-CSRF-Token": components["parameters"]["CSRFTokenHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftPostRequest"];
+            };
+        };
+        responses: {
+            /** @description The drafted metadata. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DraftPostResult"];
+                };
+            };
+            /** @description The body is not a single strict JSON object, the article body is empty, or the model returned no usable answer. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description The model service refused the call (`ai_rejected`) or could not be reached (`ai_unavailable`). */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No model is configured (`ai_unconfigured`). */
             503: {
                 headers: {
                     [name: string]: unknown;

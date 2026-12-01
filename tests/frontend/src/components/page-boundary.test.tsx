@@ -76,7 +76,12 @@ vi.mock('../../../../frontend/src/lib/api/content', async (original) => ({
 		data: { browserKey: '', serviceHost: '', amapSecurityCodeSet: false, digest: 'sha256:none' },
 		etag: '"sha256:none"'
 	}),
-	putPlatformAMap: vi.fn()
+	putPlatformAMap: vi.fn(),
+	getPlatformAI: async () => ({
+		data: { format: '', baseUrl: '', model: '', apiKeySet: false, digest: 'sha256:none' },
+		etag: '"sha256:none"'
+	}),
+	putPlatformAI: vi.fn()
 }));
 vi.mock('../../../../frontend/src/lib/api/client', () => ({
 	currentAuthGeneration: () => 0,
