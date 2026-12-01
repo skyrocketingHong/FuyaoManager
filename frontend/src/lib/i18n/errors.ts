@@ -62,6 +62,7 @@ const codeToKey: Record<string, MessageKey> = {
 	release_not_rollbackable: 'error.releaseNotRollbackable',
 	no_live_release: 'error.noLiveRelease',
 	deployment_disabled: 'error.deploymentDisabled',
+	public_page_unavailable: 'settings.publicPage.unavailable',
 	username_taken: 'error.usernameTaken',
 	last_admin: 'error.lastAdmin',
 	last_owner: 'error.lastOwner',

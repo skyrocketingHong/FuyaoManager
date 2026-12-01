@@ -64,7 +64,7 @@ FuyaoManager 的侧栏有 208px 展开和 52px 图标栏两档，按浏览器保
 | `libraries/ui/styles/forms.css` 与 `stage.css` | `styles/pages.css` 的桌面控件密度与两列表单栅格；`lib/navigation/pageTransition.ts` 与 `styles/shell.css` 的页面切换过渡 |
 | `libraries/ui/operationbar/StatusPopover.tsx` 与 `pillMotion.ts`（`a99193ee`、`f5f1b9ae`） | 顶栏 `VersionPopover` 用位移与缩放衔接胶囊和详情 |
 | `libraries/ui/styles/panel.css` 与 `surface-geometry.css`（`d3e4e8ff`、`a99193ee`） | 共享列表外框、行分隔线及语义圆角 |
-| `modules/login/ui/src/LoginAurora.tsx`、`LoginSurface.tsx` 与 `login.css`（`b336dd75`） | 登录页与通行密钥绑定页的极光：`AuthAurora`、`lib/ui/aurora.ts` 与 `styles/base.css` |
+| `modules/login/ui/src/LoginAurora.tsx`、`LoginSurface.tsx` 与 `login.css`（`b336dd75`） | 登录页、通行密钥绑定页及公网访问说明页复用 `deploy/fuyao-admin/static-page/aurora-*.js` 的绘制与播放逻辑。公网沿用登录页布局展示双语访问说明，配色与背景由管理员在平台设置中管理 |
 | `libraries/platform-ui/components/AppearanceProvider.tsx` 与 `libraries/platform-ui/lib/appearance.ts` | `lib/theme` 的浏览器级明暗模式、12 个强调色预设、自定义颜色和个人内容底色（`3ce49448`） |
 | `modules/decoration.snow`、`PlatformBackground.tsx`（`303a00e6`）和 `modules/frontend-appearance`（`2206b14a`） | `components/decoration` 的内置覆盖层和随机六向分枝雪花，`pages/appearance` 的装饰排班 |
 | `frontend/styles/shell.css` 的 `.workspace-surface`、`.workspace` 与 `scroll-edge-blur` | `styles/shell.css` 的到边滚动：桌面端滚动面上探至顶栏下方并延伸到窗口底边，列表随正文滚动、表头吸顶于模糊带下方（有列表标题时紧随标题），编辑器伸展页贴到窗口底边 |

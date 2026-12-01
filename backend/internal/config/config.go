@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -40,6 +41,7 @@ const (
 	EnvRepoRoot          = "FUYAO_ADMIN_REPO_ROOT"
 	EnvSitesRoot         = "FUYAO_ADMIN_SITES_ROOT"
 	EnvAdminUIDir        = "FUYAO_ADMIN_UI_DIR"
+	EnvPublicPageDir     = "FUYAO_ADMIN_PUBLIC_PAGE_DIR"
 	EnvBuildMode         = "FUYAO_ADMIN_BUILD_MODE"
 	EnvRequireCaps       = "FUYAO_ADMIN_REQUIRE_CAPABILITIES"
 	EnvRequireURLs       = "FUYAO_ADMIN_REQUIRE_URL_CONVENTIONS"
@@ -85,6 +87,7 @@ type Config struct {
 	RepoRoot            string
 	SitesRoot           string
 	AdminUIDir          string
+	PublicPageDir       string
 	PreviewBind         string
 	PreviewExternalBase string
 	PreviewPortOffset   int
@@ -122,6 +125,7 @@ func Load() (Config, error) {
 		RepoRoot:            envDefault(EnvRepoRoot, ""),
 		SitesRoot:           envDefault(EnvSitesRoot, ""),
 		AdminUIDir:          envDefault(EnvAdminUIDir, ""),
+		PublicPageDir:       strings.TrimSpace(os.Getenv(EnvPublicPageDir)),
 		PreviewBind:         envDefault(EnvPreviewBind, "127.0.0.1"),
 		PreviewExternalBase: envDefault(EnvPreviewBase, ""),
 		EdgeSnippetDir:      envDefault(EnvEdgeSnippetDir, ""),
@@ -213,6 +217,9 @@ func envInt(key string, fallback int) (int, error) {
 }
 
 func (c *Config) validate() error {
+	if c.PublicPageDir != "" && !filepath.IsAbs(c.PublicPageDir) {
+		return fmt.Errorf("%s must be an absolute directory path", EnvPublicPageDir)
+	}
 	if c.PreviewPortOffset < 0 || c.PreviewPortOffset > 65535-c.PortMax {
 		return fmt.Errorf("preview external port range is invalid")
 	}

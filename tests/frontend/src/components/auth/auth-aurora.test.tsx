@@ -13,12 +13,12 @@
 import { describe, expect, it, vi, afterEach, beforeEach } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import zh from '../../../../../frontend/src/lib/i18n/locales/zh-CN.json';
-import { auroraCycleMs } from '../../../../../frontend/src/lib/ui/aurora';
+import { auroraCycleMs } from '../../../../../deploy/fuyao-admin/static-page/aurora-painter.js';
 
 const mocks = vi.hoisted(() => ({ paint: vi.fn() }));
 // The painter is replaced so the frames the component draws can be counted.
-vi.mock('../../../../../frontend/src/lib/ui/aurora', async (importOriginal) => ({
-	...(await importOriginal<typeof import('../../../../../frontend/src/lib/ui/aurora')>()),
+vi.mock('../../../../../deploy/fuyao-admin/static-page/aurora-painter.js', async (importOriginal) => ({
+	...(await importOriginal<typeof import('../../../../../deploy/fuyao-admin/static-page/aurora-painter.js')>()),
 	createAuroraPainter: vi.fn(() => mocks.paint)
 }));
 
@@ -173,10 +173,9 @@ describe('AuthAurora', () => {
 		expect(cancelFrame).toHaveBeenCalled();
 		expect(mocks.paint).toHaveBeenCalledTimes(3);
 
-		// Observation starts again with the effect, so the browser reports the
-		// size once more; the loop continues where it stopped.
+		// Resuming keeps the existing observation and phase.
 		view.rerender(<AuthAurora moving />);
-		reportSize(800, 600);
+		expect(observe).toHaveBeenCalledTimes(1);
 		expect(mocks.paint).toHaveBeenLastCalledWith(100 / auroraCycleMs);
 		expect(frames.size).toBe(1);
 		act(() => runFrames(9000));

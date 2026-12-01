@@ -146,6 +146,73 @@ paths:
         '403': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/Problem' }
+  /api/v1/admin/public-page:
+    get:
+      operationId: getAdminPublicPage
+      summary: Read the public access page appearance
+      description: Returns the system color scheme and aurora background before the first save.
+      tags: [Administration]
+      x-permissions: [platform-admin]
+      responses:
+        '200':
+          description: Current public appearance.
+          headers:
+            ETag:
+              description: Quoted digest ETag for If-Match saves.
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PublicPageAppearance' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503':
+          description: Public page publication is unavailable (`public_page_unavailable`).
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+    put:
+      operationId: putAdminPublicPage
+      summary: Save and publish the public access page appearance
+      description: Replaces the public stylesheet atomically with styles generated from the selected options. Requires a full platform administrator session, same-origin request and CSRF token.
+      tags: [Administration]
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      x-permissions: [platform-admin]
+      parameters:
+        - $ref: '#/components/parameters/CSRFTokenHeader'
+        - name: If-Match
+          in: header
+          required: true
+          description: The quoted digest ETag returned by the last read or save.
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PublicPageAppearance' }
+      responses:
+        '200':
+          description: Published public appearance.
+          headers:
+            ETag:
+              description: Quoted digest ETag for the next save.
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PublicPageAppearance' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '412': { $ref: '#/components/responses/Problem' }
+        '413': { $ref: '#/components/responses/RequestBodyTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '428': { $ref: '#/components/responses/Problem' }
+        '503':
+          description: Public page publication is unavailable (`public_page_unavailable`).
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
   /{previewHost}/{path...}:
     get:
       operationId: getPreviewWrapper
@@ -5581,6 +5648,17 @@ components:
             $ref: '#/components/schemas/Problem'
 
   schemas:
+    PublicPageAppearance:
+      type: object
+      additionalProperties: false
+      required: [colorScheme, background]
+      properties:
+        colorScheme:
+          type: string
+          enum: [system, light, dark]
+        background:
+          type: string
+          enum: [aurora, plain]
     PlatformUpdateVersion:
       type: object
       required: [version, commit, runId, attempt, branch, createdAt, url]

@@ -39,6 +39,7 @@ import (
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/managedpublish"
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/mediatask"
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/model"
+	"github.com/skyrocketingHong/FuyaoManager/backend/internal/publicpage"
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/publish"
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/siteprovision"
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/store"
@@ -505,6 +506,7 @@ func runServe(ctx context.Context) error {
 	}
 	handler := httpapi.New(st, webAuthn, httpapi.Config{
 		UpdaterSocket:          os.Getenv("FUYAO_ADMIN_UPDATER_SOCKET"),
+		PublicPage:             publicpage.New(cfg.PublicPageDir),
 		CaddyReadCmd:           caddyCommand,
 		CaddyControl:           control,
 		CaddyManagementEnabled: cfg.CaddyManagementEnabled,

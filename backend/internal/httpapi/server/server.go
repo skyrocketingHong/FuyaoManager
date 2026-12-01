@@ -22,6 +22,7 @@ import (
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/edge"
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/httpapi/httprequest"
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/model"
+	"github.com/skyrocketingHong/FuyaoManager/backend/internal/publicpage"
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/publish"
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/store"
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/themeimport"
@@ -40,6 +41,7 @@ const (
 // Config carries the HTTP-facing runtime configuration.
 type Config struct {
 	UpdaterSocket          string
+	PublicPage             *publicpage.Store
 	CaddyReadCmd           []string
 	CaddyControl           func(context.Context, caddymanage.Request) (caddymanage.Result, error)
 	CaddyManagementEnabled bool

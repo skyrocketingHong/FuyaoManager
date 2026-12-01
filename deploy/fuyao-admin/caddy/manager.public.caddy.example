@@ -6,7 +6,7 @@
 #   /etc/caddy/fuyao-admin-manager/manager.public.caddy
 # and add `import /etc/caddy/fuyao-admin-manager/*.caddy` to /etc/caddy/Caddyfile.
 #
-# The public vhost serves ONLY the standalone static page. The management
+# The public vhost serves ONLY the standalone page and its static assets. The management
 # API, the console bundle, and private previews are never proxied here;
 # unknown API paths get an explicit 404, not a 200 HTML page.
 
@@ -28,6 +28,20 @@
 	@previews path /preview /preview/* /_preview /_preview/*
 	handle @previews {
 		respond 404
+	}
+
+	# The backend publishes just this file. If absent, serve the bundled
+	# appearance.css from the standalone page directory below.
+	@appearance {
+		path /appearance.css
+		file {
+			root /srv/fuyao-admin/data/public-page
+			try_files /appearance.css
+		}
+	}
+	handle @appearance {
+		root * /srv/fuyao-admin/data/public-page
+		file_server
 	}
 
 	handle {

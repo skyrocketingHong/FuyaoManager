@@ -78,7 +78,7 @@ func TestPlatformUpdatesRequireFullAdministratorAndCSRF(t *testing.T) {
 		t.Fatal(err)
 	}
 	called := false
-	err = env.store.AdmitPlatformUpdate(t.Context(), store.AuthSession{User: user, Session: model.Session{ID: sessionID}}, func(context.Context) error { called = true; return nil })
+	err = env.store.WithActiveAdminSession(t.Context(), store.AuthSession{User: user, Session: model.Session{ID: sessionID}}, func(context.Context) error { called = true; return nil })
 	if !errors.Is(err, store.ErrOperatorForbidden) || called {
 		t.Fatal("revoked session reached supervisor admission", err)
 	}

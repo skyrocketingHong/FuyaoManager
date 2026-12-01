@@ -2,12 +2,13 @@ package store
 
 import (
 	"context"
+
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/model"
 )
 
-// AdmitPlatformUpdate serializes admission with account revocation. External
-// deployment results live in the independent supervisor's durable task receipt.
-func (s *Store) AdmitPlatformUpdate(ctx context.Context, auth AuthSession, admit func(context.Context) error) error {
+// WithActiveAdminSession holds the account lifecycle lock while an active
+// administrator with a full session makes an external configuration change.
+func (s *Store) WithActiveAdminSession(ctx context.Context, auth AuthSession, change func(context.Context) error) error {
 	tx, err := s.beginAccountLifecycle(ctx, auth.User.ID)
 	if err != nil {
 		return err
@@ -21,5 +22,5 @@ func (s *Store) AdmitPlatformUpdate(ctx context.Context, auth AuthSession, admit
 	if !valid {
 		return ErrOperatorForbidden
 	}
-	return admit(ctx)
+	return change(ctx)
 }

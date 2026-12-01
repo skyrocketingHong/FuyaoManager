@@ -1,0 +1,162 @@
+/* Layout and palette follow the console's AuthLayout and appearance tokens. */
+:root {
+	color-scheme: light dark;
+	--background: Canvas;
+	--foreground: CanvasText;
+	--card: Canvas;
+	--secondary: CanvasText;
+	--border: GrayText;
+	--aurora-sky: #a7c8f0;
+	--aurora-mist: #9bd5d8;
+	--aurora-horizon: #dfcddd;
+}
+
+@supports (color: light-dark(white, black)) {
+	:root {
+		--background: light-dark(#f2f5fa, #10151d);
+		--foreground: light-dark(#1e293b, #e7edf5);
+		--card: light-dark(#fff, #181f2a);
+		--secondary: light-dark(#526176, #a9b8cc);
+		--border: light-dark(#d8e1ee, #344155);
+		--aurora-sky: light-dark(#a7c8f0, #12366b);
+		--aurora-mist: light-dark(#9bd5d8, #124a61);
+		--aurora-horizon: light-dark(#dfcddd, #342842);
+	}
+}
+
+body {
+	margin: 0;
+	background: var(--background);
+	color: var(--foreground);
+	font: 14px/1.6 'PingFang SC', 'Microsoft YaHei', sans-serif;
+	-webkit-font-smoothing: antialiased;
+}
+
+.auth-screen {
+	box-sizing: border-box;
+	position: relative;
+	isolation: isolate;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 12px;
+	min-block-size: 100vh;
+	padding: 24px 16px;
+}
+
+.auth-atmosphere {
+	position: absolute;
+	inset: 0;
+	overflow: hidden;
+	pointer-events: none;
+	background: linear-gradient(166deg, var(--aurora-sky), var(--aurora-mist) 52%, var(--aurora-horizon));
+	opacity: 0.42;
+}
+
+.auth-atmosphere > canvas {
+	position: absolute;
+	inset: 0;
+	inline-size: 100%;
+	block-size: 100%;
+	filter: blur(clamp(5px, 1.1vmin, 12px));
+	-webkit-mask-image: linear-gradient(black 25%, rgb(0 0 0 / 55%) 54%, transparent 82%);
+	mask-image: linear-gradient(black 25%, rgb(0 0 0 / 55%) 54%, transparent 82%);
+}
+
+.auth-layout-inner {
+	position: relative;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(320px, 480px);
+	align-items: center;
+	gap: clamp(24px, 6vw, 88px);
+	inline-size: min(100%, 1060px);
+}
+
+.auth-identity {
+	min-inline-size: 0;
+	padding-inline-end: 16px;
+}
+
+.auth-identity h1 {
+	margin: 0;
+	font-size: clamp(32px, 5vw, 56px);
+	font-weight: 600;
+	line-height: 1.14;
+	overflow-wrap: anywhere;
+}
+
+.auth-identity p {
+	margin: 12px 0 0;
+	font-size: 16px;
+	color: var(--foreground);
+	color: color-mix(in srgb, var(--secondary), var(--foreground));
+}
+
+.access-notice {
+	min-inline-size: 0;
+	border: 1px solid var(--border);
+	border-radius: 20px;
+	corner-shape: superellipse(2);
+	background: var(--card);
+}
+
+.access-notice h2 {
+	margin: 0;
+	padding: 10px 16px;
+	border-block-end: 1px solid var(--border);
+	font-size: 16px;
+	font-weight: 600;
+}
+
+.access-copy {
+	display: grid;
+	gap: 12px;
+	padding: 16px;
+}
+
+.access-copy p {
+	margin: 0;
+}
+
+.access-copy p[lang="en"] {
+	color: var(--secondary);
+}
+
+.auth-motion-toggle {
+	position: relative;
+	min-block-size: 44px;
+	padding: 0 4px;
+	border: 0;
+	background: transparent;
+	color: var(--foreground);
+	font: inherit;
+	font-size: 12px;
+	cursor: pointer;
+}
+
+.auth-motion-toggle:is(:hover, :focus-visible) {
+	text-decoration: underline;
+}
+
+@media (max-width: 767px) {
+	.auth-layout-inner {
+		grid-template-columns: minmax(0, 480px);
+		justify-content: center;
+	}
+}
+
+@media (min-width: 768px) and (min-height: 360px) and (pointer: fine) {
+	.auth-motion-toggle {
+		position: absolute;
+		inset-inline-end: 12px;
+		inset-block-end: 10px;
+		min-block-size: 24px;
+	}
+}
+
+@media (forced-colors: active) {
+	.auth-atmosphere {
+		visibility: hidden;
+	}
+}

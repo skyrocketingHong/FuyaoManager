@@ -6,6 +6,7 @@
 		"moduleResolution": "bundler",
 		"jsx": "react-jsx",
 		"strict": true,
+		"allowJs": true,
 		"noUnusedLocals": true,
 		"noUnusedParameters": true,
 		"noFallthroughCasesInSwitch": true,
@@ -30,5 +31,5 @@
 			"*": ["node_modules/*"]
 		}
 	},
-	"include": ["src", "../tests"]
+	"include": ["src", "../tests", "../deploy/fuyao-admin/static-page/*.js"]
 }

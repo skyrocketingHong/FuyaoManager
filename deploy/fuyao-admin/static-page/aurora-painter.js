@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Aurora ribbon painter (robot-platform's modules/login/ui/src/
  * LoginAurora.tsx, commit b336dd75). Two ribbons of light drift across a
@@ -24,7 +25,7 @@ const ribbonFrames = [
 	[0.14, 0.31, 0.44, 0.64, 0.88, 0.97, 1.13],
 	[0.19, 0.34, 0.52, 0.76, 0.96, 1.03, 1.16],
 	[0.17, 0.34, 0.55, 0.79, 0.93, 1.02, 1.16]
-] as const;
+];
 
 // Glow strokes around each ribbon's core line: width relative to the short
 // side of the canvas, and opacity.
@@ -34,10 +35,16 @@ const glowStrokes = [
 	[0.15, 0.16],
 	[0.1, 0.24],
 	[0.06, 0.32]
-] as const;
+];
 
-/** Catmull-Rom style position between two traced frames. */
-function interpolate(before: number, start: number, end: number, after: number, fraction: number) {
+/** Catmull-Rom style position between two traced frames.
+ * @param {number} before
+ * @param {number} start
+ * @param {number} end
+ * @param {number} after
+ * @param {number} fraction
+ */
+function interpolate(before, start, end, after, fraction) {
 	const startVelocity = (end - before) / 2;
 	const endVelocity = (after - start) / 2;
 	const distance = end - start;
@@ -51,7 +58,13 @@ function interpolate(before: number, start: number, end: number, after: number, 
 	);
 }
 
-function traceRibbon(context: CanvasRenderingContext2D, phase: number, offsetX: number, offsetY: number) {
+/**
+ * @param {CanvasRenderingContext2D} context
+ * @param {number} phase
+ * @param {number} offsetX
+ * @param {number} offsetY
+ */
+function traceRibbon(context, phase, offsetX, offsetY) {
 	const count = ribbonFrames.length;
 	const position = (phase % 1) * count;
 	const index = Math.floor(position);
@@ -85,8 +98,11 @@ function traceRibbon(context: CanvasRenderingContext2D, phase: number, offsetX: 
 	}
 }
 
-/** Returns a function that draws the aurora at a phase from 0 to 1. */
-export function createAuroraPainter(context: CanvasRenderingContext2D) {
+/** Returns a function that draws the aurora at a phase from 0 to 1.
+ * @param {CanvasRenderingContext2D} context
+ * @returns {(phase: number) => void}
+ */
+export function createAuroraPainter(context) {
 	const { width, height } = context.canvas;
 	const scale = Math.min(width, height);
 	const glow = context.createLinearGradient(0, 0, width * 0.25, height * 0.75);
@@ -100,7 +116,14 @@ export function createAuroraPainter(context: CanvasRenderingContext2D) {
 	edge.addColorStop(1, '#79b6c7');
 	context.lineCap = 'round';
 
-	function strokeRibbon(phase: number, offsetX: number, offsetY: number, size: number, strength: number) {
+	/**
+	 * @param {number} phase
+	 * @param {number} offsetX
+	 * @param {number} offsetY
+	 * @param {number} size
+	 * @param {number} strength
+	 */
+	function strokeRibbon(phase, offsetX, offsetY, size, strength) {
 		traceRibbon(context, phase, offsetX, offsetY);
 		context.strokeStyle = glow;
 		for (const [relativeWidth, opacity] of glowStrokes) {
@@ -115,7 +138,7 @@ export function createAuroraPainter(context: CanvasRenderingContext2D) {
 	}
 
 	// A fainter ribbon further out and up, then the main one.
-	return (phase: number) => {
+	return (phase) => {
 		context.clearRect(0, 0, width, height);
 		strokeRibbon(phase + 0.16, -0.48, 0.12, 0.87, 0.61);
 		strokeRibbon(phase, 0, 0, 1, 1);

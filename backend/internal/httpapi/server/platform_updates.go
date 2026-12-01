@@ -43,7 +43,7 @@ func (a *API) handleUpdateAction(w http.ResponseWriter, r *http.Request, auth st
 	}
 	// ASVS 8.3.1/15.4.2: repeat the administrator and session check while
 	// holding the account lifecycle lock through supervisor admission.
-	err := a.store.AdmitPlatformUpdate(r.Context(), auth, func(ctx context.Context) error {
+	err := a.store.WithActiveAdminSession(r.Context(), auth, func(ctx context.Context) error {
 		raw, _ := json.Marshal(action)
 		a.proxyUpdate(w, r.WithContext(ctx), "POST", "/action", raw)
 		return nil

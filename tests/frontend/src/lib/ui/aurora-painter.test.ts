@@ -4,7 +4,7 @@
  * painter is plain code, so this runs without a DOM.
  */
 import { describe, expect, it, vi } from 'vitest';
-import { auroraCycleMs, createAuroraPainter } from '../../../../../frontend/src/lib/ui/aurora';
+import { auroraCycleMs, createAuroraPainter } from '../../../../../deploy/fuyao-admin/static-page/aurora-painter.js';
 
 type Stop = [number, string];
 
