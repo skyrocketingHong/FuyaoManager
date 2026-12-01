@@ -157,8 +157,20 @@
 	padding-inline: var(--space-2);
 }
 
-.friends-table .ant-table-row-expand-icon-cell {
-	padding-inline-end: 0;
+.friends-table .friends-handle-cell {
+	vertical-align: middle;
+}
+
+/* Leave the native group toggle in the fixed column, and give each drag
+   button the full cell instead of leaving space for a leaf's tree controls. */
+.friends-table .friends-handle-cell > :is(.ant-table-row-indent, .ant-table-row-expand-icon-spaced) {
+	display: none;
+}
+
+.friends-table .friends-handle-cell > :is(.ant-table-row-expand-icon, .reorder-handle) {
+	float: none;
+	margin: 0;
+	vertical-align: middle;
 }
 
 .footprint-identity {

@@ -34,9 +34,6 @@ export default function ApiOperationDetail({
 			</div>
 			{copyError && <Alert type="error" showIcon title={copyError} />}
 			{operation.description && <p className="api-description">{operation.description}</p>}
-			{/* Two columns across the expanded row: what an operation is and
-			    who may call it on the left, what it takes and returns on the
-			    right, so the wide row is used instead of a narrow strip. */}
 			<div className="api-operation-columns">
 				<div className="api-operation-column">
 					<section>
@@ -110,25 +107,25 @@ export default function ApiOperationDetail({
 							<p className="subtle">{t('api.noBody')}</p>
 						)}
 					</section>
-					<section>
-						<h3>{t('api.responses')}</h3>
-						{Object.entries(operation.responses).map(([status, response]) => (
-							<div key={status}>
-								<h4>
-									<code>{status}</code>{' '}
-									{typeof response.description === 'string' ? response.description : ''}
-								</h4>
-								<pre
-									className="api-schema"
-									tabIndex={0}
-									aria-label={t('api.responseStatus', { status })}
-								>
-									{JSON.stringify(response, null, 2)}
-								</pre>
-							</div>
-						))}
-					</section>
 				</div>
+				<section className="api-operation-responses">
+					<h3>{t('api.responses')}</h3>
+					{Object.entries(operation.responses).map(([status, response]) => (
+						<div key={status}>
+							<h4>
+								<code>{status}</code>{' '}
+								{typeof response.description === 'string' ? response.description : ''}
+							</h4>
+							<pre
+								className="api-schema"
+								tabIndex={0}
+								aria-label={t('api.responseStatus', { status })}
+							>
+								{JSON.stringify(response, null, 2)}
+							</pre>
+						</div>
+					))}
+				</section>
 			</div>
 		</div>
 	);

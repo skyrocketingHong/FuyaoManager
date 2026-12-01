@@ -78,15 +78,14 @@ it('uses the actual toolbar height and ends the top fade at the desktop pin offs
 	const effects = shellCss.slice(shellCss.indexOf('@supports (backdrop-filter: blur(2px))'));
 	const edgeBlur = rule(effects, '.scroll-edge-blur::before');
 
-	expect(tokens).toContain('--topbar-fade-depth: var(--space-5)');
-	expect(tokens).toContain('--scroll-edge-depth: calc(var(--topbar-height) + var(--topbar-fade-depth))');
-	expect(tokens).toContain('--scroll-edge-visual-depth: min(150px, 30dvh)');
+	expect(tokens).toContain('--scroll-edge-fade-depth: var(--space-5)');
+	expect(tokens).toContain('--scroll-edge-depth: calc(var(--topbar-height) + var(--scroll-edge-fade-depth))');
 	expect(rule(shellCss, '::view-transition-group(workspace)')).toContain('clip-path: inset(var(--scroll-edge-depth) 0 0)');
 	expect(top).toContain('--edge-direction: to bottom');
-	expect(top).toContain('inset-block: 0 calc(-1 * var(--topbar-fade-depth))');
+	expect(top).toContain('inset-block: 0 calc(-1 * var(--scroll-edge-fade-depth))');
 	expect(top).toContain('z-index: 0');
 	expect(bottom).toContain('--edge-direction: to top');
-	expect(bottom).toContain('block-size: var(--scroll-edge-visual-depth)');
+	expect(bottom).toContain('block-size: var(--scroll-edge-fade-depth)');
 	expect(edgeTint).toContain('inset: 0');
 	expect(edgeTint).toContain('var(--appearance-opacity, 60%)');
 	expect(edgeTint).toContain('linear-gradient(var(--edge-direction), var(--edge-tint), transparent)');
@@ -94,14 +93,16 @@ it('uses the actual toolbar height and ends the top fade at the desktop pin offs
 	expect(edgeBlur).toContain('backdrop-filter: blur(4px)');
 });
 
-it('hides the edges in accessibility modes and the bottom fade at the end of scrolling', () => {
+it('fades each painted edge from its workspace flag and respects accessibility preferences', () => {
 	const accessibilityStart = shellCss.indexOf('@media (prefers-reduced-transparency: reduce), (forced-colors: active)');
 	const accessibility = shellCss.slice(accessibilityStart);
-	const selector = ".scroll-edge-blur[data-edge='bottom']";
-
-	expect(rule(shellCss, selector)).toContain('display: none');
-	expect(rule(shellCss, `:where(.shell-content[data-scroll-fade-bottom]) + ${selector}`)).toContain('display: block');
-	expect(shellCss).not.toContain('scroll(root block)');
+	const activeSelectors = [
+		'.topbar:has(+ .workspace-surface > .shell-content[data-scroll-fade-top]) > .scroll-edge-blur',
+		'.shell-content[data-scroll-fade-bottom] + .scroll-edge-blur'
+	].join(',\n');
+	expect(rule(shellCss, '.scroll-edge-blur::before')).toContain('opacity: var(--edge-opacity, 0)');
+	expect(rule(shellCss, activeSelectors)).toContain('--edge-opacity: 1');
+	expect(shellCss).toMatch(/@media \(prefers-reduced-motion: no-preference\)\s*\{\s*\.scroll-edge-blur::before\s*\{\s*transition: opacity var\(--motion-mid\) ease-in-out/);
 	expect(rule(accessibility, '.scroll-edge-blur[data-edge]')).toContain('display: none');
 });
 

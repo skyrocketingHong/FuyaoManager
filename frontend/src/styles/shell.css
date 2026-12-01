@@ -1,8 +1,7 @@
 /* Workspace scroll geometry follows robot-platform/frontend/styles/shell.css. */
 :root {
-	--topbar-fade-depth: var(--space-5);
-	--scroll-edge-depth: calc(var(--topbar-height) + var(--topbar-fade-depth));
-	--scroll-edge-visual-depth: min(150px, 30dvh);
+	--scroll-edge-fade-depth: var(--space-5);
+	--scroll-edge-depth: calc(var(--topbar-height) + var(--scroll-edge-fade-depth));
 	/* Keep the first table header at or below its sticky offset. */
 	--workspace-top-inset: var(--scroll-edge-depth);
 }
@@ -100,15 +99,14 @@
 /* Follow the toolbar's actual height, including wrapped controls. */
 .scroll-edge-blur[data-edge='top'] {
 	--edge-direction: to bottom;
-	inset-block: 0 calc(-1 * var(--topbar-fade-depth));
+	inset-block: 0 calc(-1 * var(--scroll-edge-fade-depth));
 	z-index: 0;
 }
 
 .scroll-edge-blur[data-edge='bottom'] {
 	--edge-direction: to top;
-	display: none;
 	inset-block-end: 0;
-	block-size: var(--scroll-edge-visual-depth);
+	block-size: var(--scroll-edge-fade-depth);
 	z-index: 4;
 }
 
@@ -121,7 +119,24 @@
 	content: '';
 	position: absolute;
 	inset: 0;
+	opacity: var(--edge-opacity, 0);
 	background: linear-gradient(var(--edge-direction), var(--edge-tint), transparent);
+}
+
+.topbar:has(+ .workspace-surface > .shell-content[data-scroll-fade-top]) > .scroll-edge-blur,
+.shell-content[data-scroll-fade-bottom] + .scroll-edge-blur {
+	--edge-opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.scroll-edge-blur::before {
+		transition: opacity var(--motion-mid) ease-in-out;
+	}
+	@starting-style {
+		.scroll-edge-blur::before {
+			opacity: 0;
+		}
+	}
 }
 
 @supports (backdrop-filter: blur(2px)) and (mask-image: linear-gradient(black, transparent)) {
@@ -160,10 +175,6 @@
 		flex: none;
 		block-size: var(--workspace-top-inset);
 	}
-}
-
-:where(.shell-content[data-scroll-fade-bottom]) + .scroll-edge-blur[data-edge='bottom'] {
-	display: block;
 }
 
 @media (prefers-reduced-transparency: reduce), (forced-colors: active) {

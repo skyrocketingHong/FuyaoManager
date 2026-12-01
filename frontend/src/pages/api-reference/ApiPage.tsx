@@ -1,12 +1,11 @@
 import { queryValue, usePageQuery } from '../../lib/navigation/query';
 // Layout and component calls from robot-platform/modules/frontend-api-catalog/ui/src/ApiPage.tsx.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Button, Empty, Input, Select, type TableProps } from 'antd';
-import DataTable from '../../components/DataTable';
+import { Alert, Button, Collapse, Empty, Input, Select } from 'antd';
 import Icon from '../../components/icons/Icon';
 import ApiOperationDetail from './ApiOperationDetail';
 import { RefreshButton, RetryButton } from '../../components/ActionButton';
-import { TablePanel, Tag } from '../../components/Widgets';
+import { Tag } from '../../components/Widgets';
 import PageLoading from '../../components/PageLoading';
 import { usePageHeader } from '../../components/PageHeader';
 import { api } from '../../lib/api/client';
@@ -20,24 +19,6 @@ import {
 	type ApiOperation
 } from '../../lib/apiCatalog';
 import './api.css';
-
-const apiTableComponents: TableProps<ApiOperation>['components'] = {
-	ExpandIcon(props) {
-		if (props.type !== 'row') return null;
-		const { expanded, onClick, record } = props;
-		return (
-			<Button
-				type="text"
-				size="small"
-				className="api-expand-button"
-				icon={<Icon name="chevronRight" size={16} />}
-				aria-expanded={expanded}
-				aria-label={`${t(expanded ? 'api.hideOperation' : 'api.showOperation')}: ${record.summary || record.path}`}
-				onClick={onClick}
-			/>
-		);
-	}
-};
 
 export default function ApiPage() {
 	const load = useCallback(
@@ -195,7 +176,7 @@ export default function ApiPage() {
 	const header = usePageHeader({ leading: summary, content: filters, actions });
 
 	return (
-		<div className="page-stack page-stack--fill api-catalog">
+		<div className="page-stack api-catalog">
 			<span className="sr-only" role="status" aria-live="polite" aria-atomic="true">{copyStatus}</span>
 			{!header && <div className="table-panel-header">{summary}{filters}{actions}</div>}
 			{result.error && (
@@ -208,55 +189,44 @@ export default function ApiPage() {
 				/>
 			)}
 			{result.loading && !catalog && <PageLoading label={t('api.loading')} />}
-			{catalog && (
-				<TablePanel className="fill-height">
-					<DataTable<ApiOperation>
-						className="api-catalog-table"
-						scrollLabel={t('nav.api')}
-						scroll={{ x: 690 }}
-						styles={{ content: { overflowY: 'auto' } }}
-						rowKey="id"
-						dataSource={operations}
-						pagination={false}
-						locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('api.empty')} /> }}
-						components={apiTableComponents}
-						expandable={{
-							columnWidth: 48,
-							expandedRowKeys: expanded ? [expanded] : [],
-							onExpand: (open, operation) => setURL({ operation: open ? operation.id : null }),
-							expandedRowRender: (operation) => (
-								<ApiOperationDetail
-									operation={operation}
-									catalog={catalog}
-									copied={copied[operation.id] === true}
-									copyError={copyError?.operationId === operation.id ? copyError.text : undefined}
-									onCopyPath={() => void copyPath(operation)}
-								/>
-							)
-						}}
-						columns={[
-							{
-								title: t('api.operation'),
-								rowScope: 'row',
-								render: (_, operation) => (
-									<div className="api-operation-cell">
-										<code className="api-path">{operation.path}</code>
-										{operation.summary && <span className="text-caption subtle">{operation.summary}</span>}
-									</div>
-								)
-							},
-							{
-								title: t('api.method'),
-								dataIndex: 'method',
-								width: 100,
-								render: (value: string) => <Tag className="api-method" tone={methodTones[value] ?? 'neutral'}>{value}</Tag>
-							},
-							{ title: t('api.group'), width: 155, render: (_, operation) => apiGroup(operation).name },
-							{ title: t('api.version'), width: 172, render: (_, operation) => <code>{apiVersionLabel(operation)}</code> }
-						]}
-					/>
-				</TablePanel>
-			)}
+			{catalog && (operations.length === 0 ? (
+				<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('api.empty')} />
+			) : (
+				<Collapse
+					size="small"
+					className="api-operations"
+					classNames={{ header: 'api-operation-trigger', title: 'api-operation-title' }}
+					expandIcon={() => <Icon name="chevronRight" size={16} className="api-operation-chevron" />}
+					activeKey={expanded ? [expanded] : []}
+					onChange={(keys) => setURL({ operation: keys.at(-1) ?? null })}
+					destroyOnHidden
+					items={operations.map((operation) => ({
+						key: operation.id,
+						label: (
+							<span className="api-operation-label">
+								<Tag className="api-method" tone={methodTones[operation.method] ?? 'neutral'}>{operation.method}</Tag>
+								<span className="api-operation-text">
+									<code className="api-path">{operation.path}</code>
+									{operation.summary && <span className="text-caption subtle">{operation.summary}</span>}
+								</span>
+								<span className="api-operation-metadata text-caption subtle">
+									<span>{apiGroup(operation).name}</span>
+									<code>{apiVersionLabel(operation)}</code>
+								</span>
+							</span>
+						),
+						children: (
+							<ApiOperationDetail
+								operation={operation}
+								catalog={catalog}
+								copied={copied[operation.id] === true}
+								copyError={copyError?.operationId === operation.id ? copyError.text : undefined}
+								onCopyPath={() => void copyPath(operation)}
+							/>
+						)
+					}))}
+				/>
+			))}
 		</div>
 	);
 }

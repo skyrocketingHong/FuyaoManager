@@ -128,6 +128,7 @@ function FriendsTable({
 					key: 'reorder',
 					title: <span className="sr-only">{t('reorder.column')}</span>,
 					width: 64,
+					align: 'center' as const,
 					fixed: 'start' as const,
 					className: 'friends-handle-cell',
 					render: (_: unknown, node: FriendNode) =>
@@ -158,6 +159,7 @@ function FriendsTable({
 					width: 72,
 					align: 'end' as const,
 					className: 'friends-actions-cell',
+					onCell: (node: FriendNode) => (node.kind === 'group' ? { colSpan: 0 } : {}),
 					render: (_: unknown, node: FriendNode) =>
 						node.kind === 'friend' && (
 							<Popconfirm

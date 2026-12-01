@@ -83,11 +83,10 @@ export default function AppShell({ children }: { children: ReactNode }) {
 		}
 		previousPath.current = pathname;
 	}, [pathname]);
-	const article = /^\/(?:sites\/[^/]+|content)\/posts(?:\/|$)/.test(pathname);
 	useEffect(() => {
 		const node = workspaceRef.current;
-		if (node && !article) return observeScrollEdges(node);
-	}, [article, pathname]);
+		if (node) return observeScrollEdges(node);
+	}, []);
 	const authGeneration = currentAuthGeneration();
 	useEffect(() => {
 		if (session.status === 'authenticated') void loadSiteList();
@@ -191,7 +190,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
 						pageName={pageName}
 					/>
 					<div className="workspace-surface">
-						<Layout.Content id="workspace" ref={workspaceRef} tabIndex={-1} aria-label={pageName} className="shell-content" data-workspace={article ? 'article' : 'console'}>
+						<Layout.Content id="workspace" ref={workspaceRef} tabIndex={-1} aria-label={pageName} className="shell-content">
 							{children}
 						</Layout.Content>
 						<ProgressiveBlur edge="bottom" />

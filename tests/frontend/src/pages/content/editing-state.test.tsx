@@ -153,6 +153,30 @@ async function mountReorderableFriends() {
 }
 
 describe('editing state (R5)', () => {
+	it.each([
+		{ role: 'owner', spans: [1, 5] },
+		{ role: 'viewer', spans: [4] }
+	] as const)('fits both friend groups to the columns for a $role', async ({ role, spans }) => {
+		vi.mocked(api.getSite).mockResolvedValue({ ...site, role });
+		vi.mocked(api.getFriends).mockResolvedValue({
+			friends: { online: [{ name: 'Alpha', url: 'https://alpha.test' }], offline: [] },
+			digest: 'friends-v1'
+		});
+		mount(<FriendsPage />, 'friends');
+		const viewport = await screen.findByRole('region', { name: t('nav.friends') });
+		const table = viewport.querySelector('table')!;
+		const columnCount = spans.reduce<number>((count, span) => count + span, 0);
+		await waitFor(() => expect(table.tHead?.rows[0].cells).toHaveLength(columnCount));
+
+		const groups = Array.from(table.querySelectorAll<HTMLTableRowElement>('tr.friends-group-row'));
+		expect(groups.map((row) => Array.from(row.cells, (cell) => cell.colSpan))).toEqual([spans, spans]);
+		const toggle = groups[0].querySelector<HTMLButtonElement>('button.ant-table-row-expand-icon')!;
+		expect(toggle.getAttribute('aria-expanded')).toBe('true');
+		fireEvent.click(toggle);
+		expect(toggle.getAttribute('aria-expanded')).toBe('false');
+		expect(table.querySelector('tr.reorder-item[data-reorder-group="online"]')).toBeNull();
+	});
+
 	it('moves a friend without dragging through the handle menu and retains the draft', async () => {
 		const { handle, rows, items } = await mountReorderableFriends();
 		const capture = new Set<number>();

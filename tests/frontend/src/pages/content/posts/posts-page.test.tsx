@@ -28,6 +28,7 @@ process.env.NODE_ENV = 'development';
 const [
 	{ App: AntApp, ConfigProvider },
 	{ PageHeaderProvider, usePageHeaderContent },
+	{ default: AppShell },
 	{ default: PostsPage },
 	{ default: PostEditorPage },
 	{ default: PostVocabularyPage },
@@ -35,6 +36,7 @@ const [
 ] = await Promise.all([
 	import('antd'),
 	import('../../../../../../frontend/src/components/PageHeader'),
+	import('../../../../../../frontend/src/components/layout/AppShell'),
 	import('../../../../../../frontend/src/pages/content/posts/PostsPage'),
 	import('../../../../../../frontend/src/pages/content/posts/PostEditorPage'),
 	import('../../../../../../frontend/src/pages/content/posts/PostVocabularyPage'),
@@ -123,7 +125,7 @@ function Header() {
 	);
 }
 
-function mountPosts() {
+function mountPosts(withShell = false) {
 	const router = createMemoryRouter(
 		[
 			{
@@ -131,10 +133,14 @@ function mountPosts() {
 				element: (
 					<ConfigProvider theme={{ token: { motion: false } }}>
 						<AntApp>
-							<PageHeaderProvider scope="posts">
-								<Header />
-								<main id="workspace"><Outlet /></main>
-							</PageHeaderProvider>
+							{withShell ? (
+									<AppShell><Outlet /></AppShell>
+							) : (
+								<PageHeaderProvider scope="posts">
+									<Header />
+									<main id="workspace"><Outlet /></main>
+								</PageHeaderProvider>
+							)}
 						</AntApp>
 					</ConfigProvider>
 				),
@@ -400,6 +406,72 @@ describe('PostsPage', () => {
 		expect(management.listPosts).toHaveBeenLastCalledWith(ownerSite.siteId, '', 2, 20);
 		expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
 	});
+
+	it('tracks the article workspace scroll edges as more rows are loaded and the viewport resizes', async () => {
+		const nativeObserver = globalThis.ResizeObserver;
+		const observers: { targets: Set<Element>; emit: () => void }[] = [];
+		globalThis.ResizeObserver = class {
+			readonly targets = new Set<Element>();
+			constructor(callback: ResizeObserverCallback) {
+				observers.push({ targets: this.targets, emit: () => callback([], this) });
+			}
+			observe(target: Element) { this.targets.add(target); }
+			unobserve(target: Element) { this.targets.delete(target); }
+			disconnect() { this.targets.clear(); }
+		};
+		function resize(target: Element) {
+			const observer = observers.find(({ targets }) => targets.has(target));
+			expect(observer).toBeDefined();
+			observer?.emit();
+		}
+		const firstBatch = Array.from({ length: 20 }, (_, index) => ({
+			...samplePost,
+			path: `tech/${index}.md`,
+			title: `Post ${index}`
+		}));
+		vi.mocked(management.listPosts)
+			.mockResolvedValueOnce({ posts: firstBatch, total: 21 })
+			.mockResolvedValueOnce({ posts: [{ ...samplePost, path: 'tech/20.md', title: 'Post 20' }], total: 21 });
+
+		try {
+			mountPosts(true);
+			const loadMore = await screen.findByRole('button', { name: 'Load more' });
+			const workspace = loadMore.closest<HTMLElement>('#workspace')!;
+			const article = workspace.querySelector(':scope > .page-stack')!;
+			let clientHeight = 400;
+			let scrollHeight = 760;
+			Object.defineProperties(workspace, {
+				clientHeight: { get: () => clientHeight },
+				scrollHeight: { get: () => scrollHeight }
+			});
+			const edges = () => ({
+				overflow: workspace.hasAttribute('data-scroll-fade'),
+				top: workspace.hasAttribute('data-scroll-fade-top'),
+				bottom: workspace.hasAttribute('data-scroll-fade-bottom')
+			});
+
+			resize(workspace);
+			expect(edges()).toEqual({ overflow: true, top: false, bottom: true });
+			fireEvent.scroll(workspace, { target: { scrollTop: 120 } });
+			expect(edges()).toEqual({ overflow: true, top: true, bottom: true });
+			fireEvent.scroll(workspace, { target: { scrollTop: scrollHeight - clientHeight } });
+			expect(edges()).toEqual({ overflow: true, top: true, bottom: false });
+
+			fireEvent.click(loadMore);
+			await screen.findByText('Post 20');
+			scrollHeight += 40;
+			resize(article);
+			expect(edges()).toEqual({ overflow: true, top: true, bottom: true });
+
+			clientHeight = scrollHeight;
+			workspace.scrollTop = 0;
+			resize(workspace);
+			expect(edges()).toEqual({ overflow: false, top: false, bottom: false });
+		} finally {
+			globalThis.ResizeObserver = nativeObserver;
+		}
+	});
+
 	it('picks taxonomy candidates in the editor and saves arrays, refreshing after the save', async () => {
 		let finishCreate!: () => void;
 		vi.mocked(management.createPost).mockImplementationOnce(async (_target, post) => {

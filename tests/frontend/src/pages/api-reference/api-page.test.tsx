@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { App as AntApp, ConfigProvider } from 'antd';
-import { MemoryRouter } from 'react-router-dom';
+import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import ApiPage from '../../../../../frontend/src/pages/api-reference/ApiPage';
 import { PageHeaderProvider, usePageHeaderContent } from '../../../../../frontend/src/components/PageHeader';
 import { api } from '../../../../../frontend/src/lib/api/client';
@@ -48,24 +48,30 @@ function Header() {
 	const header = usePageHeaderContent();
 	return (
 		<div>
+			{header?.leading}
 			{header?.content}
 			{header?.actions}
 		</div>
 	);
 }
-function mount() {
-	return render(
-		<MemoryRouter>
-			<ConfigProvider>
-				<AntApp>
-					<PageHeaderProvider scope="api">
-						<Header />
-						<ApiPage />
-					</PageHeaderProvider>
-				</AntApp>
-			</ConfigProvider>
-		</MemoryRouter>
+function mount(initialEntry = '/api') {
+	const router = createMemoryRouter([{
+		path: '/api',
+		element: (
+			<PageHeaderProvider scope="api">
+				<Header />
+				<ApiPage />
+			</PageHeaderProvider>
+		)
+	}], { initialEntries: [initialEntry] });
+	const view = render(
+		<ConfigProvider theme={{ token: { motion: false } }}>
+			<AntApp>
+				<RouterProvider router={router} />
+			</AntApp>
+		</ConfigProvider>
 	);
+	return { ...view, router };
 }
 beforeEach(() => {
 	vi.stubEnv('NODE_ENV', 'development');
@@ -86,7 +92,7 @@ it('loads the authenticated contract, opens inline parameter/response details an
 	const expandButton = await screen.findByRole('button', { name: /Read site/, expanded: false });
 	fireEvent.click(expandButton);
 	expect(expandButton.getAttribute('aria-expanded')).toBe('true');
-	expect(screen.getByRole('heading', { name: 'Request parameters' })).toBeDefined();
+	expect(await screen.findByRole('heading', { name: 'Request parameters' })).toBeDefined();
 	expect(screen.getByText('siteId')).toBeDefined();
 	expect(screen.getByRole('heading', { name: '200 Site response' })).toBeDefined();
 	fireEvent.change(screen.getByRole('textbox', { name: 'Search API' }), {
@@ -94,6 +100,7 @@ it('loads the authenticated contract, opens inline parameter/response details an
 	});
 	expect(screen.queryByText('/api/v1/sites/{siteId}')).toBeNull();
 	expect(screen.getByRole('button', { name: /Sign-in/ })).toBeDefined();
+	expect(screen.getByText('2 operations, showing 1')).toBeDefined();
 	fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
 	expect(screen.getByText('/api/v1/sites/{siteId}')).toBeDefined();
 	expect(api).toHaveBeenCalledWith(
@@ -102,6 +109,29 @@ it('loads the authenticated contract, opens inline parameter/response details an
 		expect.objectContaining({ signal: expect.any(AbortSignal) })
 	);
 });
+
+it('restores an operation from the URL and opens and closes details with the keyboard', async () => {
+	const { router } = mount(`/api?${new URLSearchParams({ q: '/api/v1', operation: 'GET /api/v1/sites/{siteId}' })}`);
+	const read = await screen.findByRole('button', { name: /Read site/, expanded: true });
+	const signIn = screen.getByRole('button', { name: /Sign-in/, expanded: false });
+	const response = screen.getByRole('heading', { name: '200 Site response' });
+	expect(document.getElementById(read.getAttribute('aria-controls')!)?.contains(response)).toBe(true);
+
+	fireEvent.keyDown(signIn, { key: 'Enter' });
+	expect(await screen.findByRole('heading', { name: '204 Signed in' })).toBeDefined();
+	expect(read.getAttribute('aria-expanded')).toBe('false');
+	expect(signIn.getAttribute('aria-expanded')).toBe('true');
+	let params = new URLSearchParams(router.state.location.search);
+	expect(params.get('operation')).toBe('POST /api/v1/auth/login');
+	expect(params.get('q')).toBe('/api/v1');
+
+	fireEvent.keyDown(signIn, { key: ' ' });
+	await waitFor(() => expect(signIn.getAttribute('aria-expanded')).toBe('false'));
+	params = new URLSearchParams(router.state.location.search);
+	expect(params.has('operation')).toBe(false);
+	await waitFor(() => expect(screen.queryByRole('heading', { name: '204 Signed in' })).toBeNull());
+});
+
 it('retries errors and provides real copy/download actions with cleanup', async () => {
 	const sitePath = '/api/v1/sites/{siteId}';
 	vi.mocked(api).mockRejectedValueOnce(new TypeError('offline'));
@@ -120,9 +150,8 @@ it('retries errors and provides real copy/download actions with cleanup', async 
 	const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
 	const { container } = mount();
 	fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
-	const operationRow = (await screen.findByText(sitePath)).closest('tr')!;
-	fireEvent.click(getVisibleButton(operationRow, 'Expand operation details: Read site'));
-	const operationHeading = screen.getByText(`GET ${sitePath}`).parentElement!;
+	fireEvent.click(await screen.findByRole('button', { name: /Read site/, expanded: false }));
+	const operationHeading = (await screen.findByText(`GET ${sitePath}`)).parentElement!;
 	const copyButton = getVisibleButton(operationHeading, 'Copy path');
 	await act(async () => {
 		fireEvent.click(copyButton);
