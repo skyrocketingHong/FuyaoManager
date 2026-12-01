@@ -7,6 +7,10 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the
 product uses the `Y.M.P` version scheme. API and theme-contract versions
 are maintained separately.
 
+## 0.15.3 - 2026-12-01
+
+- Use monospace for camera settings and coordinates. In the album list, give each setting, latitude, and longitude its own line.
+
 ## 0.15.2 - 2026-12-01
 
 - The top and bottom edge blurs are more opaque: the bar's veil rises from 36% to 60%, the bottom edge's from 24% to 42%, and the bottom layers hold a stronger plateau of their blur.
