@@ -7,10 +7,10 @@
         "rule": "side-tab",
         "value": "*",
         "files": [
-          "frontend/src/styles/post-editor.css"
+          "frontend/src/pages/content/posts/post-editor.css"
         ],
-        "createdAt": "2026-11-15T02:59:19.653Z",
-        "reason": "Repository review: semantic Markdown blockquote uses a neutral rule, not a card accent."
+        "createdAt": "2026-12-01T14:38:15.158Z",
+        "reason": "Agent: the matched neutral border marks a semantic Markdown blockquote in the article preview and has been present since ae85d908."
       }
     ]
   }
