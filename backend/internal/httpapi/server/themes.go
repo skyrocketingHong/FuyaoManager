@@ -16,6 +16,7 @@ import (
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/httpapi/httprequest"
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/model"
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/store"
+	"github.com/skyrocketingHong/FuyaoManager/backend/internal/themeimport"
 )
 
 // ThemeConfigValidator validates a theme configuration against its theme's
@@ -183,7 +184,7 @@ func parseThemeIfMatch(header string) (siteID string, revision int64, err error)
 // handleListThemes returns the registered theme catalog. Any authenticated
 // administrator may read it, viewers included.
 func (a *API) handleListThemes(w http.ResponseWriter, r *http.Request, auth store.AuthSession) {
-	themes, err := a.store.Themes.List(r.Context())
+	themes, pending, err := a.store.ListThemeCatalog(r.Context(), auth.User.PlatformRole == model.PlatformRoleAdmin)
 	if err != nil {
 		a.logger.Error("list themes", "error", err)
 		httprequest.WriteProblem(w, http.StatusInternalServerError, "internal_error", "Failed to list themes.")
@@ -199,7 +200,45 @@ func (a *API) handleListThemes(w http.ResponseWriter, r *http.Request, auth stor
 		}
 		out = append(out, dto)
 	}
-	httprequest.WriteJSON(w, http.StatusOK, map[string]any{"themes": out})
+	response := map[string]any{"themes": out}
+	if len(pending) != 0 {
+		response["pendingRemovals"] = pending
+	}
+	httprequest.WriteJSON(w, http.StatusOK, response)
+}
+
+func (a *API) handleDeleteTheme(w http.ResponseWriter, r *http.Request, auth store.AuthSession) {
+	id, err := uuid.Parse(r.PathValue("id"))
+	if err != nil || id == uuid.Nil {
+		httprequest.WriteProblem(w, http.StatusBadRequest, "invalid_id", "The theme registration ID is not a UUID.")
+		return
+	}
+	ctx := r.Context()
+	if id == a.cfg.PlatformContentThemeID {
+		err = store.ErrThemeInUse
+	} else if a.themeImporter != nil {
+		err = a.themeImporter.Remove(ctx, auth, id)
+	} else {
+		err = a.store.WithThemePackageLock(ctx, func() error {
+			_, err := a.store.BeginThemeRemoval(ctx, auth, id, nil)
+			return err
+		})
+	}
+	switch {
+	case err == nil:
+		w.WriteHeader(http.StatusNoContent)
+	case errors.Is(err, store.ErrNotFound):
+		httprequest.WriteProblem(w, http.StatusNotFound, "theme_not_found", "The theme version is not registered.")
+	case errors.Is(err, store.ErrOperatorForbidden):
+		httprequest.WriteProblem(w, http.StatusForbidden, "forbidden", "Theme removal requires a full platform administrator session.")
+	case errors.Is(err, store.ErrThemeInUse):
+		httprequest.WriteProblem(w, http.StatusConflict, "theme_in_use", "A site selection, build, active media task, platform media setting, or other registration still uses this theme version or package.")
+	case errors.Is(err, store.ErrThemePackageBusy), errors.Is(err, themeimport.ErrBusy):
+		httprequest.WriteProblem(w, http.StatusConflict, "theme_install_busy", "Another theme package operation is in progress. Retry when it finishes.")
+	default:
+		a.logger.Error("delete theme version", "themeId", id, "error", err)
+		httprequest.WriteProblem(w, http.StatusInternalServerError, "internal_error", "Theme removal could not complete. Refresh and retry.")
+	}
 }
 
 // handleGetSiteTheme returns the site's theme selection plus the strong ETag.

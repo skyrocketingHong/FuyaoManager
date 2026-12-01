@@ -16,6 +16,7 @@ export type SessionInfo = components['schemas']['SessionInfo'];
 export type CeremonyDone = components['schemas']['CeremonyDone'];
 export type AuthCodeExchangeRequest = components['schemas']['AuthCodeExchangeRequest'];
 export type Theme = components['schemas']['Theme'];
+export type ThemeCatalog = components['schemas']['ThemeList'];
 export type SiteThemeSelection = components['schemas']['SiteThemeSelection'];
 export type SiteThemeSelectionPut = components['schemas']['SiteThemeSelectionPut'];
 export type BuildTask = components['schemas']['BuildTask'];
@@ -176,9 +177,17 @@ export async function updateSettings(
 
 // --- themes ---
 
+export async function listThemeCatalog(signal?: AbortSignal): Promise<ThemeCatalog> {
+	const { data } = await api<ThemeCatalog>('GET', '/api/v1/themes', { signal });
+	return data;
+}
+
 export async function listThemes(signal?: AbortSignal): Promise<Theme[]> {
-	const { data } = await api<{ themes: Theme[] }>('GET', '/api/v1/themes', { signal });
-	return data.themes;
+	return (await listThemeCatalog(signal)).themes;
+}
+
+export async function deleteThemeVersion(id: string): Promise<void> {
+	await api<void>('DELETE', `/api/v1/themes/${encodeURIComponent(id)}`);
 }
 
 export async function getSiteTheme(

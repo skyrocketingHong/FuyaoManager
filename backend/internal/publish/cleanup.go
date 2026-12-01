@@ -11,12 +11,14 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/skyrocketingHong/FuyaoManager/backend/internal/model"
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/store"
 )
 
 var ErrArtifactProtected = errors.New("artifact is live, in use, or unavailable for deletion")
+var ErrArtifactReferenced = errors.New("build is still referenced by release history")
 
-// ArtifactCleaner retires generated files while retaining build and release records.
+// ArtifactCleaner removes generated files and optionally their history records.
 type ArtifactCleaner struct {
 	Store        *store.Store
 	BuildsRoot   string
@@ -25,17 +27,22 @@ type ArtifactCleaner struct {
 	PreviewInUse func(uuid.UUID, uuid.UUID) bool
 }
 
-func (c *ArtifactCleaner) Delete(ctx context.Context, siteID, actor uuid.UUID, ids []uuid.UUID, releases bool) error {
+func (c *ArtifactCleaner) Delete(ctx context.Context, siteID, actor uuid.UUID, ids []uuid.UUID, releases, deleteRecords bool) error {
 	// First make the whole batch unservable durably. A crash during filesystem
 	// cleanup leaves a retryable record, and prevents reusing the same directory
 	// for another publication until its previous contents have been removed.
-	if err := c.cleanupPhase(ctx, siteID, actor, ids, releases, false); err != nil {
+	if err := c.cleanupPhase(ctx, siteID, actor, ids, releases, deleteRecords, false); err != nil {
 		return err
 	}
-	return c.cleanupPhase(ctx, siteID, actor, ids, releases, true)
+	return c.cleanupPhase(ctx, siteID, actor, ids, releases, deleteRecords, true)
 }
 
-func (c *ArtifactCleaner) cleanupPhase(ctx context.Context, siteID, actor uuid.UUID, ids []uuid.UUID, releases, remove bool) error {
+type artifactTarget struct {
+	state string
+	paths []string
+}
+
+func (c *ArtifactCleaner) cleanupPhase(ctx context.Context, siteID, actor uuid.UUID, ids []uuid.UUID, releases, deleteRecords, remove bool) error {
 	if !releases && c.PreviewInUse != nil {
 		for _, id := range ids {
 			if c.PreviewInUse(siteID, id) {
@@ -92,13 +99,12 @@ func (c *ArtifactCleaner) cleanupPhase(ctx context.Context, siteID, actor uuid.U
 		return err
 	}
 	defer root.Close()
-	targets := make(map[uuid.UUID]string, len(ids))
-	for _, id := range ids {
-		var state, name string
+	targets := make([]artifactTarget, len(ids))
+	for i, id := range ids {
 		if releases {
-			state, name, err = releaseArtifact(ctx, tx, root, siteID, id)
+			targets[i], err = c.releaseArtifact(ctx, tx, root, siteID, id, deleteRecords)
 		} else {
-			state, name, err = c.buildArtifact(ctx, tx, siteID, id)
+			targets[i], err = c.buildArtifact(ctx, tx, siteID, id, deleteRecords)
 		}
 		if errors.Is(err, pgx.ErrNoRows) {
 			return store.ErrNotFound
@@ -106,21 +112,33 @@ func (c *ArtifactCleaner) cleanupPhase(ctx context.Context, siteID, actor uuid.U
 		if err != nil {
 			return err
 		}
-		if state == "deleted" {
-			continue
-		}
-		if err := verifyArtifactDirectory(root, name); err != nil {
-			return err
-		}
-		targets[id] = name
-	}
-	for id, name := range targets {
-		state := "deleting"
-		if remove {
-			if err := removeFrozenArtifact(root, name); err != nil {
+		for _, path := range targets[i].paths {
+			if err := verifyArtifactDirectory(root, path); err != nil {
 				return err
 			}
+		}
+	}
+	for i, target := range targets {
+		id := ids[i]
+		state := "deleting"
+		if remove {
+			for _, path := range target.paths {
+				if err := removeFrozenArtifact(root, path); err != nil {
+					return err
+				}
+			}
+			if deleteRecords {
+				if _, err := tx.Exec(ctx, `DELETE FROM `+table+` WHERE id=$1`, id); err != nil {
+					return err
+				}
+				continue
+			}
 			state = "deleted"
+		}
+		// Older file-only cleanups already made this row unservable. In
+		// particular, a retired release's directory may have been reused.
+		if target.state == "deleted" {
+			continue
 		}
 		if _, err := tx.Exec(ctx, `UPDATE `+table+` SET artifact_state=$2 WHERE id=$1`, id, state); err != nil {
 			return err
@@ -129,57 +147,90 @@ func (c *ArtifactCleaner) cleanupPhase(ctx context.Context, siteID, actor uuid.U
 	return tx.Commit(ctx)
 }
 
-func (c *ArtifactCleaner) buildArtifact(ctx context.Context, tx pgx.Tx, siteID, id uuid.UUID) (string, string, error) {
+func (c *ArtifactCleaner) buildArtifact(ctx context.Context, tx pgx.Tx, siteID, id uuid.UUID, deleteRecords bool) (artifactTarget, error) {
 	name := filepath.Join(id.String(), "artifacts")
-	var state, status string
+	var target artifactTarget
+	var status string
 	var path *string
 	err := tx.QueryRow(ctx, `SELECT artifact_state,status,artifact_path
-		FROM site_builds WHERE site_id=$1 AND id=$2 FOR UPDATE`, siteID, id).Scan(&state, &status, &path)
-	if err != nil || state == "deleted" {
-		return state, name, err
+		FROM site_builds WHERE site_id=$1 AND id=$2 FOR UPDATE`, siteID, id).Scan(&target.state, &status, &path)
+	if err != nil || target.state == "deleted" && !deleteRecords {
+		return target, err
+	}
+	if status != model.BuildStatusSucceeded && (!deleteRecords || status != model.BuildStatusFailed) {
+		return artifactTarget{}, ErrArtifactProtected
+	}
+	if (path != nil && filepath.Clean(*path) != filepath.Join(c.BuildsRoot, name)) || (status == model.BuildStatusSucceeded && path == nil) {
+		return artifactTarget{}, ErrArtifactProtected
 	}
 	var reserved bool
 	if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM site_network_entries WHERE build_id=$1 AND kind='preview')`, id).
 		Scan(&reserved); err != nil {
-		return "", "", err
+		return artifactTarget{}, err
 	}
-	if status != "succeeded" || path == nil || filepath.Clean(*path) != filepath.Join(c.BuildsRoot, name) || reserved {
-		return "", "", ErrArtifactProtected
+	if reserved {
+		return artifactTarget{}, ErrArtifactProtected
 	}
-	return state, name, nil
+	if deleteRecords {
+		// Managed publications can use media from the private build directory,
+		// even when its preview artifacts were already removed.
+		var referenced bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM site_releases WHERE build_id=$1)`, id).Scan(&referenced); err != nil {
+			return artifactTarget{}, err
+		}
+		if referenced {
+			return artifactTarget{}, ErrArtifactReferenced
+		}
+		name = id.String()
+	}
+	target.paths = []string{name}
+	return target, nil
 }
 
-func releaseArtifact(ctx context.Context, tx pgx.Tx, root *os.Root, siteID, id uuid.UUID) (string, string, error) {
-	var state, status, dir string
+func (c *ArtifactCleaner) releaseArtifact(ctx context.Context, tx pgx.Tx, root *os.Root, siteID, id uuid.UUID, deleteRecords bool) (artifactTarget, error) {
+	var target artifactTarget
+	var status, dir string
 	var buildID uuid.UUID
 	var current bool
 	err := tx.QueryRow(ctx, `SELECT r.artifact_state,r.status,r.release_dir,r.build_id,(s.current_release_id IS NOT DISTINCT FROM r.id)
 		FROM site_releases r JOIN sites s ON s.id=r.site_id WHERE r.site_id=$1 AND r.id=$2`,
-		siteID, id).Scan(&state, &status, &dir, &buildID, &current)
-	name := filepath.Join(siteID.String(), dir)
-	if err != nil || state == "deleted" {
-		return state, name, err
+		siteID, id).Scan(&target.state, &status, &dir, &buildID, &current)
+	if err != nil || target.state == "deleted" && !deleteRecords {
+		return target, err
 	}
-	if current || status != "superseded" || dir != buildID.String() {
-		return "", "", ErrArtifactProtected
+	if current || dir != buildID.String() || (status != model.ReleaseStatusSuperseded && (!deleteRecords || status != model.ReleaseStatusFailed)) {
+		return artifactTarget{}, ErrArtifactProtected
+	}
+	if deleteRecords {
+		target.paths = append(target.paths, filepath.Join(siteID.String(), ".staging", id.String()))
+	}
+	if target.state == "deleted" {
+		return target, nil
+	}
+	if status == model.ReleaseStatusFailed {
+		owned, err := c.Store.Releases.BuildHasActiveReleaseWithinTx(ctx, tx, siteID, buildID)
+		if err != nil || owned {
+			return target, err
+		}
 	}
 	// A legacy pointer can still serve the previous database release when edge
 	// application failed. Edge writes share the same advisory lock.
 	link, err := root.Readlink(filepath.Join(siteID.String(), "current"))
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return "", "", ErrArtifactProtected
+		return artifactTarget{}, ErrArtifactProtected
 	}
 	if filepath.Base(filepath.Clean(link)) == dir {
-		return "", "", ErrArtifactProtected
+		return artifactTarget{}, ErrArtifactProtected
 	}
-	return state, name, nil
+	target.paths = append(target.paths, filepath.Join(siteID.String(), dir))
+	return target, nil
 }
 
 func verifyArtifactDirectory(root *os.Root, name string) error {
-	for _, path := range []string{filepath.Dir(name), name} {
+	for path := name; path != "."; path = filepath.Dir(path) {
 		info, err := root.Lstat(path)
 		if errors.Is(err, fs.ErrNotExist) {
-			return nil
+			continue
 		}
 		if err != nil {
 			return err

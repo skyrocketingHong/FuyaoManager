@@ -44,7 +44,9 @@ See the [management OpenAPI](../contracts/openapi/openapi.yaml) for the contract
 
 ## Manage static outputs
 
-A platform administrator who owns the site can remove one or more static outputs from Builds and Releases. Removing build output prevents further previews and publishing from that build. Existing published copies continue serving. Removing a historical release makes it unavailable for rollback. Build and release history remains visible and can be filtered by output availability or cleanup status.
+A platform administrator who owns the site can select individual or multiple entries in Builds and Releases. **Delete output** keeps the history. Removing a build's output closes its preview and publishing options. Removing a historical release's output makes it unavailable for rollback.
+
+**Delete records and files** permanently removes the selected records and the files they own. For builds this includes preview output and the entire task workspace. Failed records and records whose output has already been removed are eligible. Close any active preview and remove historical releases that reference a build before deleting the build. Running tasks and live releases are protected.
 
 The platform checks the whole selection before deletion. The live release, any historical release still referenced by the edge and active previews are protected. After closing the preview or synchronizing the edge, select the outputs again. An interrupted removal is marked Cleanup pending and can be retried from the original record.
 
@@ -58,6 +60,6 @@ FUYAO_ADMIN_THEME_SOURCES='[{"id":"fuyao-homepage","url":"https://github.com/sky
 
 After restarting the service, a platform administrator can check and install updates under Themes → GitHub sources. The platform validates the theme manifest, configuration contract and npm lockfile, downloads the checked commit, installs dependencies in a private directory and registers the version. Select the version in a site's theme settings, then use the existing build, preview and publish workflow. A version already in the catalog keeps its original source. Installation progress is held by the running service. After a restart, check the catalog and retry the installation if needed.
 
-Installed packages live in `themes/github` beside the configured site data directory. They remain accessible when a new application release is activated.
+Installed packages live in `themes/github` beside the configured site data directory. They remain accessible when a new application release is activated. Platform administrators can remove an unused version in the theme catalog. This removes its registration and managed GitHub package. Operator-provided local source directories remain on disk. Site selections, build records, active media tasks and the platform media configuration protect the version. Completed media tasks retain their history. Administrators can retry interrupted package cleanup from the catalog.
 
 The service needs Git, Node.js 22 or later, npm, and access to GitHub and the public npm registry. Theme build scripts run with the service account's privileges. Configure repositories whose release process you trust.

@@ -10,6 +10,8 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+
+	"github.com/skyrocketingHong/FuyaoManager/backend/internal/model"
 )
 
 func TestStaticArtifactDeletionProtectsLivePreviewAndRelease(t *testing.T) {
@@ -29,7 +31,7 @@ func TestStaticArtifactDeletionProtectsLivePreviewAndRelease(t *testing.T) {
 	base := "/api/v1/sites/" + site.ID.String()
 	row, digest, theme, version := fakeThemeFixture(t, env)
 	selectThemeForSite(t, client, site.ID, theme, version)
-	publishBuild := func(marker string) (uuid.UUID, releaseResp) {
+	makeBuild := func(marker string) uuid.UUID {
 		t.Helper()
 		build := insertFakeSucceededBuild(t, env, site.ID, owner.ID, row, theme, version, digest, marker)
 		task, err := env.store.Builds.Get(ctx, build)
@@ -51,22 +53,30 @@ func TestStaticArtifactDeletionProtectsLivePreviewAndRelease(t *testing.T) {
 		if err := env.store.Builds.MarkSucceeded(ctx, build, output, task.InputDigests); err != nil {
 			t.Fatal(err)
 		}
+		return build
+	}
+	publishBuild := func(marker string) (uuid.UUID, releaseResp) {
+		build := makeBuild(marker)
 		return build, publishViaAPI(t, client, site.ID, build.String())
 	}
 	a, old := publishBuild("old")
 	b, newer := publishBuild("newer")
 	c, live := publishBuild("live")
 	body := func(ids ...uuid.UUID) any { return map[string][]uuid.UUID{"ids": ids} }
+	history := func(ids ...uuid.UUID) any { return map[string]any{"ids": ids, "deleteRecords": true} }
 	buildCleanup := base + "/builds/artifacts/delete"
 	releaseCleanup := base + "/releases/artifacts/delete"
-	expect := func(requester *tclient, url string, payload any, code int) {
+	expect := func(requester *tclient, url string, payload any, code int) []byte {
 		t.Helper()
-		if status, _, data := requester.do(http.MethodPost, url, payload, nil); status != code {
+		status, _, data := requester.do(http.MethodPost, url, payload, nil)
+		if status != code {
 			t.Fatalf("%s: HTTP %d want %d, %s", url, status, code, data)
 		}
+		return data
 	}
 	expect(editorClient, buildCleanup, body(a), http.StatusForbidden)
 	expect(client, releaseCleanup, body(old.ID, live.ID), http.StatusConflict)
+	expect(client, releaseCleanup, history(live.ID), http.StatusConflict)
 	if state, err := env.store.Releases.GetForUser(ctx, old.ID, site.ID, owner.ID); err != nil || state.ArtifactState != "available" {
 		t.Fatalf("protected batch changed an eligible record: %+v %v", state, err)
 	}
@@ -95,6 +105,10 @@ func TestStaticArtifactDeletionProtectsLivePreviewAndRelease(t *testing.T) {
 		t.Fatal("old release history was overwritten")
 	}
 	expect(client, releaseCleanup, body(old.ID), http.StatusNoContent)
+	expect(client, releaseCleanup, history(old.ID), http.StatusNoContent)
+	if status, _, _ := client.do(http.MethodGet, base+"/releases/"+old.ID.String(), nil, nil); status != http.StatusNotFound {
+		t.Fatalf("deleted release is still queryable: HTTP %d", status)
+	}
 	if html := fetchPublished(t, currentOriginURL(t, client, site.ID), ""); !strings.Contains(html, "fake:old") {
 		t.Fatal("retry for old release changed the live publication")
 	}
@@ -110,6 +124,7 @@ func TestStaticArtifactDeletionProtectsLivePreviewAndRelease(t *testing.T) {
 	}
 	expect(client, preview+"/preview-links", nil, http.StatusCreated)
 	expect(client, buildCleanup, body(b, c), http.StatusConflict)
+	expect(client, buildCleanup, history(b), http.StatusConflict)
 	expect(client, preview+"/preview-close", nil, http.StatusNoContent)
 	expect(client, buildCleanup, body(b, c), http.StatusNoContent)
 	expect(client, preview+"/preview-links", nil, http.StatusConflict)
@@ -122,5 +137,77 @@ func TestStaticArtifactDeletionProtectsLivePreviewAndRelease(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(buildsRoot, b.String(), "artifacts")); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("deleted build output still exists: %v", err)
+	}
+
+	failedBuild := makeBuild("failed")
+	if _, err := env.pool.Exec(ctx, `UPDATE site_builds SET status='failed',artifact_path=NULL WHERE id=$1`, failedBuild); err != nil {
+		t.Fatal(err)
+	}
+	workspace := filepath.Join(buildsRoot, failedBuild.String(), "ws")
+	if err := os.MkdirAll(workspace, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(buildsRoot, a.String()), filepath.Join(workspace, "node_modules")); err != nil {
+		t.Fatal(err)
+	}
+	if data := expect(client, buildCleanup, history(failedBuild, b), http.StatusConflict); !strings.Contains(string(data), `"artifact_referenced"`) {
+		t.Fatalf("remaining release reference was not reported: %s", data)
+	}
+	if task, err := env.store.Builds.Get(ctx, failedBuild); err != nil || task.ArtifactState != "available" {
+		t.Fatalf("blocked batch changed failed build: %+v %v", task, err)
+	}
+	expect(client, releaseCleanup, history(newer.ID), http.StatusNoContent)
+	// Resume a hard deletion after its durable phase has already committed.
+	if _, err := env.pool.Exec(ctx, `UPDATE site_builds SET artifact_state='deleting' WHERE id=$1`, failedBuild); err != nil {
+		t.Fatal(err)
+	}
+	expect(client, buildCleanup, history(failedBuild, b), http.StatusNoContent)
+	for _, id := range []uuid.UUID{failedBuild, b} {
+		if status, _, _ := client.do(http.MethodGet, base+"/builds/"+id.String(), nil, nil); status != http.StatusNotFound {
+			t.Fatalf("deleted build %s is still queryable: HTTP %d", id, status)
+		}
+		if _, err := os.Stat(filepath.Join(buildsRoot, id.String())); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("private build workspace still exists: %v", err)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(buildsRoot, a.String(), "artifacts", "index.html")); err != nil {
+		t.Fatalf("cleanup touched a dependency link target: %v", err)
+	}
+
+	failedRelease := func(buildID uuid.UUID) (uuid.UUID, string) {
+		t.Helper()
+		build, err := env.store.Builds.Get(ctx, buildID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		id := uuid.New()
+		if err := env.store.Releases.RecordFailed(ctx, model.Release{
+			ID: id, SiteID: site.ID, BuildID: buildID, ReleaseDir: buildID.String(), ThemeID: theme,
+			ThemeVersion: version, ManifestDigest: digest, InputDigests: build.InputDigests,
+			Reasons: []string{"manual"}, Failure: &model.PublishFailure{Stage: "workspace", Message: "test"}, CreatedBy: owner.ID,
+		}); err != nil {
+			t.Fatal(err)
+		}
+		staging := filepath.Join(releasesRoot, site.ID.String(), ".staging", id.String())
+		if err := os.MkdirAll(staging, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		return id, staging
+	}
+	failedShared, sharedStage := failedRelease(a)
+	orphanBuild := makeBuild("orphan")
+	failedOrphan, orphanStage := failedRelease(orphanBuild)
+	orphanOutput := filepath.Join(releasesRoot, site.ID.String(), orphanBuild.String())
+	if err := os.Mkdir(orphanOutput, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	expect(client, releaseCleanup, history(failedShared, failedOrphan), http.StatusNoContent)
+	for _, path := range []string{sharedStage, orphanStage, orphanOutput} {
+		if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("failed release tree %q still exists: %v", path, err)
+		}
+	}
+	if html := fetchPublished(t, currentOriginURL(t, client, site.ID), ""); !strings.Contains(html, "fake:old") {
+		t.Fatal("deleting failed release history changed another attempt's live files")
 	}
 }

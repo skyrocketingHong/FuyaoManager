@@ -4,6 +4,7 @@ import { ApiError } from '../api/client';
 
 const codeToKey: Record<string, MessageKey> = {
 	artifact_protected: 'artifacts.protected',
+	artifact_referenced: 'artifacts.referenced',
 	artifact_not_found: 'artifacts.notFound',
 	artifact_cleanup_incomplete: 'artifacts.incomplete',
 	artifact_cleanup_unavailable: 'artifacts.unavailable',
@@ -49,6 +50,7 @@ const codeToKey: Record<string, MessageKey> = {
 	not_found: 'error.notFound',
 	no_theme_selected: 'error.noThemeSelected',
 	theme_not_found: 'error.themeNotFound',
+	theme_in_use: 'themes.inUse',
 	invalid_theme_config: 'error.invalidThemeConfig',
 	theme_contracts_unavailable: 'error.themeContractsUnavailable',
 	build_not_found: 'error.buildNotFound',

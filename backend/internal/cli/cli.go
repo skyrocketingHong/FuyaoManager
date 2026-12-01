@@ -489,20 +489,17 @@ func runServe(ctx context.Context) error {
 			return fmt.Errorf("invalid traffic statistics site id")
 		}
 	}
-	var themeImporter *themeimport.Manager
-	if sources := os.Getenv("FUYAO_ADMIN_THEME_SOURCES"); sources != "" {
-		imports := filepath.Join(siteDataRoot, "themes", "github")
-		if err := ensureDistinctRoots(
-			[]string{"sites", "builds", "releases", "platform-content", "github-themes"},
-			[]string{sitesRoot, buildsRoot, releasesRoot, platformRoot, imports},
-		); err != nil {
-			return err
-		}
-		set, _ := themeContracts.(*themecontract.Set)
-		themeImporter, err = themeimport.New(ctx, st, set, contractsDir, imports, sources, logger)
-		if err != nil {
-			return err
-		}
+	imports := filepath.Join(siteDataRoot, "themes", "github")
+	if err := ensureDistinctRoots(
+		[]string{"sites", "builds", "releases", "platform-content", "github-themes"},
+		[]string{sitesRoot, buildsRoot, releasesRoot, platformRoot, imports},
+	); err != nil {
+		return err
+	}
+	set, _ := themeContracts.(*themecontract.Set)
+	themeImporter, err := themeimport.New(ctx, st, set, contractsDir, imports, os.Getenv("FUYAO_ADMIN_THEME_SOURCES"), logger)
+	if err != nil {
+		return err
 	}
 	handler := httpapi.New(st, webAuthn, httpapi.Config{
 		UpdaterSocket:          os.Getenv("FUYAO_ADMIN_UPDATER_SOCKET"),

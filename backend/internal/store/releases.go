@@ -128,8 +128,9 @@ func (s *ReleaseStore) ActivateWithinTx(ctx context.Context, tx pgx.Tx, release 
 	return baseReleaseID, nil
 }
 
-// RecordFailed persists a failed publish attempt for audit; it never touches
-// the current-release pointer.
+// RecordFailed persists a failed publish attempt while its build is still
+// available. Lock the build so an in-flight publish cannot add a reference
+// after cleanup has marked the build unavailable.
 func (s *ReleaseStore) RecordFailed(ctx context.Context, release model.Release) error {
 	failure, err := json.Marshal(*release.Failure)
 	if err != nil {
@@ -139,14 +140,22 @@ func (s *ReleaseStore) RecordFailed(ctx context.Context, release model.Release) 
 	if err != nil {
 		return err
 	}
-	_, err = s.pool.Exec(ctx,
+	tag, err := s.pool.Exec(ctx,
 		`INSERT INTO site_releases (id, site_id, build_id, release_dir, theme_id, theme_version,
 			manifest_digest, input_digests, routes, reasons, status, failure, created_by)
-		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'failed',$11,$12)`,
+		 SELECT $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'failed',$11,$12
+		 WHERE EXISTS (SELECT 1 FROM site_builds
+			WHERE id=$3 AND site_id=$2 AND artifact_state='available' FOR SHARE)`,
 		release.ID, release.SiteID, release.BuildID, release.ReleaseDir, release.ThemeID,
 		release.ThemeVersion, release.ManifestDigest, []byte(release.InputDigests), routes,
 		release.Reasons, failure, release.CreatedBy)
-	return err
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrConflict
+	}
+	return nil
 }
 
 // RollbackWithinTx atomically re-points the site at an existing release whose

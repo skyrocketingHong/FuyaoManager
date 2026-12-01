@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { Alert, Button, Descriptions, Empty, Input, Tooltip, Typography } from 'antd';
 import DataTable from '../../components/DataTable';
 import { RefreshButton, RetryButton } from '../../components/ActionButton';
@@ -9,11 +9,14 @@ import { TablePanel } from '../../components/Panel';
 import StatusTag from '../../components/StatusTag';
 import VersionText from '../../components/VersionText';
 import ThemeSourcesTable from './ThemeSourcesTable';
-import { useAdminQuery } from '../../lib/admin/requests';
-import { listThemes, type Theme } from '../../lib/api/management';
+import { useAdminMutation, useAdminQuery } from '../../lib/admin/requests';
+import { currentAuthGeneration } from '../../lib/api/client';
+import { deleteThemeVersion, listThemeCatalog, type Theme } from '../../lib/api/management';
 import { t } from '../../lib/i18n/index';
 import { queryChoice, queryValue, usePageQuery } from '../../lib/navigation/query';
 import { sessionSnapshot, subscribeSession } from '../../lib/session/index';
+import { useConfirmDialog } from '../../lib/ui/confirmation';
+import { useFeedback } from '../../lib/ui/feedback';
 import './themes-catalog.css';
 
 function themeDetails(theme: Theme) {
@@ -47,16 +50,52 @@ function themeDetails(theme: Theme) {
 export default function ThemesCatalogPage() {
 	const session = useSyncExternalStore(subscribeSession, sessionSnapshot);
 	const [params, setParams] = usePageQuery();
-	const authorized = session.user?.platformRole === 'admin';
+	const generation = currentAuthGeneration();
+	const authorized = session.status === 'authenticated' && session.user?.platformRole === 'admin';
 	const tab = authorized ? queryChoice(params, 'tab', ['catalog', 'github'], 'catalog') : 'catalog';
 	const search = (queryValue(params, 'q') ?? '').slice(0, 128);
-	const catalog = useAdminQuery(listThemes, { retainOnError: true });
+	const catalog = useAdminQuery(listThemeCatalog, { retainOnError: true });
+	const removal = useAdminMutation();
+	const confirmDialog = useConfirmDialog(`${generation}:${authorized}`);
+	const feedback = useFeedback();
+	const mounted = useRef(false);
+	useLayoutEffect(() => {
+		mounted.current = true;
+		return () => { mounted.current = false; };
+	}, []);
+	const pendingRemovals = authorized ? catalog.data?.pendingRemovals ?? [] : [];
+	const removalBlocked = catalog.loading || removal.busy;
 	const searchText = search.trim().toLowerCase();
-	const entries = catalog.data?.filter((theme) =>
+	const entries = catalog.data?.themes.filter((theme) =>
 		[theme.name, theme.themeId, theme.version, theme.adapter, ...(theme.capabilities ?? [])].some(
 			(value) => value?.toLowerCase().includes(searchText)
 		)
 	) ?? [];
+
+	function confirmRemoval(theme: Pick<Theme, 'id' | 'themeId' | 'version' | 'name'>) {
+		if (!authorized || removalBlocked) return;
+		const identity = { name: theme.name ?? theme.themeId, version: theme.version };
+		const current = () => {
+			const active = sessionSnapshot();
+			return mounted.current && generation === currentAuthGeneration() &&
+				active.status === 'authenticated' && active.user?.platformRole === 'admin' &&
+				active.user.id === session.user?.id;
+		};
+		void confirmDialog({
+			title: t('themes.removeConfirm', identity),
+			content: t('themes.removeEffect'),
+			okText: t('common.delete'),
+			okButtonProps: { danger: true },
+			cancelText: t('common.cancel'),
+			onOk: async () => {
+				if (!current()) return;
+				await removal.run(() => deleteThemeVersion(theme.id), () => {
+					if (current()) feedback.success(t('themes.removed', identity));
+				});
+				if (current()) catalog.reload();
+			}
+		});
+	}
 
 	const content = (
 		<div className="control-group">
@@ -105,6 +144,39 @@ export default function ThemesCatalogPage() {
 			)}
 			{tab === 'github' ? <ThemeSourcesTable onInstalled={catalog.reload} /> : (
 				<>
+					{authorized && removal.error && (
+						<Alert
+							type="error"
+							showIcon
+							title={t(removal.error === 'error.generic' ? 'themes.removeFailed' : removal.error)}
+							closable={{ onClose: removal.clearError }}
+						/>
+					)}
+					{pendingRemovals.length > 0 && (
+						<Alert
+							type="warning"
+							showIcon
+							title={t('themes.pendingRemovals')}
+							description={(
+								<ul className="theme-removal-list">
+									{pendingRemovals.map((theme) => (
+										<li key={theme.id}>
+											<span className="control-group">
+												<VersionText>{theme.themeId}</VersionText>
+												<VersionText>{theme.version}</VersionText>
+												<RetryButton
+													size="small"
+													aria-label={t('themes.retryRemoval', { name: theme.themeId, version: theme.version })}
+													disabled={removalBlocked}
+													onClick={() => confirmRemoval(theme)}
+												/>
+											</span>
+										</li>
+									))}
+								</ul>
+							)}
+						/>
+					)}
 					{catalog.error && (
 						<Alert
 							type="error"
@@ -120,7 +192,7 @@ export default function ThemesCatalogPage() {
 							<DataTable<Theme>
 								className="themes-table"
 								scrollLabel={t('nav.themesCatalog')}
-								scroll={{ x: 650 }}
+								scroll={{ x: authorized ? 760 : 650 }}
 								styles={{ content: { overflowY: 'auto' } }}
 								rowKey="id"
 								dataSource={entries}
@@ -130,7 +202,7 @@ export default function ThemesCatalogPage() {
 									emptyText: (
 										<Empty
 											image={Empty.PRESENTED_IMAGE_SIMPLE}
-											description={t(catalog.data.length > 0 ? 'themes.noMatches' : 'themes.emptyCatalog')}
+											description={t(catalog.data.themes.length > 0 ? 'themes.noMatches' : 'themes.emptyCatalog')}
 										>
 											{searchText && <Button onClick={() => setParams({ q: null })}>{t('common.clearFilters')}</Button>}
 										</Empty>
@@ -167,7 +239,23 @@ export default function ThemesCatalogPage() {
 												{t(theme.configSchema ? 'themes.schemaDeclared' : 'themes.emptyConfigOnly')}
 											</StatusTag>
 										)
-									}
+									},
+									...(authorized ? [{
+										title: t('admin.actions'),
+										key: 'actions',
+										width: 110,
+										render: (_: unknown, theme: Theme) => (
+											<Button
+												danger
+												size="small"
+												aria-label={t('themes.removeVersion', { name: theme.name ?? theme.themeId, version: theme.version })}
+												disabled={removalBlocked}
+												onClick={() => confirmRemoval(theme)}
+											>
+												{t('common.delete')}
+											</Button>
+										)
+									}] : [])
 								]}
 							/>
 						</TablePanel>

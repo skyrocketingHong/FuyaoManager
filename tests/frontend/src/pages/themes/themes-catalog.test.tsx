@@ -5,12 +5,13 @@
  */
 // @vitest-environment jsdom
 import { describe, expect, it, vi, beforeAll, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor, cleanup, fireEvent, within } from '@testing-library/react';
+import { act, render, screen, waitFor, cleanup, fireEvent, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { App as AntApp, ConfigProvider } from 'antd';
 import zh from '../../../../../frontend/src/lib/i18n/locales/zh-CN.json';
 
-const listThemes = vi.fn();
+const listThemeCatalog = vi.fn();
+const deleteThemeVersion = vi.fn();
 const readThemeSources = vi.fn();
 const checkThemeSource = vi.fn();
 const installThemeSource = vi.fn();
@@ -20,25 +21,54 @@ vi.mock('../../../../../frontend/src/lib/api/themeSources', () => ({
 	installThemeSource: (...args: unknown[]) => installThemeSource(...args)
 }));
 vi.mock('../../../../../frontend/src/lib/api/management', () => ({
-	listThemes: (...args: unknown[]) => listThemes(...args)
+	listThemeCatalog: (...args: unknown[]) => listThemeCatalog(...args),
+	deleteThemeVersion: (...args: unknown[]) => deleteThemeVersion(...args)
 }));
 
-const mockSession = {
+const initialSession = {
 	status: 'authenticated',
 	user: { id: 'u1', username: 'alice', displayName: 'Alice', platformRole: 'member' },
 	platformInitialized: true,
 	passkeyBound: true,
 	passkeyAvailable: true
 };
+let mockSession = initialSession;
+const sessionListeners = new Set<() => void>();
 vi.mock('../../../../../frontend/src/lib/session/index', () => ({
-	subscribeSession: () => () => undefined,
-	sessionSnapshot: () => mockSession
+	subscribeSession: (listener: () => void) => {
+		sessionListeners.add(listener);
+		return () => sessionListeners.delete(listener);
+	},
+	sessionSnapshot: () => mockSession,
+	loadSession: vi.fn()
 }));
 
 import ThemesCatalogPage from '../../../../../frontend/src/pages/themes/ThemesCatalogPage';
 import { PageHeaderProvider, usePageHeaderContent } from '../../../../../frontend/src/components/PageHeader';
 import { setLocale } from '../../../../../frontend/src/lib/i18n/index';
-import { ApiError } from '../../../../../frontend/src/lib/api/client';
+import { ApiError, bumpAuthGeneration } from '../../../../../frontend/src/lib/api/client';
+import { getVisibleButton } from '../../../../fixtures/visible-button';
+
+const theme = {
+	id: '5f0e858f-1d2a-4c1b-9c9d-000000000001',
+	themeId: 'fuyao-homepage',
+	name: 'Fuyao Homepage',
+	version: '27.2.0',
+	adapter: 'node22-sveltekit-static',
+	inputProtocol: 'fuyao.theme.build-input/v1',
+	capabilities: ['blog', 'albums'],
+	outputs: {
+		spaFallback: null,
+		urlConventions: ['release.json', 'posts', 'data'],
+		requiredArtifacts: ['client']
+	},
+	configSchema: { type: 'object' },
+	manifestDigest: 'a'.repeat(64),
+	registeredAt: '2026-11-01T00:00:00Z',
+	updatedAt: '2026-11-01T00:00:00Z'
+};
+const pending = { id: theme.id, themeId: theme.themeId, version: theme.version };
+const deleteName = `Delete theme version ${theme.name} ${theme.version}`;
 
 beforeAll(() => {
 	if (!window.matchMedia) {
@@ -60,9 +90,11 @@ beforeAll(() => {
 
 beforeEach(() => {
 	vi.clearAllMocks();
+	listThemeCatalog.mockReset();
+	deleteThemeVersion.mockReset();
 	localStorage.clear();
 	setLocale('zh-CN');
-	mockSession.user.platformRole = 'member';
+	mockSession = { ...initialSession, user: { ...initialSession.user } };
 });
 
 afterEach(cleanup);
@@ -83,7 +115,7 @@ function mountPage(search = '', withHeader = false) {
 		initialEntries: [`/themes${search}`]
 	});
 	return render(
-		<ConfigProvider>
+		<ConfigProvider theme={{ token: { motion: false } }}>
 			<AntApp><RouterProvider router={router} /></AntApp>
 		</ConfigProvider>
 	);
@@ -91,7 +123,7 @@ function mountPage(search = '', withHeader = false) {
 
 describe('ThemesCatalogPage', () => {
 	it('shows the real empty state with the CLI registration hint', async () => {
-		listThemes.mockResolvedValue([]);
+		listThemeCatalog.mockResolvedValue({ themes: [] });
 		mountPage();
 		await waitFor(() => {
 			expect(screen.getByText(zh['themes.emptyCatalog'])).toBeDefined();
@@ -101,7 +133,7 @@ describe('ThemesCatalogPage', () => {
 
 	it('puts the administrator registration help in the page actions without a table heading', async () => {
 		mockSession.user.platformRole = 'admin';
-		listThemes.mockResolvedValue([]);
+		listThemeCatalog.mockResolvedValue({ themes: [] });
 		const { container } = mountPage('', true);
 		await screen.findByText(zh['themes.emptyCatalog']);
 		const actions = within(screen.getByTestId('theme-header-actions'));
@@ -112,7 +144,7 @@ describe('ThemesCatalogPage', () => {
 	});
 
 	it('shows the failure state, not the empty directory', async () => {
-		listThemes.mockRejectedValue(new ApiError(500, 'internal_error', 'boom', null));
+		listThemeCatalog.mockRejectedValue(new ApiError(500, 'internal_error', 'boom', null));
 		mountPage();
 		await waitFor(() => {
 			expect(screen.getByText(zh['error.generic'])).toBeDefined();
@@ -121,32 +153,15 @@ describe('ThemesCatalogPage', () => {
 	});
 
 	it('renders the full theme fields when the catalog has entries', async () => {
-		listThemes.mockResolvedValue([
-			{
-				id: '5f0e858f-1d2a-4c1b-9c9d-000000000001',
-				themeId: 'fuyao-homepage',
-				name: 'Fuyao Homepage',
-				version: '27.2.0',
-				adapter: 'node22-sveltekit-static',
-				inputProtocol: 'fuyao.theme.build-input/v1',
-				capabilities: ['blog', 'albums'],
-				outputs: {
-					spaFallback: null,
-					urlConventions: ['release.json', 'posts', 'data'],
-					requiredArtifacts: ['client']
-				},
-				configSchema: { type: 'object' },
-				manifestDigest: 'a'.repeat(64),
-				registeredAt: '2026-11-01T00:00:00Z',
-				updatedAt: '2026-11-01T00:00:00Z'
-			}
-		]);
+		listThemeCatalog.mockResolvedValue({ themes: [theme], pendingRemovals: [pending] });
 		mountPage();
 		await screen.findByText('Fuyao Homepage');
 		expect(screen.getByText('fuyao-homepage')).toBeDefined();
 		expect(screen.getByText('27.2.0')).toBeDefined();
 		expect(screen.getByText('blog')).toBeDefined();
 		expect(screen.getByText('albums')).toBeDefined();
+		expect(screen.queryByRole('button', { name: /^删除主题版本/ })).toBeNull();
+		expect(screen.queryByText(zh['themes.pendingRemovals'])).toBeNull();
 		fireEvent.click(screen.getByRole('button', { name: 'Expand row' }));
 		expect(screen.getByText('node22-sveltekit-static')).toBeDefined();
 		expect(screen.getByText(/release\.json, posts, data/)).toBeDefined();
@@ -160,12 +175,12 @@ describe('ThemesCatalogPage', () => {
 	});
 
 	it('recovers through the retry action', async () => {
-		listThemes.mockRejectedValueOnce(new ApiError(500, 'internal_error', 'boom', null));
+		listThemeCatalog.mockRejectedValueOnce(new ApiError(500, 'internal_error', 'boom', null));
 		mountPage();
 		await waitFor(() => {
 			expect(screen.getByText(zh['error.generic'])).toBeDefined();
 		});
-		listThemes.mockResolvedValue([]);
+		listThemeCatalog.mockResolvedValue({ themes: [] });
 		// antd may insert a space between the two CJK characters of 重试.
 		const retry = screen.getAllByRole('button').find(
 			(b) => (b.textContent ?? '').replace(/\s/g, '') === zh['common.retry']
@@ -175,14 +190,96 @@ describe('ThemesCatalogPage', () => {
 			expect(screen.getByText(zh['themes.emptyCatalog'])).toBeDefined();
 		});
 	});
+
+	it('confirms the exact version and refreshes the catalog after deletion', async () => {
+		mockSession.user.platformRole = 'admin';
+		setLocale('en-US');
+		listThemeCatalog.mockResolvedValueOnce({ themes: [theme] }).mockResolvedValue({ themes: [] });
+		deleteThemeVersion.mockResolvedValue(undefined);
+		const { container } = mountPage();
+		const row = (await screen.findByText(theme.name)).closest('tr')!;
+		fireEvent.click(getVisibleButton(row, deleteName));
+		const dialog = await screen.findByRole('dialog', { name: `${deleteName}?` });
+		expect(dialog.textContent).toContain('platform-managed package');
+		expect(dialog.textContent).toContain('Operator-registered source directories are kept.');
+		expect(deleteThemeVersion).not.toHaveBeenCalled();
+		fireEvent.click(getVisibleButton(dialog, 'Delete'));
+		expect(await screen.findByText('No registered themes; register one with fuyao-admin register-theme.')).toBeDefined();
+		expect(container.querySelector('.themes-table')?.textContent).not.toContain(theme.name);
+		expect(deleteThemeVersion).toHaveBeenCalledExactlyOnceWith(theme.id);
+	});
+
+	it('reports a referenced version and keeps it in the catalog', async () => {
+		mockSession.user.platformRole = 'admin';
+		setLocale('en-US');
+		listThemeCatalog.mockResolvedValue({ themes: [theme] });
+		deleteThemeVersion.mockRejectedValue(new ApiError(409, 'theme_in_use', '', null));
+		const row = await loadThemeRow();
+		fireEvent.click(getVisibleButton(row, deleteName));
+		fireEvent.click(getVisibleButton(await screen.findByRole('dialog', { name: `${deleteName}?` }), 'Delete'));
+		expect(await screen.findByText('The platform media configuration, a site, build, active media task, or another theme registration still uses this version.')).toBeDefined();
+		expect(screen.getByText(theme.name)).toBeDefined();
+	});
+
+	it('shows incomplete cleanup and retries it after a fresh load with an unrelated filter', async () => {
+		mockSession.user.platformRole = 'admin';
+		setLocale('en-US');
+		listThemeCatalog.mockResolvedValueOnce({ themes: [theme] })
+			.mockResolvedValue({ themes: [], pendingRemovals: [pending] });
+		deleteThemeVersion.mockRejectedValueOnce(new ApiError(500, 'internal_error', '', null));
+		const row = await loadThemeRow();
+		fireEvent.click(getVisibleButton(row, deleteName));
+		fireEvent.click(getVisibleButton(await screen.findByRole('dialog', { name: `${deleteName}?` }), 'Delete'));
+		expect(await screen.findByText('Theme version deletion did not finish. Try again.')).toBeDefined();
+		await screen.findByText('Theme versions pending deletion');
+		cleanup();
+
+		mountPage('?q=unrelated');
+		const retry = await screen.findByRole('button', { name: `Retry deletion of ${theme.themeId} ${theme.version}` });
+		listThemeCatalog.mockResolvedValue({ themes: [] });
+		deleteThemeVersion.mockResolvedValue(undefined);
+		fireEvent.click(retry);
+		const dialog = await screen.findByRole('dialog', { name: `Delete theme version ${theme.themeId} ${theme.version}?` });
+		fireEvent.click(getVisibleButton(dialog, 'Delete'));
+		await waitFor(() => expect(screen.queryByText('Theme versions pending deletion')).toBeNull());
+		expect(deleteThemeVersion.mock.calls).toEqual([[theme.id], [theme.id]]);
+	}, 15_000);
+
+	it('drops a late deletion response when a different session takes over', async () => {
+		mockSession.user.platformRole = 'admin';
+		setLocale('en-US');
+		listThemeCatalog.mockResolvedValue({ themes: [theme] });
+		let finish!: () => void;
+		deleteThemeVersion.mockReturnValueOnce(new Promise<void>((resolve) => { finish = resolve; }));
+		const row = await loadThemeRow();
+		fireEvent.click(getVisibleButton(row, deleteName));
+		fireEvent.click(getVisibleButton(await screen.findByRole('dialog', { name: `${deleteName}?` }), 'Delete'));
+		await waitFor(() => expect(deleteThemeVersion).toHaveBeenCalledExactlyOnceWith(theme.id));
+		act(() => {
+			mockSession = { ...initialSession, user: { ...initialSession.user, id: 'u2' } };
+			bumpAuthGeneration();
+			for (const listener of sessionListeners) listener();
+		});
+		await screen.findByText(theme.name);
+		const requests = listThemeCatalog.mock.calls.length;
+		await act(async () => { finish(); });
+		expect(listThemeCatalog).toHaveBeenCalledTimes(requests);
+		expect(screen.queryByText(`Deleted theme version ${theme.name} ${theme.version}.`)).toBeNull();
+		expect(screen.queryByRole('button', { name: deleteName })).toBeNull();
+	});
 });
+
+async function loadThemeRow() {
+	mountPage();
+	return (await screen.findByText(theme.name)).closest('tr')!;
+}
 
 it('checks and installs the exact GitHub candidate from a direct link', async () => {
 	mockSession.user.platformRole = 'admin';
 	setLocale('en-US');
 	const source = { id: 'fuyao-homepage', url: 'https://github.com/skyrocketingHong/FuyaoHomepage', branch: 'main', path: 'site' };
 	const commit = 'c'.repeat(40);
-	listThemes.mockResolvedValue([]);
+	listThemeCatalog.mockResolvedValue({ themes: [] });
 	readThemeSources.mockResolvedValueOnce([source]).mockResolvedValue([{ ...source, task: { commit, version: '27.2.1', state: 'installed' } }]);
 	checkThemeSource.mockResolvedValue({ commit, version: '27.2.1', manifestDigest: 'd'.repeat(64), state: 'available' });
 	installThemeSource.mockResolvedValue({ commit, version: '27.2.1', state: 'installing' });

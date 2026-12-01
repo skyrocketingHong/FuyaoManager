@@ -30,10 +30,17 @@ func (a *API) deleteStaticArtifacts(w http.ResponseWriter, r *http.Request, auth
 		return
 	}
 	var body struct {
-		IDs []uuid.UUID `json:"ids"`
+		IDs           []uuid.UUID `json:"ids"`
+		DeleteRecords bool        `json:"deleteRecords"`
 	}
 	if !httprequest.DecodeJSON(w, r, &body, false) {
 		return
+	}
+	if audit := store.AuditRequestFrom(r.Context()); audit != nil && body.DeleteRecords {
+		audit.Event.Operation = "deleteBuildRecords"
+		if releases {
+			audit.Event.Operation = "deleteReleaseRecords"
+		}
 	}
 	seen := make(map[uuid.UUID]bool, len(body.IDs))
 	for _, id := range body.IDs {
@@ -47,7 +54,7 @@ func (a *API) deleteStaticArtifacts(w http.ResponseWriter, r *http.Request, auth
 		httprequest.WriteProblem(w, http.StatusBadRequest, "validation_error", "Select between 1 and 100 artifacts.")
 		return
 	}
-	err := a.artifactCleaner.Delete(r.Context(), siteID, auth.User.ID, body.IDs, releases)
+	err := a.artifactCleaner.Delete(r.Context(), siteID, auth.User.ID, body.IDs, releases, body.DeleteRecords)
 	switch {
 	case err == nil:
 		w.WriteHeader(http.StatusNoContent)
@@ -55,6 +62,8 @@ func (a *API) deleteStaticArtifacts(w http.ResponseWriter, r *http.Request, auth
 		httprequest.WriteProblem(w, http.StatusNotFound, "artifact_not_found", "One or more artifacts do not belong to this site.")
 	case errors.Is(err, store.ErrOperatorForbidden):
 		httprequest.WriteProblem(w, http.StatusForbidden, "forbidden", "Artifact deletion requires the platform administrator and site owner role.")
+	case errors.Is(err, publish.ErrArtifactReferenced):
+		httprequest.WriteProblem(w, http.StatusConflict, "artifact_referenced", "One or more builds still have release records. Remove the corresponding release records first.")
 	case errors.Is(err, publish.ErrArtifactProtected), errors.Is(err, store.ErrConflict), errors.Is(err, managedpublish.ErrStateConflict):
 		httprequest.WriteProblem(w, http.StatusConflict, "artifact_protected", "One or more artifacts are live, in use, or otherwise protected.")
 	case errors.Is(err, managedpublish.ErrDisabled):

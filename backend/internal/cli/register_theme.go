@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 
+	"github.com/skyrocketingHong/FuyaoManager/backend/internal/model"
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/store"
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/themeregistry"
 )
@@ -38,7 +39,14 @@ func runRegisterTheme(ctx context.Context, args []string) error {
 	}
 	defer pool.Close()
 
-	theme, created, err := themeregistry.Register(ctx, store.New(pool).Themes, *contractsDir, themeRoot)
+	st := store.New(pool)
+	var theme model.Theme
+	var created bool
+	err = st.WithThemePackageLock(ctx, func() error {
+		var err error
+		theme, created, err = themeregistry.Register(ctx, st.Themes, *contractsDir, themeRoot)
+		return err
+	})
 	if err != nil {
 		if errors.Is(err, store.ErrConflict) {
 			return fmt.Errorf("theme %s@%s is already registered with a different manifest or configuration schema; bump the theme version instead", theme.ThemeID, theme.Version)

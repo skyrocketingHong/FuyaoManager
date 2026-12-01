@@ -19,13 +19,12 @@ func (a *API) routesSites() []RouteSpec {
 		{http.MethodGet, "/api/v1/sites/{siteId}/settings", "getSiteSettings", a.requireFullScope(a.handleGetSettings)},
 		{http.MethodPatch, "/api/v1/sites/{siteId}/settings", "updateSiteSettings", a.requireFullScope(a.withCSRF(a.handlePatchSettings))},
 
-		// Theme catalog and per-site theme selection. Registration itself is
-		// operator-driven (fuyao-admin register-theme); the HTTP surface only
-		// reads the catalog and saves selections.
+		// Theme version catalog and per-site theme selection.
 		{http.MethodGet, "/api/v1/themes/sources", "listThemeSources", a.requireFullScope(a.adminRoute(a.handleListThemeSources))},
 		{http.MethodGet, "/api/v1/themes/sources/{sourceId}/candidate", "checkThemeSource", a.requireFullScope(a.adminRoute(a.handleCheckThemeSource))},
 		{http.MethodPost, "/api/v1/themes/sources/{sourceId}/install", "installThemeSource", a.requireFullScope(a.withCSRF(a.adminRoute(a.handleInstallThemeSource)))},
 		{http.MethodGet, "/api/v1/themes", "listThemes", a.requireFullScope(a.handleListThemes)},
+		{http.MethodDelete, "/api/v1/themes/{id}", "deleteTheme", a.requireFullScope(a.withCSRF(a.adminRoute(a.handleDeleteTheme)))},
 		{http.MethodGet, "/api/v1/sites/{siteId}/theme", "getSiteTheme", a.requireFullScope(a.handleGetSiteTheme)},
 		{http.MethodPut, "/api/v1/sites/{siteId}/theme", "putSiteTheme", a.requireFullScope(a.withCSRF(a.handlePutSiteTheme))},
 

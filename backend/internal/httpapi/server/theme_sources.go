@@ -12,7 +12,12 @@ import (
 func (a *API) handleListThemeSources(w http.ResponseWriter, r *http.Request, auth store.AuthSession) {
 	sources := []themeimport.SourceStatus{}
 	if a.themeImporter != nil {
-		sources = a.themeImporter.List()
+		var err error
+		sources, err = a.themeImporter.List(r.Context())
+		if err != nil {
+			a.writeThemeSourceError(w, err)
+			return
+		}
 	}
 	httprequest.WriteJSON(w, http.StatusOK, map[string]any{"sources": sources})
 }
@@ -57,8 +62,8 @@ func (a *API) writeThemeSourceError(w http.ResponseWriter, err error) {
 		httprequest.WriteProblem(w, 422, "theme_source_incompatible", "The repository does not provide a compatible theme.")
 	case errors.Is(err, themeimport.ErrStale):
 		httprequest.WriteProblem(w, 409, "theme_source_conflict", "The source changed or the same version is already registered. Check again.")
-	case errors.Is(err, themeimport.ErrBusy):
-		httprequest.WriteProblem(w, 409, "theme_install_busy", "A theme installation is already running.")
+	case errors.Is(err, themeimport.ErrBusy), errors.Is(err, store.ErrThemePackageBusy):
+		httprequest.WriteProblem(w, 409, "theme_install_busy", "Another theme package operation is in progress or pending cleanup.")
 	case errors.Is(err, themeimport.ErrSource):
 		a.logger.Warn("check GitHub theme", "error", err)
 		httprequest.WriteProblem(w, 502, "theme_source_failed", "GitHub theme check failed. Retry after checking the repository and branch.")

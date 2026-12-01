@@ -911,17 +911,44 @@ export interface paths {
         /**
          * List registered themes
          * @description Returns the theme catalog. Entries are registered by the
-         *     operator-driven `fuyao-admin register-theme` CLI; each entry carries
+         *     operator-driven `fuyao-admin register-theme` CLI or the configured
+         *     GitHub installer. Each entry carries
          *     the validated manifest content, the manifest digest that distinguishes
          *     registrations, and the theme's own configuration schema for rendering
          *     the per-site configuration form. Server-side source paths and other
-         *     filesystem details are never exposed. Any authenticated administrator
-         *     may read the catalog, viewers included.
+         *     filesystem details are never exposed. Full sessions may read the
+         *     catalog, and platform administrators also see pending package removals.
          */
         get: operations["listThemes"];
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/themes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Permanently remove an unused theme version
+         * @description Requires a full platform administrator session, CSRF token, and an
+         *     allowed Origin. Site selections, build records, queued or running
+         *     media tasks, the platform media setting, and other registrations
+         *     sharing the package protect the version. Completed media task history
+         *     is preserved. A managed GitHub package is permanently deleted.
+         *     Operator-provided local source files are preserved. A failed package
+         *     cleanup can be retried by the same ID, including after a restart.
+         */
+        delete: operations["deleteTheme"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1460,8 +1487,12 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Delete generated static files for one or more builds.
-         * @description Requires an active platform administrator who owns the site. History is retained.
+         * Delete generated static files or permanently delete build records.
+         * @description Requires an active platform administrator who owns the site. By default,
+         *     deletes static output and retains the build records. With `deleteRecords: true`,
+         *     deletes the complete private workspaces and history for successful or failed builds.
+         *     Active previews and queued or running builds are protected. A build with any
+         *     remaining release records is protected from permanent deletion.
          */
         post: operations["deleteBuildArtifacts"];
         delete?: never;
@@ -1617,8 +1648,11 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Delete generated static files for one or more releases.
-         * @description Requires an active platform administrator who owns the site. History is retained.
+         * Delete generated static files or permanently delete release records.
+         * @description Requires an active platform administrator who owns the site. By default,
+         *     deletes static output and retains the release records. With `deleteRecords: true`,
+         *     deletes records and owned files for superseded or failed releases. The live
+         *     release and files still used by the edge or another release are protected.
          */
         post: operations["deleteReleaseArtifacts"];
         delete?: never;
@@ -2577,6 +2611,8 @@ export interface components {
         };
         StaticArtifactIDs: {
             ids: string[];
+            /** @description When true, permanently delete the selected history records and their owned files. Defaults to false. */
+            deleteRecords?: boolean;
         };
         /**
          * @description A persistent build-preview task. The identity block (theme, themeConfig,
@@ -2741,10 +2777,10 @@ export interface components {
             title: string;
             status: number;
             /**
-             * @description One of unauthenticated, csrf_token_invalid, origin_rejected, forbidden, not_found, invalid_site_id, invalid_permit, permit_used, permit_expired, bootstrap_closed, challenge_invalid, credential_rejected, validation_error, invalid_json, invalid_if_match, precondition_required, precondition_failed, request_too_large, unsupported_media_type, theme_not_found, invalid_theme_config, theme_contracts_unavailable, no_theme_selected, build_not_found, build_not_succeeded, build_runner_unavailable, preview_unavailable, publish_unavailable, deployment_disabled, username_taken, build_not_publishable, release_build_conflict, release_not_found, release_not_rollbackable, no_live_release, invalid_id, internal_error.
+             * @description Stable error code for this response.
              * @enum {string}
              */
-            code: "unauthenticated" | "update_unavailable" | "update_rejected" | "preview_closed" | "caddy_unavailable" | "caddy_invalid" | "catalog_unavailable" | "site_kind_mismatch" | "last_admin" | "last_owner" | "last_passkey" | "self_management" | "account_conflict" | "csrf_token_invalid" | "origin_rejected" | "forbidden" | "not_found" | "invalid_site_id" | "invalid_permit" | "permit_used" | "permit_expired" | "bootstrap_closed" | "challenge_invalid" | "credential_rejected" | "validation_error" | "invalid_json" | "invalid_if_match" | "precondition_required" | "precondition_failed" | "request_too_large" | "unsupported_media_type" | "theme_not_found" | "invalid_theme_config" | "theme_contracts_unavailable" | "no_theme_selected" | "invalid_id" | "preview_unavailable" | "build_runner_unavailable" | "build_not_succeeded" | "build_not_found" | "publish_unavailable" | "deployment_disabled" | "build_not_publishable" | "release_build_conflict" | "release_not_found" | "release_not_rollbackable" | "no_live_release" | "invalid_code" | "username_taken" | "code_used" | "code_expired" | "code_locked" | "code_purpose_mismatch" | "rate_limited" | "slug_taken" | "provisioning_unavailable" | "passkey_unavailable" | "edge_apply_failed" | "content_unavailable" | "content_exists" | "invalid_content_path" | "photo_in_use" | "reference_scan_failed" | "edge_unavailable" | "deployment_disabled" | "username_taken" | "internal_error";
+            code: "unauthenticated" | "update_unavailable" | "update_rejected" | "preview_closed" | "caddy_unavailable" | "caddy_invalid" | "catalog_unavailable" | "site_kind_mismatch" | "last_admin" | "last_owner" | "last_passkey" | "self_management" | "account_conflict" | "csrf_token_invalid" | "origin_rejected" | "forbidden" | "not_found" | "invalid_site_id" | "invalid_permit" | "permit_used" | "permit_expired" | "bootstrap_closed" | "challenge_invalid" | "credential_rejected" | "validation_error" | "invalid_json" | "invalid_if_match" | "precondition_required" | "precondition_failed" | "request_too_large" | "unsupported_media_type" | "theme_not_found" | "theme_in_use" | "theme_install_busy" | "invalid_theme_config" | "theme_contracts_unavailable" | "no_theme_selected" | "invalid_id" | "preview_unavailable" | "build_runner_unavailable" | "build_not_succeeded" | "build_not_found" | "artifact_not_found" | "artifact_protected" | "artifact_referenced" | "artifact_cleanup_incomplete" | "artifact_cleanup_unavailable" | "publish_unavailable" | "deployment_disabled" | "build_not_publishable" | "release_build_conflict" | "release_not_found" | "release_not_rollbackable" | "no_live_release" | "invalid_code" | "username_taken" | "code_used" | "code_expired" | "code_locked" | "code_purpose_mismatch" | "rate_limited" | "slug_taken" | "provisioning_unavailable" | "passkey_unavailable" | "edge_apply_failed" | "content_unavailable" | "content_exists" | "invalid_content_path" | "photo_in_use" | "reference_scan_failed" | "edge_unavailable" | "deployment_disabled" | "username_taken" | "internal_error";
             detail?: string;
         };
         /** @description The full body of PATCH /api/v1/account/profile — the target is always the caller's own account. */
@@ -3292,6 +3328,14 @@ export interface components {
         };
         ThemeList: {
             themes: components["schemas"]["Theme"][];
+            /** @description Interrupted managed package removals visible to platform administrators. */
+            pendingRemovals?: components["schemas"]["ThemePackageRemoval"][];
+        };
+        ThemePackageRemoval: {
+            /** Format: uuid */
+            id: string;
+            themeId: string;
+            version: string;
         };
         /**
          * @description A site's theme selection. `selected: false` with revision 0 means no
@@ -5322,6 +5366,53 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    deleteTheme: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description CSRF token bound to the session. */
+                "X-CSRF-Token": components["parameters"]["CSRFTokenHeader"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The registration and any managed package have been removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The registration ID is invalid (`invalid_id`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description The registration or pending removal was not found (`theme_not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The theme is referenced (`theme_in_use`) or a package operation is in progress (`theme_install_busy`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
     getSiteTheme: {
         parameters: {
             query?: never;
@@ -6990,7 +7081,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description All selected static outputs were removed. */
+            /** @description The selected static outputs or build records were removed. */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -7006,7 +7097,7 @@ export interface operations {
             };
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            /** @description An artifact is live, in use or otherwise protected. */
+            /** @description An artifact is in use or otherwise protected (`artifact_protected`), or the build still has release records (`artifact_referenced`). */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -7322,7 +7413,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description All selected static outputs were removed. */
+            /** @description The selected static outputs or release records were removed. */
             204: {
                 headers: {
                     [name: string]: unknown;

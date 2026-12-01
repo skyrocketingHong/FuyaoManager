@@ -1631,12 +1631,13 @@ paths:
       summary: List registered themes
       description: |
         Returns the theme catalog. Entries are registered by the
-        operator-driven `fuyao-admin register-theme` CLI; each entry carries
+        operator-driven `fuyao-admin register-theme` CLI or the configured
+        GitHub installer. Each entry carries
         the validated manifest content, the manifest digest that distinguishes
         registrations, and the theme's own configuration schema for rendering
         the per-site configuration form. Server-side source paths and other
-        filesystem details are never exposed. Any authenticated administrator
-        may read the catalog, viewers included.
+        filesystem details are never exposed. Full sessions may read the
+        catalog, and platform administrators also see pending package removals.
       responses:
         '200':
           description: Theme catalog, ordered by theme id and version.
@@ -1681,6 +1682,41 @@ paths:
                         updatedAt: '2026-11-11T08:00:00Z'
         '401':
           $ref: '#/components/responses/Unauthenticated'
+        default:
+          $ref: '#/components/responses/Problem'
+
+  /api/v1/themes/{id}:
+    delete:
+      operationId: deleteTheme
+      tags: [Themes]
+      summary: Permanently remove an unused theme version
+      description: |
+        Requires a full platform administrator session, CSRF token, and an
+        allowed Origin. Site selections, build records, queued or running
+        media tasks, the platform media setting, and other registrations
+        sharing the package protect the version. Completed media task history
+        is preserved. A managed GitHub package is permanently deleted.
+        Operator-provided local source files are preserved. A failed package
+        cleanup can be retried by the same ID, including after a restart.
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/CSRFTokenHeader'
+      responses:
+        '204':
+          description: The registration and any managed package have been removed.
+        '400':
+          description: The registration ID is invalid (`invalid_id`).
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: The registration or pending removal was not found (`theme_not_found`).
+        '409':
+          description: The theme is referenced (`theme_in_use`) or a package operation is in progress (`theme_install_busy`).
         default:
           $ref: '#/components/responses/Problem'
 
@@ -3256,8 +3292,13 @@ paths:
   /api/v1/sites/{siteId}/builds/artifacts/delete:
     post:
       operationId: deleteBuildArtifacts
-      summary: Delete generated static files for one or more builds.
-      description: Requires an active platform administrator who owns the site. History is retained.
+      summary: Delete generated static files or permanently delete build records.
+      description: |
+        Requires an active platform administrator who owns the site. By default,
+        deletes static output and retains the build records. With `deleteRecords: true`,
+        deletes the complete private workspaces and history for successful or failed builds.
+        Active previews and queued or running builds are protected. A build with any
+        remaining release records is protected from permanent deletion.
       parameters:
         - name: siteId
           in: path
@@ -3274,7 +3315,7 @@ paths:
               $ref: '#/components/schemas/StaticArtifactIDs'
       responses:
         '204':
-          description: All selected static outputs were removed.
+          description: The selected static outputs or build records were removed.
         '400':
           description: Invalid or duplicate artifact identifiers.
         '403':
@@ -3282,7 +3323,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          description: An artifact is live, in use or otherwise protected.
+          description: An artifact is in use or otherwise protected (`artifact_protected`), or the build still has release records (`artifact_referenced`).
         '503':
           description: Cleanup could not complete. This request can be retried.
   /api/v1/sites/{siteId}/builds:
@@ -3611,8 +3652,12 @@ paths:
   /api/v1/sites/{siteId}/releases/artifacts/delete:
     post:
       operationId: deleteReleaseArtifacts
-      summary: Delete generated static files for one or more releases.
-      description: Requires an active platform administrator who owns the site. History is retained.
+      summary: Delete generated static files or permanently delete release records.
+      description: |
+        Requires an active platform administrator who owns the site. By default,
+        deletes static output and retains the release records. With `deleteRecords: true`,
+        deletes records and owned files for superseded or failed releases. The live
+        release and files still used by the edge or another release are protected.
       parameters:
         - name: siteId
           in: path
@@ -3629,7 +3674,7 @@ paths:
               $ref: '#/components/schemas/StaticArtifactIDs'
       responses:
         '204':
-          description: All selected static outputs were removed.
+          description: The selected static outputs or release records were removed.
         '400':
           description: Invalid or duplicate artifact identifiers.
         '403':
@@ -6078,6 +6123,9 @@ components:
           maxItems: 100
           uniqueItems: true
           items: { type: string, format: uuid }
+        deleteRecords:
+          type: boolean
+          description: When true, permanently delete the selected history records and their owned files. Defaults to false.
     BuildTask:
       type: object
       description: |
@@ -6313,7 +6361,7 @@ components:
           type: integer
         code:
           type: string
-          description: One of unauthenticated, csrf_token_invalid, origin_rejected, forbidden, not_found, invalid_site_id, invalid_permit, permit_used, permit_expired, bootstrap_closed, challenge_invalid, credential_rejected, validation_error, invalid_json, invalid_if_match, precondition_required, precondition_failed, request_too_large, unsupported_media_type, theme_not_found, invalid_theme_config, theme_contracts_unavailable, no_theme_selected, build_not_found, build_not_succeeded, build_runner_unavailable, preview_unavailable, publish_unavailable, deployment_disabled, username_taken, build_not_publishable, release_build_conflict, release_not_found, release_not_rollbackable, no_live_release, invalid_id, internal_error.
+          description: Stable error code for this response.
           enum:
             - unauthenticated
             - update_unavailable
@@ -6347,6 +6395,8 @@ components:
             - request_too_large
             - unsupported_media_type
             - theme_not_found
+            - theme_in_use
+            - theme_install_busy
             - invalid_theme_config
             - theme_contracts_unavailable
             - no_theme_selected
@@ -6355,6 +6405,11 @@ components:
             - build_runner_unavailable
             - build_not_succeeded
             - build_not_found
+            - artifact_not_found
+            - artifact_protected
+            - artifact_referenced
+            - artifact_cleanup_incomplete
+            - artifact_cleanup_unavailable
             - publish_unavailable
             - deployment_disabled
             - build_not_publishable
@@ -7315,6 +7370,19 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Theme'
+        pendingRemovals:
+          description: Interrupted managed package removals visible to platform administrators.
+          type: array
+          items:
+            $ref: '#/components/schemas/ThemePackageRemoval'
+
+    ThemePackageRemoval:
+      type: object
+      required: [id, themeId, version]
+      properties:
+        id: { type: string, format: uuid }
+        themeId: { type: string }
+        version: { type: string }
 
     SiteThemeSelection:
       type: object

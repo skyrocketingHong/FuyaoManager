@@ -54,6 +54,13 @@ func (s *ThemeStore) Register(ctx context.Context, theme model.Theme) (bool, err
 		return false, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
+	pending, err := themePackageRemovalPending(ctx, tx, theme.SourcePath)
+	if err != nil {
+		return false, err
+	}
+	if pending {
+		return false, ErrThemePackageBusy
+	}
 
 	tag, err := tx.Exec(ctx,
 		`INSERT INTO themes (id, theme_id, version, adapter, manifest, manifest_digest, config_schema, source_path)
@@ -106,7 +113,15 @@ func jsonEqualValue(a, b []byte) bool {
 
 // List returns the whole catalog ordered by theme id and version.
 func (s *ThemeStore) List(ctx context.Context) ([]model.Theme, error) {
-	rows, err := s.pool.Query(ctx, `SELECT `+themeColumns+` FROM themes ORDER BY theme_id, version`)
+	return listThemes(ctx, s.pool)
+}
+
+type themeCatalogReader interface {
+	Query(context.Context, string, ...any) (pgx.Rows, error)
+}
+
+func listThemes(ctx context.Context, db themeCatalogReader) ([]model.Theme, error) {
+	rows, err := db.Query(ctx, `SELECT `+themeColumns+` FROM themes ORDER BY theme_id, version`)
 	if err != nil {
 		return nil, err
 	}

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Alert, Button, type TableProps } from 'antd';
+import { Alert, Button, Dropdown, type TableProps } from 'antd';
 import { useConfirmDialog } from '../../../../lib/ui/confirmation';
 import { useFeedback } from '../../../../lib/ui/feedback';
 import Icon from '../../../../components/icons/Icon';
@@ -33,10 +33,12 @@ export function useArtifactDeletion<Row extends Artifact>(
 	rows: readonly Row[],
 	reload: () => Promise<void>
 ) {
-	const confirmDialog = useConfirmDialog();
 	const feedback = useFeedback();
 	const session = useSyncExternalStore(subscribeSession, sessionSnapshot);
-	const scope = `${currentAuthGeneration()}:${siteId ?? ''}`;
+	const allowed = Boolean(siteId && isOwner && session.user?.platformRole === 'admin');
+	const generation = currentAuthGeneration();
+	const scope = `${generation}:${siteId ?? ''}:${kind}:${allowed}`;
+	const confirmDialog = useConfirmDialog(scope);
 	const activeScope = useRef(scope);
 	activeScope.current = scope;
 	const busyRef = useRef<string | undefined>(undefined);
@@ -50,56 +52,59 @@ export function useArtifactDeletion<Row extends Artifact>(
 	const [selection, setSelection] = useState<{ scope: string; ids: string[] }>();
 	const [deleting, setDeleting] = useState<string>();
 	const [error, setError] = useState<{ scope: string; key: MessageKey }>();
-	const allowed = Boolean(siteId && isOwner && session.user?.platformRole === 'admin');
-	const canDelete = (row: Row) =>
+	const canDeleteRecord = (row: Row) =>
 		allowed &&
-		row.artifactState !== 'deleted' &&
+		!row.previewActive &&
 		(kind === 'builds'
-			? row.status === 'succeeded' && !row.previewActive
-			: row.status === 'superseded');
-	const eligible = new Set(rows.filter(canDelete).map((row) => row.id));
-	const ids = selection?.scope === scope ? selection.ids.filter((id) => eligible.has(id)) : [];
+			? row.status === 'succeeded' || row.status === 'failed'
+			: row.status === 'superseded' || row.status === 'failed');
+	const records = new Map(rows.filter(canDeleteRecord).map((row) => [row.id, row]));
+	const hasOutput = (id: string) => {
+		const row = records.get(id);
+		return row !== undefined && row.status !== 'failed' && row.artifactState !== 'deleted';
+	};
+	const ids = selection?.scope === scope ? selection.ids.filter((id) => records.has(id)) : [];
 	const busy = deleting === scope;
 
-	function confirm(idsToDelete: string[]) {
+	function confirm(idsToDelete: string[], deleteRecords: boolean) {
 		if (
 			!siteId ||
 			busyRef.current === scope ||
 			!idsToDelete.length ||
-			!idsToDelete.every((id) => eligible.has(id))
+			!idsToDelete.every((id) => deleteRecords ? records.has(id) : hasOutput(id))
 		)
 			return;
-		busyRef.current = scope;
 		const current = () =>
 			mounted.current &&
 			activeScope.current === scope &&
-			scope.startsWith(`${currentAuthGeneration()}:`);
+			currentAuthGeneration() === generation;
+		const consequences = deleteRecords
+			? (kind === 'builds' ? 'artifacts.removeBuildRecordsBody' : 'artifacts.removeReleaseRecordsBody')
+			: (kind === 'builds' ? 'artifacts.buildsConsequences' : 'artifacts.releasesConsequences');
 		void confirmDialog({
-			title: t('artifacts.confirm', { count: idsToDelete.length }),
-			content: t(
-				kind === 'builds' ? 'artifacts.buildsConsequences' : 'artifacts.releasesConsequences'
-			),
-			okText: t('artifacts.delete'),
+			title: t(deleteRecords ? 'artifacts.confirmRecords' : 'artifacts.confirm', { count: idsToDelete.length }),
+			content: t(consequences),
+			okText: t(deleteRecords ? 'artifacts.deleteRecords' : 'artifacts.delete'),
 			okButtonProps: { danger: true },
 			cancelText: t('common.cancel'),
-			afterClose: () => {
-				if (busyRef.current === scope) busyRef.current = undefined;
-			},
 			onOk: async () => {
-				if (!current()) return;
+				if (!current() || busyRef.current === scope) return;
+				busyRef.current = scope;
 				setDeleting(scope);
 				setError(undefined);
 				try {
-					await deleteArtifacts(siteId, kind, idsToDelete);
+					await deleteArtifacts(siteId, kind, idsToDelete, deleteRecords);
 					if (!current()) return;
 					setSelection(undefined);
-					feedback.success(t('artifacts.deletedCount', { count: idsToDelete.length }));
+					feedback.success(t(deleteRecords ? 'artifacts.removedRecordsCount' : 'artifacts.deletedCount', { count: idsToDelete.length }));
 				} catch (cause) {
 					if (current()) setError({ scope, key: apiErrorKey(cause) ?? 'error.generic' });
 				} finally {
-					if (current()) {
-						await reload();
-						if (current()) setDeleting((state) => (state === scope ? undefined : state));
+					try {
+						if (current()) await reload();
+					} finally {
+						if (busyRef.current === scope) busyRef.current = undefined;
+						if (mounted.current) setDeleting((state) => (state === scope ? undefined : state));
 					}
 				}
 			}
@@ -110,7 +115,7 @@ export function useArtifactDeletion<Row extends Artifact>(
 		? {
 				selectedRowKeys: ids,
 				getCheckboxProps: (row) => ({
-					disabled: busy || !canDelete(row),
+					disabled: busy || !canDeleteRecord(row),
 					'aria-label': t('artifacts.select', { id: row.id })
 				}),
 				onChange: (keys) => {
@@ -120,6 +125,37 @@ export function useArtifactDeletion<Row extends Artifact>(
 			}
 		: undefined;
 
+	function deletionAction(targets: string[], batch = false) {
+		const outputAllowed = targets.every(hasOutput);
+		const size = batch ? 'middle' : 'small';
+		const label = batch ? t('artifacts.deleteSelected', { count: targets.length }) : t('common.delete');
+		if (!outputAllowed) {
+			return (
+				<Button danger size={size} disabled={busy} onClick={() => confirm(targets, true)}>
+					{batch ? label : t('artifacts.deleteRecords')}
+				</Button>
+			);
+		}
+		const retry = targets.every((id) => records.get(id)?.artifactState === 'deleting');
+		return (
+			<Dropdown
+				trigger={['click']}
+				disabled={busy}
+				menu={{
+					items: [
+						{ key: 'output', label: t(retry ? 'artifacts.retry' : 'artifacts.delete') },
+						{ key: 'records', danger: true, label: t('artifacts.deleteRecords') }
+					],
+					onClick: ({ key }) => confirm(targets, key === 'records')
+				}}
+			>
+				<Button danger size={size} disabled={busy} aria-haspopup="menu">
+					{label}<Icon name="chevronRight" size={14} className="dropdown-caret" />
+				</Button>
+			</Dropdown>
+		);
+	}
+
 	return {
 		rowSelection,
 		actions: ids.length > 0 && (
@@ -127,9 +163,7 @@ export function useArtifactDeletion<Row extends Artifact>(
 				<Button onClick={() => setSelection(undefined)} disabled={busy}>
 					{t('artifacts.clear')}
 				</Button>
-				<Button danger icon={<Icon name="trash2" size={15} />} loading={busy} onClick={() => confirm(ids)}>
-					{t('artifacts.deleteSelected', { count: ids.length })}
-				</Button>
+				{deletionAction(ids, true)}
 			</>
 		),
 		error: error?.scope === scope && (
@@ -140,11 +174,6 @@ export function useArtifactDeletion<Row extends Artifact>(
 				closable={{ onClose: () => setError(undefined) }}
 			/>
 		),
-		rowAction: (row: Row) =>
-			canDelete(row) && (
-				<Button danger size="small" disabled={busy} onClick={() => confirm([row.id])}>
-					{t(row.artifactState === 'deleting' ? 'artifacts.retry' : 'artifacts.delete')}
-				</Button>
-			)
+		rowAction: (row: Row) => canDeleteRecord(row) && deletionAction([row.id])
 	};
 }
