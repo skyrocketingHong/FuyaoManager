@@ -26,13 +26,22 @@ const desktopPages = pagesCss.slice(
 );
 
 it('keeps the top inset of the workspace scroller out of its padding', () => {
-	expect(rule(desktopShell, '.shell-content')).toContain('padding-block: 0 var(--space-4)');
+	expect(rule(desktopShell, '.shell-content')).toContain('padding-block-start: 0');
 	expect(rule(desktopShell, '.shell-content::before')).toContain('block-size: var(--workspace-top-inset)');
 	expect(rule(shellCss, ':root')).toContain('--workspace-top-inset: var(--scroll-edge-depth)');
-	// A short page fills the space below the spacer without becoming scrollable.
+	// The spacers and a short page fit within the workspace viewport.
 	expect(rule(desktopPages, '.shell-content > .page-stack:not(.page-stack--fill)')).toContain(
-		'min-height: calc(100% - var(--workspace-top-inset))'
+		'min-height: calc(100% - var(--workspace-top-inset) - var(--workspace-bottom-inset))'
 	);
+});
+
+it('keeps the workspace end spacer after the last panel of long pages', () => {
+	const naturalPage = rule(pagesCss, '.shell-content > .page-stack:not(.page-stack--fill)');
+	const spacer = rule(shellCss, '.shell-content::after');
+	expect(spacer).toContain('flex: none');
+	expect(spacer).toContain('block-size: var(--workspace-bottom-inset)');
+	expect(naturalPage).toContain('flex: 0 0 auto');
+	expect(naturalPage).toContain('min-height: calc(100% - var(--workspace-bottom-inset))');
 });
 
 it('pins the column header below the toolbar and below a list heading', () => {
@@ -61,7 +70,7 @@ it('keeps narrow lists at their content height and scrolls the table inside its 
 	expect(rule(desktopPages, '.data-table .ant-table-content')).toBe('');
 });
 
-it('mirrors the long gradient without changing the toolbar clearance', () => {
+it('uses the actual toolbar height and ends the top fade at the desktop pin offset', () => {
 	const tokens = rule(shellCss, ':root');
 	const top = rule(shellCss, ".scroll-edge-blur[data-edge='top']");
 	const bottom = rule(shellCss, ".scroll-edge-blur[data-edge='bottom']");
@@ -69,15 +78,16 @@ it('mirrors the long gradient without changing the toolbar clearance', () => {
 	const effects = shellCss.slice(shellCss.indexOf('@supports (backdrop-filter: blur(2px))'));
 	const edgeBlur = rule(effects, '.scroll-edge-blur::before');
 
-	expect(tokens).toContain('--scroll-edge-depth: calc(var(--topbar-height) + var(--space-5))');
+	expect(tokens).toContain('--topbar-fade-depth: var(--space-5)');
+	expect(tokens).toContain('--scroll-edge-depth: calc(var(--topbar-height) + var(--topbar-fade-depth))');
 	expect(tokens).toContain('--scroll-edge-visual-depth: min(150px, 30dvh)');
 	expect(rule(shellCss, '::view-transition-group(workspace)')).toContain('clip-path: inset(var(--scroll-edge-depth) 0 0)');
 	expect(top).toContain('--edge-direction: to bottom');
-	expect(top).toContain('position: sticky');
-	expect(top).toContain('block-size: 0');
-	expect(top).toContain('z-index: 1');
+	expect(top).toContain('inset-block: 0 calc(-1 * var(--topbar-fade-depth))');
+	expect(top).toContain('z-index: 0');
 	expect(bottom).toContain('--edge-direction: to top');
-	expect(edgeTint).toContain('block-size: var(--scroll-edge-visual-depth)');
+	expect(bottom).toContain('block-size: var(--scroll-edge-visual-depth)');
+	expect(edgeTint).toContain('inset: 0');
 	expect(edgeTint).toContain('var(--appearance-opacity, 60%)');
 	expect(edgeTint).toContain('linear-gradient(var(--edge-direction), var(--edge-tint), transparent)');
 	expect(edgeBlur).toContain('linear-gradient(var(--edge-direction), #000 50%, transparent)');

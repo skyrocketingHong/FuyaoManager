@@ -226,7 +226,6 @@ export default function App() {
 																resource={
 																	(item.parentId ?? item.id).slice('content.'.length) as ContentResource
 																}
-																fill
 															>
 																<Page />
 															</ContentScopeProvider>

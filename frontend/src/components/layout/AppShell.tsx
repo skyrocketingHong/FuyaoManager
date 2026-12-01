@@ -183,7 +183,6 @@ export default function AppShell({ children }: { children: ReactNode }) {
 					selected={selected}
 				/>
 				<Layout className="shell-main">
-					<ProgressiveBlur edge="top" />
 					<TopBar
 						compactNavigation={narrow}
 						navigationSlot={sidebarButton}

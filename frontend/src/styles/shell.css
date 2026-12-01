@@ -1,6 +1,7 @@
 /* Workspace scroll geometry follows robot-platform/frontend/styles/shell.css. */
 :root {
-	--scroll-edge-depth: calc(var(--topbar-height) + var(--space-5));
+	--topbar-fade-depth: var(--space-5);
+	--scroll-edge-depth: calc(var(--topbar-height) + var(--topbar-fade-depth));
 	--scroll-edge-visual-depth: min(150px, 30dvh);
 	/* Keep the first table header at or below its sticky offset. */
 	--workspace-top-inset: var(--scroll-edge-depth);
@@ -27,6 +28,7 @@
 	container-type: inline-size;
 }
 .shell-content {
+	--workspace-bottom-inset: var(--space-4);
 	flex: 1;
 	min-height: 0;
 	min-width: 0;
@@ -36,10 +38,16 @@
 	flex-direction: column;
 	overflow-y: auto;
 	scrollbar-gutter: stable;
-	padding: var(--space-4);
+	padding-inline: var(--space-4);
+	padding-block-start: var(--space-4);
 	/* Content surface: the theme background, or the personal tint mixed into
 	   it (robot-platform's ContentSurface). */
 	background-color: var(--content-surface, var(--background));
+}
+.shell-content::after {
+	content: '';
+	flex: none;
+	block-size: var(--workspace-bottom-inset);
 }
 .shell-content:focus {
 	outline: none;
@@ -89,14 +97,11 @@
 	pointer-events: none;
 }
 
-/* The zero-height anchor follows the toolbar. Its decoration sits below
-   the toolbar controls and the sticky table headings. */
+/* Follow the toolbar's actual height, including wrapped controls. */
 .scroll-edge-blur[data-edge='top'] {
 	--edge-direction: to bottom;
-	position: sticky;
-	inset-block-start: 0;
-	block-size: 0;
-	z-index: 1;
+	inset-block: 0 calc(-1 * var(--topbar-fade-depth));
+	z-index: 0;
 }
 
 .scroll-edge-blur[data-edge='bottom'] {
@@ -115,9 +120,7 @@
 	);
 	content: '';
 	position: absolute;
-	inset-block-start: 0;
-	inset-inline: 0;
-	block-size: var(--scroll-edge-visual-depth);
+	inset: 0;
 	background: linear-gradient(var(--edge-direction), var(--edge-tint), transparent);
 }
 
@@ -144,7 +147,7 @@
 
 	.shell-content {
 		flex: 1 1 0;
-		padding-block: 0 var(--space-4);
+		padding-block-start: 0;
 		scroll-padding-block: var(--scroll-edge-depth) var(--space-5);
 	}
 

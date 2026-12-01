@@ -126,14 +126,14 @@ afterAll(() => {
 });
 
 describe('sidebar modes', () => {
-	it('keeps the progressive blur outside the toolbar controls and scrolling content', async () => {
+	it('anchors the top blur to the toolbar and the bottom blur beside the scrolling content', async () => {
 		renderAt('/sites');
 		await screen.findByText('page-sites');
 		const topbar = document.querySelector('.topbar');
 		const top = document.querySelector(".scroll-edge-blur[data-edge='top']");
 		const bottom = document.querySelector(".scroll-edge-blur[data-edge='bottom']");
 
-		expect(top?.nextElementSibling).toBe(topbar);
+		expect(top?.parentElement).toBe(topbar);
 		expect(bottom?.previousElementSibling).toBe(document.getElementById('workspace'));
 		expect(top?.getAttribute('aria-hidden')).toBe('true');
 		expect(bottom?.getAttribute('aria-hidden')).toBe('true');

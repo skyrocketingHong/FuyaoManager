@@ -438,6 +438,18 @@ describe('deep links and menu selection', () => {
 		});
 	});
 
+	it.each([
+		['/content/footprints', 'page-footprints'],
+		['/sites/abc/albums', 'page-albums'],
+		['/sites/abc/friends', 'page-friends']
+	])('deep link %s keeps its content scope in the natural workspace flow', async (path, marker) => {
+		renderAt(path);
+		const page = await screen.findByText(marker);
+		const scope = page.closest('#workspace > .page-stack');
+		expect(scope).not.toBeNull();
+		expect(scope?.classList.contains('page-stack--fill')).toBe(false);
+	});
+
 	it('deep link /sites/abc marks the overview in the fixed action region, not the menu', async () => {
 		renderAt('/sites/abc');
 		await waitFor(() => expect(screen.getByText('page-overview')).toBeDefined());

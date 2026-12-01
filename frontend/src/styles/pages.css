@@ -14,7 +14,9 @@
 	min-width: 0;
 }
 .shell-content > .page-stack:not(.page-stack--fill) {
-	min-height: 100%;
+	/* Keep long pages in flow so the workspace end spacer follows the last panel. */
+	flex: 0 0 auto;
+	min-height: calc(100% - var(--workspace-bottom-inset));
 }
 
 /* Workspace fill mode, enabled per page with .page-stack--fill: the stack
@@ -76,14 +78,9 @@
 		--panel-sticky-base: var(--scroll-edge-depth);
 	}
 
-	/* The scroller's top inset is a spacer above the stack, so a short page
-	   fills what is left below it. */
+	/* A short page fills the room between the workspace spacers. */
 	.shell-content > .page-stack:not(.page-stack--fill) {
-		min-height: calc(100% - var(--workspace-top-inset));
-	}
-
-	.page-stack--fill:not(:has(> .fill-height.table-panel)) {
-		margin-block-end: calc(-1 * var(--space-4));
+		min-height: calc(100% - var(--workspace-top-inset) - var(--workspace-bottom-inset));
 	}
 }
 
@@ -336,6 +333,14 @@
 	position: sticky;
 	top: var(--table-head-top, 0px);
 	z-index: 2;
+}
+
+/* Article column headings scroll with their rows. Keep Ant Design's relative
+   positioning for header decorations without the workspace pin offset. */
+.posts-table .ant-table-thead > tr > th {
+	--table-head-top: auto;
+	position: relative;
+	z-index: auto;
 }
 
 /* The list content owns the outer frame; Ant Design owns the inner scroll view. */

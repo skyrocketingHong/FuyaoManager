@@ -335,6 +335,12 @@ describe('PostsPage', () => {
 		mountPosts();
 		await screen.findByText('Hello');
 		const title = screen.getByRole('columnheader', { name: /Title/ });
+		const articleHeader = '.posts-table .ant-table-thead > tr > th';
+		const headerRule = pagesCss.match(/\.posts-table \.ant-table-thead > tr > th\s*\{([^}]*)\}/)?.[1];
+		expect(title.matches(articleHeader)).toBe(true);
+		expect(title.closest('.ant-table-scroll-horizontal')).toBeNull();
+		expect(headerRule).toContain('--table-head-top: auto');
+		expect(headerRule).toContain('position: relative');
 		fireEvent.click(title);
 		await waitFor(() => expect(management.listPosts).toHaveBeenLastCalledWith(expect.anything(), '', 1, 20, { field: 'title', direction: 'asc' }));
 		fireEvent.click(await screen.findByRole('button', { name: 'Load more' }));

@@ -3,6 +3,15 @@
 	min-width: 0;
 	min-height: 0;
 }
+@media (min-width: 992px) {
+	.shell-content:has(> .post-editor-page, > .page-stack > .post-editor-page) {
+		--workspace-bottom-inset: 0px;
+	}
+	.shell-content > .page-stack:has(> .post-editor-page) {
+		flex: 1 1 auto;
+		min-height: 0;
+	}
+}
 .post-editor-fallback {
 	display: flex;
 	justify-content: space-between;

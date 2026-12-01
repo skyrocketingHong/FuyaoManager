@@ -10,6 +10,7 @@ are maintained separately.
 ## 0.15.7 - 2026-12-01
 
 - Keep the left icon rail and right-hand version capsule in place on narrow screens. Page tools stay on one row and respond to a vertical mouse wheel by scrolling sideways. The workspace scrolls vertically, wide tables scroll horizontally within their frames, and cards wrap to the available width.
+- Shorten the top-bar blur and let the workspace keep consistent bottom spacing on long pages. Article column headers scroll with the rows.
 
 ## 0.15.6 - 2026-12-01
 

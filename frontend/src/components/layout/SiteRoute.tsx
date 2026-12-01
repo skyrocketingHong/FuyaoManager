@@ -29,7 +29,7 @@ export default function SiteRoute({ page, children }: { page: string; children: 
 	const resource = page.replace('site.', '') as ContentResource;
 	if (site && ['posts', 'albums', 'footprints', 'friends'].includes(resource))
 		return (
-			<ContentScopeProvider site={site} resource={resource} fill>
+			<ContentScopeProvider site={site} resource={resource}>
 				{children}
 			</ContentScopeProvider>
 		);
