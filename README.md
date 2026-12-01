@@ -163,7 +163,7 @@ FUYAO_ADMIN_TEST_DSN='postgres://fuyao_test@/fuyao_mvp_test?host=/tmp/pgsock&por
 
 # Real-theme integration (optional; without it the six real-build tests skip)
 FUYAO_TEST_THEME_ROOT=/path/to/FuyaoHomepage/site \
-  go test ./internal/httpapi -count=1 -run 'TestBuildPreviewClosedLoop|TestPublishRollbackClosedLoop'
+  go test ./internal/httpapi/server -count=1 -run 'TestBuildPreviewClosedLoop|TestPublishRollbackClosedLoop'
 ```
 
 ## Architecture
@@ -194,7 +194,7 @@ the implementation and project-specific choices.
 
 Backend HTTP registration follows the same ownership rule: platform, accounts,
 sites, site content and publishing declare their own route groups in
-[`backend/internal/httpapi/`](./backend/internal/httpapi/routes.go). The central
+[`backend/internal/httpapi/`](./backend/internal/httpapi/server/routes.go). The central
 router assembles them and applies the common HTTP middleware. Routes continue
 to declare their session, CSRF and operation requirements explicitly.
 

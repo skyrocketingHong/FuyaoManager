@@ -4,9 +4,20 @@ import (
 	"bufio"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
+
+// repoRoot resolves the repository root from this test file's location.
+func repoRoot(t *testing.T) string {
+	t.Helper()
+	_, file, _, ok := runtime.Caller(0)
+	if !ok {
+		t.Fatal("cannot locate the test file")
+	}
+	return filepath.Join(filepath.Dir(file), "..", "..", "..")
+}
 
 // TestRouteContractCoverage asserts the Go route table and the OpenAPI
 // contract describe exactly the same operation set: every registered route
@@ -19,7 +30,7 @@ func TestRouteContractCoverage(t *testing.T) {
 	contractOps := parseOpenAPIOperations(t, filepath.Join(repoRoot(t),
 		"contracts", "openapi", "openapi.yaml"))
 
-	routes := (&API{}).routes()
+	routes := (&API{}).Routes()
 	if len(routes) == 0 {
 		t.Fatal("route table is empty")
 	}
