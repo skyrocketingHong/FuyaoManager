@@ -7,6 +7,10 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the
 product uses the `Y.M.P` version scheme. API and theme-contract versions
 are maintained separately.
 
+## 0.15.8 - 2026-12-01
+
+- Update the platform and FuyaoHomepage together. Site builds now prepare their inputs with the theme’s TypeScript entry point, and album tasks run its TypeScript indexer.
+
 ## 0.15.7 - 2026-12-01
 
 - Keep the left icon rail and right-hand version capsule in place on narrow screens. Page tools stay on one row and respond to a vertical mouse wheel by scrolling sideways. The workspace scrolls vertically, wide tables scroll horizontally within their frames, and cards wrap to the available width.
