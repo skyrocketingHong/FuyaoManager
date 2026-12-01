@@ -57,7 +57,20 @@ export function useUpdateManager() {
 		setNote(null);
 		setState({ generation, data: null, error: '', loading: true });
 		const controller = new AbortController();
-		void refresh(controller.signal);
+		// The updater checks GitHub when it starts and every five minutes; the
+		// page only reads the catalog it keeps. A catalog that is still empty
+		// once the first read landed (a fresh updater, or a channel just
+		// switched) gets one check so the builds show without a click.
+		void refresh(controller.signal).then(async (first) => {
+			if (!first?.enabled || first.checking || first.lastCheck !== '' || mutation.current) return;
+			// A background check: its result arrives through the regular reads.
+			try {
+				const data = await manageUpdates({ action: 'check' });
+				if (current()) setState({ generation, data, error: '', loading: false });
+			} catch {
+				// The reads keep reporting the updater's own last error.
+			}
+		});
 		const timer = window.setInterval(() => void refresh(controller.signal), 3000);
 		return () => {
 			mounted.current = false;

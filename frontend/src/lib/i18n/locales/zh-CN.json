@@ -969,6 +969,7 @@
 	"updates.needsAttention": "需要处理",
 	"updates.ready": "就绪",
 	"updates.notChecked": "尚未检查",
+	"updates.checking": "正在检查可部署的构建…",
 	"updates.noBuilds": "此通道暂无成功构建",
 	"updates.task.running": "执行中",
 	"updates.task.succeeded": "已完成并验证",

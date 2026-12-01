@@ -266,7 +266,7 @@ export default function UpdatesPage() {
 												version={latest.version || t('updates.versionUnknown')}
 												details={<BuildDetails {...latest} />}
 											/>
-										) : t(data.lastCheck ? 'updates.noBuilds' : 'updates.notChecked')
+										) : t(data.lastCheck ? 'updates.noBuilds' : data.checking ? 'updates.checking' : 'updates.notChecked')
 									},
 									{
 										key: 'previous',
@@ -306,7 +306,7 @@ export default function UpdatesPage() {
 											version={latest.version || t('updates.versionUnknown')}
 											details={<BuildDetails {...latest} />}
 										/>
-									) : t(data.lastCheck ? 'updates.noBuilds' : 'updates.notChecked')
+									) : t(data.lastCheck ? 'updates.noBuilds' : data.checking ? 'updates.checking' : 'updates.notChecked')
 								},
 								{
 									key: 'supervisor',
@@ -407,7 +407,7 @@ export default function UpdatesPage() {
 								emptyText: (
 									<Empty
 										image={Empty.PRESENTED_IMAGE_SIMPLE}
-										description={t(data.lastCheck ? 'updates.noBuilds' : 'updates.notChecked')}
+										description={t(data.lastCheck ? 'updates.noBuilds' : data.checking ? 'updates.checking' : 'updates.notChecked')}
 									/>
 								)
 							}}

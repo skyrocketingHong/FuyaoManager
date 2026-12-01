@@ -29,6 +29,9 @@ type Manager struct {
 	run         func(context.Context, string, ...string) error
 	health      func(context.Context, string) error
 	restartSelf func()
+	// github returns the client for the configured repository; tests replace
+	// it to keep catalog checks off the network.
+	github func() *githubClient
 }
 
 func (m *Manager) SetRestart(restart func()) { m.restartSelf = restart }
@@ -47,6 +50,11 @@ func New(cfg Config) (*Manager, error) {
 	}
 	m := &Manager{cfg: cfg, state: diskState{Channel: "main", Logs: []string{}}, versions: []Version{}, run: runCommand}
 	m.health = m.waitHealthy
+	m.github = func() *githubClient {
+		// The stored token is read each time so a saved token applies at once.
+		raw, _ := os.ReadFile(filepath.Join(cfg.Root, "update", "github-token"))
+		return newGitHub(cfg.Repository, strings.TrimSpace(string(raw)))
+	}
 	raw, err := os.ReadFile(m.statePath())
 	if err == nil {
 		if err = json.Unmarshal(raw, &m.state); err != nil {
@@ -58,6 +66,8 @@ func New(cfg Config) (*Manager, error) {
 	if m.state.Channel != "main" && m.state.Channel != "dev" {
 		return nil, errors.New("invalid persisted channel")
 	}
+	// The last catalog survives a restart; a check replaces it.
+	m.versions = append([]Version{}, m.state.Versions...)
 	if m.state.Task != nil {
 		m.state.Task.Previous = m.state.TaskPrevious
 		m.state.Task.Candidate = m.state.TaskCandidate
@@ -82,10 +92,7 @@ func (m *Manager) logLocked(message string) {
 		m.state.Logs = m.state.Logs[len(m.state.Logs)-200:]
 	}
 }
-func (m *Manager) github() *githubClient {
-	raw, _ := os.ReadFile(filepath.Join(m.cfg.Root, "update", "github-token"))
-	return newGitHub(m.cfg.Repository, strings.TrimSpace(string(raw)))
-}
+
 func (m *Manager) currentPath() (string, error) {
 	return filepath.EvalSymlinks(filepath.Join(m.cfg.Root, "current"))
 }
@@ -206,6 +213,7 @@ func (m *Manager) Check(ctx context.Context) error {
 		m.state.LastError = err.Error()
 	} else {
 		m.versions = versions
+		m.state.Versions = versions
 		m.state.LastError = ""
 	}
 	if saveErr := m.saveLocked(); saveErr != nil {
@@ -239,6 +247,7 @@ func (m *Manager) Action(ctx context.Context, action Action) error {
 		}
 		m.state.Channel = action.Channel
 		m.versions = []Version{}
+		m.state.Versions = nil
 		m.state.LastCheck = ""
 		m.state.LastError = ""
 	case "auto", "pin":
@@ -258,6 +267,7 @@ func (m *Manager) Action(ctx context.Context, action Action) error {
 			return err
 		}
 		m.versions = []Version{}
+		m.state.Versions = nil
 		m.state.LastCheck = ""
 	case actionUpdateFrontend, actionRollbackFrontend:
 		if m.state.Pinned {
@@ -400,27 +410,38 @@ func (m *Manager) finish(status string, err error) {
 }
 
 func (m *Manager) Loop(ctx context.Context) {
+	// The first check runs as soon as the loop starts and repeats every five
+	// minutes, so the console lists the available builds without a click.
+	// A deployment still needs automatic updates on and nothing in the way.
 	ticker := time.NewTicker(5 * time.Minute)
 	defer ticker.Stop()
 	for {
+		m.refreshCatalog(ctx)
 		select {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			info := m.Info()
-			if !info.Auto || info.Pinned || info.Updating || (info.Task != nil && info.Task.Status == "recovery_required") {
-				continue
-			}
-			checkCtx, cancel := context.WithTimeout(ctx, 35*time.Second)
-			err := m.Check(checkCtx)
-			cancel()
-			if err == nil {
-				info = m.Info()
-				if len(info.Versions) > 0 && newerProductVersion(info.Versions[0].Version, info.Current.Version) {
-					_ = m.Action(ctx, Action{Action: "update"})
-				}
-			}
 		}
+	}
+}
+
+// refreshCatalog checks GitHub and, with automatic updates on, installs the
+// newest build. A pinned version only skips the install; the catalog itself
+// is refreshed either way, unless a task is running or needs attention.
+func (m *Manager) refreshCatalog(ctx context.Context) {
+	info := m.Info()
+	if info.Updating || (info.Task != nil && info.Task.Status == "recovery_required") {
+		return
+	}
+	checkCtx, cancel := context.WithTimeout(ctx, 35*time.Second)
+	err := m.Check(checkCtx)
+	cancel()
+	if err != nil || info.Pinned || !info.Auto {
+		return
+	}
+	info = m.Info()
+	if len(info.Versions) > 0 && newerProductVersion(info.Versions[0].Version, info.Current.Version) {
+		_ = m.Action(ctx, Action{Action: "update"})
 	}
 }
 

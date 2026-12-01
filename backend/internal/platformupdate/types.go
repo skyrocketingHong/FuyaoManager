@@ -127,6 +127,9 @@ type diskState struct {
 	LastCheck     string   `json:"lastCheck"`
 	LastError     string   `json:"lastError"`
 	Logs          []string `json:"logs"`
+	// Versions is the last catalog GitHub answered, kept across restarts so
+	// the console lists the available builds without a fresh check first.
+	Versions []Version `json:"versions,omitempty"`
 }
 
 func now() string { return time.Now().UTC().Format(time.RFC3339) }

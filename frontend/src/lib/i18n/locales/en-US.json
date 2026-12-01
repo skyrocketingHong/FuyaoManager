@@ -969,6 +969,7 @@
 	"updates.needsAttention": "Needs attention",
 	"updates.ready": "Ready",
 	"updates.notChecked": "Not checked",
+	"updates.checking": "Checking for available builds…",
 	"updates.noBuilds": "No successful builds in this channel",
 	"updates.task.running": "In progress",
 	"updates.task.succeeded": "Completed and verified",

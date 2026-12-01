@@ -52,7 +52,8 @@ const initial = (): service.UpdateStatus => ({
 		}
 	],
 	task: null,
-	lastCheck: '',
+	// An updater that already checked: the page does not add a check of its own.
+	lastCheck: '2026-12-01T00:00:00Z',
 	lastError: '',
 	logs: []
 });
@@ -167,7 +168,20 @@ it('refuses a console rollback whose previous release changed before confirmatio
 	expect(service.manageUpdates).not.toHaveBeenCalled();
 });
 
+it('checks once on its own when the updater has no catalog yet', async () => {
+	// A fresh updater (or a channel just switched) has not checked: the
+	// builds appear without the administrator clicking Check updates.
+	vi.mocked(service.readUpdates).mockResolvedValue({ ...initial(), lastCheck: '', versions: [] });
+	vi.mocked(service.manageUpdates).mockResolvedValue(initial());
+	mount();
+	await screen.findByText('Application and supervisor');
+	await waitFor(() => expect(service.manageUpdates).toHaveBeenCalledWith({ action: 'check' }));
+	expect(service.manageUpdates).toHaveBeenCalledTimes(1);
+	// The check's own reply filled the catalog; the page asks for nothing more.
+});
+
 it('requires confirmation and sends a checked commit and run, then retains the task receipt', async () => {
+	vi.mocked(service.readUpdates).mockResolvedValue(initial());
 	vi.mocked(service.manageUpdates).mockImplementation(async (action) => ({
 		...initial(),
 		updating: action.action === 'deploy',
