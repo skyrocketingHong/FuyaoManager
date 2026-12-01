@@ -7,6 +7,15 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the
 product uses the `Y.M.P` version scheme. API and theme-contract versions
 are maintained separately.
 
+## 0.15.0 - 2026-12-01
+
+- Platform settings gains "Model access": the API format, base URL, model name and a write-only API key. Album photos get a one-click title, description and alt text, and articles a summary with tag suggestions; the result fills the form as a draft for the administrator to apply.
+- The album page becomes a single list with thumbnail, title, photo ID, date taken, camera, settings and position; photos with a position are plotted on a map. The grid and gallery views and their motion are gone.
+- The map picker reaches AMap through a same-origin proxy on the console backend, which fixes the picker in service-host mode.
+- A list heading moves inside the frame and pins with the table header, the frame keeps its rounded corners, the stray header divider beside the expand column is gone, selected tabs get their shadow back, and the top blur covers the whole bar and a little past it.
+- The list of deployable CI builds loads as soon as the updater starts instead of waiting for a manual check; batched lists load more through a button.
+- An expanded operation on the API reference lays out in two columns across the row, and the catalog summary moves to the top bar.
+
 ## 0.14.0 - 2026-12-01
 
 - Functional icons are driven by the Kubai Line motion engine: when the pointer enters the owning control or the control is activated, the icon plays its own effect on its layers and returns to rest; touch plays on activation only and reduced motion keeps it still.
