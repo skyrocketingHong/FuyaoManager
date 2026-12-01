@@ -1,0 +1,15 @@
+.post-revision-values {
+	display: grid;
+	gap: var(--space-2);
+	margin: 0;
+}
+
+.post-revision-values dt {
+	color: var(--muted-foreground);
+}
+
+.post-revision-values dd {
+	margin: 0 0 var(--space-2);
+	overflow-wrap: anywhere;
+	white-space: pre-wrap;
+}

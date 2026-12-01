@@ -15,23 +15,33 @@ import (
 )
 
 func (a *API) canPublishManaged(ctx context.Context, site store.SiteRecord, auth store.AuthSession) bool {
-	if !site.HasCaddy || !site.ThemeEnabled || site.Kind != "static" || site.ManagementMode != "platform" || site.Role != "owner" || auth.User.PlatformRole != "admin" || !a.cfg.CaddyManagementEnabled || a.cfg.CaddyControl == nil {
-		return false
+	return a.managedDelivery(ctx, site, auth).PublicationEnabled
+}
+func (a *API) managedDelivery(ctx context.Context, site store.SiteRecord, auth store.AuthSession) caddymanage.Result {
+	if !site.HasCaddy || site.Kind != "static" || site.ManagementMode != "platform" || site.Role != "owner" || auth.User.PlatformRole != "admin" || !a.cfg.CaddyManagementEnabled || a.cfg.CaddyControl == nil {
+		return caddymanage.Result{}
 	}
 	c, err := a.store.GetCaddySite(ctx, site.Site.ID, auth.User.ID)
 	if err != nil || !c.Present {
-		return false
+		return caddymanage.Result{}
 	}
 	m, err := a.store.GetCaddyManagement(ctx, site.Site.ID)
 	if err != nil || m == nil {
-		return false
+		return caddymanage.Result{}
 	}
 	root, err := a.cfg.CaddyControl(ctx, caddymanage.Request{Operation: "inspect", SiteKey: c.SourceKey})
-	return err == nil && root.PublicationEnabled && root.Registered && !root.Drifted && !root.RuntimeUncertain && root.SourceDigest == m.SourceDigest && root.RootRevisionID == m.RootRevisionID
+	if err == nil && root.Registered && !root.Drifted && !root.RuntimeUncertain && root.SourceDigest == m.SourceDigest && root.RootRevisionID == m.RootRevisionID {
+		return root
+	}
+	return caddymanage.Result{}
 }
 func (a *API) siteDTO(r *http.Request, site store.SiteRecord, auth store.AuthSession) siteDTO {
 	dto := toSiteDTO(site)
-	dto.Workspace.Deployable = (!site.HasCaddy && a.deployEnabled && (site.Role == "owner" || site.Role == "editor")) || a.canPublishManaged(r.Context(), site, auth)
+	capability := a.managedDelivery(r.Context(), site, auth)
+	dto.Workspace.OriginalSiteRestorable = capability.OriginalSiteRestorable
+	dto.Workspace.StaticPackageHistory = site.StaticPackageHistory
+	dto.Workspace.StaticPackageUpload = capability.StaticPackageEnabled
+	dto.Workspace.Deployable = (!site.HasCaddy && a.deployEnabled && (site.Role == "owner" || site.Role == "editor")) || capability.PublicationEnabled
 	dto.Workspace.PublicPage = site.Kind == store.PublicPageSiteKind && site.Role == model.RoleOwner && auth.User.PlatformRole == model.PlatformRoleAdmin
 	return dto
 }

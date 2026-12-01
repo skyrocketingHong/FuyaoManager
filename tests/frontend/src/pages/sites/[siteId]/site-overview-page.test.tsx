@@ -153,7 +153,7 @@ it.each(['static', 'theme'] as const)(
 		expect(screen.getByRole('link', { name: 'https://website.example' }).getAttribute('href')).toBe(
 			'https://website.example'
 		);
-		expect(screen.getByRole('link', { name: 'Caddy configuration' }).getAttribute('href')).toBe(
+		expect(screen.getByRole('link', { name: 'Addresses and routes' }).getAttribute('href')).toBe(
 			`/sites/${SITE}/caddy`
 		);
 		expect(screen.queryByRole('switch')).toBeNull();

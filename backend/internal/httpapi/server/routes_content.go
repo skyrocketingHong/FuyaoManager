@@ -6,6 +6,9 @@ func (a *API) routesSiteContent() []RouteSpec {
 	return []RouteSpec{
 		// Per-site content (single authority for posts, friends, social
 		// links, and the visual site configuration the builds consume).
+		{http.MethodGet, "/api/v1/sites/{siteId}/content/impact/{resource}", "getContentImpact", a.requireFullScope(a.contentRoute(a.handleContentImpact))},
+		{http.MethodGet, "/api/v1/sites/{siteId}/content/post-revisions/{postPath}", "listPostRevisions", a.requireFullScope(a.contentRoute(a.handleListPostRevisions))},
+		{http.MethodGet, "/api/v1/sites/{siteId}/content/post-revisions/{postPath}/{revisionId}", "getPostRevision", a.requireFullScope(a.contentRoute(a.handleGetPostRevision))},
 		{http.MethodGet, "/api/v1/sites/{siteId}/posts", "listPosts", a.requireFullScope(a.contentRoute(a.handleListPosts))},
 		{http.MethodGet, "/api/v1/sites/{siteId}/posts/taxonomy", "getPostsTaxonomy", a.requireFullScope(a.contentRoute(a.handleGetPostsTaxonomy))},
 		{http.MethodGet, "/api/v1/sites/{siteId}/posts/vocabulary", "getPostVocabulary", a.requireFullScope(a.contentRoute(a.handleGetPostVocabulary))},

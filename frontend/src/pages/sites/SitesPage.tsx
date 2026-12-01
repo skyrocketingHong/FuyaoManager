@@ -4,9 +4,10 @@
  * visibility defaulting to private), and retries failed provisioning.
  */
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Alert, Button, Empty, Form, Input, Modal, Select } from 'antd';
 import { api } from '../../lib/api/client';
+import type { components } from '../../lib/api/schema';
 import { useAdminMutation, useAdminQuery } from '../../lib/admin/requests';
 import { siteKindText } from '../../lib/admin/presentation';
 import {
@@ -50,7 +51,10 @@ function managementMode(site: Site): 'platform' | 'caddy' | 'unknown' {
 	return 'unknown';
 }
 
+type EntranceKind = 'static' | 'redirect' | 'reverse_proxy';
+
 interface CreateForm {
+	entrance?: EntranceKind;
 	slug: string;
 	name: string;
 	description?: string;
@@ -75,7 +79,22 @@ function siteManagementPath(site: Site): string {
 }
 
 export default function SitesPage() {
+	const navigate = useNavigate();
 	const sync = useAdminMutation();
+	const attachment = useAdminMutation();
+	const [attachSite, setAttachSite] = useState<Site | null>(null);
+	const [attachKind, setAttachKind] = useState<EntranceKind>('static');
+	const entranceKinds = (['static', 'redirect', 'reverse_proxy'] as const).map((value) => ({
+		value,
+		label: t(
+			value === 'reverse_proxy'
+				? 'caddy.proxy'
+				: value === 'static'
+					? 'caddy.static'
+					: 'caddy.redirect'
+		)
+	}));
+
 	const library = useAdminQuery(getPlatformContent, { retainOnError: true });
 	const session = useSyncExternalStore(subscribeSession, sessionSnapshot);
 	const siteList = useSyncExternalStore(subscribeSiteList, siteListSnapshot);
@@ -88,9 +107,40 @@ export default function SitesPage() {
 	const pendingCreate = useRef(false);
 	const pendingProvision = useRef(false);
 	const [form] = Form.useForm<CreateForm>();
+	const entrance = Form.useWatch('entrance', form);
+	const checkEntrance = Boolean((createOpen && entrance) || attachSite);
+	const readPolicy = useCallback(
+		(signal: AbortSignal) =>
+			checkEntrance
+				? api<components['schemas']['CaddyEntranceOptions']>(
+						'GET',
+						'/api/v1/admin/caddy/entrance-policy',
+						{ signal }
+					).then((result) => result.data)
+				: Promise.resolve(null),
+		[checkEntrance]
+	);
+	const policy = useAdminQuery(readPolicy);
+	const selectedKind = attachSite ? attachKind : entrance;
+	const noUpstream =
+		selectedKind === 'reverse_proxy' && policy.data && policy.data.upstreams.length === 0;
+	const entranceReady =
+		!checkEntrance || Boolean(policy.data && !noUpstream && !policy.error && !policy.loading);
+	const policyFeedback = checkEntrance && (policy.error || noUpstream) && (
+		<Alert
+			type="warning"
+			showIcon
+			title={policy.error ? t(policy.error) : t('caddy.noUpstreams')}
+			action={<RetryButton onClick={policy.reload} />}
+		/>
+	);
+	const supportsTheme = !entrance || entrance === 'static';
 	const authGeneration = currentAuthGeneration();
 	const confirmDiscard = useConfirmDialog(authGeneration);
-	const loadThemes = useCallback(() => (createOpen ? listThemes() : Promise.resolve([])), [createOpen]);
+	const loadThemes = useCallback(
+		() => (createOpen ? listThemes() : Promise.resolve([])),
+		[createOpen]
+	);
 	const themes = useAdminQuery(loadThemes);
 	useUnsavedGuard(createOpen && (createDirty || creating));
 
@@ -101,7 +151,10 @@ export default function SitesPage() {
 
 	const actions = (
 		<div className="control-group">
-			<RefreshButton loading={siteList.status === 'loading'} onClick={() => void loadSiteList(true)} />
+			<RefreshButton
+				loading={siteList.status === 'loading'}
+				onClick={() => void loadSiteList(true)}
+			/>
 			{session.user?.platformRole === 'admin' && (
 				<Button
 					loading={sync.busy}
@@ -130,8 +183,23 @@ export default function SitesPage() {
 	) {
 		return <PageLoading spec="page" label={t('common.loading')} />;
 	}
+	async function attach(site: Site, kind: EntranceKind) {
+		const generation = currentAuthGeneration();
+		return attachment.run(
+			() =>
+				api('POST', '/api/v1/sites/' + encodeURIComponent(site.siteId) + '/caddy/entrance', {
+					body: { kind }
+				}),
+			async () => {
+				await loadSiteList(true);
+				if (generation !== currentAuthGeneration()) return;
+				setAttachSite(null);
+				void navigate('/sites/' + site.siteId + '/caddy');
+			}
+		);
+	}
 	async function handleCreate(values: CreateForm) {
-		if (pendingCreate.current || createError === 'sites.createUnknown') return;
+		if (pendingCreate.current || createError === 'sites.createUnknown' || !entranceReady) return;
 		const ownGeneration = currentAuthGeneration();
 		pendingCreate.current = true;
 		setCreating(true);
@@ -144,7 +212,7 @@ export default function SitesPage() {
 				defaultLocale: values.defaultLocale,
 				visibility: values.visibility ?? 'private'
 			};
-			if (values.theme) {
+			if (values.theme && supportsTheme) {
 				const [themeId, themeVersion] = values.theme.split('@');
 				body.themeId = themeId;
 				body.themeVersion = themeVersion;
@@ -154,11 +222,16 @@ export default function SitesPage() {
 			if (ownGeneration !== currentAuthGeneration()) return;
 			upsertSite(site, ownGeneration);
 			setCreateOpen(false);
-			if (site.provisionState === 'ready') feedback.success(t('common.saved'));
+			if (values.entrance && site.provisionState === 'ready') {
+				setAttachSite(site);
+				setAttachKind(values.entrance);
+				if (!(await attach(site, values.entrance)) && ownGeneration === currentAuthGeneration())
+					feedback.info(t('caddy.entranceAttachFailed'));
+			} else if (site.provisionState === 'ready') feedback.success(t('common.saved'));
 		} catch (err) {
 			if (ownGeneration !== currentAuthGeneration()) return;
 			const key = apiErrorKey(err);
-			setCreateError(key === 'error.network' ? 'sites.createUnknown' : key ?? 'error.generic');
+			setCreateError(key === 'error.network' ? 'sites.createUnknown' : (key ?? 'error.generic'));
 		} finally {
 			pendingCreate.current = false;
 			if (ownGeneration === currentAuthGeneration()) setCreating(false);
@@ -191,7 +264,8 @@ export default function SitesPage() {
 			const refreshed = await provisionSite(site.siteId);
 			upsertSite(refreshed, ownGeneration);
 		} catch (cause) {
-			if (ownGeneration === currentAuthGeneration()) feedback.error(t(apiErrorKey(cause) ?? 'error.generic'));
+			if (ownGeneration === currentAuthGeneration())
+				feedback.error(t(apiErrorKey(cause) ?? 'error.generic'));
 		} finally {
 			pendingProvision.current = false;
 			if (ownGeneration === currentAuthGeneration()) setRetrying(null);
@@ -252,113 +326,150 @@ export default function SitesPage() {
 					action={<RetryButton onClick={() => void loadSiteList(true)} />}
 				/>
 			)}
-			{!headerActive ? (
-				<div className="table-panel-header">{actions}</div>
-			) : null}
-			{(siteList.status !== 'error' || sites.length > 0) && groups.map((group) => (
-				<TablePanel
-					key={group.mode}
-					title={
-						<span className="control-group">
-							{group.mode === 'caddy' && <CaddyIcon />}
-							{group.title}
-						</span>
-					}
-				>
-					{group.records.length === 0 ? (
-						<Empty description={t('sites.empty')} />
-					) : (
-						<DataTable<Site>
-							scrollLabel={t('nav.sites')}
-							className="sites-table"
-							rowKey="siteId"
-							pagination={false}
-							dataSource={group.records}
-							columns={[
-								{
-									title: t('caddy.kind'),
-									sorter: (a, b) => (a.kind ?? 'theme').localeCompare(b.kind ?? 'theme'),
-									render: (_, site) => siteKindText(site.kind)
-								},
-								{
-									title: t('site.name'),
-									dataIndex: 'name',
-									render: (name: string, site) => (
-										<>
-											<div>
-												<Link to={`/sites/${site.siteId}`}>{name}</Link>
-											</div>
-											<div className="version-text subtle">{site.slug}</div>
-										</>
-									)
-								},
-								{
-									title: t('site.role'),
-									dataIndex: 'role',
-									width: 110,
-									render: (role: string) => (
-										<StatusTag kind="neutral">{t(`role.${role}` as never)}</StatusTag>
-									)
-								},
-								{
-									title: t('site.visibility'),
-									dataIndex: 'visibility',
-									width: 100,
-									render: (v: string, site) =>
-										// Visibility and provisioning are platform concepts: Caddy
-										// sites have neither, so show a plain dash instead of a
-										// borrowed label that reads as the wrong column.
-										site.kind && site.kind !== 'theme' ? (
-											'—'
-										) : (
-											<StatusTag kind={v === 'public' ? 'warning' : 'neutral'}>
-												{t(`site.visibility.${v}` as never)}
-											</StatusTag>
+			{!headerActive ? <div className="table-panel-header">{actions}</div> : null}
+			{(siteList.status !== 'error' || sites.length > 0) &&
+				groups.map((group) => (
+					<TablePanel
+						key={group.mode}
+						title={
+							<span className="control-group">
+								{group.mode === 'caddy' && <CaddyIcon />}
+								{group.title}
+							</span>
+						}
+					>
+						{group.records.length === 0 ? (
+							<Empty description={t('sites.empty')} />
+						) : (
+							<DataTable<Site>
+								scrollLabel={t('nav.sites')}
+								className="sites-table"
+								rowKey="siteId"
+								pagination={false}
+								dataSource={group.records}
+								columns={[
+									{
+										title: t('caddy.kind'),
+										sorter: (a, b) => (a.kind ?? 'theme').localeCompare(b.kind ?? 'theme'),
+										render: (_, site) => siteKindText(site.kind)
+									},
+									{
+										title: t('site.name'),
+										dataIndex: 'name',
+										render: (name: string, site) => (
+											<>
+												<div>
+													<Link to={`/sites/${site.siteId}`}>{name}</Link>
+												</div>
+												<div className="version-text subtle">{site.slug}</div>
+											</>
 										)
-								},
-								{
-									title: t('site.provisionState'),
-									dataIndex: 'provisionState',
-									width: 190,
-									render: (_: string, site) =>
-										site.kind && site.kind !== 'theme' ? (
-											'—'
-										) : (
-											<span className="control-group">
-												<StatusTag kind={provisionKind(site)}>
-													{t(`site.provision.${site.provisionState}` as never)}
+									},
+									{
+										title: t('site.role'),
+										dataIndex: 'role',
+										width: 110,
+										render: (role: string) => (
+											<StatusTag kind="neutral">{t(`role.${role}` as never)}</StatusTag>
+										)
+									},
+									{
+										title: t('site.visibility'),
+										dataIndex: 'visibility',
+										width: 100,
+										render: (v: string, site) =>
+											// Visibility and provisioning are platform concepts: Caddy
+											// sites have neither, so show a plain dash instead of a
+											// borrowed label that reads as the wrong column.
+											site.kind && site.kind !== 'theme' ? (
+												'—'
+											) : (
+												<StatusTag kind={v === 'public' ? 'warning' : 'neutral'}>
+													{t(`site.visibility.${v}` as never)}
 												</StatusTag>
-												{site.provisionState === 'failed' ? (
-													<ActionButton
-														size="small"
-														loading={retrying === site.siteId}
-														disabled={retrying !== null}
-														disabledReason={
-															canEditSite(site) ? undefined : t('error.forbidden')
-														}
-														onClick={() => void handleRetry(site)}
-													>
-														{t('sites.retryProvision')}
-													</ActionButton>
-												) : null}
+											)
+									},
+									{
+										title: t('site.provisionState'),
+										dataIndex: 'provisionState',
+										width: 190,
+										render: (_: string, site) =>
+											site.kind && site.kind !== 'theme' ? (
+												'—'
+											) : (
+												<span className="control-group">
+													<StatusTag kind={provisionKind(site)}>
+														{t(`site.provision.${site.provisionState}` as never)}
+													</StatusTag>
+													{site.provisionState === 'failed' ? (
+														<ActionButton
+															size="small"
+															loading={retrying === site.siteId}
+															disabled={retrying !== null}
+															disabledReason={canEditSite(site) ? undefined : t('error.forbidden')}
+															onClick={() => void handleRetry(site)}
+														>
+															{t('sites.retryProvision')}
+														</ActionButton>
+													) : null}
+												</span>
+											)
+									},
+									{
+										title: t('admin.actions'),
+										render: (_, site) => (
+											<span className="control-group">
+												<Link to={siteManagementPath(site)}>{t('admin.manage')}</Link>
+												{site.kind === 'theme' &&
+													site.role === 'owner' &&
+													session.user?.platformRole === 'admin' &&
+													site.provisionState === 'ready' && (
+														<Button
+															type="link"
+															onClick={() => {
+																attachment.clearError();
+																setAttachSite(site);
+																setAttachKind('static');
+															}}
+														>
+															{t('caddy.attachEntrance')}
+														</Button>
+													)}
 											</span>
 										)
-								},
-								{
-									title: t('admin.actions'),
-									render: (_, site) => (
-										<Link
-											to={siteManagementPath(site)}
-										>
-											{t('admin.manage')}
-										</Link>
-									)
-								}
-							]}
+									}
+								]}
+							/>
+						)}
+					</TablePanel>
+				))}
+			<Modal
+				open={!!attachSite}
+				title={t('caddy.attachEntrance')}
+				confirmLoading={attachment.busy}
+				okButtonProps={{ disabled: !entranceReady }}
+				okText={t('caddy.attachEntrance')}
+				onCancel={() => {
+					if (!attachment.busy) setAttachSite(null);
+				}}
+				onOk={() => {
+					if (attachSite && entranceReady) void attach(attachSite, attachKind);
+				}}
+			>
+				{policyFeedback}
+				{attachment.error && <Alert type="error" showIcon title={t(attachment.error)} />}
+				<Form layout="vertical">
+					<Form.Item label={t('caddy.kind')} htmlFor="attach-site-kind">
+						<Select
+							id="attach-site-kind"
+							value={attachKind}
+							options={entranceKinds}
+							disabled={attachment.busy}
+							onChange={setAttachKind}
 						/>
-					)}
-				</TablePanel>
-			))}
+					</Form.Item>
+				</Form>
+			</Modal>
 			<Modal
 				title={t('sites.createTitle')}
 				open={createOpen}
@@ -372,11 +483,12 @@ export default function SitesPage() {
 				mask={{ closable: !creating }}
 				cancelButtonProps={{ disabled: creating }}
 				confirmLoading={creating}
-				okButtonProps={{ disabled: createError === 'sites.createUnknown' }}
+				okButtonProps={{ disabled: createError === 'sites.createUnknown' || !entranceReady }}
 				onOk={() => form.submit()}
 				okText={t('sites.createConfirm')}
 				destroyOnHidden
 			>
+				{createOpen && policyFeedback}
 				{createError && (
 					<Alert
 						type={createError === 'sites.createUnknown' ? 'warning' : 'error'}
@@ -384,7 +496,10 @@ export default function SitesPage() {
 						title={t(createError)}
 						action={
 							createError === 'sites.createUnknown' ? (
-								<RefreshButton loading={siteList.status === 'loading'} onClick={() => void checkCreatedSite()} />
+								<RefreshButton
+									loading={siteList.status === 'loading'}
+									onClick={() => void checkCreatedSite()}
+								/>
 							) : undefined
 						}
 						style={{ marginBottom: 16 }}
@@ -399,7 +514,9 @@ export default function SitesPage() {
 					initialValues={creationDefaults}
 					onValuesChange={(_, values: CreateForm) =>
 						setCreateDirty(
-							Boolean(values.name || values.slug || values.description || values.theme) ||
+							Boolean(
+								values.name || values.slug || values.description || values.theme || values.entrance
+							) ||
 								values.defaultLocale !== creationDefaults.defaultLocale ||
 								values.visibility !== creationDefaults.visibility
 						)
@@ -426,7 +543,11 @@ export default function SitesPage() {
 						<Input maxLength={63} />
 					</Form.Item>
 					<Form.Item name="description" label={t('site.description')}>
-						<Input.TextArea rows={3} maxLength={1000} classNames={{ textarea: 'auto-grow-field' }} />
+						<Input.TextArea
+							rows={3}
+							maxLength={1000}
+							classNames={{ textarea: 'auto-grow-field' }}
+						/>
 					</Form.Item>
 					<div className="form-grid">
 						<Form.Item name="defaultLocale" label={t('site.locale')}>
@@ -446,7 +567,12 @@ export default function SitesPage() {
 							/>
 						</Form.Item>
 					</div>
-					<Form.Item name="theme" label={t('sites.initialTheme')}>
+					{session.user?.platformRole === 'admin' && (
+						<Form.Item name="entrance" label={t('caddy.entrance')}>
+							<Select allowClear placeholder={t('caddy.noEntrance')} options={entranceKinds} />
+						</Form.Item>
+					)}
+					<Form.Item name="theme" hidden={!supportsTheme} label={t('sites.initialTheme')}>
 						<Select
 							allowClear
 							placeholder="-"

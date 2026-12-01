@@ -1,3 +1,4 @@
+import DeployThemeButton from '../delivery/DeployThemeButton';
 import { useEffect, useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useSyncExternalStore } from 'react';
@@ -19,6 +20,8 @@ import PageLoading from '../../../../components/PageLoading';
 import StatusTag from '../../../../components/StatusTag';
 import { Panel } from '../../../../components/Panel';
 import { PageTabs, usePageHeader } from '../../../../components/PageHeader';
+import { useAdminMutation } from '../../../../lib/admin/requests';
+import { createBuild } from '../../../../lib/api/management';
 import { loadSiteList } from '../../../../lib/sites/site-list';
 import { ThemeSelection } from '../../../../lib/themes/theme-selection';
 import { useUnsavedGuard } from '../../../../lib/editing/useUnsavedGuard';
@@ -33,7 +36,12 @@ export default function ThemePage({
 }) {
 	const { siteId } = useParams<{ siteId: string }>();
 	const navigate = useNavigate();
-	const [, setQuery] = usePageQuery();
+	const [query, setQuery] = usePageQuery();
+	const candidateId = query.get('candidate');
+	const candidateVersion = query.get('version');
+	const candidate = useMemo(() => candidateId === null && candidateVersion === null ? undefined : {
+		id: candidateId ?? '', version: candidateVersion ?? ''
+	}, [candidateId, candidateVersion]);
 	const store = useMemo(
 		() =>
 			new ThemeSelection({
@@ -46,12 +54,13 @@ export default function ThemePage({
 	);
 
 	useEffect(() => {
-		void store.load(siteId ?? '');
-	}, [store, siteId]);
+		void store.load(siteId ?? '', candidate);
+	}, [store, siteId, candidate]);
 
 	const state = useSyncExternalStore(store.subscribe, store.getSnapshot);
 	const phase = state.phase;
 	const editable = store.editable();
+	const preview = useAdminMutation();
 	useUnsavedGuard(editable && store.dirty());
 
 	// Visual fields for the selected theme's declared config schema. The
@@ -73,18 +82,50 @@ export default function ThemePage({
 		if (next !== null) store.setConfig(next);
 	}
 	const actions = (
+		<div className="control-group">
 		<Button
 			type="primary"
 			loading={phase.kind === 'saving'}
-			disabled={!editable || state.selected === null || !store.dirty()}
+			disabled={!editable || state.selected === null || !store.dirty() || preview.busy}
 			onClick={() =>
 				void store.save().then(() => {
-					if (store.getSnapshot().phase.kind === 'saved') void loadSiteList(true);
+					if (store.getSnapshot().phase.kind === 'saved') {
+						void loadSiteList(true);
+						if (candidate && !store.dirty()) setQuery({ candidate: null, version: null }, true);
+					}
 				})
 			}
 		>
 			{t(view === 'configuration' ? 'themes.saveConfig' : 'themes.save')}
 		</Button>
+		{siteId && editable && selectedTheme && (
+			<Button
+				loading={preview.busy}
+				disabled={phase.kind === 'saving' || (phase.kind === 'conflict' && !phase.synced) || preview.error === 'error.conflict'}
+				onClick={() => void preview.run(async () => {
+					if (store.dirty()) await store.save();
+					const saved = store.getSnapshot();
+					if (store.dirty() || saved.savedSelected !== state.selected || !saved.revision) return null;
+					const build = await createBuild(siteId, undefined, saved.revision);
+					await loadSiteList(true);
+					return build;
+				}, (build) => {
+					if (build) navigate(`/sites/${siteId}/builds?buildId=${encodeURIComponent(build.id)}`);
+				})}
+			>
+				{t(store.dirty() ? 'delivery.saveAndPreview' : 'delivery.buildPreview')}
+			</Button>
+		)}
+		{siteId && state.site?.workspace?.deployable && selectedTheme && editable && <DeployThemeButton key={siteId} siteId={siteId} draft={{
+			label: `${selectedTheme.themeId} @ ${selectedTheme.version}`,
+			save: async () => {
+				if (store.dirty()) await store.save();
+				const saved = store.getSnapshot();
+				if (store.dirty() || !saved.revision || saved.savedSelected !== state.selected) return null;
+				return { themeId: selectedTheme.themeId, themeVersion: selectedTheme.version, themeSelectionRevision: saved.revision };
+			}
+		}} />}
+		</div>
 	);
 	const content =
 		view === 'all' ? undefined : (
@@ -106,6 +147,14 @@ export default function ThemePage({
 
 	return (
 		<div className="page-stack">
+			{preview.error && <Alert
+				type="error"
+				showIcon
+				title={t(preview.error)}
+				action={preview.error === 'error.conflict' && siteId ? (
+					<Button onClick={() => void store.syncAfterConflict(siteId).then(preview.clearError)}>{t('settings.conflictAction')}</Button>
+				) : undefined}
+			/>}
 			<Panel
 				title={
 					<Trans
@@ -123,9 +172,12 @@ export default function ThemePage({
 					<PageLoading spec="section" label={t('common.loading')} />
 				) : state.site === null && phase.kind === 'error' ? (
 					<Alert type="error" showIcon title={t(phase.key as never)}
-						action={<RetryButton onClick={() => void store.load(siteId ?? '')} />} />
+						action={<RetryButton onClick={() => void store.load(siteId ?? '', candidate)} />} />
 				) : (
 					<>
+						{candidate && (!editable || !state.site?.workspace?.themeSelectable ||
+							!state.themes.some((theme) => theme.id === candidate.id && theme.version === candidate.version)) &&
+							<Alert type="warning" showIcon title={t('themes.unavailableCandidate')} />}
 						{phase.kind === 'saved' ? (
 							<Alert
 								type="success"
@@ -161,7 +213,7 @@ export default function ThemePage({
 						) : null}
 						<Form labelCol={{ span: 4 }}>
 							<Form.Item label={t('themes.current')} htmlFor="theme-saved">
-								<span id="theme-saved">
+								<span id="theme-saved" className="control-group">
 									{state.hasSelection && state.savedSelected ? (
 										<StatusTag kind="success">{state.savedSelected.replace('@', ' @ ')}</StatusTag>
 									) : (
@@ -188,13 +240,16 @@ export default function ThemePage({
 														{' '}
 														{theme.themeId} @ {theme.version}
 													</Typography.Text>
+													{state.selected === `${theme.themeId}@${theme.version}` && state.selected !== state.savedSelected && (
+														<StatusTag kind="warning">{t('posts.unsaved')}</StatusTag>
+													)}
 												</Radio>
 											))}
 										</Space>
 									</Radio.Group>
 								</Form.Item>
 							)}
-							{view !== 'selection' && (
+							{(view !== 'selection' || (candidate && selectedTheme && state.selected !== state.savedSelected && selectedTheme.configSchema)) && (
 								<>
 									{schemaFields.length > 0 ? (
 										schemaFields.map((field) => (

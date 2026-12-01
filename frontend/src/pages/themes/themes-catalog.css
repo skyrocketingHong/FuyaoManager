@@ -18,3 +18,10 @@
 .theme-removal-list > li + li {
 	margin-block-start: var(--space-1);
 }
+
+.theme-site-list {
+	display: grid;
+	gap: var(--space-3);
+	list-style: none;
+	padding: 0;
+}

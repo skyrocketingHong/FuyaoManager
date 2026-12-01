@@ -38,12 +38,15 @@ type siteDTO struct {
 }
 
 type siteWorkspace struct {
-	ThemeEnabled    bool `json:"themeEnabled"`
-	ThemeSelectable bool `json:"themeSelectable"`
-	Buildable       bool `json:"buildable"`
-	Deployable      bool `json:"deployable"`
-	HasCaddy        bool `json:"hasCaddy"`
-	PublicPage      bool `json:"publicPage,omitempty"`
+	OriginalSiteRestorable bool `json:"originalSiteRestorable,omitempty"`
+	StaticPackageHistory   bool `json:"staticPackageHistory,omitempty"`
+	StaticPackageUpload    bool `json:"staticPackageUpload,omitempty"`
+	ThemeEnabled           bool `json:"themeEnabled"`
+	ThemeSelectable        bool `json:"themeSelectable"`
+	Buildable              bool `json:"buildable"`
+	Deployable             bool `json:"deployable"`
+	HasCaddy               bool `json:"hasCaddy"`
+	PublicPage             bool `json:"publicPage,omitempty"`
 }
 
 // siteCreate is the strict POST /api/v1/sites body. themeId/themeVersion/

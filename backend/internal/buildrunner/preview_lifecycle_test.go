@@ -17,8 +17,8 @@ import (
 
 type lifecycleTarget struct{ path string }
 
-func (t lifecycleTarget) GetPreviewTarget(ctx context.Context, id uuid.UUID) (string, string, error) {
-	return t.path, "", nil
+func (t lifecycleTarget) GetPreviewTarget(ctx context.Context, id uuid.UUID) (string, string, bool, error) {
+	return t.path, "", false, nil
 }
 
 type pendingPreviewTarget struct {
@@ -28,13 +28,13 @@ type pendingPreviewTarget struct {
 	once    sync.Once
 }
 
-func (target *pendingPreviewTarget) GetPreviewTarget(ctx context.Context, _ uuid.UUID) (string, string, error) {
+func (target *pendingPreviewTarget) GetPreviewTarget(ctx context.Context, _ uuid.UUID) (string, string, bool, error) {
 	target.once.Do(func() { close(target.entered) })
 	select {
 	case <-target.resume:
-		return target.path, "", nil
+		return target.path, "", false, nil
 	case <-ctx.Done():
-		return "", "", ctx.Err()
+		return "", "", false, ctx.Err()
 	}
 }
 

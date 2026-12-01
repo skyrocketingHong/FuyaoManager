@@ -12,14 +12,24 @@ import (
 	"strings"
 
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/publicationmedia"
+	"github.com/skyrocketingHong/FuyaoManager/backend/internal/staticpackage"
 )
 
 var publishMarkerPattern = regexp.MustCompile(`^__FUYAO_PUBLISH_[A-Z0-9_]+__$`)
 
 type publicationSeal struct {
+	StaticSPAFallback                                      bool
 	SiteID, ReleaseID, ManifestDigest, MediaManifestDigest string
+	ArtifactKind                                           string
 	ThemeID                                                string
 	LayoutVersion                                          int
+}
+
+func (s publicationSeal) allowed(pub *Publication) bool {
+	if s.ArtifactKind == staticpackage.Kind {
+		return pub.AllowStaticPackage
+	}
+	return oneOf(s.ThemeID, pub.AllowedThemes...)
 }
 
 func validatePublication(value *Publication) error {
@@ -32,7 +42,7 @@ func validatePublication(value *Publication) error {
 	if value.FallbackMarker == "" && !value.ExistingRouting {
 		return ErrUnsupported
 	}
-	if !canonicalUUID(value.SiteID) || value.SourceUID == 0 || len(value.AllowedThemes) == 0 || len(value.AllowedThemes) > 16 || len(value.Paths) == 0 || len(value.Paths) > 16 {
+	if !canonicalUUID(value.SiteID) || value.SourceUID == 0 || (len(value.AllowedThemes) == 0 && !value.AllowStaticPackage) || len(value.AllowedThemes) > 16 || len(value.Paths) == 0 || len(value.Paths) > 16 {
 		return ErrPermission
 	}
 	for _, path := range []string{value.ReleasesRoot, value.BuildsRoot} {
@@ -66,6 +76,38 @@ func validatePublication(value *Publication) error {
 	return nil
 }
 
+// A newly created entrance has only an empty managed directory. A registered
+// legacy site or an acquired entrance can restore its retained original tree.
+func (e *Engine) originalSiteReadable(ctx context.Context, p policy) bool {
+	if p.Kind != "static" || p.Publication == nil || (p.entrance != nil && p.origin == nil) {
+		return false
+	}
+	dir, err := publicationmedia.OpenDirectory(p.StaticRoot)
+	if err != nil {
+		return false
+	}
+	defer dir.Close()
+	for _, name := range []string{"index.html", "index.txt"} {
+		path := filepath.Join(p.StaticRoot, name)
+		info, err := os.Lstat(path)
+		if err != nil || !info.Mode().IsRegular() || info.Size() == 0 {
+			continue
+		}
+		if runner, ok := e.runner.(*SystemRunner); ok {
+			if runner.readable(ctx, path) {
+				return true
+			}
+			continue
+		}
+		file, err := os.Open(path)
+		if err == nil {
+			_ = file.Close()
+			return true
+		}
+	}
+	return false
+}
+
 func (e *Engine) publicationRoot(key, release string) string {
 	return filepath.Join(e.stateRoot, "releases", key, release)
 }
@@ -79,13 +121,16 @@ func (e *Engine) renderPublication(p policy, settings Settings, release string) 
 	}
 	root := e.publicationRoot(p.SiteKey, release)
 	var seal publicationSeal
-	if e.readRecord(filepath.Join(root, "seal.json"), &seal) != nil || seal.SiteID != p.Publication.SiteID || seal.ReleaseID != release || !oneOf(seal.ThemeID, p.Publication.AllowedThemes...) {
+	if e.readRecord(filepath.Join(root, "seal.json"), &seal) != nil || seal.SiteID != p.Publication.SiteID || seal.ReleaseID != release || !seal.allowed(p.Publication) {
 		return nil, ErrConflict
 	}
 	paths := map[string]string{}
 	for _, path := range p.Publication.Paths {
 		target := filepath.Join(root, "site")
 		if path.MediaRelative != "" {
+			if seal.ArtifactKind == staticpackage.Kind {
+				return nil, ErrUnsupported
+			}
 			target = filepath.Join(root, "media", filepath.FromSlash(path.MediaRelative))
 		}
 		if err := e.ancestors(target); err != nil {
@@ -93,7 +138,12 @@ func (e *Engine) renderPublication(p policy, settings Settings, release string) 
 		}
 		paths[path.Marker] = strconv.Quote(target)
 	}
-	if marker := p.Publication.FallbackMarker; marker != "" {
+	if seal.StaticSPAFallback {
+		if p.Publication.FallbackMarker == "" {
+			return nil, ErrUnsupported
+		}
+		paths[p.Publication.FallbackMarker] = staticPackageFallback
+	} else if marker := p.Publication.FallbackMarker; marker != "" && seal.ArtifactKind != staticpackage.Kind {
 		exists, err := e.sealedFallbackExists(filepath.Join(root, "site"))
 		if err != nil {
 			return nil, err
@@ -157,7 +207,7 @@ func (e *Engine) sealPublication(ctx context.Context, p policy, request Request)
 	destination := e.publicationRoot(p.SiteKey, request.ReleaseID)
 	var existing publicationSeal
 	if err := e.readRecord(filepath.Join(destination, "seal.json"), &existing); err == nil {
-		if existing.LayoutVersion != 1 || existing.SiteID != request.SiteID || existing.ReleaseID != request.ReleaseID || existing.ManifestDigest != request.ManifestDigest || existing.MediaManifestDigest != request.MediaManifestDigest || !oneOf(existing.ThemeID, pub.AllowedThemes...) {
+		if existing.LayoutVersion != 1 || existing.SiteID != request.SiteID || existing.ReleaseID != request.ReleaseID || existing.ManifestDigest != request.ManifestDigest || existing.MediaManifestDigest != request.MediaManifestDigest || !existing.allowed(pub) {
 			return ErrConflict
 		}
 		return nil
@@ -179,16 +229,22 @@ func (e *Engine) sealPublication(ctx context.Context, p policy, request Request)
 			Version string `json:"version"`
 		} `json:"theme"`
 	}
-	if json.Unmarshal(releaseData, &release) != nil || release.Contract != "fuyao.theme.release/v1" || release.SchemaVersion != 1 || release.ReleaseID != request.ReleaseID || !oneOf(release.Theme.ID, pub.AllowedThemes...) {
+	if json.Unmarshal(releaseData, &release) != nil || release.ReleaseID != request.ReleaseID || release.SchemaVersion != 1 {
 		return ErrUnsupported
 	}
-	mediaData, err := readPublicationFile(mediaSource, publicationmedia.ManifestName, pub.SourceUID, publicationmedia.MaxManifestBytes)
-	if err != nil || Digest(mediaData) != request.MediaManifestDigest {
-		return ErrConflict
-	}
-	var media publicationmedia.Manifest
-	if strictJSON(mediaData, &media) != nil || media.Version != 1 || media.SiteID != request.SiteID || media.BuildID != request.ReleaseID || len(media.Files) > publicationmedia.MaxFiles {
-		return ErrConflict
+	var pkg staticpackage.Release
+	isStatic := release.Contract == staticpackage.Contract
+	if isStatic {
+		if !pub.AllowStaticPackage || request.MediaManifestDigest != "" || strictJSON(releaseData, &pkg) != nil || pkg.SiteID != request.SiteID {
+			return ErrUnsupported
+		}
+		for _, slot := range pub.Paths {
+			if slot.MediaRelative != "" {
+				return ErrUnsupported
+			}
+		}
+	} else if release.Contract != "fuyao.theme.release/v1" || !oneOf(release.Theme.ID, pub.AllowedThemes...) {
+		return ErrUnsupported
 	}
 	parent := filepath.Dir(destination)
 	if err := e.ensureDir(parent, 0750); err != nil {
@@ -202,37 +258,59 @@ func (e *Engine) sealPublication(ctx context.Context, p policy, request Request)
 	if publicationmedia.CopyTree(ctx, artifactSource, filepath.Join(stage, "site"), pub.SourceUID) != nil {
 		return ErrPermission
 	}
-	if publicationmedia.CopyTree(ctx, mediaSource, filepath.Join(stage, "media"), pub.SourceUID) != nil {
-		return ErrPermission
-	}
 	sealedRelease, err := os.ReadFile(filepath.Join(stage, "site", "release.json"))
 	if err != nil || !bytes.Equal(sealedRelease, releaseData) {
 		return ErrConflict
 	}
-	sealedMedia, err := os.ReadFile(filepath.Join(stage, "media", publicationmedia.ManifestName))
-	if err != nil || !bytes.Equal(sealedMedia, mediaData) {
-		return ErrConflict
-	}
-	actual, err := publicationmedia.Inventory(filepath.Join(stage, "media"), request.SiteID, request.ReleaseID)
-	if err != nil {
-		return ErrConflict
-	}
-	a, _ := json.Marshal(actual)
-	b, _ := json.Marshal(media)
-	if !bytes.Equal(a, b) {
-		return ErrConflict
-	}
-	if err := e.installPublishedMedia(ctx, stage, media); err != nil {
-		return err
+	if isStatic {
+		actual, err := staticpackage.Inspect(ctx, filepath.Join(stage, "site"), true)
+		if err != nil || actual != pkg.Identity {
+			return ErrConflict
+		}
+		if err := os.Remove(filepath.Join(stage, "site", "release.json")); err != nil {
+			return ErrPermission
+		}
+	} else {
+		mediaData, err := readPublicationFile(mediaSource, publicationmedia.ManifestName, pub.SourceUID, publicationmedia.MaxManifestBytes)
+		if err != nil || Digest(mediaData) != request.MediaManifestDigest {
+			return ErrConflict
+		}
+		var media publicationmedia.Manifest
+		if strictJSON(mediaData, &media) != nil || media.Version != 1 || media.SiteID != request.SiteID || media.BuildID != request.ReleaseID || len(media.Files) > publicationmedia.MaxFiles {
+			return ErrConflict
+		}
+		if publicationmedia.CopyTree(ctx, mediaSource, filepath.Join(stage, "media"), pub.SourceUID) != nil {
+			return ErrPermission
+		}
+		sealedMedia, err := os.ReadFile(filepath.Join(stage, "media", publicationmedia.ManifestName))
+		if err != nil || !bytes.Equal(sealedMedia, mediaData) {
+			return ErrConflict
+		}
+		actual, err := publicationmedia.Inventory(filepath.Join(stage, "media"), request.SiteID, request.ReleaseID)
+		if err != nil {
+			return ErrConflict
+		}
+		a, _ := json.Marshal(actual)
+		b, _ := json.Marshal(media)
+		if !bytes.Equal(a, b) {
+			return ErrConflict
+		}
+		if err := e.installPublishedMedia(ctx, stage, media); err != nil {
+			return err
+		}
 	}
 	if _, err := os.Stat(filepath.Join(stage, "site", "index.html")); err != nil {
 		return ErrUnsupported
 	}
 	seal := publicationSeal{SiteID: request.SiteID, ReleaseID: request.ReleaseID, ManifestDigest: request.ManifestDigest, MediaManifestDigest: request.MediaManifestDigest, ThemeID: release.Theme.ID, LayoutVersion: 1}
+	if isStatic {
+		seal.ArtifactKind = staticpackage.Kind
+		seal.StaticSPAFallback = pkg.SPAFallback
+	}
 	if err := e.writeRecord(filepath.Join(stage, "seal.json"), seal); err != nil {
 		return err
 	}
-	if publicationmedia.FreezeTree(filepath.Join(stage, "site")) != nil || publicationmedia.FreezeTree(filepath.Join(stage, "media")) != nil {
+	if publicationmedia.FreezeTree(filepath.Join(stage, "site")) != nil || (!isStatic && publicationmedia.FreezeTree(filepath.Join(stage, "media")) != nil) {
 		return ErrPermission
 	}
 	if err := os.Chmod(stage, 0750); err != nil {

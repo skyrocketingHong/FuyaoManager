@@ -109,7 +109,7 @@ export const navItems: readonly NavItem[] = [
 		id: 'themes',
 		path: '/themes',
 		scope: 'platform',
-		group: 'platform',
+		group: 'administration',
 		titleKey: 'nav.themesCatalog'
 	},
 	{
@@ -301,7 +301,6 @@ export const siteNavGroups: readonly NavGroupMeta[] = [
 
 export const platformNavGroups: readonly NavGroupMeta[] = [
 	{ id: 'content', titleKey: 'nav.group.content' },
-	{ id: 'platform', titleKey: 'nav.group.resources' },
 	{ id: 'administration', titleKey: 'nav.group.platformSettings' }
 ];
 

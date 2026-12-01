@@ -29,7 +29,10 @@ func (a *API) routesSites() []RouteSpec {
 		{http.MethodPut, "/api/v1/sites/{siteId}/theme", "putSiteTheme", a.requireFullScope(a.withCSRF(a.handlePutSiteTheme))},
 
 		// Reverse proxy configuration and deployment status.
+		{http.MethodGet, "/api/v1/admin/caddy/entrance-policy", "getCaddyEntrancePolicy", a.requireFullScope(a.adminRoute(a.handleEntrancePolicy))},
+		{http.MethodPost, "/api/v1/sites/{siteId}/caddy/entrance", "attachCaddyEntrance", a.requireFullScope(a.withCSRF(a.adminRoute(a.handleAttachEntrance)))},
 		{http.MethodPost, "/api/v1/admin/caddy/sync", "syncCaddySites", a.requireFullScope(a.withCSRF(a.adminRoute(a.handleSyncCaddy)))},
+		{http.MethodPost, "/api/v1/sites/{siteId}/caddy/probe", "probeCaddyEntrance", a.requireFullScope(a.withCSRF(a.adminRoute(a.handleCaddyProbe)))},
 		{http.MethodGet, "/api/v1/sites/{siteId}/caddy", "getCaddySite", a.requireFullScope(a.handleGetCaddySite)},
 		{http.MethodPost, "/api/v1/sites/{siteId}/caddy/convert", "convertCaddySite", a.requireFullScope(a.withCSRF(a.adminRoute(a.handleCaddyConvert)))},
 		{http.MethodPut, "/api/v1/sites/{siteId}/caddy/draft", "saveCaddyDraft", a.requireFullScope(a.withCSRF(a.adminRoute(a.handleCaddyDraft)))},

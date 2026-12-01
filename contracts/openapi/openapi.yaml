@@ -37,10 +37,12 @@ info:
       short-lived private preview links on per-build loopback origins.
       Filesystem locations and executor internals are never exposed.
 
-    Not implemented in this package (and therefore not described here):
-    Tailscale private-network exposure, the 30-minute public gate, articles,
-    pages, modules, multi-site fan-out, key/source build operations, and the
-    admin front end.
+    - Structured Caddy website configuration and verification through an
+      operator-configured control helper.
+    - Shared and site-owned content, article revisions, and comparisons with
+      the inputs captured in each live website release.
+    - Static ZIP uploads and theme deployment tasks with per-site release
+      history and rollback.
 
     The server binds loopback only. The default development origin is
     http://localhost:5174 with relying-party ID `localhost`.
@@ -3342,13 +3344,22 @@ paths:
 
         Only `owner` and `editor` members may trigger builds; viewers get 403
         and non-members get 404. The request needs the session cookie, the
-        CSRF token header, and an allowed Origin, but no body.
+        CSRF token header, and an allowed Origin, with an optional saved content target.
       security:
         - sessionCookie: []
           csrfHeader: []
       parameters:
         - $ref: '#/components/parameters/SiteId'
         - $ref: '#/components/parameters/CSRFTokenHeader'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                contentTarget: { $ref: '#/components/schemas/ContentTarget' }
+                themeSelectionRevision: { type: integer, format: int64, minimum: 1 }
       responses:
         '202':
           description: Task accepted and queued; the task state is returned, not the build result.
@@ -3388,6 +3399,7 @@ paths:
                       'themeSelectionRevision': 1,
                       'failure': null,
                       'inputDigests': null,
+                      'previewActive': false,
                       'createdAt': '2026-11-11T09:00:00Z'
                     }
         '400':
@@ -3398,12 +3410,20 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
-        '422':
-          description: The site has no theme selection yet (`no_theme_selected`); save one first.
+        '409':
+          description: The configured executor cannot build a specific saved content revision.
           content:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+        '422':
+          description: The theme selection is missing or a requested input is invalid.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '412':
+          $ref: '#/components/responses/Problem'
         '503':
           description: The build executor is not configured on this server (`build_runner_unavailable`).
           content:
@@ -5561,6 +5581,478 @@ paths:
                   format: int64
                   minimum: 0
 
+  /api/v1/sites/{siteId}/content/impact/{resource}:
+    get:
+      operationId: getContentImpact
+      tags: [Content]
+      summary: Read the saved content revision and the input used by each accessible site
+      parameters:
+        - $ref: '#/components/parameters/SiteId'
+        - name: resource
+          in: path
+          required: true
+          schema: { type: string, enum: [posts, albums, friends, footprints] }
+        - name: postId
+          in: query
+          required: false
+          schema: { type: string }
+          description: Stable post identifier or a legacy post path.
+      responses:
+        '200':
+          description: Accessible sites using this source and the release recorded for each.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [sites]
+                properties:
+                  sites:
+                    type: array
+                    items: { $ref: '#/components/schemas/ContentImpactSite' }
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Problem'
+
+  /api/v1/sites/{siteId}/content/post-revisions/{postPath}:
+    get:
+      operationId: listPostRevisions
+      tags: [Content]
+      summary: List the 100 most recent saved article revisions
+      parameters:
+        - $ref: '#/components/parameters/SiteId'
+        - name: postPath
+          in: path
+          required: true
+          schema: { type: string }
+          description: The stable article ID or its legacy path.
+      responses:
+        '200':
+          description: Revisions ordered newest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [revisions]
+                properties:
+                  revisions:
+                    type: array
+                    items: { $ref: '#/components/schemas/PostRevisionSummary' }
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Problem'
+
+  /api/v1/sites/{siteId}/content/post-revisions/{postPath}/{revisionId}:
+    get:
+      operationId: getPostRevision
+      tags: [Content]
+      summary: Read an article revision for comparison or use as an editing draft
+      parameters:
+        - $ref: '#/components/parameters/SiteId'
+        - name: postPath
+          in: path
+          required: true
+          schema: { type: string }
+          description: The stable article ID or its legacy path.
+        - name: revisionId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Saved revision of the selected article.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [post]
+                properties:
+                  post: { $ref: '#/components/schemas/Post' }
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Problem'
+
+  /api/v1/content/impact/{resource}:
+    get:
+      operationId: platformGetContentImpact
+      tags: [Platform content]
+      summary: Read the saved content revision and the input used by each accessible site
+      parameters:
+        - name: resource
+          in: path
+          required: true
+          schema: { type: string, enum: [posts, albums, friends, footprints] }
+        - name: postId
+          in: query
+          required: false
+          schema: { type: string }
+          description: Stable post identifier or a legacy post path.
+      responses:
+        '200':
+          description: Accessible sites using this source and the release recorded for each.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [sites]
+                properties:
+                  sites:
+                    type: array
+                    items: { $ref: '#/components/schemas/ContentImpactSite' }
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Problem'
+
+  /api/v1/content/post-revisions/{postPath}:
+    get:
+      operationId: platformListPostRevisions
+      tags: [Platform content]
+      summary: List the 100 most recent saved article revisions
+      parameters:
+        - name: postPath
+          in: path
+          required: true
+          schema: { type: string }
+          description: The stable article ID or its legacy path.
+      responses:
+        '200':
+          description: Revisions ordered newest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [revisions]
+                properties:
+                  revisions:
+                    type: array
+                    items: { $ref: '#/components/schemas/PostRevisionSummary' }
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Problem'
+
+  /api/v1/content/post-revisions/{postPath}/{revisionId}:
+    get:
+      operationId: platformGetPostRevision
+      tags: [Platform content]
+      summary: Read an article revision for comparison or use as an editing draft
+      parameters:
+        - name: postPath
+          in: path
+          required: true
+          schema: { type: string }
+          description: The stable article ID or its legacy path.
+        - name: revisionId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Saved revision of the selected article.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [post]
+                properties:
+                  post: { $ref: '#/components/schemas/Post' }
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Problem'
+
+  /api/v1/content/ai/test:
+    post:
+      operationId: platformTestAI
+      tags: [Platform content]
+      summary: Send a minimal request to the saved model configuration
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/CSRFTokenHeader'
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '204':
+          description: The selected model returned a nonempty response.
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '412':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '428':
+          $ref: '#/components/responses/Problem'
+        '502':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+
+  /api/v1/admin/caddy/entrance-policy:
+    get:
+      operationId: getCaddyEntrancePolicy
+      tags: [Sites]
+      summary: Read the available policies for new website entrances
+      responses:
+        '200':
+          description: Allowed addresses, listening endpoints and named upstreams.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaddyEntranceOptions'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/Problem'
+
+  /api/v1/sites/{siteId}/caddy/probe:
+    post:
+      operationId: probeCaddyEntrance
+      tags: [Sites]
+      summary: Verify the applied website entrance and resolve its hostname
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/SiteId'
+        - $ref: '#/components/parameters/CSRFTokenHeader'
+      responses:
+        '200':
+          description: The result of an HTTP check on the approved listening address and DNS resolution from the server.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CaddyEntranceProbe' }
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /api/v1/sites/{siteId}/caddy/entrance:
+    post:
+      operationId: attachCaddyEntrance
+      tags: [Sites]
+      summary: Prepare a managed Caddy entrance for a website
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/SiteId'
+        - $ref: '#/components/parameters/CSRFTokenHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CaddyEntranceCreate' }
+      responses:
+        '200':
+          description: The managed website and its editable Caddy configuration.
+          headers:
+            ETag:
+              schema: { type: string }
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaddySite'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '413':
+          $ref: '#/components/responses/RequestBodyTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+
+  /api/v1/sites/{siteId}/static-packages:
+    post:
+      operationId: uploadStaticPackage
+      tags: [Builds]
+      summary: Validate and freeze a ZIP package containing a built static website
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/SiteId'
+        - $ref: '#/components/parameters/CSRFTokenHeader'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+                spaFallback: { type: boolean, default: false }
+      responses:
+        '201':
+          description: The frozen package is available for isolated preview and website publication.
+          headers:
+            Location:
+              schema: { type: string }
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BuildTask'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '413':
+          $ref: '#/components/responses/RequestBodyTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+
+  /api/v1/sites/{siteId}/releases/restore-original:
+    post:
+      operationId: restoreOriginalWebsite
+      tags: [Releases]
+      summary: Restore the original website directory preserved at takeover
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/SiteId'
+        - $ref: '#/components/parameters/CSRFTokenHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [expectedReleaseId]
+              properties:
+                expectedReleaseId: { type: string, format: uuid }
+      responses:
+        '204':
+          description: The website now serves its preserved original directory.
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /api/v1/sites/{siteId}/releases/from-theme:
+    post:
+      operationId: deploySelectedTheme
+      tags: [Releases]
+      summary: Create a persistent task to build and deploy the confirmed theme selection
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/SiteId'
+        - $ref: '#/components/parameters/CSRFTokenHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ThemeDeploymentRequest' }
+      responses:
+        '202':
+          description: The task records the exact input selection and can be tracked by its build ID.
+          headers:
+            Location:
+              schema: { type: string }
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BuildTask'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '412':
+          $ref: '#/components/responses/Problem'
+        '413':
+          $ref: '#/components/responses/RequestBodyTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+
 components:
   securitySchemes:
     sessionCookie:
@@ -5893,11 +6385,131 @@ components:
           maxLength: 512
           writeOnly: true
           description: Optional GitHub read token. Empty clears it. Never returned or audited.
+    ContentTarget:
+      type: object
+      additionalProperties: false
+      required: [resource, scope, digest]
+      properties:
+        resource: { type: string, enum: [posts, albums, friends, footprints] }
+        scope: { type: string, enum: [platform, independent] }
+        postId: { type: string, format: uuid, description: Optional individual article when the resource is posts. }
+        digest: { type: string, pattern: '^sha256:[0-9a-f]{64}$' }
+    ContentImpactSite:
+      type: object
+      required: [siteId, name, scope, status, canPreview, canDeploy]
+      properties:
+        siteId: { type: string, format: uuid }
+        name: { type: string }
+        scope: { type: string, enum: [platform, independent] }
+        status: { type: string, enum: [unpublished, current, changed, unknown] }
+        releaseId: { type: string, format: uuid }
+        canPreview: { type: boolean }
+        canDeploy: { type: boolean }
+        currentDigest: { type: string, pattern: '^sha256:[0-9a-f]{64}$' }
+        liveDigest: { type: string, pattern: '^sha256:[0-9a-f]{64}$' }
+    PostRevisionSummary:
+      type: object
+      required: [id, createdAt, title]
+      properties:
+        id: { type: string, format: uuid }
+        createdAt: { type: string, format: date-time }
+        title: { type: string }
+    CaddyEntranceProbe:
+      type: object
+      required: [originUrl, status, dnsStatus, addresses]
+      properties:
+        originUrl: { type: string, format: uri }
+        status: { type: string, enum: [verified, unexpected, unreachable] }
+        httpStatus: { type: integer }
+        dnsStatus: { type: string, enum: [ip, resolved, unresolved] }
+        addresses:
+          type: array
+          items: { type: string }
+    CaddyEntranceCreate:
+      type: object
+      additionalProperties: false
+      required: [kind]
+      properties:
+        kind: { type: string, enum: [static, redirect, reverse_proxy] }
+    CaddyEntrance:
+      type: object
+      additionalProperties: false
+      required: [enabled, hosts, listener]
+      properties:
+        enabled: { type: boolean }
+        hosts:
+          type: array
+          minItems: 1
+          maxItems: 16
+          items: { type: string }
+        listener: { type: string }
+        redirectUrl: { type: string, format: uri }
+        redirectStatus: { type: integer, enum: [301, 302, 307, 308] }
+        keepUri: { type: boolean }
+        upstream: { type: string }
+    CaddyEntranceOptions:
+      type: object
+      required: [domains, listeners, upstreams]
+      properties:
+        domains:
+          type: array
+          items: { type: string }
+        listeners:
+          type: array
+          items:
+            type: object
+            required: [id, ip, port, protocol]
+            properties:
+              id: { type: string }
+              ip: { type: string }
+              port: { type: integer }
+              protocol: { type: string, enum: [http, https] }
+        upstreams:
+          type: array
+          items: { type: string }
+    ArtifactTheme:
+      type: object
+      required: [themeId, version, manifestDigest]
+      properties:
+        themeId: { type: string }
+        version: { type: string }
+        manifestDigest: { type: string }
+    ThemeInputDigests:
+      type: object
+      required: [contentDigest, siteConfigDigest, themeConfigDigest]
+      additionalProperties: false
+      properties:
+        contentDigest: { type: string, pattern: '^sha256:[0-9a-f]{64}$' }
+        siteConfigDigest: { type: string, pattern: '^sha256:[0-9a-f]{64}$' }
+        themeConfigDigest: { type: string, pattern: '^sha256:[0-9a-f]{64}$' }
+    StaticPackageDigests:
+      type: object
+      required: [treeDigest, fileCount]
+      additionalProperties: false
+      properties:
+        treeDigest: { type: string, pattern: '^[0-9a-f]{64}$' }
+        fileCount: { type: integer, minimum: 1 }
+    ThemeDeploymentRequest:
+      type: object
+      additionalProperties: false
+      required: [requestId, themeId, themeVersion, themeSelectionRevision]
+      properties:
+        requestId: { type: string, format: uuid }
+        themeId: { type: string }
+        themeVersion: { type: string }
+        themeSelectionRevision: { type: integer, format: int64, minimum: 1 }
+        contentSourcesRevision: { type: integer, format: int64, minimum: 0 }
+        contentTarget: { $ref: '#/components/schemas/ContentTarget' }
     CaddySite:
       type: object
       required:
         [siteId, sourceKey, kind, definition, present, syncedAt, managementMode, capabilities]
       properties:
+        appliedEntrance: { $ref: '#/components/schemas/CaddyEntrance' }
+        entranceOptions: { $ref: '#/components/schemas/CaddyEntranceOptions' }
+        entranceImportable: { type: boolean }
+        originUrl: { type: string, format: uri }
+        recoverableRollbackRevision: { type: integer, format: int64, minimum: 1 }
         siteId: { type: string, format: uuid }
         sourceKey: { type: string }
         kind: { type: string, enum: [static, redirect, reverse_proxy, unsupported, public_page] }
@@ -5930,6 +6542,7 @@ components:
       additionalProperties: false
       required: [compression, cacheControl, securityHeaders]
       properties:
+        entrance: { $ref: '#/components/schemas/CaddyEntrance' }
         compression: { type: string, enum: [preserve, none, gzip, zstd, gzip_zstd] }
         cacheControl: { type: string, enum: [preserve, no_store] }
         securityHeaders: { type: string, enum: [preserve, baseline] }
@@ -6147,6 +6760,9 @@ components:
           previewActive
         ]
       properties:
+        artifactKind: { type: string, enum: [theme_build, static_package] }
+        deploymentStatus: { type: string, enum: [waiting, publishing, live, failed, interrupted] }
+        deploymentReleaseId: { type: string, format: uuid }
         artifactState:
           type: string
           enum: [available, deleting, deleted]
@@ -6157,12 +6773,9 @@ components:
           enum: [queued, running, succeeded, failed]
         requestedBy: { type: string, format: uuid }
         theme:
-          type: object
-          required: [themeId, version, manifestDigest]
-          properties:
-            themeId: { type: string }
-            version: { type: string }
-            manifestDigest: { type: string }
+          oneOf:
+            - $ref: '#/components/schemas/ArtifactTheme'
+            - enum: [null]
         themeConfig:
           type: object
           description: The frozen theme configuration captured at creation.
@@ -6186,19 +6799,10 @@ components:
             - enum: [null]
           description: Present (non-null) only for `failed` tasks; null while queued, running, or succeeded.
         inputDigests:
-          type: object
-          nullable: true
-          required: [contentDigest, siteConfigDigest, themeConfigDigest]
-          additionalProperties: false
-          properties:
-            contentDigest: { type: string, pattern: '^sha256:[0-9a-f]{64}$' }
-            siteConfigDigest: { type: string, pattern: '^sha256:[0-9a-f]{64}$' }
-            themeConfigDigest: { type: string, pattern: '^sha256:[0-9a-f]{64}$' }
-          description: |
-            The three input digests recorded by the theme preparation flow:
-            `contentDigest`, `siteConfigDigest`, and `themeConfigDigest`
-            SHA-256 strings. Present only for `succeeded` tasks; null while
-            queued, running, or failed.
+          oneOf:
+            - $ref: '#/components/schemas/ThemeInputDigests'
+            - $ref: '#/components/schemas/StaticPackageDigests'
+            - enum: [null]
         sourceDigest:
           type: string
           nullable: true
@@ -6281,6 +6885,7 @@ components:
       required:
         [id, siteId, buildId, status, theme, inputDigests, routes, reasons, createdBy, createdAt]
       properties:
+        artifactKind: { type: string, enum: [theme_build, static_package] }
         artifactState:
           type: string
           enum: [available, deleting, deleted]
@@ -6291,27 +6896,14 @@ components:
           format: uuid
           description: The succeeded build whose sealed artifacts back this release.
         theme:
-          type: object
-          required: [themeId, version, manifestDigest]
-          properties:
-            themeId: { type: string }
-            version: { type: string }
-            manifestDigest: { type: string }
+          oneOf:
+            - $ref: '#/components/schemas/ArtifactTheme'
+            - enum: [null]
         inputDigests:
-          type: object
-          nullable: true
-          required: [contentDigest, siteConfigDigest, themeConfigDigest]
-          additionalProperties: false
-          properties:
-            contentDigest: { type: string, pattern: '^sha256:[0-9a-f]{64}$' }
-            siteConfigDigest: { type: string, pattern: '^sha256:[0-9a-f]{64}$' }
-            themeConfigDigest: { type: string, pattern: '^sha256:[0-9a-f]{64}$' }
-          description: |
-            The three input digests the release was built from
-            (`contentDigest`, `siteConfigDigest`, `themeConfigDigest`
-            SHA-256 strings). A release always backs a succeeded build, so
-            the object carries all three fields; null only as a defensive
-            state when no digest could be carried.
+          oneOf:
+            - $ref: '#/components/schemas/ThemeInputDigests'
+            - $ref: '#/components/schemas/StaticPackageDigests'
+            - enum: [null]
         routes:
           type: object
           required: [spaFallback, urlConventions]
@@ -7666,6 +8258,9 @@ components:
         - deployable
         - hasCaddy
       properties:
+        staticPackageUpload: { type: boolean }
+        staticPackageHistory: { type: boolean }
+        originalSiteRestorable: { type: boolean }
         themeEnabled:
           type: boolean
         themeSelectable:

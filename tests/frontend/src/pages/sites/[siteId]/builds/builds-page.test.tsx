@@ -21,7 +21,7 @@ import {
 	fireEvent,
 	isInaccessible
 } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useNavigate, useLocation } from 'react-router-dom';
 import { App as AntApp, ConfigProvider } from 'antd';
 import { ApiError } from '../../../../../../../frontend/src/lib/api/client';
 import type { BuildTask, Site } from '../../../../../../../frontend/src/lib/api/management';
@@ -106,16 +106,18 @@ beforeAll(() => {
 // Navigation bridge: MemoryRouter's initialEntries only apply at mount, so
 // route switches go through a real navigate() call.
 let navigateRef: ((to: string) => void) | null = null;
+let latestSearch = '';
 function NavBridge() {
+ latestSearch = useLocation().search;
 	navigateRef = useNavigate();
 	return null;
 }
 
-function mountAt(initialSite: string) {
+function mountAt(initialSite: string, search = '') {
 	return render(
 		<ConfigProvider theme={{ token: { motion: false } }}>
 			<AntApp>
-				<MemoryRouter initialEntries={[`/sites/${initialSite}/builds`]}>
+				<MemoryRouter initialEntries={[`/sites/${initialSite}/builds${search}`]}>
 					<NavBridge />
 					<Routes>
 						<Route path="/sites/:siteId/builds" element={<BuildsPage />} />
@@ -606,4 +608,20 @@ describe('BuildsPage session expiry', () => {
 		mountAt(SITE_A);
 		await waitFor(() => expect(screen.getByText('login')).toBeDefined());
 	});
+});
+
+it('pins a guarded rebuild to its returned ID and preserves the selected content while clearing obsolete filters', async () => {
+	const old = build(SITE_A,'old-fixture'), next = build(SITE_A,'new-fixture');
+	const digest = `sha256:${'a'.repeat(64)}`;
+	vi.mocked(getSite).mockResolvedValue(site(SITE_A,'Site A'));
+	vi.mocked(listBuilds).mockResolvedValue([old,next]);
+	vi.mocked(createBuild).mockResolvedValue(next);
+	mountAt(SITE_A,`?buildId=${old.id}&filter=pending&resource=friends&scope=platform&digest=${digest}`);
+	await waitFor(()=>expect(findButton(zh['builds.create']).disabled).toBe(false));
+	fireEvent.click(findButton(zh['builds.create']));
+	await waitFor(()=>expect(new URLSearchParams(latestSearch).get('buildId')).toBe(next.id));
+	const params = new URLSearchParams(latestSearch);
+	expect(params.get('filter')).toBeNull();
+	expect(params.get('digest')).toBe(digest);
+	expect(createBuild).toHaveBeenCalledWith(SITE_A,{resource:'friends',scope:'platform',digest});
 });

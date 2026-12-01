@@ -1,3 +1,4 @@
+import { artifactLabel } from '../../../lib/api/delivery';
 /**
  * SiteDetailPage: the site overview — the real provisioning/visibility/edge
  * state, the current live release, and the entry points into content,
@@ -365,7 +366,7 @@ export default function SiteDetailPage() {
 					<div className="control-group">
 						<StatusTag kind="success">{t('overview.live')}</StatusTag>
 						<span className="version-text">
-							{release.release.theme.themeId} @ {release.release.theme.version}
+							{artifactLabel(release.release)}
 						</span>
 						{isolated ? (
 							<Typography.Text className="version-text">{release.originUrl}</Typography.Text>

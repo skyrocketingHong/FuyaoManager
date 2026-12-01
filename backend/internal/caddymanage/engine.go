@@ -37,12 +37,19 @@ func NewEngine(registryRoot, stateRoot string, runner Runner, workGID int) *Engi
 	return &Engine{registryRoot: registryRoot, stateRoot: stateRoot, runner: runner, ownerUID: 0, workGID: workGID}
 }
 
+type applyReceipt struct {
+	Previous   string `json:"previous"`
+	Validation string `json:"validation,omitempty"`
+	Rollback   string `json:"rollback,omitempty"`
+}
 type currentState struct {
-	SourceDigest   string   `json:"sourceDigest"`
-	RootRevisionID string   `json:"rootRevisionId"`
-	Settings       Settings `json:"settings"`
-	Uncertain      bool     `json:"uncertain,omitempty"`
-	ReleaseID      string   `json:"releaseId,omitempty"`
+	Receipt        *applyReceipt     `json:"receipt,omitempty"`
+	Listener       *EntranceListener `json:"listener,omitempty"`
+	SourceDigest   string            `json:"sourceDigest"`
+	RootRevisionID string            `json:"rootRevisionId"`
+	Settings       Settings          `json:"settings"`
+	Uncertain      bool              `json:"uncertain,omitempty"`
+	ReleaseID      string            `json:"releaseId,omitempty"`
 }
 type rootRevision struct {
 	ID           string
@@ -54,6 +61,7 @@ type rootRevision struct {
 	ReleaseID    string
 }
 type validationPlan struct {
+	receipt               *applyReceipt
 	ID                    string
 	SiteKey               string
 	PolicyDigest          string
@@ -66,6 +74,9 @@ type validationPlan struct {
 	ReleaseID             string
 }
 type policy struct {
+	origin        *acquiredEntrance
+	entrance      *entrancePolicy
+	before, after []byte
 	Registration
 	source         []byte
 	base           []byte
@@ -179,6 +190,29 @@ func (e *Engine) Run(ctx context.Context, request Request) (Result, error) {
 		return Result{}, err
 	}
 	defer func() { _ = syscall.Flock(int(lock.Fd()), syscall.LOCK_UN); _ = lock.Close() }()
+	if oneOf(request.Operation, "entrance-adopt", "entrance-candidate") {
+		if e.runner == nil {
+			return Result{}, ErrUnavailable
+		}
+		return e.importEntrance(ctx, request)
+	}
+	if request.Operation == "entrance-options" {
+		config, err := e.readEntrancePolicy()
+		if err != nil {
+			return Result{}, err
+		}
+		master, err := e.trustedFile(config.MasterFile)
+		if err != nil {
+			return Result{}, err
+		}
+		if _, err = e.trustedFile(config.SourceFile); err != nil {
+			return Result{}, err
+		}
+		if _, err = liveMasterTemplate(master, config.SourceFile); err != nil {
+			return Result{}, err
+		}
+		return Result{EntranceOptions: config.options()}, nil
+	}
 	p, err := e.loadPolicy(request.SiteKey)
 	if err != nil {
 		return Result{}, err
@@ -189,18 +223,34 @@ func (e *Engine) Run(ctx context.Context, request Request) (Result, error) {
 	}
 	result := Result{Registered: true, Adopted: state != nil, SourceDigest: Digest(p.source), Capabilities: p.Capabilities}
 	result.PublicationEnabled = p.Publication != nil
+	result.StaticPackageEnabled = p.Publication != nil && p.Publication.AllowStaticPackage
 	result.Settings, _ = NormalizeSettings(Settings{})
 	if state != nil {
+		result.AppliedListener = state.Listener
+		if state.Receipt != nil {
+			result.PreviousRootRevisionID = state.Receipt.Previous
+			result.AppliedValidationID = state.Receipt.Validation
+			result.RolledBackToID = state.Receipt.Rollback
+		}
 		result.Settings = state.Settings
 		result.RootRevisionID = state.RootRevisionID
 		result.RuntimeUncertain = state.Uncertain
 		result.PublishedReleaseID = state.ReleaseID
 		result.Drifted = state.SourceDigest != result.SourceDigest || state.Uncertain
 	}
+	if p.entrance != nil {
+		result.PublicationEnabled = result.PublicationEnabled && state != nil && state.Settings.Entrance != nil && state.Settings.Entrance.Enabled
+		result.StaticPackageEnabled = result.StaticPackageEnabled && result.PublicationEnabled
+		result.EntranceOptions = p.entrance.options()
+	}
 	if request.Operation == "inspect" {
 		if e.runner != nil && e.checkActive(ctx, p) != nil {
 			result.RuntimeUncertain = true
 			result.Drifted = true
+		}
+		if !result.Drifted && !result.RuntimeUncertain {
+			result.OriginURL = entranceURL(result.Settings.Entrance, result.AppliedListener)
+			result.OriginalSiteRestorable = result.PublicationEnabled && result.PublishedReleaseID != "" && e.originalSiteReadable(ctx, p)
 		}
 		return result, nil
 	}
@@ -219,7 +269,10 @@ func (e *Engine) Run(ctx context.Context, request Request) (Result, error) {
 			return result, nil
 		}
 		defaults, _ := NormalizeSettings(Settings{})
-		rendered, err := Render(p.Registration, defaults, p.base)
+		if p.origin != nil {
+			defaults.Entrance = &p.origin.Entrance
+		}
+		rendered, err := e.renderSite(p, defaults, "")
 		if err != nil {
 			return Result{}, err
 		}
@@ -236,7 +289,7 @@ func (e *Engine) Run(ctx context.Context, request Request) (Result, error) {
 		if err := e.saveRevision(revision); err != nil {
 			return Result{}, err
 		}
-		if err := e.saveState(request.SiteKey, currentState{SourceDigest: result.SourceDigest, RootRevisionID: revision.ID, Settings: defaults}); err != nil {
+		if err := e.saveState(request.SiteKey, currentState{SourceDigest: result.SourceDigest, RootRevisionID: revision.ID, Settings: defaults, Listener: p.listenerFor(defaults.Entrance)}); err != nil {
 			return Result{}, err
 		}
 		result.Adopted = true
@@ -253,7 +306,7 @@ func (e *Engine) Run(ctx context.Context, request Request) (Result, error) {
 		if err != nil {
 			return Result{}, err
 		}
-		candidate, err := e.renderPublication(p, settings, state.ReleaseID)
+		candidate, err := e.renderSite(p, settings, state.ReleaseID)
 		if err != nil {
 			return Result{}, err
 		}
@@ -265,14 +318,20 @@ func (e *Engine) Run(ctx context.Context, request Request) (Result, error) {
 		result.CandidateDigest = plan.CandidateDigest
 		result.Settings = settings
 		return result, nil
-	case "release":
-		if state == nil || result.Drifted || p.Publication == nil || p.Publication.SiteID != request.SiteID {
+	case "release", "release-original":
+		if state == nil || result.Drifted || p.Publication == nil || p.Publication.SiteID != request.SiteID || (p.entrance != nil && (state.Settings.Entrance == nil || !state.Settings.Entrance.Enabled)) {
 			return Result{}, ErrUnsupported
 		}
-		if err := e.sealPublication(ctx, p, request); err != nil {
+		nextRelease := request.ReleaseID
+		if request.Operation == "release-original" {
+			if state.ReleaseID != request.ReleaseID || !e.originalSiteReadable(ctx, p) {
+				return Result{}, ErrConflict
+			}
+			nextRelease = ""
+		} else if err := e.sealPublication(ctx, p, request); err != nil {
 			return Result{}, err
 		}
-		candidate, err := e.renderPublication(p, state.Settings, request.ReleaseID)
+		candidate, err := e.renderSite(p, state.Settings, nextRelease)
 		if err != nil {
 			return Result{}, err
 		}
@@ -280,7 +339,7 @@ func (e *Engine) Run(ctx context.Context, request Request) (Result, error) {
 		if err != nil {
 			return Result{}, err
 		}
-		plan.ReleaseID = request.ReleaseID
+		plan.ReleaseID = nextRelease
 		return e.apply(ctx, p, request.SiteKey, *state, plan, candidate)
 	case "deploy":
 		if state == nil || result.Drifted {
@@ -297,9 +356,17 @@ func (e *Engine) Run(ctx context.Context, request Request) (Result, error) {
 		if err != nil {
 			return Result{}, ErrConflict
 		}
+		if p.entrance != nil && p.origin == nil {
+			_, body, _, err := entranceBlock(candidate, p.SiteKey)
+			if err != nil {
+				return Result{}, err
+			}
+			candidate = body
+		}
 		if Digest(candidate) != plan.CandidateDigest {
 			return Result{}, ErrConflict
 		}
+		plan.receipt = &applyReceipt{Previous: state.RootRevisionID, Validation: request.ValidationID}
 		return e.apply(ctx, p, request.SiteKey, *state, plan, candidate)
 	case "rollback", "restore":
 		if state == nil {
@@ -315,7 +382,7 @@ func (e *Engine) Run(ctx context.Context, request Request) (Result, error) {
 		// The immutable site template must reproduce the old bytes. A root
 		// operator registering an unrelated host may change the master template
 		// without invalidating a safe, byte-identical single-site rollback.
-		original, err := e.renderPublication(p, revision.Settings, revision.ReleaseID)
+		original, err := e.renderSite(p, revision.Settings, revision.ReleaseID)
 		if err != nil || !bytes.Equal(original, revision.Source) {
 			return Result{}, ErrConflict
 		}
@@ -323,7 +390,7 @@ func (e *Engine) Run(ctx context.Context, request Request) (Result, error) {
 		if request.Operation == "restore" {
 			targetRelease = revision.ReleaseID
 		}
-		candidate, err := e.renderPublication(p, revision.Settings, targetRelease)
+		candidate, err := e.renderSite(p, revision.Settings, targetRelease)
 		if err != nil {
 			return Result{}, err
 		}
@@ -332,12 +399,18 @@ func (e *Engine) Run(ctx context.Context, request Request) (Result, error) {
 			return Result{}, err
 		}
 		plan.ReleaseID = targetRelease
+		if request.Operation == "rollback" {
+			plan.receipt = &applyReceipt{Previous: state.RootRevisionID, Rollback: request.RevisionID}
+		}
 		return e.apply(ctx, p, request.SiteKey, *state, plan, candidate)
 	}
 	return Result{}, ErrInvalidRequest
 }
 
 func (e *Engine) loadPolicy(key string) (policy, error) {
+	if kind := ManagedSiteKind(key); kind != "" {
+		return e.managedPolicy(key, kind)
+	}
 	var p policy
 	raw, err := e.trustedFile(filepath.Join(e.registryRoot, key+".json"))
 	if os.IsNotExist(err) {
@@ -400,6 +473,9 @@ func (e *Engine) validate(ctx context.Context, p policy, key string, candidate [
 	if err != nil {
 		return plan, ErrValidation
 	}
+	if err := entranceConflict(before, p, settings.Entrance); err != nil {
+		return plan, err
+	}
 	plan.BaseConfigDigest, err = canonicalConfigDigest(before, nil)
 	if err != nil {
 		return plan, ErrValidation
@@ -418,7 +494,7 @@ func (e *Engine) validate(ctx context.Context, p policy, key string, candidate [
 	}
 	source := filepath.Join(work, "site.caddy")
 	master := filepath.Join(work, "master.caddy")
-	if err := e.writeFile(source, candidate, 0640); err != nil {
+	if err := e.writeFile(source, p.fileContent(candidate), 0640); err != nil {
 		return plan, err
 	}
 	masterData, err := RenderMaster(p.masterTemplate, source)
@@ -463,7 +539,7 @@ func (e *Engine) apply(ctx context.Context, p policy, key string, old currentSta
 		return Result{}, ErrConflict
 	}
 	current, err := e.trustedFile(p.SourceFile)
-	if err != nil || Digest(current) != plan.SourceDigest {
+	if err != nil || !bytes.Equal(current, p.fileContent(p.source)) || Digest(p.source) != plan.SourceDigest {
 		return Result{}, ErrConflict
 	}
 	revision := rootRevision{ID: newID(), SiteKey: key, PolicyDigest: p.digest, Source: candidate, Settings: plan.Settings, ReleaseID: plan.ReleaseID}
@@ -478,7 +554,7 @@ func (e *Engine) apply(ctx context.Context, p policy, key string, old currentSta
 		}
 		_ = e.saveState(key, old)
 	}
-	if err := e.replaceSource(p.SourceFile, candidate); err != nil {
+	if err := e.replaceSource(p.SourceFile, p.fileContent(candidate)); err != nil {
 		restore()
 		return Result{}, err
 	}
@@ -515,7 +591,7 @@ func (e *Engine) apply(ctx context.Context, p policy, key string, old currentSta
 		restore()
 		return Result{}, err
 	}
-	state := currentState{SourceDigest: Digest(candidate), RootRevisionID: revision.ID, Settings: plan.Settings, ReleaseID: plan.ReleaseID}
+	state := currentState{Receipt: plan.receipt, SourceDigest: Digest(candidate), RootRevisionID: revision.ID, Settings: plan.Settings, ReleaseID: plan.ReleaseID, Listener: p.listenerFor(plan.Settings.Entrance)}
 	if err := e.saveState(key, state); err != nil {
 		restore()
 		return Result{}, err

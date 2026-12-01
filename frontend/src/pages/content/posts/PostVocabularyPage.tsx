@@ -1,3 +1,4 @@
+import ContentImpactAction from '../ContentImpactAction';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Button, Input, Modal, Popconfirm, Space } from 'antd';
 import { useFeedback } from '../../../lib/ui/feedback';
@@ -82,7 +83,8 @@ export default function PostVocabularyPage({ kind }: { kind: 'categories' | 'tag
 			? !!directory.slug.trim() || !!directory.title.trim()
 			: directory.title !== directory.originalTitle);
 	const tagDirty = !!tagDraft && tagDraft.original !== tagDraft.value;
-	useUnsavedGuard(input.trim() !== '' || directoryDirty || tagDirty || saving);
+	const pendingChanges = input.trim() !== '' || directoryDirty || tagDirty || saving;
+	useUnsavedGuard(pendingChanges);
 
 	const load = useCallback(() => {
 		if (!target) return;
@@ -365,6 +367,7 @@ export default function PostVocabularyPage({ kind }: { kind: 'categories' | 'tag
 	);
 	const actions = (
 		<div className="control-group">
+			<ContentImpactAction target={target} resource="posts" pendingChanges={pendingChanges} />
 			{kind === 'categories' ? (
 				<Button
 					type="primary"

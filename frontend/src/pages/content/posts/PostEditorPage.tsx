@@ -1,3 +1,5 @@
+import ContentImpactAction from '../ContentImpactAction';
+import PostRevisionHistoryAction from './PostRevisionHistoryAction';
 import {
 	lazy,
 	Suspense,
@@ -102,6 +104,18 @@ function sameForm(a: PostForm, b: PostForm): boolean {
 	return JSON.stringify(toBody(a)) === JSON.stringify(toBody(b));
 }
 
+function missingRevisionCategories(categories: string[], taxonomy: PostTaxonomy) {
+	const groups = taxonomy.categoryGroups;
+	if (!groups) {
+		const known = new Set([...taxonomy.categories.map((item) => item.name), ...taxonomy.directories.map((item) => item.slug)]);
+		return categories.filter((name) => !known.has(name));
+	}
+	return categories.filter((name) =>
+		!groups.some((group) => group.name === name) &&
+		groups.filter((group) => group.aliases.includes(name)).length !== 1
+	);
+}
+
 function currentTimestamp(): string {
 	return Temporal.Now.instant().toString({ smallestUnit: 'millisecond' });
 }
@@ -127,6 +141,7 @@ export default function PostEditorPage({ mode }: { mode: 'new' | 'edit' }) {
 	const [draft, setDraft] = useState<PostForm | null>(null);
 	const [digest, setDigest] = useState('');
 	const [saving, setSaving] = useState(false);
+	const [restoredRevision, setRestoredRevision] = useState(false);
 	const [conflict, setConflict] = useState(false);
 	const [errorKey, setErrorKey] = useState<MessageKey | null>(null);
 	const [reload, setReload] = useState(0);
@@ -210,6 +225,7 @@ export default function PostEditorPage({ mode }: { mode: 'new' | 'edit' }) {
 		setEditing(null);
 		setBaseline(null);
 		setDraft(null);
+		setRestoredRevision(false);
 		setDigest('');
 		setSaving(false);
 		setConflict(false);
@@ -252,7 +268,7 @@ export default function PostEditorPage({ mode }: { mode: 'new' | 'edit' }) {
 	}, [dirty, saving, mode, basePath, navigate, editing]);
 
 	async function save(values: PostForm) {
-		if (!target || !editable || saving) return;
+		if (!target || !editable || saving || (restoredRevision && (!taxonomy || taxonomyLoading || taxonomyError))) return;
 		const epoch = editorEpoch.current;
 		const original = toBody(values);
 		const submitted = {
@@ -275,6 +291,7 @@ export default function PostEditorPage({ mode }: { mode: 'new' | 'edit' }) {
 			setEditing(saved);
 			setDigest(nextEtag);
 			setBaseline(savedForm);
+			setRestoredRevision(false);
 			setConflict(false);
 			form.setFieldsValue(next);
 			setDraft(next);
@@ -287,7 +304,10 @@ export default function PostEditorPage({ mode }: { mode: 'new' | 'edit' }) {
 			if (epoch !== editorEpoch.current) return;
 			const key = apiErrorKey(err);
 			if (key === 'error.conflict') setConflict(true);
-			else feedback.warning(t(key === 'error.contentExists' ? 'posts.identifierExists' : key ?? 'error.generic'));
+			else {
+				if (restoredRevision && key === 'error.notFound') loadTaxonomy();
+				feedback.warning(t(key === 'error.contentExists' ? 'posts.identifierExists' : key ?? 'error.generic'));
+			}
 		} finally {
 			if (epoch === editorEpoch.current) setSaving(false);
 		}
@@ -359,6 +379,26 @@ export default function PostEditorPage({ mode }: { mode: 'new' | 'edit' }) {
 	);
 	const headerActions = (
 		<div className="control-group">
+			{target && editing && (
+				<>
+					<ContentImpactAction key={editorIdentity} target={target} resource="posts" postId={editing.id ?? editing.path} pendingChanges={dirty || saving || conflict} />
+					<PostRevisionHistoryAction key={`history-${editorIdentity}`} target={target} post={editing}
+						editable={editable} dirty={dirty} busy={saving || conflict}
+						onRestore={(revision) => {
+							if (saving || conflict || dirty || !editable || !baseline) return;
+							const values = toForm(revision);
+							setRestoredRevision(true);
+							loadTaxonomy();
+							const changedFields = (Object.keys(values) as (keyof PostForm)[]).filter(
+								(field) => JSON.stringify(values[field]) !== JSON.stringify(baseline[field])
+							);
+							form.setFieldsValue(values);
+							setDraft(values);
+							touched.current = new Set(changedFields);
+							feedback.info(t('workflow.restored'));
+						}} />
+				</>
+			)}
 			<PageTabs
 				value={view}
 				onChange={setView}
@@ -372,7 +412,7 @@ export default function PostEditorPage({ mode }: { mode: 'new' | 'edit' }) {
 			<Button
 				type="primary"
 				loading={saving}
-				disabled={!editable || !baseline || (!!editing && !dirty)}
+				disabled={!editable || !baseline || (!!editing && !dirty) || (restoredRevision && (!taxonomy || taxonomyLoading || !!taxonomyError))}
 				onClick={() => form.submit()}
 			>
 				{t('common.save')}
@@ -385,6 +425,8 @@ export default function PostEditorPage({ mode }: { mode: 'new' | 'edit' }) {
 			if (value && !isValidPostDate(value)) throw new Error(t('posts.dateInvalid'));
 		}
 	};
+	const missingCategories = restoredRevision && taxonomy && draft ? missingRevisionCategories(draft.categories, taxonomy) : [];
+	const restoredTags = restoredRevision && taxonomy && draft ? draft.tags.filter((tag) => !taxonomy.tags.some((item) => item.name === tag)) : [];
 	const categoryOptions = taxonomy?.categoryGroups
 		? taxonomy.categoryGroups.map((group) => ({
 				value: group.name,
@@ -447,6 +489,7 @@ export default function PostEditorPage({ mode }: { mode: 'new' | 'edit' }) {
 				disabled={!editable}
 				onFinish={(values) => void save({ ...form.getFieldsValue(true), ...values } as PostForm)}
 				onFinishFailed={({ errorFields }) => {
+					if (restoredRevision && errorFields.some((field) => field.name[0] === 'categories')) form.scrollToField('categories', { focus: true });
 					if (errorFields.some((field) => field.name[0] === 'title')) {
 						setTitleInvalid(true);
 						feedback.warning(t('posts.titleRequired'));
@@ -558,12 +601,17 @@ export default function PostEditorPage({ mode }: { mode: 'new' | 'edit' }) {
 						<Form.Item
 							name="categories"
 							label={t('posts.fieldCategories')}
+							extra={missingCategories.length > 0 && t('workflow.missingCategories', { names: missingCategories.join(', ') })}
 							rules={[
 								{ required: true, type: 'array', message: t('posts.categoryRequired') },
 								{
 									validator: async (_, values?: string[]) => {
 										if (values?.some((value) => !value.trim()))
 											throw new Error(t('posts.categoryRequired'));
+										if (restoredRevision && taxonomy && values) {
+											const missing = missingRevisionCategories(values, taxonomy);
+											if (missing.length) throw new Error(t('workflow.missingCategories', { names: missing.join(', ') }));
+										}
 									}
 								}
 							]}
@@ -585,6 +633,7 @@ export default function PostEditorPage({ mode }: { mode: 'new' | 'edit' }) {
 						<Form.Item
 							name="tags"
 							label={t('posts.fieldTags')}
+							extra={restoredTags.length > 0 && t('workflow.restoredTags', { names: restoredTags.join(', ') })}
 							rules={[
 								{
 									validator: async (_, values?: string[]) => {

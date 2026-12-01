@@ -36,11 +36,34 @@ func (s *Store) SyncCaddySites(ctx context.Context, operator uuid.UUID, entries 
 		return 0, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	if _, err = tx.Exec(ctx, `UPDATE caddy_sites SET present=false`); err != nil {
+	if _, err = tx.Exec(ctx, `UPDATE caddy_sites SET present=false WHERE source_key NOT LIKE 'managed-%'`); err != nil {
 		return 0, err
 	}
 	count := 0
 	for _, entry := range entries {
+		if entry.ManagedKey != "" {
+			definition, err := json.Marshal(entry)
+			if err != nil {
+				return 0, err
+			}
+			if _, err = tx.Exec(ctx, `UPDATE caddy_sites SET definition=$2,synced_at=now() WHERE source_key=$1`, entry.ManagedKey, definition); err != nil {
+				return 0, err
+			}
+			continue
+		}
+		definition, err := json.Marshal(entry)
+		if err != nil {
+			return 0, err
+		}
+		// An unchanged acquired source has no generated identity marker.
+		tag, err := tx.Exec(ctx, `UPDATE caddy_sites c SET definition=$2,synced_at=now() FROM caddy_management m WHERE c.site_id=m.site_id AND c.adopted_source_key=$1 AND m.source_digest=c.adopted_source_digest`, entry.ID, definition)
+		if err != nil {
+			return 0, err
+		}
+		if tag.RowsAffected() > 0 {
+			count++
+			continue
+		}
 		if caddyconfig.IsPublicPageAlias(entry) {
 			continue
 		}
@@ -82,10 +105,6 @@ func (s *Store) SyncCaddySites(ctx context.Context, operator uuid.UUID, entries 
 				return 0, err
 			}
 		} else if err != nil {
-			return 0, err
-		}
-		definition, err := json.Marshal(entry)
-		if err != nil {
 			return 0, err
 		}
 		_, err = tx.Exec(ctx, `INSERT INTO caddy_sites(site_id,source_key,kind,definition) VALUES($1,$2,$3,$4)

@@ -19,6 +19,7 @@ import (
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/managedpublish"
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/publicationmedia"
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/publish"
+	"github.com/skyrocketingHong/FuyaoManager/backend/internal/staticpackage"
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/store"
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/themecontract"
 )
@@ -63,9 +64,20 @@ func (f *managedRootFake) control(_ context.Context, request caddymanage.Request
 		if err != nil || publicationmedia.Hash(release) != request.ManifestDigest {
 			return caddymanage.Result{}, caddymanage.ErrConflict
 		}
-		media, err := os.ReadFile(filepath.Join(f.builds, request.ReleaseID, "publication-media", publicationmedia.ManifestName))
-		if err != nil || publicationmedia.Hash(media) != request.MediaManifestDigest {
-			return caddymanage.Result{}, caddymanage.ErrConflict
+		if request.MediaManifestDigest == "" {
+			var pkg staticpackage.Release
+			if !f.current.StaticPackageEnabled || json.Unmarshal(release, &pkg) != nil || pkg.Contract != staticpackage.Contract || pkg.SiteID != request.SiteID || pkg.ReleaseID != request.ReleaseID {
+				return caddymanage.Result{}, caddymanage.ErrConflict
+			}
+			actual, err := staticpackage.Inspect(context.Background(), filepath.Join(f.releases, request.SiteID, request.ReleaseID), true)
+			if err != nil || pkg.Identity != actual {
+				return caddymanage.Result{}, caddymanage.ErrConflict
+			}
+		} else {
+			media, err := os.ReadFile(filepath.Join(f.builds, request.ReleaseID, "publication-media", publicationmedia.ManifestName))
+			if err != nil || publicationmedia.Hash(media) != request.MediaManifestDigest {
+				return caddymanage.Result{}, caddymanage.ErrConflict
+			}
 		}
 		if previous, ok := f.sealed[request.ReleaseID]; ok && previous != request.ManifestDigest {
 			return caddymanage.Result{}, caddymanage.ErrConflict
@@ -76,6 +88,13 @@ func (f *managedRootFake) control(_ context.Context, request caddymanage.Request
 		}
 		f.current.SourceDigest = publicationmedia.Hash([]byte("source:" + request.ReleaseID))
 		f.current.PublishedReleaseID = request.ReleaseID
+	case "release-original":
+		if !f.current.OriginalSiteRestorable || request.ReleaseID != f.current.PublishedReleaseID {
+			return caddymanage.Result{}, caddymanage.ErrConflict
+		}
+		f.current.PublishedReleaseID = ""
+		f.current.OriginalSiteRestorable = false
+		f.current.SourceDigest = strings.Repeat("a", 64)
 	case "restore":
 		f.restoreCalls++
 		if f.failRestore {
@@ -115,6 +134,11 @@ func managedPublicationWorld(t *testing.T) (*testEnv, *tclient, uuid.UUID, *mana
 			cfg.CaddyControl = root.control
 			root.manager = publish.NewManager(publish.Config{Pool: env.pool, Releases: st.Releases, Builds: st.Builds, Themes: st.Themes, ReleasesRoot: releases, Contracts: contracts, Requirements: buildrunner.SiteRequirements{Capabilities: []string{"blog"}}, Activation: managedpublish.New(managedpublish.Config{Store: st, Control: root.control, Enabled: true, ReleasesRoot: releases, BuildsRoot: builds})})
 			cfg.Publisher = root.manager
+			cfg.BuildsRoot = builds
+			cfg.BuildEnqueuer = deliveryTestQueue{}
+			previews := buildrunner.NewPreviewServer(buildrunner.PreviewConfig{Target: st.Builds, BuildsRoot: builds})
+			cfg.Previews = previews
+			t.Cleanup(previews.Close)
 		}
 	})
 	t.Cleanup(func() { _ = buildrunner.MakeTreeWritable(releases); _ = buildrunner.MakeTreeWritable(builds) })

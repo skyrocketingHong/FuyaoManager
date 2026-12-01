@@ -95,7 +95,7 @@ func ParseOutput(data []byte) ([]caddyconfig.Site, error) {
 }
 
 func validSite(site caddyconfig.Site) bool {
-	if !siteIDPattern.MatchString(site.ID) || len(site.ID) > 128 || !digestPattern.MatchString(site.Digest) || !safeText(site.Server, 256) || !safeText(site.RoutePath, 8192) || !strings.HasPrefix(site.RoutePath, "/") || !safeText(site.Root, 8192) || !safeText(site.Reason, 8192) || len(site.Hosts) > 4096 || len(site.Listen) > 4096 || site.DuplicateCount < 0 || site.DuplicateCount > maxSites {
+	if (site.ManagedKey != "" && !caddyconfig.ValidManagedKey(site.ManagedKey)) || !siteIDPattern.MatchString(site.ID) || len(site.ID) > 128 || !digestPattern.MatchString(site.Digest) || !safeText(site.Server, 256) || !safeText(site.RoutePath, 8192) || !strings.HasPrefix(site.RoutePath, "/") || !safeText(site.Root, 8192) || !safeText(site.Reason, 8192) || len(site.Hosts) > 4096 || len(site.Listen) > 4096 || site.DuplicateCount < 0 || site.DuplicateCount > maxSites {
 		return false
 	}
 	switch site.Kind {

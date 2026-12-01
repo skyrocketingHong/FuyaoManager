@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"reflect"
+	"strings"
 
 	"github.com/google/uuid"
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/caddyconfig"
@@ -20,6 +22,11 @@ type caddyCapabilities struct {
 	Deploy   bool `json:"deploy"`
 }
 type caddyState struct {
+	RecoverableRollbackRevision *int64                       `json:"recoverableRollbackRevision,omitempty"`
+	OriginURL                   string                       `json:"originUrl,omitempty"`
+	EntranceImportable          bool                         `json:"entranceImportable,omitempty"`
+	EntranceOptions             *caddymanage.EntranceOptions `json:"entranceOptions,omitempty"`
+	AppliedEntrance             *caddymanage.Entrance        `json:"appliedEntrance,omitempty"`
 	store.CaddySite
 	ManagementMode       string                   `json:"managementMode"`
 	Management           *store.CaddyManagement   `json:"management"`
@@ -68,7 +75,7 @@ func (a *API) writeCaddyState(w http.ResponseWriter, r *http.Request, auth store
 	switch {
 	case caddyProtected(c) && !publicPage:
 		state.UnavailableReason = "protected_control_plane"
-	case !publicPage && !caddyStatic(c):
+	case !publicPage && !caddyStatic(c) && caddymanage.ManagedSiteKind(c.SourceKey) == "":
 		state.UnavailableReason = "site_kind_unsupported"
 	case !c.Present:
 		state.UnavailableReason = "source_missing"
@@ -79,6 +86,13 @@ func (a *API) writeCaddyState(w http.ResponseWriter, r *http.Request, auth store
 		if readErr != nil {
 			state.UnavailableReason = caddyErrorCode(readErr)
 		} else {
+			if caddymanage.ManagedSiteKind(c.SourceKey) != "" {
+				state.AppliedEntrance = result.Settings.Entrance
+				state.OriginURL = result.OriginURL
+				if owner {
+					state.EntranceOptions = result.EntranceOptions
+				}
+			}
 			state.SettingsCapabilities = result.Capabilities
 			state.Capabilities.Convert = owner && m == nil && result.Registered
 			state.Capabilities.Edit = owner && m != nil && result.Registered
@@ -89,6 +103,14 @@ func (a *API) writeCaddyState(w http.ResponseWriter, r *http.Request, auth store
 				state.Capabilities.Convert = false
 				state.Capabilities.Validate = false
 				state.Capabilities.Deploy = false
+			} else if op, target := recoverableCaddyApply(m, result); op != "" {
+				state.Capabilities = caddyCapabilities{Deploy: owner && a.cfg.CaddyManagementEnabled}
+				if target != nil {
+					state.UnavailableReason = "caddy_rollback_pending_record"
+					state.RecoverableRollbackRevision = &target.Revision
+				} else {
+					state.UnavailableReason = "caddy_deploy_pending_record"
+				}
 			} else if result.Drifted || (m != nil && (m.SourceDigest != result.SourceDigest || m.RootRevisionID != result.RootRevisionID)) {
 				state.UnavailableReason = "source_config_changed"
 				state.Capabilities.Convert = false
@@ -99,7 +121,16 @@ func (a *API) writeCaddyState(w http.ResponseWriter, r *http.Request, auth store
 			}
 		}
 	}
-	w.Header().Set("ETag", store.CaddyETag(id, m))
+	etag := store.CaddyETag(id, m)
+	if owner && m == nil && c.Present && !publicPage && !caddyProtected(c) && caddyconfig.ValidDiscoveryKey(c.SourceKey) && a.cfg.CaddyControl != nil && a.cfg.CaddyManagementEnabled && !state.Capabilities.Convert && (state.UnavailableReason == "operator_registration_required" || state.UnavailableReason == "site_kind_unsupported") {
+		if candidate, err := a.cfg.CaddyControl(r.Context(), caddymanage.Request{Operation: "entrance-candidate", SiteKey: c.SourceKey, SiteID: id.String()}); err == nil && candidate.Registered && candidate.Settings.Entrance != nil {
+			state.EntranceImportable = true
+			state.Capabilities.Convert = true
+			state.UnavailableReason = ""
+			etag = "\"entrance-" + id.String() + "-" + candidate.SourceDigest + "\""
+		}
+	}
+	w.Header().Set("ETag", etag)
 	w.Header().Set("Cache-Control", "no-store")
 	httprequest.WriteJSON(w, 200, state)
 }
@@ -149,6 +180,23 @@ func (a *API) caddyError(w http.ResponseWriter, r *http.Request, err error) {
 }
 
 func (a *API) handleCaddyConvert(w http.ResponseWriter, r *http.Request, auth store.AuthSession) {
+	if strings.HasPrefix(r.Header.Get("If-Match"), "\"entrance-") {
+		id, ok := parseSiteID(w, r)
+		if !ok || !a.entranceAvailable(w) {
+			return
+		}
+		var input struct{}
+		if !httprequest.DecodeJSON(w, r, &input, true) {
+			return
+		}
+		c, err := a.store.GetCaddySite(r.Context(), id, auth.User.ID)
+		if err != nil {
+			writeSiteLookupError(w, err)
+			return
+		}
+		a.attachEntrance(w, r, auth, id, c.Kind)
+		return
+	}
 	a.mutateCaddy(w, r, auth, "convertCaddySite")
 }
 func (a *API) handleCaddyDraft(w http.ResponseWriter, r *http.Request, auth store.AuthSession) {
@@ -194,7 +242,7 @@ func (a *API) mutateCaddy(w http.ResponseWriter, r *http.Request, auth store.Aut
 	}
 	_, err := a.store.MutateCaddyManagement(r.Context(), auth.User.ID, id, r.Header.Get("If-Match"), operation,
 		func(c store.CaddySite, current *store.CaddyManagement) (*store.CaddyManagement, string, error) {
-			if !caddyStatic(c) && !caddyPublicPage(c) {
+			if caddymanage.ManagedSiteKind(c.SourceKey) == "" && !caddyStatic(c) && !caddyPublicPage(c) {
 				return nil, "", caddymanage.ErrUnsupported
 			}
 			request := caddymanage.Request{SiteKey: c.SourceKey}
@@ -231,14 +279,19 @@ func (a *API) mutateCaddy(w http.ResponseWriter, r *http.Request, auth store.Aut
 			if err != nil {
 				return nil, "", err
 			}
+			retry := false
 			if observed.SourceDigest != current.SourceDigest || observed.RootRevisionID != current.RootRevisionID || observed.Drifted || observed.RuntimeUncertain {
-				return nil, "", caddymanage.ErrConflict
+				op, target := recoverableCaddyApply(current, observed)
+				if op != operation || op == "" || (target != nil && (input.Revision == nil || *input.Revision != target.Revision)) {
+					return nil, "", caddymanage.ErrConflict
+				}
+				retry = true
 			}
 			next := *current
 			switch operation {
 			case "saveCaddyDraft":
 				settings := *input.Settings
-				if !validCaddySettings(settings) {
+				if !validCaddySettings(settings) || ((settings.Entrance != nil) != (caddymanage.ManagedSiteKind(c.SourceKey) != "")) {
 					return nil, "", caddymanage.ErrInvalidRequest
 				}
 				if (!observed.Capabilities.Compression && settings.Compression != "preserve") || (!observed.Capabilities.CacheControl && settings.CacheControl != "preserve") || (!observed.Capabilities.SecurityHeaders && settings.SecurityHeaders != "preserve") {
@@ -267,7 +320,10 @@ func (a *API) mutateCaddy(w http.ResponseWriter, r *http.Request, auth store.Aut
 				}
 				request.Operation = "deploy"
 				request.ValidationID = next.ValidationID
-				result, err := a.cfg.CaddyControl(r.Context(), request)
+				result := observed
+				if !retry {
+					result, err = a.cfg.CaddyControl(r.Context(), request)
+				}
 				if err != nil {
 					return nil, "", err
 				}
@@ -290,7 +346,10 @@ func (a *API) mutateCaddy(w http.ResponseWriter, r *http.Request, auth store.Aut
 				}
 				request.Operation = "rollback"
 				request.RevisionID = target.RootRevisionID
-				result, err := a.cfg.CaddyControl(r.Context(), request)
+				result := observed
+				if !retry {
+					result, err = a.cfg.CaddyControl(r.Context(), request)
+				}
 				if err != nil {
 					return nil, "", err
 				}
@@ -310,26 +369,54 @@ func (a *API) mutateCaddy(w http.ResponseWriter, r *http.Request, auth store.Aut
 		a.caddyError(w, r, err)
 		return
 	}
-	if operation == "convertCaddySite" && a.provisioner != nil {
-		site, readErr := a.store.Sites.GetForUser(r.Context(), id, auth.User.ID)
-		if readErr != nil {
-			writeSiteLookupError(w, readErr)
-			return
-		}
-		host, readErr := a.previewHost(r.Context(), id, auth.User.ID)
-		if readErr != nil {
-			writeSiteLookupError(w, readErr)
-			return
-		}
-		if provisionErr := a.provisioner.Provision(site.Site, site.Settings, "https://"+host); provisionErr != nil {
-			httprequest.WriteProblem(w, 503, "provision_failed", "The configuration is adopted but its content workspace could not be initialized.")
-			return
-		}
+	if operation == "convertCaddySite" && a.provisioner != nil && !a.provisionAdoptedSite(w, r, auth, id) {
+		return
 	}
 	a.writeCaddyState(w, r, auth, id)
+}
+func (a *API) provisionAdoptedSite(w http.ResponseWriter, r *http.Request, auth store.AuthSession, id uuid.UUID) bool {
+	site, readErr := a.store.Sites.GetForUser(r.Context(), id, auth.User.ID)
+	if readErr != nil {
+		writeSiteLookupError(w, readErr)
+		return false
+	}
+	host, readErr := a.previewHost(r.Context(), id, auth.User.ID)
+	if readErr != nil {
+		writeSiteLookupError(w, readErr)
+		return false
+	}
+	if provisionErr := a.provisioner.Provision(site.Site, site.Settings, "https://"+host); provisionErr != nil {
+		httprequest.WriteProblem(w, 503, "provision_failed", "The configuration is adopted but its content workspace could not be initialized.")
+		return false
+	}
+	return true
 }
 
 func validCaddySettings(s caddymanage.Settings) bool {
 	compression := s.Compression == "preserve" || s.Compression == "none" || s.Compression == "gzip" || s.Compression == "zstd" || s.Compression == "gzip_zstd"
 	return compression && (s.CacheControl == "preserve" || s.CacheControl == "no_store") && (s.SecurityHeaders == "preserve" || s.SecurityHeaders == "baseline")
+}
+
+// A matching receipt means the privileged reload finished but the SQL
+// transaction did not. Repeating that action records the observed revision.
+func recoverableCaddyApply(current *store.CaddyManagement, observed caddymanage.Result) (string, *store.CaddyRevision) {
+	if current == nil || observed.Drifted || observed.RuntimeUncertain || !observed.Adopted || !observed.Registered || current.RootRevisionID == "" || observed.RootRevisionID == "" || current.RootRevisionID == observed.RootRevisionID || current.RootRevisionID != observed.PreviousRootRevisionID {
+		return "", nil
+	}
+	matches := func(raw json.RawMessage) bool {
+		var settings caddymanage.Settings
+		return json.Unmarshal(raw, &settings) == nil && reflect.DeepEqual(settings, observed.Settings)
+	}
+	if observed.AppliedValidationID != "" && observed.AppliedValidationID == current.ValidationID && observed.RolledBackToID == "" && current.ValidatedRevision != nil && *current.ValidatedRevision == current.Revision && matches(current.Settings) {
+		return "deployCaddyDraft", nil
+	}
+	if observed.RolledBackToID != "" && observed.AppliedValidationID == "" {
+		for i := range current.History {
+			row := &current.History[i]
+			if row.Status == "applied" && row.RootRevisionID == observed.RolledBackToID && matches(row.Settings) {
+				return "rollbackCaddyConfiguration", row
+			}
+		}
+	}
+	return "", nil
 }

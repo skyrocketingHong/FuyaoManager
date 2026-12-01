@@ -27,15 +27,16 @@ const (
 )
 
 type caddyControlFake struct {
-	mu             sync.Mutex
-	digest         string
-	capabilities   caddymanage.Capabilities
-	requests       []caddymanage.Request
-	applied        int
-	adopted        bool
-	stateDigest    string
-	rootRevisionID string
-	uncertain      bool
+	previous, validation, restored string
+	mu                             sync.Mutex
+	digest                         string
+	capabilities                   caddymanage.Capabilities
+	requests                       []caddymanage.Request
+	applied                        int
+	adopted                        bool
+	stateDigest                    string
+	rootRevisionID                 string
+	uncertain                      bool
 }
 
 func newCaddyControlFake() *caddyControlFake {
@@ -61,6 +62,7 @@ func (f *caddyControlFake) control(_ context.Context, req caddymanage.Request) (
 		return caddymanage.Result{}, caddymanage.ErrConflict
 	}
 	result := caddymanage.Result{
+		PreviousRootRevisionID: f.previous, AppliedValidationID: f.validation, RolledBackToID: f.restored,
 		Registered: true, Adopted: f.adopted, Capabilities: f.capabilities, SourceDigest: f.digest, Drifted: f.adopted && f.stateDigest != f.digest, RuntimeUncertain: f.uncertain, RootRevisionID: f.rootRevisionID,
 		Settings: caddymanage.Settings{Compression: "preserve", CacheControl: "preserve", SecurityHeaders: "preserve"},
 	}

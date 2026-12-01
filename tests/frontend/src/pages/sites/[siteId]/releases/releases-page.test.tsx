@@ -26,6 +26,12 @@ vi.mock('../../../../../../../frontend/src/lib/api/management', async (importOri
 	};
 });
 
+vi.mock('../../../../../../../frontend/src/lib/api/delivery', async (importOriginal) => ({
+	...await importOriginal<typeof import('../../../../../../../frontend/src/lib/api/delivery')>(),
+	uploadStaticPackage: vi.fn()
+}));
+import { uploadStaticPackage } from '../../../../../../../frontend/src/lib/api/delivery';
+
 import {
 	getSite,
 	getSiteEdge,
@@ -517,3 +523,22 @@ describe('ReleasesPage payload identity', () => {
 		expect(screen.queryByText(zh['releases.open'] as string)).toBeNull();
 	}, 15000);
 });
+
+it('selects the uploaded website for preview and explicit publication without a theme', async () => {
+	const candidate: BuildTask = { ...succeededBuild('uploaded-package'), artifactKind:'static_package', theme:null };
+	primeState([],[]);
+	vi.mocked(getSite).mockResolvedValue({...site(),kind:'static',workspace:{
+		themeEnabled:false,themeSelectable:true,buildable:false,hasCaddy:true,deployable:true,staticPackageUpload:true
+	}});
+	vi.mocked(uploadStaticPackage).mockResolvedValue(candidate);
+	const {container}=mount();
+	await screen.findByRole('button',{name:zh['delivery.upload']});
+	vi.mocked(listBuilds).mockResolvedValue([candidate]);
+	const file=new File(['zip'],'website.zip',{type:'application/zip'});
+	fireEvent.change(container.querySelector('input[type="file"]')!,{target:{files:[file]}});
+	await waitFor(()=>expect(uploadStaticPackage).toHaveBeenCalledWith(SITE,file,false));
+	await waitFor(()=>expect(screen.getByRole('link',{name:zh['builds.preview']}).getAttribute('href')).toContain('buildId=uploaded-package'));
+	expect(createRelease).not.toHaveBeenCalled();
+	fireEvent.click(findButton(zh['releases.publish']));
+	await waitFor(()=>expect(createRelease).toHaveBeenCalledWith(SITE,{buildId:candidate.id,reasons:['manual']}));
+},15000);

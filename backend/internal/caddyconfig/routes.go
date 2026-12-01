@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/url"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 )
@@ -134,7 +135,17 @@ type terminal struct {
 	root     string
 	redirect *Redirect
 }
+
+var discoveryKeyPattern = regexp.MustCompile(`^caddy-[a-f0-9]{64}$`)
+
+func ValidDiscoveryKey(key string) bool { return discoveryKeyPattern.MatchString(key) }
+
+var managedKeyPattern = regexp.MustCompile(`^managed-(static|redirect|reverse_proxy)-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
+
+func ValidManagedKey(s string) bool { return managedKeyPattern.MatchString(s) }
+
 type facts struct {
+	managedKey      string
 	terminals       []terminal
 	reasons         []string
 	primaryRoot     string
@@ -159,6 +170,7 @@ func analyze(item *candidate) {
 		value.primaryRoot = item.initialRoot
 	}
 	analyzeRoutes(item.routes, item.initialRoot, value, len(item.site.Hosts) > 0, false)
+	item.site.ManagedKey = value.managedKey
 	static, redirect, proxy := 0, 0, 0
 	for _, leaf := range value.terminals {
 		switch leaf.kind {
@@ -262,6 +274,9 @@ func analyzeRoutes(routes []route, root string, value *facts, outerHost bool, co
 		for _, handler := range current.Handle {
 			switch stringField(handler, "handler") {
 			case "vars":
+				if key := stringField(handler, "fuyao_managed_site"); !localConditional && ValidManagedKey(key) {
+					value.managedKey = key
+				}
 				if !onlyKeys(handler, "handler", "root", "@id") {
 					value.reason("custom_variables")
 				}

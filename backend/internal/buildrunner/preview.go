@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/skyrocketingHong/FuyaoManager/backend/internal/staticpackage"
 
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/store"
 )
@@ -25,7 +26,7 @@ import (
 // artifact directory and the theme's declared SPA fallback file. store.
 // BuildStore implements it.
 type PreviewTarget interface {
-	GetPreviewTarget(ctx context.Context, buildID uuid.UUID) (artifactPath, spaFallback string, err error)
+	GetPreviewTarget(ctx context.Context, buildID uuid.UUID) (artifactPath, spaFallback string, selfContained bool, err error)
 }
 
 // PortSource allocates and releases platform port assignments for preview
@@ -89,6 +90,7 @@ func (o *previewOrigin) cookieName() string {
 // the same build (or a reused port): a page opened by an earlier incarnation
 // cannot ride a later one's cookie past its probe.
 type previewOrigin struct {
+	selfContained   bool
 	server          *PreviewServer
 	siteID          uuid.UUID
 	buildID         uuid.UUID
@@ -273,7 +275,7 @@ func (p *PreviewServer) issue(siteID, buildID uuid.UUID, wrapperHost string) (ur
 	}()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	artifactPath, spaFallback, err := p.cfg.Target.GetPreviewTarget(ctx, buildID)
+	artifactPath, spaFallback, selfContained, err := p.cfg.Target.GetPreviewTarget(ctx, buildID)
 	if err != nil {
 		return "", time.Time{}, ErrPreviewNotReady
 	}
@@ -300,7 +302,7 @@ func (p *PreviewServer) issue(siteID, buildID uuid.UUID, wrapperHost string) (ur
 	if attempt.canceled {
 		return "", time.Time{}, ErrPreviewClosed
 	}
-	origin, err := p.originForLocked(siteID, buildID, resolvedArtifact, spaFallback)
+	origin, err := p.originForLocked(siteID, buildID, resolvedArtifact, spaFallback, selfContained)
 	if err != nil {
 		return "", time.Time{}, err
 	}
@@ -429,7 +431,7 @@ func (p *PreviewServer) Close() {
 }
 
 // originFor returns (creating on first use) the per-build origin listener.
-func (p *PreviewServer) originForLocked(siteID, buildID uuid.UUID, artifactDir, spaFallback string) (*previewOrigin, error) {
+func (p *PreviewServer) originForLocked(siteID, buildID uuid.UUID, artifactDir, spaFallback string, selfContained bool) (*previewOrigin, error) {
 	if p.closed {
 		return nil, ErrPreviewNotReady
 	}
@@ -466,7 +468,7 @@ func (p *PreviewServer) originForLocked(siteID, buildID uuid.UUID, artifactDir, 
 	if port == 0 {
 		port = ln.Addr().(*net.TCPAddr).Port
 	}
-	origin := &previewOrigin{
+	origin := &previewOrigin{selfContained: selfContained,
 		server:      p,
 		siteID:      siteID,
 		buildID:     buildID,
@@ -576,6 +578,10 @@ func (o *previewOrigin) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
+	if o.selfContained {
+		o.serveArtifact(w, r)
+		return
+	}
 	if o.frozenMediaRoot != nil && frozenMediaPath(r.URL.Path) {
 		o.serveFrozenMedia(w, r)
 		return
@@ -681,7 +687,7 @@ func (o *previewOrigin) serveArtifact(w http.ResponseWriter, r *http.Request) {
 		name = strings.TrimSuffix(name, "/") + "/index.html"
 	}
 	if _, err := fs.Stat(root, name); err != nil {
-		if o.spaFallback != "" && fs.ValidPath(o.spaFallback) {
+		if o.spaFallback != "" && fs.ValidPath(o.spaFallback) && (!o.selfContained || staticpackage.NavigationRequest(r.URL.Path, r.Header.Get("Accept"))) {
 			if _, fbErr := fs.Stat(root, o.spaFallback); fbErr != nil {
 				http.NotFound(w, r)
 				return

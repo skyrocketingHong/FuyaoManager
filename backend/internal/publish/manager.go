@@ -25,6 +25,7 @@ import (
 
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/buildrunner"
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/model"
+	"github.com/skyrocketingHong/FuyaoManager/backend/internal/staticpackage"
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/store"
 )
 
@@ -139,9 +140,11 @@ var ErrBuildAlreadyReleased = errors.New("build already backs an active release"
 // A failed attempt is recorded with its failure and leaves the previous
 // release live.
 func (m *Manager) Publish(ctx context.Context, siteID, buildID, userID uuid.UUID, reasons []string) (model.Release, error) {
-	if m.contracts == nil {
-		return model.Release{}, ErrNoContracts
-	}
+	return m.publish(ctx, siteID, buildID, userID, reasons, false)
+}
+
+func (m *Manager) publish(ctx context.Context, siteID, buildID, userID uuid.UUID, reasons []string, automatic bool) (model.Release, error) {
+
 	if len(reasons) == 0 {
 		reasons = []string{"manual"}
 	}
@@ -166,14 +169,14 @@ func (m *Manager) Publish(ctx context.Context, siteID, buildID, userID uuid.UUID
 	if err != nil || build.SiteID != siteID || build.Status != model.BuildStatusSucceeded || build.ArtifactState != "available" {
 		return model.Release{}, ErrBuildNotPublishable
 	}
-	theme, err := m.themes.GetByRowID(ctx, build.ThemeRowID)
-	if err != nil {
+
+	if !automatic && (build.DeploymentStatus == "waiting" || build.DeploymentStatus == "publishing") {
 		return model.Release{}, ErrBuildNotPublishable
 	}
-
 	releaseID := build.ID // one release per build; the dir name equals the id
 	release := model.Release{
 		ID:             uuid.New(),
+		ArtifactKind:   build.ArtifactKind,
 		SiteID:         siteID,
 		BuildID:        build.ID,
 		ReleaseDir:     releaseID.String(),
@@ -210,75 +213,24 @@ func (m *Manager) Publish(ctx context.Context, siteID, buildID, userID uuid.UUID
 		return release, err
 	}
 
-	// Capability and URL-convention gaps block the publish with the precise
-	// missing items — the same trusted server-side requirements the build
-	// runner enforces.
-	if failure := checkRequirements(m.requirements, theme); failure != nil {
-		return recordFailure(failure)
+	if build.ArtifactKind != staticpackage.Kind && m.contracts == nil {
+		return model.Release{}, ErrNoContracts
 	}
-	view, err := model.ParseThemeManifest(theme.Manifest)
+	releaseJSON, err := m.releaseMetadata(ctx, build, &release)
 	if err != nil {
-		return recordFailure(fail(StageArtifacts, "The stored theme manifest is unreadable."))
-	}
-	release.Routes = model.ReleaseRoutes{
-		SpaFallback:    view.Outputs.SpaFallback,
-		URLConventions: view.Outputs.URLConventions,
+		return recordFailure(err)
 	}
 
-	// The theme's declared required artifacts must exist in the build output.
-	var missing []string
-	for _, artifact := range view.Outputs.RequiredArtifacts {
-		if _, err := os.Stat(filepath.Join(build.ArtifactPath, filepath.FromSlash(artifact))); err != nil {
-			missing = append(missing, artifact)
-		}
+	if build.ArtifactKind == staticpackage.Kind && session == nil {
+		return recordFailure(fail(StageCapabilityCheck, "Static packages require a managed website."))
 	}
-	if len(missing) > 0 {
-		return recordFailure(&publishError{failure: model.PublishFailure{
-			Stage:            StageArtifacts,
-			Message:          "The build output is missing artifacts the theme requires for a release.",
-			MissingArtifacts: missing,
-		}})
-	}
-
-	// release.json is part of the immutable release product; generate and
-	// validate it against the authoritative contract before sealing.
-	digests, err := parseInputDigests(build.InputDigests)
-	if err != nil {
-		return recordFailure(fail(StageReleaseMetadata, "The build's input digests are missing or unreadable."))
-	}
-	releaseDoc := map[string]any{
-		"contract":      "fuyao.theme.release/v1",
-		"schemaVersion": 1,
-		"releaseId":     releaseID.String(),
-		"createdAt":     time.Now().UTC().Format(time.RFC3339),
-		"reasons":       reasons,
-		"theme": map[string]any{
-			"id":             build.ThemeID,
-			"version":        build.ThemeVersion,
-			"manifestDigest": "sha256:" + hex.EncodeToString(build.ManifestDigest),
-		},
-		"inputs": digests,
-		"routes": map[string]any{
-			"spaFallback":    view.Outputs.SpaFallback,
-			"urlConventions": view.Outputs.URLConventions,
-		},
-	}
-	releaseJSON, err := json.MarshalIndent(releaseDoc, "", "  ")
-	if err != nil {
-		return recordFailure(fail(StageReleaseMetadata, "Failed to generate the release metadata."))
-	}
-	if err := m.contracts.ValidateRelease(releaseJSON); err != nil {
-		m.logger.Error("release contract validation", "siteId", siteID, "error", err)
-		return recordFailure(fail(StageReleaseMetadata, "The generated release metadata does not satisfy the release contract."))
-	}
-
 	if session != nil {
 		existing, readErr := readManagedReleaseMetadata(filepath.Join(m.releasesRoot, siteID.String(), releaseID.String(), "release.json"))
 		if readErr != nil && !os.IsNotExist(readErr) {
 			return recordFailure(fail(StageReleaseMetadata, "Cannot verify the existing frozen release metadata."))
 		}
 		if readErr == nil {
-			if err := m.contracts.ValidateRelease(existing); err != nil || !sameFrozenReleaseIdentity(existing, releaseJSON) {
+			if !sameFrozenReleaseIdentity(existing, releaseJSON) {
 				return recordFailure(fail(StageReleaseMetadata, "The existing frozen release does not match this build."))
 			}
 			var original struct {
@@ -331,11 +283,18 @@ func (m *Manager) Publish(ctx context.Context, siteID, buildID, userID uuid.UUID
 		return recordFailure(fail(StagePersist, "Failed to open the publish transaction."))
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	if err := m.releases.AcquirePublishLock(ctx, tx, siteID); err != nil {
+	if err = m.lockRelease(ctx, tx, session, siteID, userID); err != nil {
 		_ = cleanupDir(stagingDir)
-		return recordFailure(fail(StagePersist, "Failed to acquire the publish lock."))
+		return model.Release{}, err
 	}
 
+	if automatic {
+		var unchanged bool
+		if err = tx.QueryRow(ctx, `SELECT s.current_release_id IS NOT DISTINCT FROM b.deployment_base FROM site_builds b JOIN sites s ON s.id=b.site_id WHERE b.id=$1 AND b.site_id=$2`, build.ID, siteID).Scan(&unchanged); err != nil || !unchanged {
+			_ = cleanupDir(stagingDir)
+			return model.Release{}, ErrBuildNotPublishable
+		}
+	}
 	var available bool
 	if err := tx.QueryRow(ctx, `SELECT artifact_state = 'available' FROM site_builds WHERE id = $1`, build.ID).Scan(&available); err != nil || !available {
 		_ = cleanupDir(stagingDir)
@@ -424,9 +383,124 @@ func (m *Manager) Publish(ctx context.Context, siteID, buildID, userID uuid.UUID
 			return release, fmt.Errorf("release is live but the site entry update failed: %w", err)
 		}
 	}
-	m.logger.Info("release published", "siteId", siteID, "releaseId", releaseID,
-		"theme", release.ThemeID+"@"+release.ThemeVersion)
+	m.logger.Info("release published", "siteId", siteID, "releaseId", releaseID, "artifactKind", build.ArtifactKind)
 	return release, nil
+}
+
+func (m *Manager) releaseMetadata(ctx context.Context, build model.Build, release *model.Release) ([]byte, error) {
+	if build.ArtifactKind == staticpackage.Kind {
+		var expected staticpackage.Identity
+		actual, err := staticpackage.Inspect(ctx, build.ArtifactPath, false)
+		if err != nil || json.Unmarshal(build.InputDigests, &expected) != nil || expected != actual {
+			return nil, fail(StageArtifacts, "The uploaded website has changed since validation.")
+		}
+		release.Routes = model.ReleaseRoutes{URLConventions: []string{}}
+		if build.StaticSPAFallback {
+			index := "index.html"
+			release.Routes.SpaFallback = &index
+		}
+		return json.Marshal(staticpackage.Release{SPAFallback: build.StaticSPAFallback, Contract: staticpackage.Contract, SchemaVersion: 1, SiteID: build.SiteID.String(), ReleaseID: build.ID.String(), Identity: actual, Reasons: release.Reasons})
+	}
+	theme, err := m.themes.GetByRowID(ctx, build.ThemeRowID)
+	if err != nil {
+		return nil, ErrBuildNotPublishable
+	}
+	// Capability and URL-convention gaps block the publish with the precise
+	// missing items — the same trusted server-side requirements the build
+	// runner enforces.
+	if failure := checkRequirements(m.requirements, theme); failure != nil {
+		return nil, failure
+	}
+	view, err := model.ParseThemeManifest(theme.Manifest)
+	if err != nil {
+		return nil, fail(StageArtifacts, "The stored theme manifest is unreadable.")
+	}
+	release.Routes = model.ReleaseRoutes{
+		SpaFallback:    view.Outputs.SpaFallback,
+		URLConventions: view.Outputs.URLConventions,
+	}
+
+	// The theme's declared required artifacts must exist in the build output.
+	var missing []string
+	for _, artifact := range view.Outputs.RequiredArtifacts {
+		if _, err := os.Stat(filepath.Join(build.ArtifactPath, filepath.FromSlash(artifact))); err != nil {
+			missing = append(missing, artifact)
+		}
+	}
+	if len(missing) > 0 {
+		return nil, &publishError{failure: model.PublishFailure{
+			Stage:            StageArtifacts,
+			Message:          "The build output is missing artifacts the theme requires for a release.",
+			MissingArtifacts: missing,
+		}}
+	}
+
+	// release.json is part of the immutable release product; generate and
+	// validate it against the authoritative contract before sealing.
+	digests, err := parseInputDigests(build.InputDigests)
+	if err != nil {
+		return nil, fail(StageReleaseMetadata, "The build's input digests are missing or unreadable.")
+	}
+	releaseDoc := map[string]any{
+		"contract":      "fuyao.theme.release/v1",
+		"schemaVersion": 1,
+		"releaseId":     build.ID.String(),
+		"createdAt":     time.Now().UTC().Format(time.RFC3339),
+		"reasons":       release.Reasons,
+		"theme": map[string]any{
+			"id":             build.ThemeID,
+			"version":        build.ThemeVersion,
+			"manifestDigest": "sha256:" + hex.EncodeToString(build.ManifestDigest),
+		},
+		"inputs": digests,
+		"routes": map[string]any{
+			"spaFallback":    view.Outputs.SpaFallback,
+			"urlConventions": view.Outputs.URLConventions,
+		},
+	}
+	releaseJSON, err := json.MarshalIndent(releaseDoc, "", "  ")
+	if err != nil {
+		return nil, fail(StageReleaseMetadata, "Failed to generate the release metadata.")
+	}
+	if err := m.contracts.ValidateRelease(releaseJSON); err != nil {
+		m.logger.Error("release contract validation", "siteId", build.SiteID, "error", err)
+		return nil, fail(StageReleaseMetadata, "The generated release metadata does not satisfy the release contract.")
+	}
+
+	return releaseJSON, nil
+}
+
+func (m *Manager) RestoreOriginal(ctx context.Context, siteID, releaseID, userID uuid.UUID) error {
+	bridge, ok := m.activation.(interface {
+		RestoreOriginal(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) error
+	})
+	if !ok {
+		return store.ErrConflict
+	}
+	return bridge.RestoreOriginal(ctx, siteID, releaseID, userID)
+}
+
+// A legacy publisher prepares files before it opens its transaction. If the
+// site acquired a Caddy entrance in that interval, the managed bridge now
+// owns activation. Both entry attachment and this check hold the site lock.
+func (m *Manager) lockRelease(ctx context.Context, tx pgx.Tx, session ActivationSession, siteID, userID uuid.UUID) error {
+	if session != nil {
+		return m.releases.AcquirePublishLock(ctx, tx, siteID)
+	}
+	if err := store.RequireDeliveryWriter(ctx, tx, siteID, userID); err != nil {
+		return err
+	}
+	if err := m.releases.AcquirePublishLock(ctx, tx, siteID); err != nil {
+		return err
+	}
+	var managed bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM caddy_sites WHERE site_id=$1)`, siteID).Scan(&managed); err != nil {
+		return err
+	}
+	if managed {
+		return store.ErrConflict
+	}
+	return nil
 }
 
 // Rollback re-points the site at an existing release. Artifacts are reused
@@ -467,6 +541,9 @@ func (m *Manager) Rollback(ctx context.Context, siteID, releaseID, userID uuid.U
 		return model.Release{}, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
+	if err = m.lockRelease(ctx, tx, session, siteID, userID); err != nil {
+		return model.Release{}, err
+	}
 	rolled, err := m.releases.RollbackWithinTx(ctx, tx, siteID, releaseID)
 	if err != nil {
 		return model.Release{}, err

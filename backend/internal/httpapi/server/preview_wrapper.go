@@ -12,6 +12,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/buildrunner"
+	"github.com/skyrocketingHong/FuyaoManager/backend/internal/caddymanage"
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/httpapi/httprequest"
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/store"
 )
@@ -32,6 +33,13 @@ func (a *API) previewHost(ctx context.Context, siteID, userID uuid.UUID) (string
 	entry, err := a.store.GetCaddySite(ctx, siteID, userID)
 	if err != nil && !errors.Is(err, store.ErrNotFound) {
 		return "", err
+	}
+	if err == nil && entry.Present && caddymanage.ManagedSiteKind(entry.SourceKey) != "" && a.cfg.CaddyControl != nil {
+		if state, readErr := a.cfg.CaddyControl(ctx, caddymanage.Request{Operation: "inspect", SiteKey: entry.SourceKey}); readErr == nil && !state.RuntimeUncertain && !state.Drifted {
+			if address, err := url.Parse(state.OriginURL); err == nil && buildrunner.ValidPreviewHost(address.Hostname()) {
+				return address.Hostname(), nil
+			}
+		}
 	}
 	if err == nil && entry.Present {
 		var definition struct {

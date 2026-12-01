@@ -88,6 +88,9 @@ func (a *API) platformContentRoutes() []RouteSpec {
 		return a.requireFullScope(a.withCSRF(a.platformContentRoute(h)))
 	}
 	return []RouteSpec{
+		{"GET", "/api/v1/content/impact/{resource}", "platformGetContentImpact", read((*API).handleContentImpact)},
+		{"GET", "/api/v1/content/post-revisions/{postPath}", "platformListPostRevisions", read((*API).handleListPostRevisions)},
+		{"GET", "/api/v1/content/post-revisions/{postPath}/{revisionId}", "platformGetPostRevision", read((*API).handleGetPostRevision)},
 		{"GET", "/api/v1/content/posts", "platformListPosts", read((*API).handleListPosts)},
 		{"GET", "/api/v1/content/posts/taxonomy", "platformGetPostsTaxonomy", read((*API).handleGetPostsTaxonomy)},
 		{"GET", "/api/v1/content/posts/vocabulary", "platformGetPostVocabulary", read((*API).handleGetPostVocabulary)},
@@ -119,6 +122,7 @@ func (a *API) platformContentRoutes() []RouteSpec {
 		{"PUT", "/api/v1/content/amap", "platformPutAMap", write((*API).handlePutPlatformAMap)},
 		{"GET", "/api/v1/content/ai", "platformGetAI", read((*API).handleGetPlatformAI)},
 		{"PUT", "/api/v1/content/ai", "platformPutAI", write((*API).handlePutPlatformAI)},
+		{"POST", "/api/v1/content/ai/test", "platformTestAI", write((*API).handleTestPlatformAI)},
 		// The model call runs on the backend so the provider's key stays here.
 		{"POST", "/api/v1/ai/describe-photo", "platformDescribePhoto", write((*API).handleDescribePhoto)},
 		{"POST", "/api/v1/ai/draft-post", "platformDraftPost", write((*API).handleDraftPost)},
@@ -187,6 +191,45 @@ func (a *API) handlePutPlatformAI(w http.ResponseWriter, r *http.Request, auth s
 		return
 	}
 	writePlatformAI(w, saved, digest)
+}
+
+func (a *API) handleTestPlatformAI(w http.ResponseWriter, r *http.Request, auth store.AuthSession) {
+	target, ok := a.contentTarget(w, r, auth, true)
+	if !ok {
+		return
+	}
+	doc, _, digest, err := a.content.GetSiteConfig(target.ID)
+	if err != nil {
+		writeContentError(w, err, "Failed to read the saved model configuration.")
+		return
+	}
+	expected, err := requireDigestIfMatch(w, r)
+	if err != nil {
+		return
+	}
+	if expected != digest {
+		writeContentError(w, content.ErrConflict, "Reload the saved model configuration before testing.")
+		return
+	}
+	settings := doc.Services.AI
+	if !aiproxy.ValidFormat(settings.Format) || settings.BaseURL == "" || settings.Model == "" {
+		httprequest.WriteProblem(w, http.StatusUnprocessableEntity, "ai_unconfigured", "Configure and save a model before testing it.")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	defer cancel()
+	output, err := (aiproxy.Config{Format: aiproxy.Format(settings.Format), BaseURL: settings.BaseURL, Model: settings.Model, APIKey: settings.APIKey}).Complete(ctx, aiproxy.Request{Prompt: "Reply with OK.", MaxTokens: 32})
+	var rejected *aiproxy.ErrRejected
+	switch {
+	case errors.As(err, &rejected):
+		httprequest.WriteProblem(w, http.StatusBadGateway, "ai_rejected", rejected.Error())
+	case err != nil:
+		httprequest.WriteProblem(w, http.StatusBadGateway, "ai_unavailable", aiproxy.ErrUnavailable.Error())
+	case strings.TrimSpace(output) == "":
+		httprequest.WriteProblem(w, http.StatusBadGateway, "ai_unusable", "The model returned an empty response.")
+	default:
+		w.WriteHeader(http.StatusNoContent)
+	}
 }
 
 // draftPostRequest asks the model for a summary and tag suggestions for an

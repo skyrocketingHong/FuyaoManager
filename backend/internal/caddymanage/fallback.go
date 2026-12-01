@@ -2,6 +2,7 @@ package caddymanage
 
 import (
 	"bytes"
+	"github.com/skyrocketingHong/FuyaoManager/backend/internal/staticpackage"
 )
 
 const PublicationFallbackMarker = "__FUYAO_PUBLICATION_FALLBACK__"
@@ -15,6 +16,17 @@ const publicationFallback = `
 }
 route @fuyao_publication_page {
  try_files {path} {path}/index.html {path}.html /200.html
+}
+`
+
+const staticPackageFallback = `
+@fuyao_package_navigation {
+ method GET HEAD
+ header Accept *text/html*
+ not path_regexp fuyao_package_resource ` + staticpackage.ResourcePath + `
+}
+route @fuyao_package_navigation {
+ try_files {path} {path}/index.html /index.html
 }
 `
 

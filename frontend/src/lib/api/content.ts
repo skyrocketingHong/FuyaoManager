@@ -73,6 +73,9 @@ export async function getPlatformAI(signal?: AbortSignal): Promise<ApiResult<Pla
 export async function putPlatformAI(body: PlatformAIWrite, etag: string): Promise<PlatformAI> {
 	return (await api<PlatformAI>('PUT', '/api/v1/content/ai', { body, etag })).data;
 }
+export async function testPlatformAI(etag: string): Promise<void> {
+	await api<void>('POST', '/api/v1/content/ai/test', { etag });
+}
 /** Asks the configured model for a title, description and alt text; the key stays on the backend. */
 export async function describePhoto(year: string, filename: string): Promise<DescribePhotoResult> {
 	return (await api<DescribePhotoResult>('POST', '/api/v1/ai/describe-photo', { body: { year, filename } })).data;

@@ -407,6 +407,9 @@ func fail(stage, message string) error {
 // carries a full per-file source manifest, so the recorded source identity
 // covers the whole tree, not just theme.json.
 func (r *Runner) runBuild(ctx context.Context, build model.Build) error {
+	if len(build.ContentTarget) > 0 && (r.cfg.Mode != "production" || r.cfg.MaterializeContent == nil) {
+		return fail("content", "This server cannot verify the selected content snapshot.")
+	}
 	theme, err := r.cfg.ThemeStore.GetByRowID(ctx, build.ThemeRowID)
 	if err != nil {
 		return fail("theme-lookup", "The theme registration used by this build is no longer available.")
@@ -480,6 +483,9 @@ func (r *Runner) runBuild(ctx context.Context, build model.Build) error {
 			frozenContentRoot = contentRoot
 		}
 		if err != nil {
+			if errors.Is(err, model.ErrContentTargetChanged) {
+				return fail("content", "The selected content changed. Reload it before starting a new build.")
+			}
 			return fail("prepare", "Failed to resolve the site's content roots.")
 		}
 		// A fresh site's favicon directory is empty; production builds seed

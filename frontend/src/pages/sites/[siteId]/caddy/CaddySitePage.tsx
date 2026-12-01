@@ -29,10 +29,14 @@ import { loadSiteList } from '../../../../lib/sites/site-list';
 import { sessionSnapshot, subscribeSession } from '../../../../lib/session/index';
 import { t, type MessageKey } from '../../../../lib/i18n/index';
 
+import EntranceFields from './EntranceFields';
+import EntranceVerification from './EntranceVerification';
+
 const equal = (first: CaddySettings, second: CaddySettings) =>
 	first.compression === second.compression &&
 	first.cacheControl === second.cacheControl &&
-	first.securityHeaders === second.securityHeaders;
+	first.securityHeaders === second.securityHeaders &&
+	JSON.stringify(first.entrance) === JSON.stringify(second.entrance);
 type Editor = {
 	scope: string;
 	settings: CaddySettings;
@@ -72,14 +76,16 @@ function CaddySiteEditor({ siteId }: { siteId: string }) {
 					}
 		);
 	}, [query.data, scope, siteId]);
-	const response = view?.scope === scope && (!query.error || query.temporaryError) ? view.response : null;
+	const response =
+		view?.scope === scope && (!query.error || query.temporaryError) ? view.response : null;
 	const config = response?.data;
 	const draft = editor?.scope === scope ? editor : null;
 	const dirty = !!draft && !equal(draft.settings, draft.baseline);
 	const owner = session.user?.platformRole === 'admin' && site?.role === 'owner';
 	const capabilities = config?.capabilities;
 	const busy = mutation.busy || query.loading;
-	const uncertain = mutation.error === 'error.network' || mutation.error === 'caddy.runtimeUncertain';
+	const uncertain =
+		mutation.error === 'error.network' || mutation.error === 'caddy.runtimeUncertain';
 	const blocked = busy || !!query.error || uncertain;
 	const managed = config?.management;
 	const pending = !!managed && managed.revision !== managed.appliedRevision;
@@ -97,9 +103,9 @@ function CaddySiteEditor({ siteId }: { siteId: string }) {
 		: query.error || !etag
 			? t('caddy.managementUnavailable')
 			: undefined;
-	const validationReason = blockedReason ?? (
-		dirty ? t('caddy.saveBeforeAction') : !pending ? t('caddy.noPendingDraft') : undefined
-	);
+	const validationReason =
+		blockedReason ??
+		(dirty ? t('caddy.saveBeforeAction') : !pending ? t('caddy.noPendingDraft') : undefined);
 	useUnsavedGuard(dirty || mutation.busy);
 	function install(saved: CaddyEnvelope) {
 		if (saved.data.siteId !== siteId) throw new Error('Unexpected Caddy site response');
@@ -131,14 +137,24 @@ function CaddySiteEditor({ siteId }: { siteId: string }) {
 				feedback.open({
 					id: 'caddy-change',
 					type: 'success',
-					content: t(action === 'validate' ? 'caddy.validated' : action === 'deploy' || action === 'rollback' ? 'caddy.applied' : 'common.saved')
+					content: t(
+						action === 'validate'
+							? 'caddy.validated'
+							: action === 'deploy' || action === 'rollback'
+								? 'caddy.applied'
+								: 'common.saved'
+					)
 				});
 			}
 		);
 	}
 	function confirm(action: 'convert' | 'deploy' | 'rollback', revision?: number) {
 		const actionLabel = t(
-			action === 'convert' ? 'caddy.convert' : action === 'rollback' ? 'caddy.rollback' : 'caddy.deploy'
+			action === 'convert'
+				? 'caddy.convert'
+				: action === 'rollback'
+					? 'caddy.rollback'
+					: 'caddy.deploy'
 		);
 		void confirmDialog({
 			title: t(
@@ -150,7 +166,11 @@ function CaddySiteEditor({ siteId }: { siteId: string }) {
 			),
 			content: (
 				<>
-					{site?.name && <div><strong>{site.name}</strong></div>}
+					{site?.name && (
+						<div>
+							<strong>{site.name}</strong>
+						</div>
+					)}
 					{t(
 						action === 'convert'
 							? 'caddy.convertConsequence'
@@ -185,7 +205,12 @@ function CaddySiteEditor({ siteId }: { siteId: string }) {
 		<div className="control-group">
 			<RefreshButton onClick={refresh} disabled={mutation.busy} loading={query.loading} />
 			{owner && capabilities?.convert && (
-				<ActionButton type="primary" onClick={() => confirm('convert')} disabled={busy} disabledReason={blockedReason}>
+				<ActionButton
+					type="primary"
+					onClick={() => confirm('convert')}
+					disabled={busy}
+					disabledReason={blockedReason}
+				>
 					{t('caddy.convert')}
 				</ActionButton>
 			)}
@@ -194,7 +219,14 @@ function CaddySiteEditor({ siteId }: { siteId: string }) {
 					type="primary"
 					onClick={() => void perform('draft')}
 					disabled={busy}
-					disabledReason={blockedReason ?? (!dirty ? t('common.noChanges') : !draft?.etag ? t('caddy.managementUnavailable') : undefined)}
+					disabledReason={
+						blockedReason ??
+						(!dirty
+							? t('common.noChanges')
+							: !draft?.etag
+								? t('caddy.managementUnavailable')
+								: undefined)
+					}
 				>
 					{t('caddy.saveDraft')}
 				</ActionButton>
@@ -208,12 +240,14 @@ function CaddySiteEditor({ siteId }: { siteId: string }) {
 					{t('caddy.validate')}
 				</ActionButton>
 			)}
-			{owner && capabilities?.deploy && (
+			{owner && capabilities?.deploy && !config?.recoverableRollbackRevision && (
 				<ActionButton
 					danger
 					onClick={() => confirm('deploy')}
 					disabled={busy}
-					disabledReason={validationReason ?? (!validated ? t('caddy.validateBeforeDeploy') : undefined)}
+					disabledReason={
+						validationReason ?? (!validated ? t('caddy.validateBeforeDeploy') : undefined)
+					}
 				>
 					{t('caddy.deploy')}
 				</ActionButton>
@@ -243,10 +277,12 @@ function CaddySiteEditor({ siteId }: { siteId: string }) {
 	);
 	const header = usePageHeader({ leading: tabs, actions });
 	const definition = config?.definition;
-	const target = definition?.redirect?.location;
+	const ownEntrance = config?.sourceKey?.startsWith('managed-');
+	const activeEntrance = config?.appliedEntrance;
+	const target = ownEntrance ? activeEntrance?.redirectUrl : definition?.redirect?.location;
 	const targetBase = target?.split('{')[0];
 	const options: {
-		field: keyof CaddySettings;
+		field: Exclude<keyof CaddySettings, 'entrance'>;
 		label: MessageKey;
 		values: { value: string; label: string }[];
 	}[] = [
@@ -315,7 +351,11 @@ function CaddySiteEditor({ siteId }: { siteId: string }) {
 								title={
 									<span className="control-group">
 										<CaddyIcon />
-										{t(config.managementMode === 'platform' ? 'sites.platformManagement' : 'sites.caddyManagement')}
+										{t(
+											config.managementMode === 'platform'
+												? 'sites.platformManagement'
+												: 'sites.caddyManagement'
+										)}
 									</span>
 								}
 								className={managed && draft ? 'workspace-main' : undefined}
@@ -323,6 +363,26 @@ function CaddySiteEditor({ siteId }: { siteId: string }) {
 								<Descriptions
 									column={1}
 									items={[
+										...(config.originUrl
+											? [
+													{
+														key: 'origin',
+														label: t('caddy.entrance'),
+														children:
+															ownEntrance && config.capabilities.edit ? (
+																<EntranceVerification
+																	key={`${config.originUrl}:${config.management?.appliedRevision}`}
+																	siteId={siteId}
+																	originUrl={config.originUrl}
+																/>
+															) : (
+																<a href={config.originUrl} target="_blank" rel="noreferrer">
+																	{config.originUrl}
+																</a>
+															)
+													}
+												]
+											: []),
 										{
 											key: 'kind',
 											label: t('caddy.kind'),
@@ -333,19 +393,38 @@ function CaddySiteEditor({ siteId }: { siteId: string }) {
 											label: t('caddy.hosts'),
 											children: (
 												<Space orientation="vertical">
-													{definition?.hosts?.map((host) => (
-														<Typography.Text key={host} copyable>
-															{host}
-														</Typography.Text>
-													))}
+													{(ownEntrance ? activeEntrance?.hosts : definition?.hosts)?.map(
+														(host) => (
+															<Typography.Text key={host} copyable>
+																{host}
+															</Typography.Text>
+														)
+													)}
 												</Space>
 											)
 										},
 										{
 											key: 'listen',
 											label: t('caddy.listen'),
-											children: <code>{definition?.listen?.join(', ')}</code>
+											children: (
+												<code>
+													{ownEntrance ? activeEntrance?.listener : definition?.listen?.join(', ')}
+												</code>
+											)
 										},
+										...(ownEntrance
+											? [
+													{
+														key: 'entranceStatus',
+														label: t('caddy.entrance'),
+														children: t(
+															activeEntrance?.enabled
+																? 'caddy.entranceActive'
+																: 'caddy.entranceInactive'
+														)
+													}
+												]
+											: []),
 										...(definition?.root
 											? [
 													{
@@ -374,7 +453,9 @@ function CaddySiteEditor({ siteId }: { siteId: string }) {
 													{
 														key: 'status',
 														label: 'HTTP',
-														children: definition?.redirect?.statusCode
+														children: ownEntrance
+															? activeEntrance?.redirectStatus
+															: definition?.redirect?.statusCode
 													}
 												]
 											: []),
@@ -383,41 +464,62 @@ function CaddySiteEditor({ siteId }: { siteId: string }) {
 								/>
 							</Panel>
 							{managed && draft && (
-								<Panel
-									className="workspace-side"
-									title={t('caddy.safeSettings')}
-									tags={status}
-								>
+								<Panel className="workspace-side" title={t('caddy.safeSettings')} tags={status}>
 									<Form layout="vertical">
-										{options.map((option) => (
-											<Form.Item key={option.field} label={t(option.label)} htmlFor={`${fieldId}-${option.field}`}>
-												<Select
-													id={`${fieldId}-${option.field}`}
-													value={draft.settings[option.field]}
-													disabled={
-														blocked ||
-														!owner ||
-														!capabilities?.edit ||
-														!config.settingsCapabilities?.[option.field]
-													}
-													options={option.values}
-													onChange={(value) =>
-														setEditor((previous) =>
-															previous?.scope === scope
-																? {
-																		...previous,
-																		settings: { ...previous.settings, [option.field]: value }
-																	}
-																: previous
-														)
-													}
-												/>
-											</Form.Item>
-										))}
+										{config.entranceOptions && (
+											<EntranceFields
+												kind={config.kind}
+												options={config.entranceOptions}
+												value={draft.settings.entrance}
+												disabled={blocked || !owner || !capabilities?.edit}
+												onChange={(entrance) =>
+													setEditor((previous) =>
+														previous?.scope === scope
+															? { ...previous, settings: { ...previous.settings, entrance } }
+															: previous
+													)
+												}
+											/>
+										)}
+										{options
+											.filter(
+												(option) => !ownEntrance || config.settingsCapabilities?.[option.field]
+											)
+											.map((option) => (
+												<Form.Item
+													key={option.field}
+													label={t(option.label)}
+													htmlFor={`${fieldId}-${option.field}`}
+												>
+													<Select
+														id={`${fieldId}-${option.field}`}
+														value={draft.settings[option.field]}
+														disabled={
+															blocked ||
+															!owner ||
+															!capabilities?.edit ||
+															!config.settingsCapabilities?.[option.field]
+														}
+														options={option.values}
+														onChange={(value) =>
+															setEditor((previous) =>
+																previous?.scope === scope
+																	? {
+																			...previous,
+																			settings: { ...previous.settings, [option.field]: value }
+																		}
+																	: previous
+															)
+														}
+													/>
+												</Form.Item>
+											))}
 									</Form>
 									<details className="log-record-detail">
 										<summary>{t('caddy.sourceDigest')}</summary>
-										<Typography.Text className="version-text" copyable>{managed.sourceDigest}</Typography.Text>
+										<Typography.Text className="version-text" copyable>
+											{managed.sourceDigest}
+										</Typography.Text>
 									</details>
 								</Panel>
 							)}
@@ -458,16 +560,50 @@ function CaddySiteEditor({ siteId }: { siteId: string }) {
 										title: t('caddy.settingsColumn'),
 										render: (_, item) => (
 											<Space orientation="vertical" size={0}>
-												{options.map((option) => (
-													<span key={option.field}>
-														{t(option.label)}:{' '}
-														{
-															option.values.find(
-																(value) => value.value === item.settings[option.field]
-															)?.label
-														}
+												{ownEntrance && (
+													<span>
+														{t(
+															item.settings.entrance?.enabled
+																? 'caddy.entranceActive'
+																: 'caddy.entranceInactive'
+														)}
 													</span>
-												))}
+												)}
+												{item.settings.entrance && (
+													<>
+														<code>
+															{item.settings.entrance.hosts.join(', ')} ·{' '}
+															{item.settings.entrance.listener}
+														</code>
+														{item.settings.entrance.redirectUrl && (
+															<code>
+																{item.settings.entrance.redirectStatus}{' '}
+																{item.settings.entrance.redirectUrl}
+																{item.settings.entrance.keepUri ? '{uri}' : ''}
+															</code>
+														)}
+														{item.settings.entrance.upstream && (
+															<span>
+																{t('caddy.upstream')} · {item.settings.entrance.upstream}
+															</span>
+														)}
+													</>
+												)}
+
+												{options
+													.filter(
+														(option) => !ownEntrance || config.settingsCapabilities?.[option.field]
+													)
+													.map((option) => (
+														<span key={option.field}>
+															{t(option.label)}:{' '}
+															{
+																option.values.find(
+																	(value) => value.value === item.settings[option.field]
+																)?.label
+															}
+														</span>
+													))}
 											</Space>
 										)
 									},
@@ -476,12 +612,17 @@ function CaddySiteEditor({ siteId }: { siteId: string }) {
 										render: (_, item) =>
 											owner &&
 											capabilities?.deploy &&
+											config.unavailableReason !== 'caddy_deploy_pending_record' &&
+											(!config.recoverableRollbackRevision ||
+												config.recoverableRollbackRevision === item.revision) &&
 											item.status === 'applied' &&
 											item.revision !== managed.revision ? (
 												<ActionButton
 													danger
 													disabled={busy}
-													disabledReason={blockedReason ?? (dirty ? t('caddy.saveBeforeAction') : undefined)}
+													disabledReason={
+														blockedReason ?? (dirty ? t('caddy.saveBeforeAction') : undefined)
+													}
 													onClick={() => confirm('rollback', item.revision)}
 												>
 													{t('caddy.rollback')}

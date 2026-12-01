@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useSyncExternalStore } from 'react';
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Alert, Button, Descriptions, Empty, Input, Tooltip, Typography } from 'antd';
 import DataTable from '../../components/DataTable';
 import { RefreshButton, RetryButton } from '../../components/ActionButton';
@@ -9,6 +9,8 @@ import { TablePanel } from '../../components/Panel';
 import StatusTag from '../../components/StatusTag';
 import VersionText from '../../components/VersionText';
 import ThemeSourcesTable from './ThemeSourcesTable';
+import ThemeSitePicker from './ThemeSitePicker';
+import { loadSiteList } from '../../lib/sites/site-list';
 import { useAdminMutation, useAdminQuery } from '../../lib/admin/requests';
 import { currentAuthGeneration } from '../../lib/api/client';
 import { deleteThemeVersion, listThemeCatalog, type Theme } from '../../lib/api/management';
@@ -55,6 +57,14 @@ export default function ThemesCatalogPage() {
 	const tab = authorized ? queryChoice(params, 'tab', ['catalog', 'github'], 'catalog') : 'catalog';
 	const search = (queryValue(params, 'q') ?? '').slice(0, 128);
 	const catalog = useAdminQuery(listThemeCatalog, { retainOnError: true });
+	const [choice, setChoice] = useState<{ row: string; generation: number }>();
+	const chosenTheme = !catalog.error && choice?.generation === generation
+		? catalog.data?.themes.find((theme) => theme.id === choice.row)
+		: undefined;
+	const chooseSite = (theme: Theme) => {
+		void loadSiteList(true);
+		setChoice({ row: theme.id, generation });
+	};
 	const removal = useAdminMutation();
 	const confirmDialog = useConfirmDialog(`${generation}:${authorized}`);
 	const feedback = useFeedback();
@@ -142,7 +152,10 @@ export default function ThemesCatalogPage() {
 					{actions && <div className="control-group">{actions}</div>}
 				</div>
 			)}
-			{tab === 'github' ? <ThemeSourcesTable onInstalled={catalog.reload} /> : (
+			<ThemeSitePicker theme={chosenTheme} onClose={() => setChoice(undefined)} />
+			{tab === 'github' ? (
+				<ThemeSourcesTable onInstalled={catalog.reload} themes={catalog.error ? [] : catalog.data?.themes ?? []} onChooseSite={chooseSite} />
+			) : (
 				<>
 					{authorized && removal.error && (
 						<Alert
@@ -204,6 +217,9 @@ export default function ThemesCatalogPage() {
 											image={Empty.PRESENTED_IMAGE_SIMPLE}
 											description={t(catalog.data.themes.length > 0 ? 'themes.noMatches' : 'themes.emptyCatalog')}
 										>
+											{authorized && !searchText && catalog.data.themes.length === 0 && (
+												<Button onClick={() => setParams({ tab: 'github' })}>{t('themeSources.tab')}</Button>
+											)}
 											{searchText && <Button onClick={() => setParams({ q: null })}>{t('common.clearFilters')}</Button>}
 										</Empty>
 									)
@@ -240,22 +256,27 @@ export default function ThemesCatalogPage() {
 											</StatusTag>
 										)
 									},
-									...(authorized ? [{
+									{
 										title: t('admin.actions'),
 										key: 'actions',
-										width: 110,
+										width: authorized ? 190 : 120,
 										render: (_: unknown, theme: Theme) => (
-											<Button
-												danger
-												size="small"
-												aria-label={t('themes.removeVersion', { name: theme.name ?? theme.themeId, version: theme.version })}
-												disabled={removalBlocked}
-												onClick={() => confirmRemoval(theme)}
-											>
-												{t('common.delete')}
-											</Button>
+											<div className="control-group">
+												<Button size="small" disabled={!!catalog.error || removal.busy} onClick={() => chooseSite(theme)}>
+													{t('themes.chooseSite')}
+												</Button>
+												{authorized && <Button
+													danger
+													size="small"
+													aria-label={t('themes.removeVersion', { name: theme.name ?? theme.themeId, version: theme.version })}
+													disabled={removalBlocked}
+													onClick={() => confirmRemoval(theme)}
+												>
+													{t('common.delete')}
+												</Button>}
+											</div>
 										)
-									}] : [])
+									}
 								]}
 							/>
 						</TablePanel>

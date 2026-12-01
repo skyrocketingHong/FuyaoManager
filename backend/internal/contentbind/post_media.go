@@ -58,6 +58,10 @@ func ReadPostMedia(ctx context.Context, legacy *content.Store, media *store.Post
 // MaterializeWithMedia resolves the posts scope and freezes its database media
 // alongside the selected content sources in the task-private input directory.
 func MaterializeWithMedia(ctx context.Context, local, platform *content.Store, media *store.PostMediaStore, id uuid.UUID, sources store.ContentSources, target string) (string, string, string, error) {
+	return MaterializeWithInputs(ctx, local, platform, media, id, sources, target, nil)
+}
+
+func MaterializeWithInputs(ctx context.Context, local, platform *content.Store, media *store.PostMediaStore, id uuid.UUID, sources store.ContentSources, target string, inputs *store.ContentInputs) (string, string, string, error) {
 	if !sources.Valid() {
 		return "", "", "", fmt.Errorf("invalid frozen content source selection")
 	}
@@ -87,7 +91,14 @@ func MaterializeWithMedia(ctx context.Context, local, platform *content.Store, m
 		return "", "", "", err
 	}
 	if legacy.Posts != nil {
-		if err := legacy.Posts.ExportPosts(ctx, scope, filepath.Join(root, "posts")); err != nil {
+		directory := filepath.Join(root, "posts")
+		var err error
+		if database, ok := legacy.Posts.(*store.BlogStore); inputs != nil && ok {
+			err = database.ExportPostsWithInputs(ctx, scope, directory, inputs)
+		} else {
+			err = legacy.Posts.ExportPosts(ctx, scope, directory)
+		}
+		if err != nil {
 			_ = os.RemoveAll(target)
 			return "", "", "", err
 		}

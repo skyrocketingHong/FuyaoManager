@@ -1,3 +1,4 @@
+import ContentImpactAction from '../ContentImpactAction';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Button, Input, Typography } from 'antd';
 import { useFeedback } from '../../../lib/ui/feedback';
@@ -114,6 +115,7 @@ export default function PostMediaPage() {
 	const tabs = <PostWorkspaceTabs current="media" />;
 	const actions = (
 		<div className="control-group">
+			<ContentImpactAction target={target} resource="posts" pendingChanges={progress !== null} />
 			<Button
 				icon={<Icon name="upload" size={16} />}
 				disabled={!editable || progress !== null}

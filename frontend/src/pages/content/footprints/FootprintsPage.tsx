@@ -8,6 +8,7 @@
  * Stored coordinates are GCJ-02 — exactly what the theme's AMap view
  * consumes, so no conversion happens anywhere.
  */
+import ContentImpactAction from '../ContentImpactAction';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type Key } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Alert, Button, Dropdown, Empty, type TableProps, type TableRef } from 'antd';
@@ -392,15 +393,20 @@ export default function FootprintsPage() {
 		}] : [])
 	];
 
-	const actions = editable && document ? (
+	const actions = (
 		<div className="control-group">
-			<Button type={dirty ? 'default' : 'primary'} disabled={editBlocked} onClick={addCity}
-				icon={<Icon name="plus" size={16} />}>{t('footprints.addCity')}</Button>
-			<Button type={dirty ? 'primary' : 'default'} loading={state.saving} disabled={!dirty || state.conflict} onClick={() => void save()}>
-				{t('common.save')}
-			</Button>
+			<ContentImpactAction target={target} resource="footprints" pendingChanges={dirty || editDirty || state.saving || state.conflict} />
+			{editable && document && (
+				<>
+					<Button type={dirty ? 'default' : 'primary'} disabled={editBlocked} onClick={addCity}
+						icon={<Icon name="plus" size={16} />}>{t('footprints.addCity')}</Button>
+					<Button type={dirty ? 'primary' : 'default'} loading={state.saving} disabled={!dirty || state.conflict} onClick={() => void save()}>
+						{t('common.save')}
+					</Button>
+				</>
+			)}
 		</div>
-	) : null;
+	);
 	const header = usePageHeader({ actions });
 
 	return (

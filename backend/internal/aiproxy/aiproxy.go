@@ -108,7 +108,9 @@ func (c Config) Complete(ctx context.Context, r Request) (string, error) {
 	for name, value := range headers {
 		req.Header.Set(name, value)
 	}
-	client := &http.Client{Timeout: 120 * time.Second}
+	client := &http.Client{Timeout: 120 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error {
+		return http.ErrUseLastResponse
+	}}
 	res, err := client.Do(req)
 	if err != nil {
 		return "", ErrUnavailable

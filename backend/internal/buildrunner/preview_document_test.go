@@ -17,8 +17,8 @@ import (
 // lifecycle test double without TTL knobs).
 type documentTarget struct{ path string }
 
-func (t documentTarget) GetPreviewTarget(ctx context.Context, id uuid.UUID) (string, string, error) {
-	return t.path, "", nil
+func (t documentTarget) GetPreviewTarget(ctx context.Context, id uuid.UUID) (string, string, bool, error) {
+	return t.path, "", false, nil
 }
 
 // writeArtifact creates the artifact dir with the given files under a fresh

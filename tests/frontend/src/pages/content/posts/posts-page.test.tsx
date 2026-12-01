@@ -15,6 +15,7 @@ import {
 	Outlet
 } from 'react-router-dom';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import * as workflow from '../../../../../../frontend/src/lib/api/content-workflow';
 import * as management from '../../../../../../frontend/src/lib/api/management';
 import { ApiError } from '../../../../../../frontend/src/lib/api/client';
 import type { Site } from '../../../../../../frontend/src/lib/api/management';
@@ -60,6 +61,12 @@ vi.mock('../../../../../../frontend/src/lib/api/management', async (importOrigin
 	listPostMedia: vi.fn(),
 	importPostMedia: vi.fn(),
 	getPostTaxonomy: vi.fn()
+}));
+
+vi.mock('../../../../../../frontend/src/lib/api/content-workflow', async (original) => ({
+	...(await original<object>()),
+	getPostRevisions: vi.fn(),
+	getPostRevision: vi.fn()
 }));
 
 const emptyTaxonomy = {
@@ -634,6 +641,44 @@ describe('PostsPage', () => {
 			ownerSite.siteId, samplePost.path, expect.objectContaining({ slug: 'renamed-identifier' }), expect.any(String)
 		));
 	});
+
+	it('loads a historical revision into the form and saves only after confirmation using the current ETag', async () => {
+		const revisionId = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
+		const old = { ...samplePost, title: 'Earlier title', body: 'Earlier text' };
+		vi.mocked(management.getPostTaxonomy).mockResolvedValue({ ...emptyTaxonomy, categories: [{ name: 'tech', postCount: 1 }] });
+		vi.mocked(workflow.getPostRevisions).mockResolvedValue([{ id: revisionId, createdAt: '2026-11-01T00:00:00Z', title: old.title }]);
+		vi.mocked(workflow.getPostRevision).mockResolvedValue(old);
+		vi.mocked(management.putPost).mockResolvedValue({ post: old, etag: '"new"' });
+		mountPosts();
+		await screen.findByText('Hello');
+		fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+		fireEvent.click(await screen.findByRole('button', { name: 'Revision history' }));
+		fireEvent.click(await screen.findByRole('button', { name: 'Load into editor' }));
+		expect(vi.mocked(management.putPost)).not.toHaveBeenCalled();
+		expect((screen.getByLabelText('Title') as HTMLInputElement).value).toBe('Earlier title');
+		const save = screen.getByRole('button', { name: 'Save' });
+		await waitFor(() => expect(save.hasAttribute('disabled')).toBe(false));
+		fireEvent.click(save);
+		await waitFor(() => expect(management.putPost).toHaveBeenCalledWith(ownerSite.siteId, samplePost.path,
+			expect.objectContaining({ title: 'Earlier title', body: 'Earlier text' }), samplePost.digest));
+	}, 15000);
+
+	it('identifies a retired category and a removed tag before a historical draft can be saved', async () => {
+		const revision = { ...samplePost, category: 'retired', categories: ['retired'], tags: ['old-tag'] };
+		vi.mocked(workflow.getPostRevisions).mockResolvedValue([{ id: 'rev', createdAt: '2026-11-01T00:00:00Z', title: revision.title }]);
+		vi.mocked(workflow.getPostRevision).mockResolvedValue(revision);
+		vi.mocked(management.getPostTaxonomy).mockResolvedValue({ ...emptyTaxonomy, categories: [{ name: 'tech', postCount: 1 }] });
+		mountPosts();
+		await screen.findByText('Hello');
+		fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+		fireEvent.click(await screen.findByRole('button', { name: 'Revision history' }));
+		fireEvent.click(await screen.findByRole('button', { name: 'Load into editor' }));
+		await screen.findByText('Replace these removed or ambiguous categories with a current category: retired.');
+		expect(screen.getByText('These tags are no longer in the vocabulary. Saving them will add them again: old-tag.')).toBeTruthy();
+		fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+		await waitFor(() => expect(screen.getByRole('combobox', { name: 'Categories' }).getAttribute('aria-invalid')).toBe('true'));
+		expect(management.putPost).not.toHaveBeenCalled();
+	}, 15000);
 
 	it('keeps edits made during saving and uses the returned digest on the next save', async () => {
 		let finish!: (result: { post: typeof samplePost; etag: string }) => void;

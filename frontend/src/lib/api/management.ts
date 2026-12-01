@@ -214,8 +214,8 @@ export async function putSiteTheme(
 
 // --- build-preview tasks ---
 
-export async function createBuild(siteId: string): Promise<BuildTask> {
-	const { data } = await api<BuildTask>('POST', `/api/v1/sites/${siteId}/builds`, { body: {} });
+export async function createBuild(siteId: string, contentTarget?: import('./content-workflow').ContentTargetGuard, themeSelectionRevision?: number): Promise<BuildTask> {
+	const { data } = await api<BuildTask>('POST', `/api/v1/sites/${siteId}/builds`, { body: { contentTarget, themeSelectionRevision } });
 	return data;
 }
 

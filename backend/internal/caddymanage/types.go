@@ -10,6 +10,7 @@ import (
 	"regexp"
 
 	"github.com/google/uuid"
+	"github.com/skyrocketingHong/FuyaoManager/backend/internal/caddyconfig"
 )
 
 var (
@@ -33,9 +34,10 @@ var digestPattern = regexp.MustCompile(`^[a-f0-9]{64}$`)
 var revisionPattern = regexp.MustCompile(`^[a-f0-9]{32}$`)
 
 type Settings struct {
-	Compression     string `json:"compression,omitempty"`
-	CacheControl    string `json:"cacheControl,omitempty"`
-	SecurityHeaders string `json:"securityHeaders,omitempty"`
+	Entrance        *Entrance `json:"entrance,omitempty"`
+	Compression     string    `json:"compression,omitempty"`
+	CacheControl    string    `json:"cacheControl,omitempty"`
+	SecurityHeaders string    `json:"securityHeaders,omitempty"`
 }
 type Capabilities struct {
 	Compression     bool `json:"compression"`
@@ -55,18 +57,26 @@ type Request struct {
 	MediaManifestDigest string   `json:"mediaManifestDigest,omitempty"`
 }
 type Result struct {
-	Registered         bool         `json:"registered"`
-	Adopted            bool         `json:"adopted"`
-	SourceDigest       string       `json:"sourceDigest"`
-	CandidateDigest    string       `json:"candidateDigest,omitempty"`
-	ValidationID       string       `json:"validationId,omitempty"`
-	RootRevisionID     string       `json:"rootRevisionId,omitempty"`
-	Settings           Settings     `json:"settings"`
-	Capabilities       Capabilities `json:"capabilities"`
-	Drifted            bool         `json:"drifted,omitempty"`
-	RuntimeUncertain   bool         `json:"runtimeUncertain,omitempty"`
-	PublicationEnabled bool         `json:"publicationEnabled,omitempty"`
-	PublishedReleaseID string       `json:"publishedReleaseId,omitempty"`
+	PreviousRootRevisionID string            `json:"previousRootRevisionId,omitempty"`
+	AppliedValidationID    string            `json:"appliedValidationId,omitempty"`
+	RolledBackToID         string            `json:"rolledBackToId,omitempty"`
+	OriginalSiteRestorable bool              `json:"originalSiteRestorable,omitempty"`
+	OriginURL              string            `json:"originUrl,omitempty"`
+	AppliedListener        *EntranceListener `json:"appliedListener,omitempty"`
+	StaticPackageEnabled   bool              `json:"staticPackageEnabled,omitempty"`
+	EntranceOptions        *EntranceOptions  `json:"entranceOptions,omitempty"`
+	Registered             bool              `json:"registered"`
+	Adopted                bool              `json:"adopted"`
+	SourceDigest           string            `json:"sourceDigest"`
+	CandidateDigest        string            `json:"candidateDigest,omitempty"`
+	ValidationID           string            `json:"validationId,omitempty"`
+	RootRevisionID         string            `json:"rootRevisionId,omitempty"`
+	Settings               Settings          `json:"settings"`
+	Capabilities           Capabilities      `json:"capabilities"`
+	Drifted                bool              `json:"drifted,omitempty"`
+	RuntimeUncertain       bool              `json:"runtimeUncertain,omitempty"`
+	PublicationEnabled     bool              `json:"publicationEnabled,omitempty"`
+	PublishedReleaseID     string            `json:"publishedReleaseId,omitempty"`
 }
 type Preserve struct {
 	Compression     string `json:"compression"`
@@ -90,14 +100,15 @@ type Registration struct {
 // Publication is installed only by the root operator. All source paths and
 // template slots remain outside the unprivileged request contract.
 type Publication struct {
-	SiteID          string        `json:"siteId"`
-	ReleasesRoot    string        `json:"releasesRoot"`
-	BuildsRoot      string        `json:"buildsRoot"`
-	SourceUID       uint32        `json:"sourceUid"`
-	AllowedThemes   []string      `json:"allowedThemes"`
-	Paths           []PublishPath `json:"paths"`
-	FallbackMarker  string        `json:"fallbackMarker,omitempty"`
-	ExistingRouting bool          `json:"existingRouting,omitempty"`
+	AllowStaticPackage bool          `json:"allowStaticPackage,omitempty"`
+	SiteID             string        `json:"siteId"`
+	ReleasesRoot       string        `json:"releasesRoot"`
+	BuildsRoot         string        `json:"buildsRoot"`
+	SourceUID          uint32        `json:"sourceUid"`
+	AllowedThemes      []string      `json:"allowedThemes"`
+	Paths              []PublishPath `json:"paths"`
+	FallbackMarker     string        `json:"fallbackMarker,omitempty"`
+	ExistingRouting    bool          `json:"existingRouting,omitempty"`
 }
 
 type PublishPath struct {
@@ -144,7 +155,22 @@ func DecodeRequest(reader io.Reader) (Request, error) {
 	if err := strictJSON(data, &value); err != nil {
 		return value, ErrInvalidRequest
 	}
-	if !keyPattern.MatchString(value.SiteKey) || !oneOf(value.Operation, "inspect", "adopt", "validate", "deploy", "rollback", "restore", "release") {
+	if oneOf(value.Operation, "entrance-candidate", "entrance-adopt") {
+		if !caddyconfig.ValidDiscoveryKey(value.SiteKey) || !canonicalUUID(value.SiteID) || value.Settings != (Settings{}) || value.ReleaseID != "" || value.ValidationID != "" || value.RevisionID != "" || value.ManifestDigest != "" || value.MediaManifestDigest != "" || (value.Operation == "entrance-candidate" && value.ExpectedDigest != "") || (value.Operation == "entrance-adopt" && !digestPattern.MatchString(value.ExpectedDigest)) {
+			return value, ErrInvalidRequest
+		}
+		return value, nil
+	}
+	if value.Operation == "entrance-options" {
+		if value.SiteKey != "entrances" || value.ExpectedDigest != "" || value.Settings != (Settings{}) || value.ValidationID != "" || value.RevisionID != "" || value.SiteID != "" || value.ReleaseID != "" || value.ManifestDigest != "" || value.MediaManifestDigest != "" {
+			return value, ErrInvalidRequest
+		}
+		return value, nil
+	}
+	if value.Settings.Entrance != nil && (value.Operation != "validate" || ManagedSiteKind(value.SiteKey) == "") {
+		return value, ErrInvalidRequest
+	}
+	if !keyPattern.MatchString(value.SiteKey) || !oneOf(value.Operation, "inspect", "adopt", "validate", "deploy", "rollback", "restore", "release", "release-original") {
 		return value, ErrInvalidRequest
 	}
 	if value.Operation != "inspect" && !digestPattern.MatchString(value.ExpectedDigest) {
@@ -156,8 +182,14 @@ func DecodeRequest(reader io.Reader) (Request, error) {
 	if oneOf(value.Operation, "rollback", "restore") && !revisionPattern.MatchString(value.RevisionID) {
 		return value, ErrInvalidRequest
 	}
+	if value.Operation == "release-original" {
+		if !canonicalUUID(value.SiteID) || !canonicalUUID(value.ReleaseID) || value.Settings != (Settings{}) || value.ManifestDigest != "" || value.MediaManifestDigest != "" || value.ValidationID != "" || value.RevisionID != "" {
+			return value, ErrInvalidRequest
+		}
+		return value, nil
+	}
 	if value.Operation == "release" {
-		if !canonicalUUID(value.SiteID) || !canonicalUUID(value.ReleaseID) || !digestPattern.MatchString(value.ManifestDigest) || !digestPattern.MatchString(value.MediaManifestDigest) || value.ValidationID != "" || value.RevisionID != "" {
+		if !canonicalUUID(value.SiteID) || !canonicalUUID(value.ReleaseID) || !digestPattern.MatchString(value.ManifestDigest) || (value.MediaManifestDigest != "" && !digestPattern.MatchString(value.MediaManifestDigest)) || value.ValidationID != "" || value.RevisionID != "" {
 			return value, ErrInvalidRequest
 		}
 	} else if value.SiteID != "" || value.ReleaseID != "" || value.ManifestDigest != "" || value.MediaManifestDigest != "" {

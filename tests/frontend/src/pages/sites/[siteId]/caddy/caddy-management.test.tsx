@@ -350,3 +350,25 @@ it('dismisses a deployment confirmation when navigating to a different site', as
 	);
 	expect(service.changeCaddyConfig).not.toHaveBeenCalled();
 });
+
+it('keeps the applied redirect visible while editing a different draft target', async () => {
+	const entrance = { enabled: true, hosts: ['a.example.test'], listener: 'web', redirectUrl: 'https://old.example.test/', redirectStatus: 302 as const };
+	const saved = config(1, 'applied', { ...settings, entrance });
+	Object.assign(saved.data, {
+		kind: 'redirect',
+		sourceKey: 'managed-redirect-12345678-1234-4123-8123-123456789abc',
+		appliedEntrance: entrance,
+		originUrl: 'http://a.example.test:8080',
+		entranceOptions: { domains: ['*.example.test'], listeners: [{ id: 'web', ip: '127.0.0.1', port: 8080, protocol: 'http' }], upstreams: [] }
+	});
+	vi.mocked(service.getCaddyConfig).mockResolvedValue(saved);
+	vi.mocked(service.changeCaddyConfig).mockResolvedValue(saved);
+	mount();
+	expect(await screen.findByRole('link', { name: 'http://a.example.test:8080' })).toBeDefined();
+	const target = await screen.findByRole('textbox', { name: 'Redirect target' });
+	fireEvent.change(target, { target: { value: 'https://new.example.test/' } });
+	fireEvent.click(button('Save draft'));
+	await waitFor(() => expect(service.changeCaddyConfig).toHaveBeenCalledWith('site', 'draft', '"1-applied"', {
+		settings: { ...settings, entrance: { ...entrance, redirectUrl: 'https://new.example.test/' } }
+	}));
+});

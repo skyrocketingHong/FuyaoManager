@@ -26,8 +26,8 @@ export function allowSitePage(site: Site | null | undefined, page: string): bool
 	if (page === 'site.theme') return workspace.themeSelectable || workspace.themeEnabled;
 	if (page === 'site.theme-config' || page === 'site.config' || page === 'site.settings')
 		return workspace.themeEnabled;
-	if (page === 'site.builds') return workspace.buildable;
-	if (page === 'site.releases') return workspace.themeEnabled;
+	if (page === 'site.builds') return workspace.buildable || !!workspace.staticPackageUpload || !!workspace.staticPackageHistory;
+	if (page === 'site.releases') return workspace.themeEnabled || !!workspace.staticPackageUpload || !!workspace.staticPackageHistory;
 	if (
 		page === 'site.sources' ||
 		['site.posts', 'site.albums', 'site.footprints', 'site.friends'].includes(page)

@@ -103,7 +103,7 @@ describe('navigation metadata', () => {
 	it('assigns groups per the information architecture', () => {
 		const groupOf = (id: string) => navItems.find((item) => item.id === id)?.group;
 		expect(groupOf('sites')).toBe('platform');
-		expect(groupOf('themes')).toBe('platform');
+		expect(groupOf('themes')).toBe('administration');
 		expect(groupOf('site.overview')).toBe('overview');
 		for (const id of ['site.posts', 'site.friends', 'site.albums', 'site.footprints']) {
 			expect(groupOf(id), id).toBe('content');

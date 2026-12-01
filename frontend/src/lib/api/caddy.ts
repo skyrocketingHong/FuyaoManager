@@ -67,6 +67,8 @@ export function caddyReasonKey(code: string | undefined): MessageKey {
 		(
 			{
 				operator_registration_required: 'caddy.operatorRegistration',
+ caddy_rollback_pending_record:'caddy.rollbackRecordedOnRetry',
+ caddy_deploy_pending_record:'caddy.deploymentRecordedOnRetry',
 				protected_control_plane: 'caddy.protectedControlPlane',
 				site_kind_unsupported: 'caddy.kindUnsupported',
 				deployment_disabled: 'error.deploymentDisabled',

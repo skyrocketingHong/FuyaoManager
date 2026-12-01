@@ -1,3 +1,4 @@
+import ContentImpactAction from '../ContentImpactAction';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Alert, Button, Input, Typography, type TableRef } from 'antd';
@@ -140,16 +141,19 @@ function PostListWorkspace({ scope }: { scope: ReturnType<typeof useContentScope
 			/>
 		</div>
 	);
-	const newButton = (
-		<Button type="primary" disabled={!editable} onClick={() => navigate(`${basePath}/new`)}>
-			<Trans text={t('posts.new')} />
-		</Button>
+	const actions = (
+		<div className="control-group">
+			<ContentImpactAction target={target} resource="posts" />
+			<Button type="primary" disabled={!editable} onClick={() => navigate(`${basePath}/new`)}>
+				<Trans text={t('posts.new')} />
+			</Button>
+		</div>
 	);
 	const headerTabs = <PostWorkspaceTabs current="posts" />;
 	const headerActive = usePageHeader({
 		leading: headerTabs,
 		content: searchBox,
-		actions: newButton
+		actions
 	});
 
 	return (
@@ -158,7 +162,7 @@ function PostListWorkspace({ scope }: { scope: ReturnType<typeof useContentScope
 				<div className="control-group">
 					{headerTabs}
 					{searchBox}
-					{newButton}
+					{actions}
 				</div>
 			) : null}
 			{results.error ? (

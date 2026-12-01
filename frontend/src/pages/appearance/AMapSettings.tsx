@@ -6,8 +6,9 @@
  * only when the administrator typed a replacement.
  */
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Alert, Button, Input } from 'antd';
+import { Alert, Button, Input, Modal, Space } from 'antd';
 import { RetryButton } from '../../components/ActionButton';
+import AMapFrame from '../../components/AMapFrame';
 import Trans from '../../components/i18n/Trans';
 import PageLoading from '../../components/PageLoading';
 import { Panel } from '../../components/Panel';
@@ -31,6 +32,7 @@ export default function AMapSettings() {
 	const [writeError, setWriteError] = useState<MessageKey | null>(null);
 	const [conflict, setConflict] = useState(false);
 	const [saving, setSaving] = useState(false);
+	const [testOpen, setTestOpen] = useState(false);
 	const epoch = useRef(0);
 	const editable = session.user?.platformRole === 'admin';
 
@@ -84,6 +86,7 @@ export default function AMapSettings() {
 			);
 			if (my !== epoch.current) return;
 			setCurrent(saved);
+			setEtag(`"${saved.digest}"`);
 			setBrowserKey(saved.browserKey);
 			setServiceHost(saved.serviceHost);
 			setSecurityInput('');
@@ -105,12 +108,20 @@ export default function AMapSettings() {
 			title={t('settings.amap.title')}
 			actions={
 				current ? (
-					<Button type="primary" loading={saving} disabled={!dirty || conflict} onClick={() => void save()}>
-						<Trans text={t('common.save')} />
-					</Button>
+					<Space>
+						<Button disabled={dirty || saving || conflict || !current.browserKey} onClick={() => setTestOpen(true)}>
+							{t('settings.testSaved')}
+						</Button>
+						<Button type="primary" loading={saving} disabled={!dirty || conflict} onClick={() => void save()}>
+							<Trans text={t('common.save')} />
+						</Button>
+					</Space>
 				) : null
 			}
 		>
+			<Modal open={testOpen} destroyOnHidden title={t('settings.amap.test')} footer={null} onCancel={() => setTestOpen(false)}>
+				{current && testOpen && <AMapFrame mapKey={current.browserKey} title={t('settings.amap.test')} className="" mode="album" points={[]} onMarker={() => undefined} />}
+			</Modal>
 			{errorKey && (
 				<Alert
 					type="error"

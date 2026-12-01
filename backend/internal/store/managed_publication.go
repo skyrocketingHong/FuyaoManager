@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/caddyconfig"
+	"github.com/skyrocketingHong/FuyaoManager/backend/internal/caddymanage"
 )
 
 type ManagedPublication struct {
@@ -58,11 +59,10 @@ func (s *Store) beginManagedPublication(ctx context.Context, siteID uuid.UUID, a
 	var current *uuid.UUID
 	var kind string
 	var definition []byte
-	var themed bool
-	err = tx.QueryRow(ctx, `SELECT s.current_release_id,c.source_key,c.kind,c.present,c.definition,
- EXISTS(SELECT 1 FROM site_theme_selections t WHERE t.site_id=s.id)
+
+	err = tx.QueryRow(ctx, `SELECT s.current_release_id,c.source_key,c.kind,c.present,c.definition
  FROM sites s JOIN caddy_sites c ON c.site_id=s.id WHERE s.id=$1 FOR UPDATE OF s,c`, siteID).
-		Scan(&current, &state.SourceKey, &kind, &present, &definition, &themed)
+		Scan(&current, &state.SourceKey, &kind, &present, &definition)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -82,7 +82,8 @@ func (s *Store) beginManagedPublication(ctx context.Context, siteID uuid.UUID, a
 			return nil, ErrOperatorForbidden
 		}
 		var site caddyconfig.Site
-		if !present || !themed || kind != "static" || json.Unmarshal(definition, &site) != nil || site.Root == "" || site.RootHasPlaceholder {
+		managed := state.SourceKey == caddymanage.ManagedSiteKey("static", siteID.String())
+		if !present || kind != "static" || (!managed && (json.Unmarshal(definition, &site) != nil || site.Root == "" || site.RootHasPlaceholder)) {
 			return nil, ErrConflict
 		}
 	}

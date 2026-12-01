@@ -8,7 +8,7 @@ declare const process: { env: { NODE_ENV: string | undefined } };
 
 const originalNodeEnv = process.env.NODE_ENV;
 process.env.NODE_ENV = 'development';
-const [{ App: AntApp, ConfigProvider }, { default: App }, { setLocale }] =
+const [{ App: AntApp, ConfigProvider }, { default: App }, { setLocale, t }] =
 	await Promise.all([
 		import('antd'),
 		import('../../../../../frontend/src/App'),
@@ -100,7 +100,7 @@ function modeButton() {
 function entryTitle(id: string) {
 	const item = navItems.find((entry) => entry.id === id);
 	if (!item) throw new Error(`unknown navigation item ${id}`);
-	return zh[item.titleKey];
+	return t(item.titleKey);
 }
 // The first platform menu entry with a group, so the rail shows an icon item
 // under a group title.

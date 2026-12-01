@@ -42,6 +42,7 @@ type Redirect struct {
 // A false value is only a simple syntax candidate; callers still authorize,
 // validate the live source, and preserve Caddy options before any takeover.
 type Site struct {
+	ManagedKey         string    `json:"managedKey,omitempty"`
 	ID                 string    `json:"id"`
 	Digest             string    `json:"digest"`
 	Server             string    `json:"server"`

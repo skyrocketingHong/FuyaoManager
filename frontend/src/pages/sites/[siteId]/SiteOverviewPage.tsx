@@ -1,3 +1,4 @@
+import { artifactLabel } from '../../../lib/api/delivery';
 import { useCallback } from 'react';
 import { Alert, Typography } from 'antd';
 import { Link, useParams } from 'react-router-dom';
@@ -107,7 +108,7 @@ function CaddyCurrentRelease({ siteId }: { siteId: string }) {
 					<div className="control-group">
 						<StatusTag kind="success">{t('overview.platformPublished')}</StatusTag>
 						<code>
-							{current.release.theme.themeId} @ {current.release.theme.version}
+							{artifactLabel(current.release)}
 						</code>
 						{current.originUrl &&
 							(safeOrigin ? (

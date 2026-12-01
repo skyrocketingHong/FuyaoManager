@@ -59,6 +59,7 @@ type Config struct {
 	ThemeContracts         ThemeConfigValidator
 	ThemeImporter          *themeimport.Manager
 	BuildEnqueuer          BuildEnqueuer
+	ContentTargetsEnabled  bool
 	Previews               PreviewIssuer
 	Publisher              Publisher
 	ArtifactCleaner        *publish.ArtifactCleaner
@@ -67,6 +68,7 @@ type Config struct {
 	Edge                   EdgeManager
 	Content                ContentStore
 	MediaTasks             *store.MediaTaskStore
+	BuildsRoot             string
 	ReleasesRoot           string
 	// DeploymentEnabled gates the publish, rollback, visibility, and edge
 	// reapply APIs: false (the run-isolation default) answers them with
@@ -311,10 +313,11 @@ func (a *API) requireFullScope(h authedHandler) http.HandlerFunc {
 			selectable := site.ManagementMode == "platform" && site.Kind == "static"
 			tail := strings.TrimPrefix(r.URL.Path, base)
 			genericContent := strings.HasPrefix(tail, "/posts") || strings.HasPrefix(tail, "/albums") || tail == "/content/friends" || tail == "/content/footprints"
+			delivery := tail == "/static-packages" || strings.HasPrefix(tail, "/releases") || (strings.HasPrefix(tail, "/builds") && !(tail == "/builds" && r.Method == http.MethodPost))
 			publicationRead := r.Method == http.MethodGet && (tail == "/release" || strings.HasPrefix(tail, "/releases"))
 			commonRoute := tail == "" || tail == "/caddy" || strings.HasPrefix(tail, "/caddy/") || tail == "/settings" || tail == "/overview" || tail == "/content-sources"
 			publicPageRoute := site.Kind == store.PublicPageSiteKind && tail == "/public-page"
-			if !site.ThemeEnabled && site.Kind != "theme" && !commonRoute && !publicPageRoute && !(selectable && (tail == "/theme" || genericContent || publicationRead)) {
+			if !site.ThemeEnabled && site.Kind != "theme" && !commonRoute && !publicPageRoute && !(selectable && (tail == "/theme" || genericContent || publicationRead || delivery)) {
 				httprequest.WriteProblem(w, 409, "site_kind_mismatch", "This route is only available for theme-managed sites.")
 				return
 			}

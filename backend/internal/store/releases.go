@@ -27,14 +27,14 @@ var ErrReleaseNotRollbackable = errors.New("release cannot become live")
 
 const releaseColumns = `r.id, r.site_id, r.build_id, r.release_dir, r.theme_id, r.theme_version,
 	r.manifest_digest, r.input_digests, r.routes, r.reasons, r.status, r.failure, r.created_by,
-	r.created_at, r.activated_at, r.superseded_at, r.artifact_state`
+	r.created_at, r.activated_at, r.superseded_at, r.artifact_state, (SELECT b.artifact_kind FROM site_builds b WHERE b.id = r.build_id)`
 
 func scanReleaseRow(scan func(dest ...any) error) (model.Release, error) {
 	var r model.Release
 	var failure []byte
 	err := scan(&r.ID, &r.SiteID, &r.BuildID, &r.ReleaseDir, &r.ThemeID, &r.ThemeVersion,
 		&r.ManifestDigest, &r.InputDigests, &r.Routes, &r.Reasons, &r.Status, &failure, &r.CreatedBy,
-		&r.CreatedAt, &r.ActivatedAt, &r.SupersededAt, &r.ArtifactState)
+		&r.CreatedAt, &r.ActivatedAt, &r.SupersededAt, &r.ArtifactState, &r.ArtifactKind)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return model.Release{}, ErrNotFound
 	}
@@ -126,6 +126,29 @@ func (s *ReleaseStore) ActivateWithinTx(ctx context.Context, tx pgx.Tx, release 
 		return uuid.Nil, ErrNotFound
 	}
 	return baseReleaseID, nil
+}
+
+// ClearCurrentWithinTx retains the old release as a rollback target while
+// returning the registered source directory to service.
+func (s *ReleaseStore) ClearCurrentWithinTx(ctx context.Context, tx pgx.Tx, site, expected uuid.UUID) error {
+	if err := s.AcquirePublishLock(ctx, tx, site); err != nil {
+		return err
+	}
+	tag, err := tx.Exec(ctx, `UPDATE sites SET current_release_id=NULL,updated_at=now() WHERE id=$1 AND current_release_id=$2`, site, expected)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() != 1 {
+		return ErrConflict
+	}
+	tag, err = tx.Exec(ctx, `UPDATE site_releases SET status='superseded',superseded_at=now() WHERE id=$1 AND site_id=$2 AND status='live'`, expected, site)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() != 1 {
+		return ErrConflict
+	}
+	return nil
 }
 
 // RecordFailed persists a failed publish attempt while its build is still

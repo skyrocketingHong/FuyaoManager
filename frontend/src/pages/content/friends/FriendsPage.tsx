@@ -8,6 +8,7 @@
  * friend rows edit in place under shared column headings, and dragging
  * reorders within the row's own group only.
  */
+import ContentImpactAction from '../ContentImpactAction';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type HTMLAttributes, type Key } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Alert, Button, Dropdown, Input, Popconfirm, type TableProps } from 'antd';
@@ -377,6 +378,7 @@ export default function FriendsPage() {
 	) : null;
 	const headerActions = (
 		<div className="control-group">
+			<ContentImpactAction target={target} resource="friends" pendingChanges={dirty || state.saving || state.conflict} />
 			{state.conflict ? (
 				<>
 					<Button onClick={() => void syncAfterConflict()}>{t('posts.conflictAction')}</Button>

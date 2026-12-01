@@ -8,6 +8,7 @@ import (
 	"net/http"
 
 	"github.com/google/uuid"
+	"github.com/skyrocketingHong/FuyaoManager/backend/internal/caddymanage"
 
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/httpapi/httprequest"
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/model"
@@ -40,11 +41,12 @@ type releaseFailureDTO struct {
 // locations are never exposed; the published origin URL is returned
 // separately on the current-release read.
 type releaseDTO struct {
+	ArtifactKind  string              `json:"artifactKind,omitempty"`
 	ArtifactState string              `json:"artifactState,omitempty"`
 	ID            uuid.UUID           `json:"id"`
 	SiteID        uuid.UUID           `json:"siteId"`
 	BuildID       uuid.UUID           `json:"buildId"`
-	Theme         selectedThemeDTO    `json:"theme"`
+	Theme         *selectedThemeDTO   `json:"theme"`
 	InputDigests  json.RawMessage     `json:"inputDigests"`
 	Routes        model.ReleaseRoutes `json:"routes"`
 	Reasons       []string            `json:"reasons"`
@@ -57,12 +59,12 @@ type releaseDTO struct {
 }
 
 func toReleaseDTO(r model.Release) releaseDTO {
-	dto := releaseDTO{
+	dto := releaseDTO{ArtifactKind: r.ArtifactKind,
 		ArtifactState: r.ArtifactState,
 		ID:            r.ID,
 		SiteID:        r.SiteID,
 		BuildID:       r.BuildID,
-		Theme: selectedThemeDTO{
+		Theme: &selectedThemeDTO{
 			ThemeID:        r.ThemeID,
 			Version:        r.ThemeVersion,
 			ManifestDigest: hex.EncodeToString(r.ManifestDigest),
@@ -73,6 +75,9 @@ func toReleaseDTO(r model.Release) releaseDTO {
 		Status:       r.Status,
 		CreatedBy:    r.CreatedBy,
 		CreatedAt:    r.CreatedAt.UTC().Format(timeFormat),
+	}
+	if r.ArtifactKind == "static_package" {
+		dto.Theme = nil
 	}
 	if dto.Reasons == nil {
 		dto.Reasons = []string{}
@@ -136,6 +141,12 @@ func (a *API) handleCreateRelease(w http.ResponseWriter, r *http.Request, auth s
 
 	release, err := a.publisher.Publish(r.Context(), siteID, *body.BuildID, auth.User.ID, body.Reasons)
 	switch {
+	case errors.Is(err, store.ErrConflict):
+		httprequest.WriteProblem(w, 409, "caddy_state_conflict", "Website management changed. Refresh the site before publishing.")
+		return
+	case errors.Is(err, store.ErrOperatorForbidden):
+		httprequest.WriteProblem(w, 403, "forbidden", "The caller may no longer publish to this website.")
+		return
 	case errors.Is(err, publish.ErrNoContracts):
 		httprequest.WriteProblem(w, http.StatusServiceUnavailable, "publish_unavailable", "The theme contracts are not configured; publishing is unavailable.")
 		return
@@ -151,6 +162,7 @@ func (a *API) handleCreateRelease(w http.ResponseWriter, r *http.Request, auth s
 		// be persisted returns no row and answers with a plain problem.
 		if release.ID != uuid.Nil && release.Failure != nil {
 			w.Header().Set("Location", "/api/v1/sites/"+siteID.String()+"/releases/"+release.ID.String())
+			setAuditResource(r, release.ID)
 			httprequest.WriteJSON(w, http.StatusUnprocessableEntity, toReleaseDTO(release))
 			return
 		}
@@ -159,6 +171,7 @@ func (a *API) handleCreateRelease(w http.ResponseWriter, r *http.Request, auth s
 		return
 	}
 	w.Header().Set("Location", "/api/v1/sites/"+siteID.String()+"/releases/"+release.ID.String())
+	setAuditResource(r, release.ID)
 	httprequest.WriteJSON(w, http.StatusCreated, toReleaseDTO(release))
 }
 
@@ -231,15 +244,33 @@ func (a *API) handleGetCurrentRelease(w http.ResponseWriter, r *http.Request, au
 		return
 	}
 	originURL := ""
+	managedEntrance := false
 	if c, readErr := a.store.GetCaddySite(r.Context(), siteID, auth.User.ID); readErr == nil {
+		if caddymanage.ManagedSiteKind(c.SourceKey) != "" {
+			if a.cfg.CaddyControl != nil {
+				state, err := a.cfg.CaddyControl(r.Context(), caddymanage.Request{Operation: "inspect", SiteKey: c.SourceKey})
+				if err == nil && state.PublishedReleaseID == release.ReleaseDir {
+					originURL = state.OriginURL
+				}
+			}
+			httprequest.WriteJSON(w, 200, map[string]any{"release": toReleaseDTO(release), "originUrl": originURL})
+			return
+		}
 		var definition struct {
 			Hosts []string `json:"hosts"`
 		}
-		if json.Unmarshal(c.Definition, &definition) == nil && len(definition.Hosts) > 0 {
+		managedEntrance = caddymanage.ManagedSiteKind(c.SourceKey) != ""
+		if managedEntrance {
+			if a.cfg.CaddyControl != nil {
+				if status, err := a.cfg.CaddyControl(r.Context(), caddymanage.Request{Operation: "inspect", SiteKey: c.SourceKey}); err == nil && !status.Drifted && !status.RuntimeUncertain {
+					originURL = status.OriginURL
+				}
+			}
+		} else if json.Unmarshal(c.Definition, &definition) == nil && len(definition.Hosts) > 0 {
 			originURL = "https://" + definition.Hosts[0]
 		}
 	}
-	if originURL == "" && a.store.NetworkEntries != nil && a.edge != nil {
+	if !managedEntrance && originURL == "" && a.store.NetworkEntries != nil && a.edge != nil {
 		// The managed edge entry (operator-approved IP:port) wins when the
 		// site has one; the loopback published origin remains the local
 		// development fallback.
@@ -249,7 +280,7 @@ func (a *API) handleGetCurrentRelease(w http.ResponseWriter, r *http.Request, au
 			}
 		}
 	}
-	if originURL == "" && a.publishedOrigins != nil {
+	if !managedEntrance && originURL == "" && a.publishedOrigins != nil {
 		if url, err := a.publishedOrigins.OriginURL(r.Context(), siteID); err == nil {
 			originURL = url
 		}
@@ -284,6 +315,12 @@ func (a *API) handleRollbackRelease(w http.ResponseWriter, r *http.Request, auth
 
 	release, err := a.publisher.Rollback(r.Context(), siteID, releaseID, auth.User.ID)
 	switch {
+	case errors.Is(err, store.ErrConflict):
+		httprequest.WriteProblem(w, 409, "caddy_state_conflict", "Website management changed. Refresh the site before restoring.")
+		return
+	case errors.Is(err, store.ErrOperatorForbidden):
+		httprequest.WriteProblem(w, 403, "forbidden", "The caller may no longer restore this website.")
+		return
 	case errors.Is(err, store.ErrNotFound):
 		httprequest.WriteProblem(w, http.StatusNotFound, "release_not_found", "The release does not exist on this site.")
 		return

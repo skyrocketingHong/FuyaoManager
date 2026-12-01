@@ -103,6 +103,14 @@ func (r *SystemRunner) command(ctx context.Context, args ...string) ([]byte, err
 	}
 	return output.Bytes(), nil
 }
+func (r *SystemRunner) readable(ctx context.Context, path string) bool {
+	command := exec.CommandContext(ctx, "/usr/bin/test", "-r", path)
+	command.Env = []string{"PATH=/usr/bin:/bin", "LANG=C"}
+	command.Dir = "/"
+	command.SysProcAttr = &syscall.SysProcAttr{Credential: &syscall.Credential{Uid: r.UID, Gid: uint32(r.GID), Groups: []uint32{uint32(r.GID)}}}
+	return command.Run() == nil
+}
+
 func (r *SystemRunner) Adapt(ctx context.Context, path string) ([]byte, error) {
 	return r.command(ctx, "adapt", "--config", path, "--adapter", "caddyfile")
 }

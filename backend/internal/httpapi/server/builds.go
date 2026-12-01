@@ -1,6 +1,7 @@
 package server
 
 import (
+	"bytes"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -52,34 +53,37 @@ type buildFailureDTO struct {
 // (always false for a freshly created task — previews need succeeded
 // artifacts).
 type buildDTO struct {
-	ArtifactState          string           `json:"artifactState,omitempty"`
-	ID                     string           `json:"id"`
-	SiteID                 string           `json:"siteId"`
-	Status                 string           `json:"status"`
-	RequestedBy            string           `json:"requestedBy"`
-	Theme                  selectedThemeDTO `json:"theme"`
-	ThemeConfig            json.RawMessage  `json:"themeConfig"`
-	SiteSettings           json.RawMessage  `json:"siteSettings"`
-	SiteSettingsRevision   int64            `json:"siteSettingsRevision"`
-	ThemeSelectionRevision int64            `json:"themeSelectionRevision"`
-	Failure                *buildFailureDTO `json:"failure"`
-	InputDigests           json.RawMessage  `json:"inputDigests"`
-	CreatedAt              string           `json:"createdAt"`
-	StartedAt              *string          `json:"startedAt"`
-	FinishedAt             *string          `json:"finishedAt"`
-	SourceDigest           *string          `json:"sourceDigest"`
-	SourceFileCount        *int64           `json:"sourceFileCount"`
-	PreviewActive          bool             `json:"previewActive"`
+	ArtifactKind           string            `json:"artifactKind,omitempty"`
+	DeploymentStatus       string            `json:"deploymentStatus,omitempty"`
+	DeploymentReleaseID    *uuid.UUID        `json:"deploymentReleaseId,omitempty"`
+	ArtifactState          string            `json:"artifactState,omitempty"`
+	ID                     string            `json:"id"`
+	SiteID                 string            `json:"siteId"`
+	Status                 string            `json:"status"`
+	RequestedBy            string            `json:"requestedBy"`
+	Theme                  *selectedThemeDTO `json:"theme"`
+	ThemeConfig            json.RawMessage   `json:"themeConfig"`
+	SiteSettings           json.RawMessage   `json:"siteSettings"`
+	SiteSettingsRevision   int64             `json:"siteSettingsRevision"`
+	ThemeSelectionRevision int64             `json:"themeSelectionRevision"`
+	Failure                *buildFailureDTO  `json:"failure"`
+	InputDigests           json.RawMessage   `json:"inputDigests"`
+	CreatedAt              string            `json:"createdAt"`
+	StartedAt              *string           `json:"startedAt"`
+	FinishedAt             *string           `json:"finishedAt"`
+	SourceDigest           *string           `json:"sourceDigest"`
+	SourceFileCount        *int64            `json:"sourceFileCount"`
+	PreviewActive          bool              `json:"previewActive"`
 }
 
 func toBuildDTO(b model.Build) buildDTO {
-	dto := buildDTO{
+	dto := buildDTO{ArtifactKind: b.ArtifactKind, DeploymentStatus: b.DeploymentStatus, DeploymentReleaseID: b.DeploymentReleaseID,
 		ArtifactState: b.ArtifactState,
 		ID:            b.ID.String(),
 		SiteID:        b.SiteID.String(),
 		Status:        b.Status,
 		RequestedBy:   b.RequestedBy.String(),
-		Theme: selectedThemeDTO{
+		Theme: &selectedThemeDTO{
 			ThemeID:        b.ThemeID,
 			Version:        b.ThemeVersion,
 			ManifestDigest: hex.EncodeToString(b.ManifestDigest),
@@ -89,6 +93,9 @@ func toBuildDTO(b model.Build) buildDTO {
 		SiteSettingsRevision:   b.SiteSettingsRevision,
 		ThemeSelectionRevision: b.ThemeSelectionRevision,
 		CreatedAt:              b.CreatedAt.UTC().Format(timeFormat),
+	}
+	if b.ArtifactKind == "static_package" {
+		dto.Theme = nil
 	}
 	if b.Failure != nil {
 		dto.Failure = &buildFailureDTO{
@@ -119,6 +126,21 @@ func toBuildDTO(b model.Build) buildDTO {
 	return dto
 }
 
+type buildRequestBody struct {
+	ContentTarget          json.RawMessage `json:"contentTarget"`
+	ThemeSelectionRevision *int64          `json:"themeSelectionRevision"`
+}
+
+func (body *buildRequestBody) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.TrimSpace(data), []byte(`""`)) {
+		return nil
+	} // Legacy clients posted an empty JSON string.
+	type fields buildRequestBody
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	return decoder.Decode((*fields)(body))
+}
+
 // handleCreateBuild enqueues a build-preview task. The creation transaction
 // freezes the current settings and theme-selection version view into the task
 // row; later edits never leak into a running build. Owners and editors only.
@@ -141,13 +163,28 @@ func (a *API) handleCreateBuild(w http.ResponseWriter, r *http.Request, auth sto
 		return
 	}
 
-	build, err := a.store.Builds.CreateFromSiteSnapshot(r.Context(), siteID, auth.User.ID)
+	var body buildRequestBody
+	if !httprequest.DecodeJSON(w, r, &body, true) {
+		return
+	}
+	if _, err := model.ParseContentTarget(body.ContentTarget); err != nil || (body.ThemeSelectionRevision != nil && *body.ThemeSelectionRevision < 1) {
+		httprequest.WriteProblem(w, 422, "validation_error", "Invalid content target or theme selection revision.")
+		return
+	}
+	if len(body.ContentTarget) > 0 && !a.cfg.ContentTargetsEnabled {
+		httprequest.WriteProblem(w, 409, "content_target_unavailable", "This server cannot build a specific saved content revision.")
+		return
+	}
+	build, err := a.store.Builds.CreateRequested(r.Context(), siteID, auth.User.ID, store.BuildRequest{ContentTarget: body.ContentTarget, SelectionRevision: body.ThemeSelectionRevision})
 	switch {
 	case errors.Is(err, store.ErrNotFound):
 		httprequest.WriteProblem(w, http.StatusNotFound, "site_not_found", "The site does not exist.")
 		return
 	case errors.Is(err, store.ErrNoThemeSelection):
 		httprequest.WriteProblem(w, http.StatusUnprocessableEntity, "no_theme_selected", "The site has no theme selection yet; select a theme first.")
+		return
+	case errors.Is(err, store.ErrPreconditionFailed):
+		httprequest.WriteProblem(w, 412, "precondition_failed", "Reload the saved theme selection before building it.")
 		return
 	case err != nil:
 		a.logger.Error("create build", "error", err)
@@ -156,6 +193,7 @@ func (a *API) handleCreateBuild(w http.ResponseWriter, r *http.Request, auth sto
 	}
 	a.buildEnqueuer.Enqueue(build.ID)
 	w.Header().Set("Location", "/api/v1/sites/"+siteID.String()+"/builds/"+build.ID.String())
+	setAuditResource(r, build.ID)
 	httprequest.WriteJSON(w, http.StatusAccepted, toBuildDTO(build))
 }
 

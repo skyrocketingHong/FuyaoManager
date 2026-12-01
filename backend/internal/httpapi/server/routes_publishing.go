@@ -4,6 +4,9 @@ import "net/http"
 
 func (a *API) routesPublishing() []RouteSpec {
 	return []RouteSpec{
+		{http.MethodPost, "/api/v1/sites/{siteId}/static-packages", "uploadStaticPackage", a.requireFullScope(a.withCSRF(a.adminRoute(a.handleStaticPackage)))},
+		{http.MethodPost, "/api/v1/sites/{siteId}/releases/from-theme", "deploySelectedTheme", a.requireFullScope(a.withCSRF(a.deploymentRoute(a.handleDeploySelectedTheme)))},
+		{http.MethodPost, "/api/v1/sites/{siteId}/releases/restore-original", "restoreOriginalWebsite", a.requireFullScope(a.withCSRF(a.adminRoute(a.deploymentRoute(a.handleRestoreOriginalWebsite))))},
 		// Build-preview tasks: creation freezes the version view; the runner
 		// executes and persists state transitions that stay queryable here.
 		{http.MethodPost, "/api/v1/sites/{siteId}/builds/artifacts/delete", "deleteBuildArtifacts", a.requireFullScope(a.withCSRF(a.adminRoute(a.handleDeleteBuildArtifacts)))},

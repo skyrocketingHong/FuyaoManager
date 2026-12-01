@@ -5,11 +5,13 @@
  */
 import en from './locales/en-US.json';
 import zh from './locales/zh-CN.json';
+import workflowEn from './locales/content-workflow.en-US.json';
+import workflowZh from './locales/content-workflow.zh-CN.json';
 
-const dictionaries = { 'en-US': en, 'zh-CN': zh } as const;
+const dictionaries = { 'en-US': { ...en, ...workflowEn }, 'zh-CN': { ...zh, ...workflowZh } } as const;
 
 export type Locale = keyof typeof dictionaries;
-export type MessageKey = keyof typeof en;
+export type MessageKey = keyof (typeof dictionaries)['en-US'];
 
 const STORAGE_KEY = 'fuyao-admin-locale';
 
@@ -59,6 +61,6 @@ export function setLocale(locale: Locale): void {
 }
 
 export function t(key: MessageKey, vars: Record<string, string | number> = {}): string {
-	const template = dictionaries[state.locale][key] ?? en[key] ?? key;
+	const template = dictionaries[state.locale][key] ?? dictionaries['en-US'][key] ?? key;
 	return template.replace(/\{(\w+)\}/g, (_, name: string) => String(vars[name] ?? `{${name}}`));
 }

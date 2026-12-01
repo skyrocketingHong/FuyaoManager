@@ -22,7 +22,7 @@ it('offers recovery instead of rendering an exception stack', async () => {
 	render(<ConfigProvider><RouterProvider router={router} /></ConfigProvider>);
 	expect(await screen.findByText('This page could not be displayed')).toBeDefined();
 	expect(screen.getByRole('button', { name: 'Reload page' })).toBeDefined();
-	const home = screen.getByRole('link', { name: 'Platform home' });
+	const home = screen.getByRole('link', { name: 'Website management' });
 	expect(home.getAttribute('href')).toBe('/sites');
 	expect(screen.queryByText(/private exception detail|Unexpected Application Error/)).toBeNull();
 	expect(document.title).toBe('Fuyao Manager - This page could not be displayed');

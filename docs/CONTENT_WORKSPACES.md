@@ -10,6 +10,12 @@ The blog workspace stores articles, categories, tags and JPEG, PNG, WebP or GIF 
 
 Article date-times are saved in UTC; date-only values retain their calendar date. Display time zone and date formats are browser preferences.
 
+The Affected sites action lists the websites the current user can access that use the shared or site-owned source. It compares the saved content with the inputs held by each live release. Releases created before input revision tracking show an unknown result. Editors can compare the 100 most recent saved article revisions, load one into the editor, and save it against the current ETag. Rolling back a website switches its frozen release while the content library retains the editing copy.
+
+Authorized users can open a build or deployment for a selected website from Affected sites. The task verifies the source and saved digest against the frozen inputs used by the build. Operators choose which websites to deploy after changing shared content. Album comparisons cover the editable metadata after indexing completes.
+
+Managed static websites can accept a compiled ZIP containing `index.html` from Deployments. Choose the upload action for a regular website or a single-page application. A verified package appears in the build and deployment records and can be previewed in isolation or published. Authorized users can also save a selection and start a preview build or a persistent deployment from the website’s Theme page. If the site URL still has its initial loopback value, the production build uses the applied Caddy address in its private config copy. ZIP packages and theme builds use the same per-site release and rollback history. Eligible adopted sites can switch back to their preserved original directory while keeping their managed releases available in history.
+
 ```mermaid
 flowchart LR
   Library[Platform content] --> Sources[Per-site source selection]
@@ -21,7 +27,7 @@ flowchart LR
   Build --> Publication[Registered root publication capability]
 ```
 
-Source kind and workspace capabilities are separate. Redirects, proxies and protected management endpoints stay in Caddy configuration management. A registered directory-backed static website can be adopted without changing its current contents, choose a registered theme, configure that theme and its site profile, build and preview. Menus and API guards consume the same workspace model. Overview counts come from the selected content; no traffic numbers are invented when analytics is unconfigured.
+Source kind and workspace capabilities are separate. Managed redirects and reverse proxies can be edited on the Caddy page. Protected management endpoints retain their existing access controls. Static sites created by the platform or acquired from authorized sources can select a registered theme, configure the theme and site profile, build and preview. Menus and API guards consume the same workspace model. Overview counts come from the selected content; no traffic numbers are invented when analytics is unconfigured.
 
 Build creation freezes the source mapping. Execution exports a database blog snapshot and copies the other selected content and site configuration into the private task; theme preparation and album indexing cannot modify the library through the build. Blog images and album media are frozen alongside the artifacts. Preview serves those frozen files and rejects service-worker registration; closing a preview revokes leases and removes the wrapper frame. Old links do not start another origin.
 

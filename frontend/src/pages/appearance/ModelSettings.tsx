@@ -6,14 +6,14 @@
  * library's site.yaml behind an If-Match save.
  */
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Alert, Button, Input, Select } from 'antd';
+import { Alert, Button, Input, Select, Space } from 'antd';
 import { RetryButton } from '../../components/ActionButton';
 import Trans from '../../components/i18n/Trans';
 import PageLoading from '../../components/PageLoading';
 import { Panel } from '../../components/Panel';
 import StatusTag from '../../components/StatusTag';
 import { ApiError, isTemporaryReadFailure } from '../../lib/api/client';
-import { getPlatformAI, putPlatformAI, type PlatformAI } from '../../lib/api/content';
+import { getPlatformAI, putPlatformAI, testPlatformAI, type PlatformAI } from '../../lib/api/content';
 import { apiErrorKey } from '../../lib/i18n/errors';
 import { t, type MessageKey } from '../../lib/i18n/index';
 import { sessionSnapshot, subscribeSession } from '../../lib/session';
@@ -35,6 +35,7 @@ export default function ModelSettings() {
 	const [writeError, setWriteError] = useState<MessageKey | null>(null);
 	const [conflict, setConflict] = useState(false);
 	const [saving, setSaving] = useState(false);
+	const [testing, setTesting] = useState(false);
 	const epoch = useRef(0);
 	const editable = session.user?.platformRole === 'admin';
 
@@ -89,6 +90,7 @@ export default function ModelSettings() {
 			);
 			if (my !== epoch.current) return;
 			setCurrent(saved);
+			setEtag(`"${saved.digest}"`);
 			setFormat((formats.includes(saved.format as (typeof formats)[number]) ? saved.format : '') as Format);
 			setBaseUrl(saved.baseUrl);
 			setModel(saved.model);
@@ -103,6 +105,23 @@ export default function ModelSettings() {
 		}
 	}
 
+	async function test() {
+		if (!etag || !current?.model || !current.baseUrl || dirty || testing || saving || conflict) return;
+		const my = epoch.current;
+		setTesting(true);
+		setWriteError(null);
+		try {
+			await testPlatformAI(etag);
+			if (my === epoch.current) feedback.success(t('settings.ai.testPassed'));
+		} catch (error) {
+			if (my !== epoch.current) return;
+			if (error instanceof ApiError && error.code === 'precondition_failed') setConflict(true);
+			else setWriteError(apiErrorKey(error) ?? 'error.generic');
+		} finally {
+			setTesting(false);
+		}
+	}
+
 	if (!editable) return null;
 
 	const missing = errorKey === 'error.notFound';
@@ -111,9 +130,14 @@ export default function ModelSettings() {
 			title={t('settings.ai.title')}
 			actions={
 				current ? (
-					<Button type="primary" loading={saving} disabled={!dirty || conflict} onClick={() => void save()}>
-						<Trans text={t('common.save')} />
-					</Button>
+					<Space>
+						<Button loading={testing} disabled={dirty || saving || conflict || !current.model || !current.baseUrl} onClick={() => void test()}>
+							{t('settings.testSaved')}
+						</Button>
+						<Button type="primary" loading={saving} disabled={!dirty || conflict || testing} onClick={() => void save()}>
+							<Trans text={t('common.save')} />
+						</Button>
+					</Space>
 				) : null
 			}
 		>

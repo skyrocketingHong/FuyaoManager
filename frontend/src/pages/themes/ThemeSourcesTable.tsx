@@ -17,10 +17,15 @@ import {
 	type ThemeCandidate,
 	type ThemeSource
 } from '../../lib/api/themeSources';
+import type { Theme } from '../../lib/api/management';
 import { t, type MessageKey } from '../../lib/i18n/index';
 import { apiErrorKey } from '../../lib/i18n/errors';
 
-export default function ThemeSourcesTable({ onInstalled }: { onInstalled: () => void }) {
+export default function ThemeSourcesTable({ onInstalled, themes, onChooseSite }: {
+	onInstalled: () => void;
+	themes: Theme[];
+	onChooseSite: (theme: Theme) => void;
+}) {
 	const confirmDialog = useConfirmDialog();
 	const query = useAdminQuery(readThemeSources, { retainOnError: true });
 	const generation = currentAuthGeneration();
@@ -192,6 +197,13 @@ export default function ThemeSourcesTable({ onInstalled }: { onInstalled: () => 
 							title: t('admin.actions'),
 							render: (_, source) => {
 								const checked = inspection[source.id];
+								const installedVersion = checked
+									? (checked.state === 'installed' || (source.task?.state === 'installed' && source.task.commit === checked.commit)
+										? checked.version : undefined)
+									: source.task?.state === 'installed' ? source.task.version : undefined;
+								const installedTheme = installedVersion && themes.find(
+									(theme) => theme.themeId === source.id && theme.version === installedVersion
+								);
 								const ready =
 									checked?.state === 'available' &&
 									!(source.task?.state === 'installed' && source.task.commit === checked.commit);
@@ -205,6 +217,11 @@ export default function ThemeSourcesTable({ onInstalled }: { onInstalled: () => 
 										>
 											{t('themeSources.check')}
 										</Button>
+										{installedTheme && (
+											<Button size="small" disabled={Boolean(query.error)} onClick={() => onChooseSite(installedTheme)}>
+												{t('themes.chooseSite')}
+											</Button>
+										)}
 										{ready && (
 											<Button
 												size="small"

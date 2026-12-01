@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import en from '../../../../../frontend/src/lib/i18n/locales/en-US.json';
-import zh from '../../../../../frontend/src/lib/i18n/locales/zh-CN.json';
+import baseEn from '../../../../../frontend/src/lib/i18n/locales/en-US.json';
+import baseZh from '../../../../../frontend/src/lib/i18n/locales/zh-CN.json';
+
+import contentEn from '../../../../../frontend/src/lib/i18n/locales/content-workflow.en-US.json';
+import contentZh from '../../../../../frontend/src/lib/i18n/locales/content-workflow.zh-CN.json';
+
+const en = { ...baseEn, ...contentEn };
+const zh = { ...baseZh, ...contentZh };
 
 describe('i18n dictionaries', () => {
 	it('cover the identical key set in both locales', () => {

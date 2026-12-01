@@ -20,6 +20,7 @@ import (
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/model"
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/publicationmedia"
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/publish"
+	"github.com/skyrocketingHong/FuyaoManager/backend/internal/staticpackage"
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/store"
 )
 
@@ -71,8 +72,36 @@ type session struct {
 	actor     uuid.UUID
 	release   model.Release
 	applied   *caddymanage.Result
+	restoring bool
 	attempted bool
 	closed    bool
+}
+
+func (b *Bridge) RestoreOriginal(ctx context.Context, siteID, expected, actor uuid.UUID) error {
+	start, err := b.Begin(ctx, siteID, actor)
+	if err != nil {
+		return err
+	}
+	if start == nil {
+		return store.ErrConflict
+	}
+	s := start.(*session)
+	defer s.Abort(context.WithoutCancel(ctx))
+	if s.before.CurrentReleaseID != expected || expected == uuid.Nil || s.before.PublishedReleaseDir == "" {
+		return store.ErrConflict
+	}
+	s.restoring = true
+	if err = b.cfg.Store.Releases.ClearCurrentWithinTx(ctx, s.before.Tx, siteID, expected); err != nil {
+		return err
+	}
+	request := caddymanage.Request{Operation: "release-original", SiteKey: s.before.SourceKey, SiteID: siteID.String(), ReleaseID: s.before.PublishedReleaseDir, ExpectedDigest: s.before.Management.SourceDigest}
+	if err = s.apply(ctx, model.Release{ID: expected, SiteID: siteID}, request, "restoreOriginalWebsite"); err != nil {
+		if abortErr := s.Abort(context.WithoutCancel(ctx)); abortErr != nil {
+			return abortErr
+		}
+		return err
+	}
+	return s.Commit(ctx)
 }
 
 func (s *session) Tx() pgx.Tx { return s.before.Tx }
@@ -87,13 +116,20 @@ func (s *session) Activate(ctx context.Context, release model.Release) error {
 	if err != nil {
 		return err
 	}
-	media, err := fileDigest(filepath.Join(s.bridge.cfg.BuildsRoot, release.ReleaseDir, "publication-media", publicationmedia.ManifestName), publicationmedia.MaxManifestBytes)
-	if err != nil {
-		return err
+	var media string
+	if release.ArtifactKind != staticpackage.Kind {
+		media, err = fileDigest(filepath.Join(s.bridge.cfg.BuildsRoot, release.ReleaseDir, "publication-media", publicationmedia.ManifestName), publicationmedia.MaxManifestBytes)
+		if err != nil {
+			return err
+		}
 	}
+	return s.apply(ctx, release, caddymanage.Request{Operation: "release", SiteKey: s.before.SourceKey, ExpectedDigest: s.before.Management.SourceDigest, SiteID: release.SiteID.String(), ReleaseID: release.ReleaseDir, ManifestDigest: manifest, MediaManifestDigest: media}, "activateManagedRelease")
+}
+
+func (s *session) apply(ctx context.Context, release model.Release, request caddymanage.Request, operation string) error {
 	s.release = release
 	s.attempted = true
-	result, err := s.bridge.cfg.Control(ctx, caddymanage.Request{Operation: "release", SiteKey: s.before.SourceKey, ExpectedDigest: s.before.Management.SourceDigest, SiteID: release.SiteID.String(), ReleaseID: release.ReleaseDir, ManifestDigest: manifest, MediaManifestDigest: media})
+	result, err := s.bridge.cfg.Control(ctx, request)
 	if err != nil {
 		return err
 	}
@@ -104,7 +140,7 @@ func (s *session) Activate(ctx context.Context, release model.Release) error {
 	if err := s.bridge.cfg.Store.UpdateManagedPublicationRoot(ctx, s.before, result.RootRevisionID, result.SourceDigest); err != nil {
 		return err
 	}
-	return s.bridge.cfg.Store.AuditManagedPublication(ctx, s.before.Tx, s.actor, release.SiteID, release.ID, "activateManagedRelease")
+	return s.bridge.cfg.Store.AuditManagedPublication(ctx, s.before.Tx, s.actor, release.SiteID, release.ID, operation)
 }
 func (s *session) Commit(ctx context.Context) error {
 	if s.closed || s.applied == nil {
@@ -152,6 +188,9 @@ func (s *session) reconcile(original context.Context) (bool, error) {
 		return false, ErrUncertain
 	}
 	if matches(current, root) {
+		if s.restoring {
+			return s.applied != nil && root.RootRevisionID == s.applied.RootRevisionID && current.CurrentReleaseID == uuid.Nil, nil
+		}
 		var committed bool
 		if s.release.ID != uuid.Nil {
 			if err := current.Tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM site_releases WHERE id=$1 AND site_id=$2 AND status<>'failed')`, s.release.ID, s.before.SiteID).Scan(&committed); err != nil {

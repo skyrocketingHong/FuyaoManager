@@ -23,13 +23,13 @@ type deferredPreviewTarget struct {
 	once    sync.Once
 }
 
-func (target *deferredPreviewTarget) GetPreviewTarget(ctx context.Context, id uuid.UUID) (string, string, error) {
+func (target *deferredPreviewTarget) GetPreviewTarget(ctx context.Context, id uuid.UUID) (string, string, bool, error) {
 	target.once.Do(func() { close(target.entered) })
 	select {
 	case <-target.resume:
 		return target.PreviewTarget.GetPreviewTarget(ctx, id)
 	case <-ctx.Done():
-		return "", "", ctx.Err()
+		return "", "", false, ctx.Err()
 	}
 }
 

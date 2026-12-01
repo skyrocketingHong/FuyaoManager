@@ -505,7 +505,7 @@ it('shows server content counts on an adopted static site without fabricated tra
 	mount(<SiteOverviewPage />, '/sites/site');
 	expect(await screen.findByText('42')).toBeDefined();
 	expect(screen.getByText('12')).toBeDefined();
-	expect(screen.getByRole('link', { name: 'Caddy configuration' }).getAttribute('href')).toBe(
+	expect(screen.getByRole('link', { name: 'Addresses and routes' }).getAttribute('href')).toBe(
 		'/sites/site/caddy'
 	);
 	expect(screen.queryByText(/Cloudflare|visitors|traffic/i)).toBeNull();

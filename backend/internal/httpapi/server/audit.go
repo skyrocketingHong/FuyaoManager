@@ -22,6 +22,12 @@ func setAuditActor(r *http.Request, user model.User) {
 	}
 }
 
+func setAuditResource(r *http.Request, id uuid.UUID) {
+	if request := store.AuditRequestFrom(r.Context()); request != nil && id != uuid.Nil {
+		request.Event.ResourceID = id.String()
+	}
+}
+
 // ASVS 16.3.1/16.3.2: record mutations, authentication outcomes and denied
 // requests. Route templates and UUIDs replace raw paths and request bodies.
 func (a *API) auditRoute(route RouteSpec) http.HandlerFunc {
@@ -34,7 +40,7 @@ func (a *API) auditRoute(route RouteSpec) http.HandlerFunc {
 		if route.OperationID == "createUser" {
 			event.Status = http.StatusCreated
 		}
-		for _, parameter := range []string{"userId", "siteId", "buildId", "releaseId"} {
+		for _, parameter := range []string{"buildId", "releaseId", "userId", "siteId"} {
 			if id, err := uuid.Parse(r.PathValue(parameter)); err == nil {
 				if event.ResourceID == "" {
 					event.ResourceID = id.String()

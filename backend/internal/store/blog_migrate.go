@@ -414,6 +414,14 @@ func equalStrings(a, b []string) bool {
 
 // ExportPosts writes a consistent database snapshot for a theme build.
 func (s *BlogStore) ExportPosts(ctx context.Context, scope uuid.UUID, root string) error {
+	return s.exportPosts(ctx, scope, root, nil)
+}
+
+func (s *BlogStore) ExportPostsWithInputs(ctx context.Context, scope uuid.UUID, root string, inputs *ContentInputs) error {
+	return s.exportPosts(ctx, scope, root, inputs)
+}
+
+func (s *BlogStore) exportPosts(ctx context.Context, scope uuid.UUID, root string, inputs *ContentInputs) error {
 	if err := s.ensureScope(ctx, scope); err != nil {
 		return err
 	}
@@ -422,6 +430,13 @@ func (s *BlogStore) ExportPosts(ctx context.Context, scope uuid.UUID, root strin
 		return err
 	}
 	defer tx.Rollback(ctx)
+	if inputs != nil {
+		digest, err := postCollectionDigest(ctx, tx, scope)
+		if err != nil {
+			return err
+		}
+		inputs.Collections["posts"] = digest
+	}
 	if err := os.MkdirAll(root, 0750); err != nil {
 		return err
 	}
@@ -480,6 +495,9 @@ func (s *BlogStore) ExportPosts(ctx context.Context, scope uuid.UUID, root strin
 		if err != nil {
 			rows.Close()
 			return err
+		}
+		if inputs != nil && !post.Draft {
+			inputs.Posts[post.ID] = post.Digest
 		}
 		path, ok := paths[post.Category]
 		if !ok || !content.ValidPostSlug(post.Slug) {

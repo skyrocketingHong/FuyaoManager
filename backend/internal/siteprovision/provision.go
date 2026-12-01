@@ -14,9 +14,51 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"gopkg.in/yaml.v3"
 
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/model"
 )
+
+const unassignedSiteURL = "http://127.0.0.1"
+
+// UseManagedWebsiteOrigin fills the unassigned URL in a build's private config.
+// An explicitly saved URL keeps its meaning even after the listener changes.
+func UseManagedWebsiteOrigin(configRoot, origin string) error {
+	file := filepath.Join(configRoot, "site.yaml")
+	data, err := os.ReadFile(file)
+	if err != nil {
+		return err
+	}
+	var doc yaml.Node
+	if err := yaml.Unmarshal(data, &doc); err != nil {
+		return err
+	}
+	if len(doc.Content) != 1 {
+		return nil
+	}
+	address := yamlValue(yamlValue(doc.Content[0], "site"), "url")
+	if address == nil || address.Kind != yaml.ScalarNode || address.Value != unassignedSiteURL {
+		return nil
+	}
+	address.Value = origin
+	updated, err := yaml.Marshal(&doc)
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(file, updated, 0640)
+}
+
+func yamlValue(node *yaml.Node, key string) *yaml.Node {
+	if node == nil || node.Kind != yaml.MappingNode {
+		return nil
+	}
+	for i := 0; i+1 < len(node.Content); i += 2 {
+		if node.Content[i].Value == key {
+			return node.Content[i+1]
+		}
+	}
+	return nil
+}
 
 // Provisioner owns the sites root directory.
 type Provisioner struct {
@@ -338,7 +380,7 @@ func renderSiteYAML(settings model.SiteSettings, slug, baseURL string) ([]byte, 
 		// No managed entry is known (CLI-created site before the platform
 		// allocates one): seed with the loopback placeholder-free form; the
 		// platform rewrites it with the real entry on first provisioning.
-		url = "http://127.0.0.1"
+		url = unassignedSiteURL
 	}
 	fmt.Fprintf(&b, "  url: %s\n", yamlString(url))
 	fmt.Fprintf(&b, "  startDate: '0001-01-01'\n")

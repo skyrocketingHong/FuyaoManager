@@ -1,7 +1,10 @@
+import { parseContentTarget } from '../../../../lib/api/content-workflow';
+import { artifactLabel } from '../../../../lib/api/delivery';
+import { usePageQuery } from '../../../../lib/navigation/query';
 import { useArtifactFilter } from '../delivery/useArtifactFilter';
 import { ArtifactStatus, useArtifactDeletion } from '../delivery/useArtifactDeletion';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Alert, Button, Popconfirm, Typography } from 'antd';
 import { useFeedback } from '../../../../lib/ui/feedback';
 import DataTable from '../../../../components/DataTable';
@@ -39,6 +42,7 @@ const buildStageKeys: Record<string, MessageKey> = {
 	workspace: 'builds.failureStage.workspace',
 	snapshot: 'builds.failureStage.snapshot',
 	prepare: 'builds.failureStage.prepare',
+	content: 'builds.failureStage.content',
 	build: 'builds.failureStage.build',
 	harvest: 'builds.failureStage.harvest',
 	interrupted: 'builds.failureStage.interrupted',
@@ -53,6 +57,9 @@ function buildStageLabel(stage: string): string {
 export default function BuildsPage() {
 	const { siteId } = useParams<{ siteId: string }>();
 	const navigate = useNavigate();
+	const [params, setParams] = usePageQuery();
+	const target = parseContentTarget(params);
+	const focus = params.get('buildId');
 	const [site, setSite] = useState<Site | null>(null);
 	const [builds, setBuilds] = useState<BuildTask[] | null>(null);
 	const [errorKey, setErrorKey] = useState<MessageKey | null>(null);
@@ -155,8 +162,10 @@ export default function BuildsPage() {
 		const myGen = generation.current;
 		setCreating(true);
 		try {
-			await createBuild(siteId);
+			if (target === null) return;
+			const build = target ? await createBuild(siteId, target) : await createBuild(siteId);
 			if (generation.current !== myGen) return;
+			if (focus || target) setParams({ buildId: build.id, filter: null });
 			await refresh();
 		} catch (err) {
 			if (generation.current !== myGen) return;
@@ -264,13 +273,17 @@ export default function BuildsPage() {
 		}
 	}
 
-	const { visible, tabs } = useArtifactFilter(builds ?? [], 'nav.builds', (row) => row.status === 'succeeded');
+	const { visible, tabs } = useArtifactFilter(
+		(builds ?? []).filter((row) => !focus || focus === row.id),
+		'nav.builds',
+		(row) => row.status === 'succeeded'
+	);
 	const deletion = useArtifactDeletion(siteId, site?.role === 'owner', 'builds', visible, refresh);
 	const editable = site !== null && canEditSite(site) && siteWorkspace(site).buildable;
 
 	// No confirmation gate: a build is non-destructive and cheap to run.
 	const createButton = (
-		<Button type="primary" loading={creating} disabled={!editable} onClick={() => void handleCreate()}>
+		<Button type="primary" loading={creating} disabled={!editable || target === null} onClick={() => void handleCreate()}>
 			<Trans text={t('builds.create')} />
 		</Button>
 	);
@@ -286,6 +299,7 @@ export default function BuildsPage() {
 	return (
 		<div className="page-stack page-stack--fill">
 			{deletion.error}
+			{target === null && <Alert type="error" title={t('delivery.invalidTarget')} />}
 			{!headerActive ? (
 				<div className="table-panel-header">{tabs}{actions}</div>
 			) : null}
@@ -347,7 +361,7 @@ export default function BuildsPage() {
 							{
 								title: t('releases.themeColumn'),
 								dataIndex: ['theme', 'themeId'],
-								render: (_, record) => `${record.theme.themeId} @ ${record.theme.version}`
+								render: (_, record) => artifactLabel(record)
 							},
 							{
 								title: t('builds.siteSettingsRevision'),
@@ -363,8 +377,8 @@ export default function BuildsPage() {
 									record.inputDigests ? (
 										<Typography.Text type="secondary" className="text-caption">
 											{String(
-												(record.inputDigests as Record<string, string>).contentDigest ?? ''
-											).slice(7, 19)}
+												record.artifactKind === 'static_package' ? record.sourceDigest ?? '' : (record.inputDigests as Record<string, string>).contentDigest ?? ''
+											).replace(/^sha256:/, '').slice(0, 12)}
 											…
 										</Typography.Text>
 									) : null
@@ -374,9 +388,19 @@ export default function BuildsPage() {
 								render: (_, record) => (
 									<div className="control-group">
 										{deletion.rowAction(record)}
+										{record.deploymentStatus && (
+											<Link to={`/sites/${siteId}/releases?task=${record.id}`}>
+												{t('delivery.task')} · {t(`delivery.${record.deploymentStatus}`)}
+											</Link>
+										)}
+										{record.status === 'succeeded' &&
+											(record.artifactState ?? 'available') === 'available' &&
+											site?.workspace?.deployable && target === undefined && (
+												<Link to={`/sites/${siteId}/releases?build=${record.id}`}>{t('releases.publish')}</Link>
+											)}
 										{record.failure ? (
 											<Typography.Text type="danger">
-												{t('builds.failureStage')}: {buildStageLabel(record.failure.stage)}
+												{record.failure.stage === 'content' ? t('delivery.contentChanged') : `${t('builds.failureStage')}: ${buildStageLabel(record.failure.stage)}`}
 											</Typography.Text>
 										) : null}
 										{record.status === 'succeeded' && (record.artifactState ?? 'available') === 'available' ? (
@@ -389,7 +413,7 @@ export default function BuildsPage() {
 												<Trans text={t('builds.preview')} />
 											</Button>
 										) : null}
-										{record.status === 'succeeded' && editable ? (
+										{record.status === 'succeeded' && site && canEditSite(site) ? (
 											<Popconfirm
 												title={t('builds.previewCloseConfirm')}
 												onConfirm={() => void handleClosePreview(record.id)}

@@ -22,7 +22,7 @@ process.env.NODE_ENV = 'development';
 // while rendering, after this module's top level has run.
 const usersMarker = { fail: false };
 
-const [{ App: AntApp, ConfigProvider }, { default: App }, { setLocale }] = await Promise.all([
+const [{ App: AntApp, ConfigProvider }, { default: App }, { setLocale, t }] = await Promise.all([
 	import('antd'),
 	import('../../../../frontend/src/App'),
 	import('../../../../frontend/src/lib/i18n/index')
@@ -111,7 +111,7 @@ function renderAt(path: string) {
 function entryTitle(id: string) {
 	const item = navItems.find((entry) => entry.id === id);
 	if (!item) throw new Error(`unknown navigation item ${id}`);
-	return zh[item.titleKey];
+	return t(item.titleKey);
 }
 
 // antd inserts a space between two CJK button characters; compare without it.

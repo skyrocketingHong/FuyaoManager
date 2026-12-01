@@ -1,3 +1,4 @@
+import ContentImpactAction from '../ContentImpactAction';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Button, Empty, Input, Progress, Select, Upload } from 'antd';
 import { discardDraftOptions, useConfirmDialog } from '../../../lib/ui/confirmation';
@@ -374,6 +375,7 @@ function AlbumWorkspace({ target, canEdit, mapKey }: { target?: ContentTarget; c
 		});
 	const controls = (
 		<div className="album-toolbar">
+			<ContentImpactAction target={target} resource="albums" pendingChanges={dirty || busy || processing || conflict} />
 			{years.length > 0 && (
 				<Select<string>
 					className="album-year-picker"

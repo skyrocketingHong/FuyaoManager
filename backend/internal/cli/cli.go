@@ -42,6 +42,7 @@ import (
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/publicpage"
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/publish"
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/siteprovision"
+	"github.com/skyrocketingHong/FuyaoManager/backend/internal/staticpackage"
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/store"
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/themecontract"
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/themeimport"
@@ -305,6 +306,18 @@ func runServe(ctx context.Context) error {
 			}
 		}
 	}
+	var control func(context.Context, caddymanage.Request) (caddymanage.Result, error)
+	var controlCommand []string
+	for _, part := range strings.Split(os.Getenv("FUYAO_ADMIN_CADDY_CONTROL_CMD"), ",") {
+		if part = strings.TrimSpace(part); part != "" {
+			controlCommand = append(controlCommand, part)
+		}
+	}
+	if len(controlCommand) > 0 {
+		control = func(ctx context.Context, request caddymanage.Request) (caddymanage.Result, error) {
+			return caddymanage.Execute(ctx, controlCommand, request)
+		}
+	}
 	runner := buildrunner.NewRunner(buildrunner.Config{
 		BuildStore: st.Builds,
 		ThemeStore: st.Themes,
@@ -330,12 +343,44 @@ func runServe(ctx context.Context) error {
 				return "", "", "", content.ErrNotFound
 			}
 			var contentRoot, configRoot, faviconRoot string
+			inputs := store.ContentInputs{Collections: map[string]string{}, Posts: map[string]string{}}
 			err := albums.WithAlbumMetaLock(ctx, scope, func() error {
 				var err error
-				contentRoot, configRoot, faviconRoot, err = contentbind.MaterializeWithMedia(ctx, contentStore, platformContent, st.PostMedia, build.SiteID, sources, target)
+				contentRoot, configRoot, faviconRoot, err = contentbind.MaterializeWithInputs(ctx, contentStore, platformContent, st.PostMedia, build.SiteID, sources, target, &inputs)
 				return err
 			})
-			return contentRoot, configRoot, faviconRoot, err
+			if err != nil {
+				return "", "", "", err
+			}
+			if cfg.CaddyManagementEnabled && control != nil {
+				if err := materializeManagedOrigin(ctx, st, control, build, configRoot); err != nil {
+					return "", "", "", err
+				}
+			}
+			for _, resource := range []string{"albums", "friends", "footprints"} {
+				digest, err := content.CollectionDigest(contentRoot, resource)
+				if err != nil {
+					return "", "", "", err
+				}
+				inputs.Collections[resource] = digest
+			}
+			selected, err := model.ParseContentTarget(build.ContentTarget)
+			if err != nil {
+				return "", "", "", err
+			}
+			if selected != nil {
+				digest := inputs.Collections[selected.Resource]
+				if selected.PostID != uuid.Nil {
+					digest = inputs.Posts[selected.PostID.String()]
+				}
+				if digest != selected.Digest || sources.Source(selected.Resource) != selected.Scope {
+					return "", "", "", model.ErrContentTargetChanged
+				}
+			}
+			if err := st.RecordBuildContentInputs(ctx, build.ID, inputs); err != nil {
+				return "", "", "", err
+			}
+			return contentRoot, configRoot, faviconRoot, nil
 		},
 		Requirements: buildrunner.SiteRequirements{Capabilities: cfg.RequireCaps, URLConventions: cfg.RequireURLs},
 		Logger:       logger,
@@ -426,39 +471,36 @@ func runServe(ctx context.Context) error {
 	// publish server exists and no edge application ever runs.
 	var publisher httpapi.Publisher
 	var publishedOrigins httpapi.PublishedOrigins
-	var control func(context.Context, caddymanage.Request) (caddymanage.Result, error)
-	var controlCommand []string
-	for _, part := range strings.Split(os.Getenv("FUYAO_ADMIN_CADDY_CONTROL_CMD"), ",") {
-		if part = strings.TrimSpace(part); part != "" {
-			controlCommand = append(controlCommand, part)
-		}
-	}
-	if len(controlCommand) > 0 {
-		control = func(ctx context.Context, request caddymanage.Request) (caddymanage.Result, error) {
-			return caddymanage.Execute(ctx, controlCommand, request)
-		}
+	if err := staticpackage.RecoverUploads(buildsRoot, func(id uuid.UUID) (bool, error) { return st.Builds.StaticPackageCommitted(ctx, id) }); err != nil {
+		logger.Warn("recover static package uploads", "error", err)
 	}
 	activation := managedpublish.New(managedpublish.Config{Store: st, Control: control, Enabled: cfg.CaddyManagementEnabled, ReleasesRoot: releasesRoot, BuildsRoot: buildsRoot})
 	if cfg.DeploymentEnabled || cfg.CaddyManagementEnabled {
+		var releaseContracts publish.ReleaseContract
 		if set, ok := themeContracts.(*themecontract.Set); ok {
-			manager := publish.NewManager(publish.Config{
-				Pool:         pool,
-				Releases:     st.Releases,
-				Builds:       st.Builds,
-				Themes:       st.Themes,
-				ReleasesRoot: releasesRoot,
-				Contracts:    set,
-				Requirements: buildrunner.SiteRequirements{Capabilities: cfg.RequireCaps, URLConventions: cfg.RequireURLs},
-				Edge:         edgeMgr,
-				Activation:   activation,
-				Logger:       logger,
-			})
-			publisher = manager
-			if cfg.DeploymentEnabled {
-				origins := publish.NewServer(st.Releases, releasesRoot)
-				publishedOrigins = origins
-				defer origins.Close()
-			}
+			releaseContracts = set
+		}
+		manager := publish.NewManager(publish.Config{
+			Pool:         pool,
+			Releases:     st.Releases,
+			Builds:       st.Builds,
+			Themes:       st.Themes,
+			ReleasesRoot: releasesRoot,
+			Contracts:    releaseContracts,
+			Requirements: buildrunner.SiteRequirements{Capabilities: cfg.RequireCaps, URLConventions: cfg.RequireURLs},
+			Edge:         edgeMgr,
+			Activation:   activation,
+			Logger:       logger,
+		})
+		publisher = manager
+		deployCtx, stopDeploy := context.WithCancel(ctx)
+		deployDone := make(chan struct{})
+		go func() { defer close(deployDone); manager.RunDeployments(deployCtx, cfg.DeploymentEnabled) }()
+		defer func() { stopDeploy(); <-deployDone }()
+		if cfg.DeploymentEnabled {
+			origins := publish.NewServer(st.Releases, releasesRoot)
+			publishedOrigins = origins
+			defer origins.Close()
 		}
 	}
 
@@ -507,6 +549,7 @@ func runServe(ctx context.Context) error {
 		CaddyReadCmd:           caddyCommand,
 		CaddyControl:           control,
 		CaddyManagementEnabled: cfg.CaddyManagementEnabled,
+		ContentTargetsEnabled:  cfg.BuildMode == "production",
 		PlatformContent:        platformContent,
 		PlatformContentThemeID: platformMediaTheme,
 		TrafficStatsSiteID:     trafficSite,
@@ -523,6 +566,7 @@ func runServe(ctx context.Context) error {
 		BuildEnqueuer:          runner,
 		Previews:               previews,
 		Publisher:              publisher,
+		BuildsRoot:             buildsRoot,
 		ArtifactCleaner:        &publish.ArtifactCleaner{Store: st, BuildsRoot: buildsRoot, ReleasesRoot: releasesRoot, Activation: activation, PreviewInUse: previews.InUse},
 		PublishedOrigins:       publishedOrigins,
 		Provisioner:            provisioner,

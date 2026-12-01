@@ -1529,7 +1529,7 @@ export interface paths {
          *
          *     Only `owner` and `editor` members may trigger builds; viewers get 403
          *     and non-members get 404. The request needs the session cookie, the
-         *     CSRF token header, and an allowed Origin, but no body.
+         *     CSRF token header, and an allowed Origin, with an optional saved content target.
          */
         post: operations["createBuild"];
         delete?: never;
@@ -2336,6 +2336,227 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sites/{siteId}/content/impact/{resource}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the saved content revision and the input used by each accessible site */
+        get: operations["getContentImpact"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sites/{siteId}/content/post-revisions/{postPath}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the 100 most recent saved article revisions */
+        get: operations["listPostRevisions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sites/{siteId}/content/post-revisions/{postPath}/{revisionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read an article revision for comparison or use as an editing draft */
+        get: operations["getPostRevision"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/content/impact/{resource}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the saved content revision and the input used by each accessible site */
+        get: operations["platformGetContentImpact"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/content/post-revisions/{postPath}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the 100 most recent saved article revisions */
+        get: operations["platformListPostRevisions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/content/post-revisions/{postPath}/{revisionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read an article revision for comparison or use as an editing draft */
+        get: operations["platformGetPostRevision"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/content/ai/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send a minimal request to the saved model configuration */
+        post: operations["platformTestAI"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/caddy/entrance-policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the available policies for new website entrances */
+        get: operations["getCaddyEntrancePolicy"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sites/{siteId}/caddy/probe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Verify the applied website entrance and resolve its hostname */
+        post: operations["probeCaddyEntrance"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sites/{siteId}/caddy/entrance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Prepare a managed Caddy entrance for a website */
+        post: operations["attachCaddyEntrance"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sites/{siteId}/static-packages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Validate and freeze a ZIP package containing a built static website */
+        post: operations["uploadStaticPackage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sites/{siteId}/releases/restore-original": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restore the original website directory preserved at takeover */
+        post: operations["restoreOriginalWebsite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sites/{siteId}/releases/from-theme": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create a persistent task to build and deploy the confirmed theme selection */
+        post: operations["deploySelectedTheme"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2432,7 +2653,109 @@ export interface components {
             /** @description Optional GitHub read token. Empty clears it. Never returned or audited. */
             token?: string;
         };
+        ContentTarget: {
+            /** @enum {string} */
+            resource: "posts" | "albums" | "friends" | "footprints";
+            /** @enum {string} */
+            scope: "platform" | "independent";
+            /**
+             * Format: uuid
+             * @description Optional individual article when the resource is posts.
+             */
+            postId?: string;
+            digest: string;
+        };
+        ContentImpactSite: {
+            /** Format: uuid */
+            siteId: string;
+            name: string;
+            /** @enum {string} */
+            scope: "platform" | "independent";
+            /** @enum {string} */
+            status: "unpublished" | "current" | "changed" | "unknown";
+            /** Format: uuid */
+            releaseId?: string;
+            canPreview: boolean;
+            canDeploy: boolean;
+            currentDigest?: string;
+            liveDigest?: string;
+        };
+        PostRevisionSummary: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            createdAt: string;
+            title: string;
+        };
+        CaddyEntranceProbe: {
+            /** Format: uri */
+            originUrl: string;
+            /** @enum {string} */
+            status: "verified" | "unexpected" | "unreachable";
+            httpStatus?: number;
+            /** @enum {string} */
+            dnsStatus: "ip" | "resolved" | "unresolved";
+            addresses: string[];
+        };
+        CaddyEntranceCreate: {
+            /** @enum {string} */
+            kind: "static" | "redirect" | "reverse_proxy";
+        };
+        CaddyEntrance: {
+            enabled: boolean;
+            hosts: string[];
+            listener: string;
+            /** Format: uri */
+            redirectUrl?: string;
+            /** @enum {integer} */
+            redirectStatus?: 301 | 302 | 307 | 308;
+            keepUri?: boolean;
+            upstream?: string;
+        };
+        CaddyEntranceOptions: {
+            domains: string[];
+            listeners: {
+                id: string;
+                ip: string;
+                port: number;
+                /** @enum {string} */
+                protocol: "http" | "https";
+            }[];
+            upstreams: string[];
+        };
+        ArtifactTheme: {
+            themeId: string;
+            version: string;
+            manifestDigest: string;
+        };
+        ThemeInputDigests: {
+            contentDigest: string;
+            siteConfigDigest: string;
+            themeConfigDigest: string;
+        };
+        StaticPackageDigests: {
+            treeDigest: string;
+            fileCount: number;
+        };
+        ThemeDeploymentRequest: {
+            /** Format: uuid */
+            requestId: string;
+            themeId: string;
+            themeVersion: string;
+            /** Format: int64 */
+            themeSelectionRevision: number;
+            /** Format: int64 */
+            contentSourcesRevision?: number;
+            contentTarget?: components["schemas"]["ContentTarget"];
+        };
         CaddySite: {
+            appliedEntrance?: components["schemas"]["CaddyEntrance"];
+            entranceOptions?: components["schemas"]["CaddyEntranceOptions"];
+            entranceImportable?: boolean;
+            /** Format: uri */
+            originUrl?: string;
+            /** Format: int64 */
+            recoverableRollbackRevision?: number;
             /** Format: uuid */
             siteId: string;
             sourceKey: string;
@@ -2461,6 +2784,7 @@ export interface components {
             };
         };
         CaddySettings: {
+            entrance?: components["schemas"]["CaddyEntrance"];
             /** @enum {string} */
             compression: "preserve" | "none" | "gzip" | "zstd" | "gzip_zstd";
             /** @enum {string} */
@@ -2621,6 +2945,12 @@ export interface components {
          */
         BuildTask: {
             /** @enum {string} */
+            artifactKind?: "theme_build" | "static_package";
+            /** @enum {string} */
+            deploymentStatus?: "waiting" | "publishing" | "live" | "failed" | "interrupted";
+            /** Format: uuid */
+            deploymentReleaseId?: string;
+            /** @enum {string} */
             artifactState?: "available" | "deleting" | "deleted";
             /** Format: uuid */
             id: string;
@@ -2630,11 +2960,7 @@ export interface components {
             status: "queued" | "running" | "succeeded" | "failed";
             /** Format: uuid */
             requestedBy: string;
-            theme: {
-                themeId: string;
-                version: string;
-                manifestDigest: string;
-            };
+            theme: components["schemas"]["ArtifactTheme"] | null;
             /** @description The frozen theme configuration captured at creation. */
             themeConfig: Record<string, never>;
             /** @description The frozen public site settings snapshot captured at creation. */
@@ -2651,17 +2977,7 @@ export interface components {
             themeSelectionRevision: number;
             /** @description Present (non-null) only for `failed` tasks; null while queued, running, or succeeded. */
             failure?: components["schemas"]["BuildFailure"] | null;
-            /**
-             * @description The three input digests recorded by the theme preparation flow:
-             *     `contentDigest`, `siteConfigDigest`, and `themeConfigDigest`
-             *     SHA-256 strings. Present only for `succeeded` tasks; null while
-             *     queued, running, or failed.
-             */
-            inputDigests?: {
-                contentDigest: string;
-                siteConfigDigest: string;
-                themeConfigDigest: string;
-            } | null;
+            inputDigests?: components["schemas"]["ThemeInputDigests"] | components["schemas"]["StaticPackageDigests"] | null;
             /** @description Aggregate SHA-256 over the task's private source copy (every copied file's path and digest, sorted) once the copy is materialized; broader than the manifest digest, which covers theme.json only. */
             sourceDigest?: string | null;
             /** @description Number of source files the task's private copy recorded. */
@@ -2719,6 +3035,8 @@ export interface components {
          */
         Release: {
             /** @enum {string} */
+            artifactKind?: "theme_build" | "static_package";
+            /** @enum {string} */
             artifactState?: "available" | "deleting" | "deleted";
             /** Format: uuid */
             id: string;
@@ -2729,23 +3047,8 @@ export interface components {
              * @description The succeeded build whose sealed artifacts back this release.
              */
             buildId: string;
-            theme: {
-                themeId: string;
-                version: string;
-                manifestDigest: string;
-            };
-            /**
-             * @description The three input digests the release was built from
-             *     (`contentDigest`, `siteConfigDigest`, `themeConfigDigest`
-             *     SHA-256 strings). A release always backs a succeeded build, so
-             *     the object carries all three fields; null only as a defensive
-             *     state when no digest could be carried.
-             */
-            inputDigests: {
-                contentDigest: string;
-                siteConfigDigest: string;
-                themeConfigDigest: string;
-            } | null;
+            theme: components["schemas"]["ArtifactTheme"] | null;
+            inputDigests: components["schemas"]["ThemeInputDigests"] | components["schemas"]["StaticPackageDigests"] | null;
             routes: {
                 /** @description The SPA fallback file mirrored from the theme manifest (null when the theme declares none). */
                 spaFallback: string | null;
@@ -3482,6 +3785,9 @@ export interface components {
             friends: number;
         };
         SiteWorkspace: {
+            staticPackageUpload?: boolean;
+            staticPackageHistory?: boolean;
+            originalSiteRestorable?: boolean;
             themeEnabled: boolean;
             themeSelectable: boolean;
             buildable: boolean;
@@ -7155,7 +7461,15 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": {
+                    contentTarget?: components["schemas"]["ContentTarget"];
+                    /** Format: int64 */
+                    themeSelectionRevision?: number;
+                };
+            };
+        };
         responses: {
             /** @description Task accepted and queued; the task state is returned, not the build result. */
             202: {
@@ -7172,7 +7486,17 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            /** @description The site has no theme selection yet (`no_theme_selected`); save one first. */
+            /** @description The configured executor cannot build a specific saved content revision. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            412: components["responses"]["Problem"];
+            /** @description The theme selection is missing or a requested input is invalid. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -9393,6 +9717,452 @@ export interface operations {
             403: components["responses"]["Problem"];
             412: components["responses"]["PreconditionFailed"];
             default: components["responses"]["Problem"];
+        };
+    };
+    getContentImpact: {
+        parameters: {
+            query?: {
+                /** @description Stable post identifier or a legacy post path. */
+                postId?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Site UUID. */
+                siteId: components["parameters"]["SiteId"];
+                resource: "posts" | "albums" | "friends" | "footprints";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accessible sites using this source and the release recorded for each. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        sites: components["schemas"]["ContentImpactSite"][];
+                    };
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    listPostRevisions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Site UUID. */
+                siteId: components["parameters"]["SiteId"];
+                /** @description The stable article ID or its legacy path. */
+                postPath: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Revisions ordered newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        revisions: components["schemas"]["PostRevisionSummary"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    getPostRevision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Site UUID. */
+                siteId: components["parameters"]["SiteId"];
+                /** @description The stable article ID or its legacy path. */
+                postPath: string;
+                revisionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Saved revision of the selected article. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        post: components["schemas"]["Post"];
+                    };
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    platformGetContentImpact: {
+        parameters: {
+            query?: {
+                /** @description Stable post identifier or a legacy post path. */
+                postId?: string;
+            };
+            header?: never;
+            path: {
+                resource: "posts" | "albums" | "friends" | "footprints";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accessible sites using this source and the release recorded for each. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        sites: components["schemas"]["ContentImpactSite"][];
+                    };
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    platformListPostRevisions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The stable article ID or its legacy path. */
+                postPath: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Revisions ordered newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        revisions: components["schemas"]["PostRevisionSummary"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    platformGetPostRevision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The stable article ID or its legacy path. */
+                postPath: string;
+                revisionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Saved revision of the selected article. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        post: components["schemas"]["Post"];
+                    };
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    platformTestAI: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description CSRF token bound to the session. */
+                "X-CSRF-Token": components["parameters"]["CSRFTokenHeader"];
+                /**
+                 * @description The exact strong ETag of this site's settings as returned by GET
+                 *     settings (for example `"018f3c1e-...-r3"`). The ETag embeds the site
+                 *     UUID and the revision, so a tag from another site is rejected. The
+                 *     wildcard form `*` is not accepted: updates must not bypass optimistic
+                 *     locking. A missing header is rejected with 428; a foreign, malformed,
+                 *     or stale tag with 412/400 respectively.
+                 */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The selected model returned a nonempty response. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            428: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    getCaddyEntrancePolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Allowed addresses, listening endpoints and named upstreams. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaddyEntranceOptions"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    probeCaddyEntrance: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description CSRF token bound to the session. */
+                "X-CSRF-Token": components["parameters"]["CSRFTokenHeader"];
+            };
+            path: {
+                /** @description Site UUID. */
+                siteId: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The result of an HTTP check on the approved listening address and DNS resolution from the server. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaddyEntranceProbe"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    attachCaddyEntrance: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description CSRF token bound to the session. */
+                "X-CSRF-Token": components["parameters"]["CSRFTokenHeader"];
+            };
+            path: {
+                /** @description Site UUID. */
+                siteId: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaddyEntranceCreate"];
+            };
+        };
+        responses: {
+            /** @description The managed website and its editable Caddy configuration. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaddySite"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Problem"];
+            413: components["responses"]["RequestBodyTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    uploadStaticPackage: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description CSRF token bound to the session. */
+                "X-CSRF-Token": components["parameters"]["CSRFTokenHeader"];
+            };
+            path: {
+                /** @description Site UUID. */
+                siteId: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                    /** @default false */
+                    spaFallback?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The frozen package is available for isolated preview and website publication. */
+            201: {
+                headers: {
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BuildTask"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Problem"];
+            413: components["responses"]["RequestBodyTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    restoreOriginalWebsite: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description CSRF token bound to the session. */
+                "X-CSRF-Token": components["parameters"]["CSRFTokenHeader"];
+            };
+            path: {
+                /** @description Site UUID. */
+                siteId: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    expectedReleaseId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The website now serves its preserved original directory. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    deploySelectedTheme: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description CSRF token bound to the session. */
+                "X-CSRF-Token": components["parameters"]["CSRFTokenHeader"];
+            };
+            path: {
+                /** @description Site UUID. */
+                siteId: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ThemeDeploymentRequest"];
+            };
+        };
+        responses: {
+            /** @description The task records the exact input selection and can be tracked by its build ID. */
+            202: {
+                headers: {
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BuildTask"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Problem"];
+            412: components["responses"]["Problem"];
+            413: components["responses"]["RequestBodyTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
         };
     };
 }

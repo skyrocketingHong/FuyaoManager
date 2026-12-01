@@ -20,12 +20,12 @@ type fixedTarget struct {
 	entries map[uuid.UUID][2]string
 }
 
-func (f fixedTarget) GetPreviewTarget(ctx context.Context, buildID uuid.UUID) (string, string, error) {
+func (f fixedTarget) GetPreviewTarget(ctx context.Context, buildID uuid.UUID) (string, string, bool, error) {
 	entry, ok := f.entries[buildID]
 	if !ok {
-		return "", "", os.ErrNotExist
+		return "", "", false, os.ErrNotExist
 	}
-	return entry[0], entry[1], nil
+	return entry[0], entry[1], false, nil
 }
 
 // TestPreviewCookieIsolation reproduces the real-browser sharing that broke

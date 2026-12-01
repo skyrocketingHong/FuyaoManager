@@ -1,0 +1,102 @@
+import { useCallback, useState } from 'react';
+import { Alert, Button, Drawer, Empty, Select } from 'antd';
+import PageLoading from '../../../components/PageLoading';
+import { RetryButton } from '../../../components/ActionButton';
+import type { ContentTarget } from '../../../lib/api/content';
+import { getPostRevision, getPostRevisions } from '../../../lib/api/content-workflow';
+import type { Post } from '../../../lib/api/management';
+import { timeText } from '../../../lib/admin/presentation';
+import { useAdminQuery } from '../../../lib/admin/requests';
+import { t, type MessageKey } from '../../../lib/i18n/index';
+import './post-history.css';
+
+const fields = [
+	['title', 'posts.fieldTitle'], ['slug', 'posts.fieldSlug'], ['date', 'posts.fieldDate'],
+	['lastmod', 'posts.fieldLastmod'], ['draft', 'posts.fieldDraft'], ['category', 'taxonomy.categoryName'],
+	['categories', 'posts.fieldCategories'], ['tags', 'posts.fieldTags'], ['description', 'posts.fieldDescription'],
+	['cover', 'posts.fieldCover'], ['coverAlt', 'posts.coverAlt'], ['coverSource', 'posts.coverSource'],
+	['coverSourceLink', 'posts.coverSourceLink'], ['body', 'posts.fieldBody']
+] as const satisfies readonly (readonly [keyof Post, MessageKey])[];
+
+function displayValue(value: Post[(typeof fields)[number][0]]) {
+	if (typeof value === 'boolean') return t(value ? 'posts.draft' : 'workflow.included');
+	if (Array.isArray(value)) return value.length ? value.join('\n') : t('workflow.emptyValue');
+	return value || t('workflow.emptyValue');
+}
+
+interface Props {
+	target: ContentTarget;
+	post: Post;
+	editable: boolean;
+	dirty: boolean;
+	busy: boolean;
+	onRestore: (revision: Post) => void;
+}
+
+function RevisionComparison({ target, post, editable, dirty, busy, onRestore, revisionId }: Props & { revisionId: string }) {
+	const postId = post.id ?? post.path;
+	const load = useCallback((signal: AbortSignal) => getPostRevision(target, postId, revisionId, signal), [target, postId, revisionId]);
+	const result = useAdminQuery(load);
+	if (result.error) return <Alert type="error" showIcon title={t(result.error)} action={<RetryButton onClick={result.reload} />} />;
+	const revision = result.data;
+	if (!revision) return <PageLoading />;
+	const differences = fields.filter(([key]) => {
+		const empty = key === 'categories' || key === 'tags' ? [] : '';
+		return JSON.stringify(post[key] ?? empty) !== JSON.stringify(revision[key] ?? empty);
+	});
+	return (
+		<>
+			{differences.length === 0 ? <p>{t('workflow.sameRevision')}</p> : (
+				<div className="page-stack">
+					{differences.map(([key, label]) => (
+						<section key={key} aria-label={t(label)}>
+							<h3>{t(label)}</h3>
+							<dl className="post-revision-values">
+								<dt>{t('workflow.savedValue')}</dt><dd>{displayValue(post[key])}</dd>
+								<dt>{t('workflow.revisionValue')}</dt><dd>{displayValue(revision[key])}</dd>
+							</dl>
+						</section>
+					))}
+				</div>
+			)}
+			{editable && differences.length > 0 && (
+				<div>
+					{dirty && <p>{t('workflow.restoreDirty')}</p>}
+					<Button type="primary" disabled={dirty || busy} onClick={() => onRestore(revision)}>{t('workflow.restoreDraft')}</Button>
+				</div>
+			)}
+		</>
+	);
+}
+
+function Revisions(props: Props) {
+	const { target, post } = props;
+	const postId = post.id ?? post.path;
+	const load = useCallback((signal: AbortSignal) => getPostRevisions(target, postId, signal), [target, postId]);
+	const query = useAdminQuery(load);
+	const [selected, setSelected] = useState('');
+	if (query.error) return <Alert type="error" showIcon title={t(query.error)} action={<RetryButton onClick={query.reload} />} />;
+	if (!query.data) return <PageLoading />;
+	if (!query.data.length) return <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('workflow.noHistory')} />;
+	const revisionId = query.data.find((item) => item.id === selected)?.id ?? query.data[0].id;
+	return (
+		<div className="page-stack">
+			<Select aria-label={t('workflow.revision')} value={revisionId} onChange={setSelected}
+				options={query.data.map((item) => ({ value: item.id, label: `${timeText(item.createdAt)} · ${item.title}` }))} />
+			<RevisionComparison {...props} revisionId={revisionId} />
+		</div>
+	);
+}
+
+export default function PostRevisionHistoryAction(props: Props) {
+	const [open, setOpen] = useState(false);
+	return (
+		<>
+			<Button onClick={() => setOpen(true)}>{t('workflow.history')}</Button>
+			<Drawer title={t('workflow.history')} open={open} onClose={() => setOpen(false)} size="large"
+				closable={{ 'aria-label': t('workflow.close') }}>
+				{open && <Revisions {...props} onRestore={(post) => { props.onRestore(post); setOpen(false); }} />}
+			</Drawer>
+		</>
+	);
+}

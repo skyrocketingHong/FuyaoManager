@@ -8,10 +8,12 @@ import { describe, expect, it, vi, beforeAll, beforeEach, afterEach } from 'vite
 import { act, render, screen, waitFor, cleanup, fireEvent, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { App as AntApp, ConfigProvider } from 'antd';
+import en from '../../../../../frontend/src/lib/i18n/locales/en-US.json';
 import zh from '../../../../../frontend/src/lib/i18n/locales/zh-CN.json';
 
 const listThemeCatalog = vi.fn();
 const deleteThemeVersion = vi.fn();
+const listSites = vi.fn();
 const readThemeSources = vi.fn();
 const checkThemeSource = vi.fn();
 const installThemeSource = vi.fn();
@@ -20,7 +22,9 @@ vi.mock('../../../../../frontend/src/lib/api/themeSources', () => ({
 	checkThemeSource: (...args: unknown[]) => checkThemeSource(...args),
 	installThemeSource: (...args: unknown[]) => installThemeSource(...args)
 }));
-vi.mock('../../../../../frontend/src/lib/api/management', () => ({
+vi.mock('../../../../../frontend/src/lib/api/management', async (original) => ({
+	...(await original<object>()),
+	listSites: (...args: unknown[]) => listSites(...args),
 	listThemeCatalog: (...args: unknown[]) => listThemeCatalog(...args),
 	deleteThemeVersion: (...args: unknown[]) => deleteThemeVersion(...args)
 }));
@@ -122,7 +126,7 @@ function mountPage(search = '', withHeader = false) {
 }
 
 describe('ThemesCatalogPage', () => {
-	it('shows the real empty state with the CLI registration hint', async () => {
+	it('shows the real empty state for an empty catalog', async () => {
 		listThemeCatalog.mockResolvedValue({ themes: [] });
 		mountPage();
 		await waitFor(() => {
@@ -191,6 +195,38 @@ describe('ThemesCatalogPage', () => {
 		});
 	});
 
+	it('offers only current editable sites whose workspace accepts themes and carries the exact catalog row', async () => {
+		setLocale('en-US');
+		listThemeCatalog.mockResolvedValue({ themes: [theme] });
+		listSites.mockResolvedValue([
+			{ siteId: 'north', name: 'North', role: 'editor', workspace: { themeSelectable: true } },
+			{ siteId: 'south', name: 'Read only', role: 'viewer', workspace: { themeSelectable: true } },
+			{ siteId: 'proxy', name: 'Proxy', role: 'owner', workspace: { themeSelectable: false } },
+			{ siteId: 'legacy', name: 'Unknown', role: 'owner' }
+		]);
+		const row = await loadThemeRow();
+		fireEvent.click(getVisibleButton(row, 'Choose a site'));
+		const link = await screen.findByRole('link', { name: 'North' });
+		const href = new URL((link as HTMLAnchorElement).href);
+		expect(href.pathname).toBe('/sites/north/theme');
+		expect(href.searchParams.get('candidate')).toBe(theme.id);
+		expect(href.searchParams.get('version')).toBe(theme.version);
+		for (const name of ['Read only', 'Proxy', 'Unknown']) expect(screen.queryByRole('link', { name })).toBeNull();
+	});
+	it('offers the version actually installed, even before a source is checked again', async () => {
+		mockSession.user.platformRole = 'admin';
+		setLocale('en-US');
+		listThemeCatalog.mockResolvedValue({ themes: [theme] });
+		readThemeSources.mockResolvedValue([{ id: theme.themeId, branch: 'main', path: 'site', url: 'https://github.com/example/theme',
+			task: { state: 'installed', version: theme.version, commit: 'a'.repeat(40) } }]);
+		listSites.mockResolvedValue([{ siteId: 'north', name: 'North', role: 'owner', workspace: { themeSelectable: true } }]);
+		mountPage('?tab=github');
+		fireEvent.click(await screen.findByRole('button', { name: 'Choose a site' }));
+		const link = await screen.findByRole('link', { name: 'North' });
+		expect(new URL((link as HTMLAnchorElement).href).searchParams.get('candidate')).toBe(theme.id);
+		expect(installThemeSource).not.toHaveBeenCalled();
+	});
+
 	it('confirms the exact version and refreshes the catalog after deletion', async () => {
 		mockSession.user.platformRole = 'admin';
 		setLocale('en-US');
@@ -204,7 +240,7 @@ describe('ThemesCatalogPage', () => {
 		expect(dialog.textContent).toContain('Operator-registered source directories are kept.');
 		expect(deleteThemeVersion).not.toHaveBeenCalled();
 		fireEvent.click(getVisibleButton(dialog, 'Delete'));
-		expect(await screen.findByText('No registered themes; register one with fuyao-admin register-theme.')).toBeDefined();
+		expect(await screen.findByText(en['themes.emptyCatalog'])).toBeDefined();
 		expect(container.querySelector('.themes-table')?.textContent).not.toContain(theme.name);
 		expect(deleteThemeVersion).toHaveBeenCalledExactlyOnceWith(theme.id);
 	});

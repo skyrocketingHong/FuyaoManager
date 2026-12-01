@@ -1,8 +1,12 @@
+import StaticSiteActions from '../delivery/StaticSiteActions';
+import DeployThemeButton from '../delivery/DeployThemeButton';
+import { artifactLabel } from '../../../../lib/api/delivery';
+import { parseContentTarget } from '../../../../lib/api/content-workflow';
 import { useArtifactFilter } from '../delivery/useArtifactFilter';
 import { ArtifactStatus, useArtifactDeletion } from '../delivery/useArtifactDeletion';
 import { queryValue, usePageQuery } from '../../../../lib/navigation/query';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Alert, Button, Select, Space, Typography } from 'antd';
 import { useFeedback } from '../../../../lib/ui/feedback';
 import { useConfirmDialog } from '../../../../lib/ui/confirmation';
@@ -81,6 +85,10 @@ function releaseFailureDetail(failure: NonNullable<Release['failure']>): string 
 	return [releaseStageLabel(failure.stage), ...missing].join(', ');
 }
 
+function deploymentPending(build: BuildTask) {
+	return build.deploymentStatus === 'waiting' || build.deploymentStatus === 'publishing';
+}
+
 export default function ReleasesPage() {
 	const { siteId } = useParams<{ siteId: string }>();
 	const navigate = useNavigate();
@@ -90,6 +98,10 @@ export default function ReleasesPage() {
 	const [succeeded, setSucceeded] = useState<BuildTask[]>([]);
 	const [params, setParams] = usePageQuery();
 	const candidate = queryValue(params, 'build');
+	const target = parseContentTarget(params);
+	const focus = params.get('releaseId');
+	const taskId = params.get('task');
+	const [jobs, setJobs] = useState<BuildTask[]>([]);
 	const [errorKey, setErrorKey] = useState<MessageKey | null>(null);
 	const [publishing, setPublishing] = useState(false);
 	const [rollingBack, setRollingBack] = useState(false);
@@ -135,9 +147,10 @@ export default function ReleasesPage() {
 			});
 			if (my !== epoch.current || myGen !== generation.current) return;
 			setReleases(releaseList);
+			setJobs(buildList.filter((build) => !!build.deploymentStatus));
 			setSucceeded(
 				buildList.filter(
-					(b) => b.status === 'succeeded' && (b.artifactState ?? 'available') === 'available'
+					(b) => b.status === 'succeeded' && !deploymentPending(b) && (b.artifactState ?? 'available') === 'available'
 				)
 			);
 			setCurrent(activeRelease);
@@ -168,6 +181,7 @@ export default function ReleasesPage() {
 		setSite(null);
 		setCurrent(undefined);
 		setReleases(null);
+		setJobs([]);
 		setSucceeded([]);
 		setErrorKey(null);
 		setEdge({ kind: 'loading' });
@@ -175,6 +189,16 @@ export default function ReleasesPage() {
 		setPublishing(false);
 		setRollingBack(false);
 		siteIdRef.current = siteId;
+		void refreshEdge();
+		return () => {
+			epoch.current++;
+			generation.current++;
+		};
+	}, [siteId, refresh, refreshEdge, navigate]);
+
+	const activeReleaseId = current?.release.id;
+	useEffect(() => {
+		if (!siteId) return;
 		let cancelled = false;
 		getSite(siteId)
 			.then((s) => {
@@ -186,25 +210,30 @@ export default function ReleasesPage() {
 					navigate('/login');
 				}
 			});
-		void refresh();
-		void refreshEdge();
 		return () => {
-			epoch.current++;
-			generation.current++;
 			cancelled = true;
 		};
-	}, [siteId, refresh, refreshEdge, navigate]);
+	}, [siteId, activeReleaseId, navigate]);
+
+	useEffect(() => {
+		if (!jobs.some(deploymentPending)) return;
+		const timer = window.setInterval(() => void refresh(), 3000);
+		return () => window.clearInterval(timer);
+	}, [jobs, refresh]);
+
+	useEffect(() => {
+		void refresh();
+	}, [refresh, taskId]);
 
 	async function handlePublish() {
 		// Act on the effective candidate: the user's explicit selection when
 		// made, otherwise the newest unreleased succeeded build shown in the
 		// selector. The action is always bound to a concrete build id.
-		const target = effectiveCandidate;
-		if (!siteId || target === null) return;
+		if (!siteId || target !== undefined || !effectiveCandidate || isolated || publishing) return;
 		const myGen = generation.current;
 		setPublishing(true);
 		try {
-			const body: ReleaseCreate = { buildId: target, reasons: ['manual'] };
+			const body: ReleaseCreate = { buildId: effectiveCandidate, reasons: ['manual'] };
 			await createRelease(siteId, body);
 			if (generation.current !== myGen) return;
 			await refresh();
@@ -258,7 +287,7 @@ export default function ReleasesPage() {
 			okButtonProps: { danger: true },
 			content: (
 				<div className="version-facts">
-					<VersionText>{target.theme.themeId} @ {target.theme.version}</VersionText>
+					<VersionText>{artifactLabel(target)}</VersionText>
 					<VersionText>{target.id}</VersionText>
 					<span>{t('releases.rollbackConfirm')}</span>
 				</div>
@@ -324,7 +353,7 @@ export default function ReleasesPage() {
 		/>
 	);
 	const { visible, tabs } = useArtifactFilter(
-		releases ?? [],
+		(releases ?? []).filter((row) => !focus || row.id === focus),
 		'nav.releases',
 		(row) => row.status === 'live' || row.status === 'superseded'
 	);
@@ -338,6 +367,21 @@ export default function ReleasesPage() {
 	const headerActions = (
 		<div className="control-group">
 			{deletion.actions}
+			{siteId && workspace && (workspace.staticPackageUpload || workspace.originalSiteRestorable) && (
+				<StaticSiteActions
+					key={siteId}
+					siteId={siteId}
+					allowUpload={!!workspace.staticPackageUpload && target === undefined}
+					originalReleaseId={workspace.originalSiteRestorable ? current?.release.id : undefined}
+					onChanged={(id) => {
+						if (id) setParams({ build: id, task: null, releaseId: null, filter: null });
+						void refresh();
+					}}
+				/>
+			)}
+			{siteId && workspace?.buildable && trusted && (
+				<DeployThemeButton key={siteId} siteId={siteId} contentTarget={target} />
+			)}
 			{!isolated && current && current.originUrl ? (
 				<Button href={current.originUrl} target="_blank">
 					<Trans text={t('releases.open')} />
@@ -347,7 +391,7 @@ export default function ReleasesPage() {
 				type="primary"
 				loading={publishing}
 				disabledReason={publishDisabledReason}
-				disabled={isolated}
+				disabled={isolated || target !== undefined}
 				onClick={() => void handlePublish()}
 			>
 				<Trans text={t('releases.publish')} />
@@ -367,6 +411,25 @@ export default function ReleasesPage() {
 	return (
 		<div className="page-stack page-stack--fill">
 			{deletion.error}
+			{target === null && <Alert type="error" title={t('delivery.invalidTarget')} />}
+			{jobs.filter((job) => taskId ? job.id === taskId : deploymentPending(job)).map((job) => {
+				const status = job.deploymentStatus;
+				if (!status) return null;
+				const failed = status === 'failed' || status === 'interrupted';
+				return (
+					<Alert
+						key={job.id}
+						type={failed ? 'error' : status === 'live' ? 'success' : 'info'}
+						title={`${t('delivery.task')} · ${artifactLabel(job)} · ${t(`delivery.${status}`)}`}
+						action={
+							<Link to={`/sites/${siteId}/builds?buildId=${job.id}`}>{t('delivery.openBuild')}</Link>
+						}
+					/>
+				);
+			})}
+			{candidate && succeeded.some((build) => build.id === candidate && build.artifactKind === 'static_package') && (
+				<Link to={`/sites/${siteId}/builds?buildId=${candidate}`}>{t('builds.preview')}</Link>
+			)}
 			{!headerActive ? (
 				<div className="panel-actions">{headerActions}</div>
 			) : null}
@@ -387,7 +450,7 @@ export default function ReleasesPage() {
 						<Alert
 							type="success"
 							showIcon
-							title={`${t('releases.current')}: ${current.release.theme.themeId} @ ${current.release.theme.version}`}
+							title={`${t('releases.current')}: ${artifactLabel(current.release)}`}
 						/>
 					) : current === null ? (
 						<Alert type="info" showIcon title={t('releases.noLive')} />
@@ -439,7 +502,7 @@ export default function ReleasesPage() {
 								{
 									title: t('releases.themeColumn'),
 									dataIndex: ['theme', 'themeId'],
-									render: (_, record) => `${record.theme.themeId} @ ${record.theme.version}`
+									render: (_, record) => artifactLabel(record)
 								},
 								{
 									title: t('releases.statusColumn'),

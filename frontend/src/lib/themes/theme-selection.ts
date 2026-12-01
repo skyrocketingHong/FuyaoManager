@@ -39,6 +39,7 @@ export interface ThemeSelectionState {
 	savedSelected: string | null;
 	/** Whether any selection exists server-side. */
 	hasSelection: boolean;
+	revision: number;
 	configText: string;
 	phase: ThemePhase;
 }
@@ -71,6 +72,7 @@ export class ThemeSelection {
 		selected: null,
 		savedSelected: null,
 		hasSelection: false,
+		revision: 0,
 		configText: '{}',
 		phase: { kind: 'loading' }
 	};
@@ -108,7 +110,7 @@ export class ThemeSelection {
 
 	private baselineConfig = '{}';
 
-	async load(siteId: string): Promise<void> {
+	async load(siteId: string, candidate?: { id: string; version: string }): Promise<void> {
 		const token = ++this.loadToken;
 		this.set({ phase: { kind: 'loading' } });
 		try {
@@ -124,13 +126,17 @@ export class ThemeSelection {
 				selection.selection.theme,
 				selection.selection.themeConfig
 			);
+			const suggested = candidate && site.workspace?.themeSelectable && (site.role === 'editor' || site.role === 'owner')
+				? themes.find((theme) => theme.id === candidate.id && theme.version === candidate.version)
+				: undefined;
 			this.baselineConfig = view.configText;
 			this.set({
 				site,
 				themes,
 				hasSelection: view.selected,
+				revision: selection.selection.revision,
 				savedSelected: view.themeKey,
-				selected: view.themeKey,
+				selected: suggested ? `${suggested.themeId}@${suggested.version}` : view.themeKey,
 				configText: view.configText,
 				phase: { kind: 'ready' }
 			});
@@ -192,6 +198,7 @@ export class ThemeSelection {
 				next.configText = view.configText;
 			}
 			next.hasSelection = view.selected;
+			next.revision = selection.revision;
 			next.savedSelected = view.themeKey;
 			this.set(next);
 		} catch (err) {
@@ -227,6 +234,7 @@ export class ThemeSelection {
 			}
 			this.baselineConfig = view.configText;
 			next.hasSelection = view.selected;
+			next.revision = selection.revision;
 			next.savedSelected = view.themeKey;
 			this.set(next);
 		} catch {

@@ -2,6 +2,7 @@ import { queryChoice, queryValue, usePageQuery } from '../../lib/navigation/quer
 // Generic table, filters and inline detail anatomy from robot-platform's
 // modules/frontend-logs/ui/src/LogsPage.tsx.
 import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Alert, Button, DatePicker, Empty, Input, Select, Space } from 'antd';
 import { RefreshButton, RetryButton } from '../../components/ActionButton';
 import PageLoading from '../../components/PageLoading';
@@ -19,6 +20,20 @@ import './logs.css';
 
 const entriesOf = (data: AuditPage) => data.entries;
 const entryKey = (event: AuditEvent) => event.id;
+
+function operationLink(event: AuditEvent) {
+	if (event.route.startsWith('/api/v1/admin/updates')) return '/updates';
+	if (!event.siteId) return null;
+	const base = `/sites/${encodeURIComponent(event.siteId)}`;
+	const id = event.resourceId && event.resourceId !== event.siteId ? encodeURIComponent(event.resourceId) : '';
+	if (event.operation === 'deploySelectedTheme' && id) return `${base}/releases?task=${id}`;
+	if (event.route.includes('/releases')) return `${base}/releases${id ? `?releaseId=${id}` : ''}`;
+	if (event.route.includes('/builds') || event.operation === 'uploadStaticPackage') {
+		return `${base}/builds${id ? `?buildId=${id}` : ''}`;
+	}
+	if (event.route.includes('/caddy')) return `${base}/caddy`;
+	return base;
+}
 
 function recordDetail(event: AuditEvent) {
 	const field = event.details?.field;
@@ -55,10 +70,12 @@ function recordDetail(event: AuditEvent) {
 
 function recordSummary(event: AuditEvent) {
 	const field = event.details?.field;
+	const target = operationLink(event);
 	return (
 		<div className="log-summary">
 			<span>{field ? `${changeValueText(field, event.details?.before)} → ${changeValueText(field, event.details?.after)}` : `${event.method} ${event.route}`}</span>
 			<span className="subtle">HTTP {event.status}</span>
+			{target && <Link to={target}>{t('audit.openResource')}</Link>}
 		</div>
 	);
 }
