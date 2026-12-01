@@ -67,7 +67,7 @@ FuyaoManager 的侧栏有 208px 展开和 52px 图标栏两档，按浏览器保
 | `modules/login/ui/src/LoginAurora.tsx`、`LoginSurface.tsx` 与 `login.css`（`b336dd75`） | 登录页与通行密钥绑定页的极光：`AuthAurora`、`lib/ui/aurora.ts` 与 `styles/base.css` |
 | `libraries/platform-ui/components/AppearanceProvider.tsx` 与 `libraries/platform-ui/lib/appearance.ts` | `lib/theme` 的浏览器级明暗模式、12 个强调色预设、自定义颜色和个人内容底色（`3ce49448`） |
 | `modules/decoration.snow`、`PlatformBackground.tsx`（`303a00e6`）和 `modules/frontend-appearance`（`2206b14a`） | `components/decoration` 的内置覆盖层和随机六向分枝雪花，`pages/appearance` 的装饰排班 |
-| `frontend/styles/shell.css` 的 `.workspace-surface`、`.workspace` 与 `scroll-edge-blur` | `styles/shell.css` 的到边滚动：桌面端滚动面上探至顶栏下方并延伸到窗口底边，列表随正文滚动、表头吸顶于模糊带下方，编辑器伸展页贴到窗口底边 |
+| `frontend/styles/shell.css` 的 `.workspace-surface`、`.workspace` 与 `scroll-edge-blur` | `styles/shell.css` 的到边滚动：桌面端滚动面上探至顶栏下方并延伸到窗口底边，列表随正文滚动、表头吸顶于模糊带下方（有列表标题时紧随标题），编辑器伸展页贴到窗口底边 |
 | `libraries/core/temporal.ts`（`165a6512`） | `lib/time/temporal.ts` 优先使用全局原生 Temporal，回退到同一兼容库。兼容库及 JSBI 许可在 `/licenses/` |
 | `frontend/components/platform/sidebar/kubai/line.js` 与 `line-motion.js` | `components/icons/kubai/` 的 Kubai Line 渲染器与动效引擎；`Icon` 挂载时把悬停与激活动效绑定到所在控件 |
 
@@ -79,4 +79,4 @@ FuyaoManager 的侧栏有 208px 展开和 52px 图标栏两档，按浏览器保
 
 后端参考 `43f0f670`、`2b49c132`、`b5223cb8` 按业务归属整理 HTTP 登记，保留同包的运行状态和现有 OpenAPI 契约。源项目的账号授权预设和工作区归档回退（`bd11ea24`、`12d9e487`）基于其工作区及归档模型。FuyaoManager 由平台角色、站点成员角色和工作区能力共同控制访问。整体职责与数据走向见[架构](../README_ZH.md#架构)。
 
-设备、驱动、驾驶舱和监控工作台属于机器人业务。FuyaoManager 将飘雪登记为随管理台构建交付的内置效果，在覆盖层使用局部样式。构建预览独立打开，以全高 iframe 隔离来源。临时连接失败时保留内容并显示重连状态，探测确认访问失效或租约结束时关闭预览。宽屏与窄屏侧栏均保留浏览器原生链接行为和草稿保护。到边滚动沿用机器人平台的滚动面与边缘模糊；列表不设内部纵向滚动，带 `scroll.x` 的表格保留 Ant Design 内层横向视口。
+设备、驱动、驾驶舱和监控工作台属于机器人业务。FuyaoManager 将飘雪登记为随管理台构建交付的内置效果，在覆盖层使用局部样式。构建预览独立打开，以全高 iframe 隔离来源。临时连接失败时保留内容并显示重连状态，探测确认访问失效或租约结束时关闭预览。宽屏与窄屏侧栏均保留浏览器原生链接行为和草稿保护。到边滚动沿用机器人平台的滚动面与边缘模糊；列表不设内部纵向滚动，带 `scroll.x` 的表格保留 Ant Design 内层横向视口。`.shell-content` 的顶部留白是 `::before` 占位而非 padding：Chromium 以滚动容器的内容边为吸顶基准，padding 会把吸顶元素再下推一个留白高度。`TablePanel` 把列表标题的高度连同下外边距写入 `--panel-heading-block`，列标题据此紧随吸顶的列表标题。顶栏模糊的五层各覆盖整个顶栏，在顶栏下方按层级依次收尾。

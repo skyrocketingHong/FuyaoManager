@@ -9,10 +9,34 @@
  * read-only reference) — no workspace grid rounding, which belongs to that
  * platform's 16:9 stage.
  */
-import { useId } from 'react';
-import type { ReactNode, Ref } from 'react';
+import { useCallback, useId, useLayoutEffect, useRef } from 'react';
+import type { ReactNode, Ref, RefObject } from 'react';
 import { Card } from 'antd';
 import PageLoading from './PageLoading';
+
+/** Publishes the list heading's block (its height plus the margin below it)
+ * as --panel-heading-block on the frame, so the column header pins right
+ * below the pinned heading (robot-platform libraries/ui/Panel.tsx). */
+function usePanelHeadingBlock(frame: RefObject<HTMLDivElement | null>, hasHeading: boolean) {
+	useLayoutEffect(() => {
+		const content = frame.current;
+		if (!content || !hasHeading) return;
+		const heading = content.querySelector<HTMLElement>(':scope > .panel-heading');
+		if (!heading) return;
+		const measure = () => {
+			const margin = parseFloat(getComputedStyle(heading).marginBottom) || 0;
+			content.style.setProperty('--panel-heading-block', `${heading.offsetHeight + margin}px`);
+		};
+		measure();
+		if (typeof ResizeObserver === 'undefined') return;
+		const observer = new ResizeObserver(measure);
+		observer.observe(heading);
+		return () => {
+			observer.disconnect();
+			content.style.removeProperty('--panel-heading-block');
+		};
+	}, [frame, hasHeading]);
+}
 
 type PanelHeadingProps = {
 	title?: ReactNode;
@@ -79,16 +103,27 @@ export function TablePanel({
 	children: ReactNode;
 }) {
 	const titleId = useId();
+	const frame = useRef<HTMLDivElement>(null);
+	usePanelHeadingBlock(frame, Boolean(title || tags || actions));
+	// The page's ref (reorder lists) and the heading measurement share one node.
+	const setFrame = useCallback(
+		(node: HTMLDivElement | null) => {
+			frame.current = node;
+			if (typeof contentRef === 'function') contentRef(node);
+			else if (contentRef) contentRef.current = node;
+		},
+		[contentRef]
+	);
 	return (
 		<section
 			className={['panel', 'panel--table', 'table-panel', className].filter(Boolean).join(' ')}
 			data-card-template="table"
 			aria-labelledby={title ? titleId : undefined}
 		>
-			<div className="table-panel-content" ref={contentRef}>
+			<div className="table-panel-content" ref={setFrame}>
 			<PanelHeading title={title} titleId={titleId} tags={tags} actions={actions} />
 			{children}
 		</div>
-		</section>
+	</section>
 	);
 }

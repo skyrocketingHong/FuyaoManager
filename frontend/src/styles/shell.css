@@ -6,6 +6,8 @@
 	/* How far the bar's blur reaches past the bar itself. */
 	--topbar-fade-height: min(20px, var(--space-5));
 	--scroll-edge-depth: calc(var(--topbar-height) + var(--topbar-fade-height));
+	/* Where the first page content starts below the bar. */
+	--workspace-top-inset: calc(var(--topbar-height) + var(--space-4));
 }
 .app-shell.ant-layout {
 	--sidebar-expanded-width: 208px;
@@ -227,19 +229,40 @@
 	--blur-mask: linear-gradient(var(--blur-direction), #000 5%, rgb(0 0 0 / 20%) 40%, transparent 90%);
 }
 
-/* The bar's overlay is as tall as the bar plus its fade zone: fully
-   blurred across the bar, easing out over the zone below it. */
-.topbar > .scroll-edge-blur[data-edge='top'] > span {
-		--blur-mask: linear-gradient(
-			to bottom,
-			#000 var(--topbar-height),
-			#000 calc(var(--topbar-height) + 2px),
-			rgb(0 0 0 / 35%) calc(var(--topbar-height) + var(--topbar-fade-height) * 0.55),
-			transparent
-		);
-	}
+/* The bar's overlay is as tall as the bar plus its fade zone. Every layer
+   spans the whole overlay and stays fully masked across the bar, so content
+   under the bar meets the complete stack; below the bar each layer thins
+   out at its own pace, the stronger the layer the sooner it is gone. */
+.topbar > .scroll-edge-blur[data-edge='top'] {
+	--progressive-blur-tint: 36%;
+}
 
-	.topbar > .scroll-edge-blur[data-edge='top']::after {
+.topbar > .scroll-edge-blur[data-edge='top'] > span {
+	--blur-depth: 100%;
+	--blur-mask: linear-gradient(to bottom, #000 var(--topbar-height), transparent var(--blur-end));
+}
+
+.topbar > .scroll-edge-blur[data-edge='top'] > :nth-child(1) {
+	--blur-end: 100%;
+}
+
+.topbar > .scroll-edge-blur[data-edge='top'] > :nth-child(2) {
+	--blur-end: calc(var(--topbar-height) + var(--topbar-fade-height) * 0.8);
+}
+
+.topbar > .scroll-edge-blur[data-edge='top'] > :nth-child(3) {
+	--blur-end: calc(var(--topbar-height) + var(--topbar-fade-height) * 0.62);
+}
+
+.topbar > .scroll-edge-blur[data-edge='top'] > :nth-child(4) {
+	--blur-end: calc(var(--topbar-height) + var(--topbar-fade-height) * 0.45);
+}
+
+.topbar > .scroll-edge-blur[data-edge='top'] > :nth-child(5) {
+	--blur-end: calc(var(--topbar-height) + var(--topbar-fade-height) * 0.3);
+}
+
+.topbar > .scroll-edge-blur[data-edge='top']::after {
 		background: linear-gradient(
 			to bottom,
 			color-mix(in oklab, var(--progressive-blur-color) var(--progressive-blur-tint), transparent) var(--topbar-height),
@@ -277,8 +300,18 @@
 
 	.shell-content {
 		flex: 1 1 0;
-		padding-block: calc(var(--topbar-height) + var(--space-4)) var(--space-4);
+		padding-block: 0 var(--space-4);
 		scroll-padding-block: var(--scroll-edge-depth) var(--space-4);
+	}
+
+	/* The top inset is a spacer, not padding: Chromium measures sticky
+	   offsets from the scroller's content edge, so padding here would push
+	   every pinned header down by the inset a second time. */
+	.shell-content::before {
+		content: '';
+		display: block;
+		flex: none;
+		block-size: var(--workspace-top-inset);
 	}
 
 	.shell-content[data-scroll-fade-bottom] + .scroll-edge-blur[data-edge='bottom'] {

@@ -75,7 +75,17 @@
 	}
 
 	.shell-content .ant-table:not(.ant-table-scroll-horizontal) > .ant-table-container > .ant-table-content .ant-table-thead > tr > th {
-		top: var(--scroll-edge-depth);
+		top: var(--table-head-top, var(--scroll-edge-depth));
+	}
+
+	.shell-content .table-panel-content {
+		--panel-sticky-base: var(--scroll-edge-depth);
+	}
+
+	/* The scroller's top inset is a spacer above the stack, so a short page
+	   fills what is left below it. */
+	.shell-content > .page-stack:not(.page-stack--fill) {
+		min-height: calc(100% - var(--workspace-top-inset));
 	}
 
 	.page-stack--fill:not(:has(> .fill-height.table-panel)) {
@@ -319,7 +329,7 @@
 
 .panel .ant-table-thead > tr > th {
 	position: sticky;
-	top: 0;
+	top: var(--table-head-top, 0px);
 	z-index: 2;
 }
 
@@ -351,11 +361,13 @@
 }
 
 /* The list heading is the first row inside the frame: it keeps the
-   card's top radius and pins under the top bar with the table header
-   (robot-platform libraries/ui-sdk/src/card.css). */
+   card's top radius and pins in its scroll host above the table header
+   (robot-platform libraries/ui-sdk/src/card.css). --panel-sticky-base is
+   the pin offset of that host (the workspace sets it below the bar's blur
+   zone on desktop; a drawer body scrolls from its own top edge). */
 .table-panel-content > .panel-heading {
 	position: sticky;
-	top: 0;
+	top: var(--panel-sticky-base, 0px);
 	z-index: 3;
 	min-block-size: 36px;
 	padding: var(--space-1) var(--space-3);
@@ -367,15 +379,12 @@
 	background: var(--card);
 }
 
-@media (min-width: 992px) {
-	.shell-content .table-panel-content > .panel-heading {
-		top: var(--scroll-edge-depth);
-	}
-}
-
-/* The table header follows the pinned list heading, not the window edge. */
-.table-panel-content > .panel-heading ~ .data-table .ant-table-thead > tr > th {
-	top: 0;
+/* The table header follows the pinned list heading, not the scroll edge:
+ * TablePanel measures the heading's block into --panel-heading-block
+ * (robot-platform libraries/ui/Panel.tsx) and the header pins right below
+ * it. Tables with their own sideways viewport keep Ant Design's header. */
+.table-panel-content > .panel-heading ~ .data-table:not(:has(.ant-table-scroll-horizontal)) {
+	--table-head-top: calc(var(--panel-sticky-base, 0px) + var(--panel-heading-block, 0px));
 }
 
 .panel-heading h2,
