@@ -19,6 +19,7 @@ import * as management from '../../../../../../frontend/src/lib/api/management';
 import { ApiError } from '../../../../../../frontend/src/lib/api/client';
 import type { Site } from '../../../../../../frontend/src/lib/api/management';
 import { initLocale } from '../../../../../../frontend/src/lib/i18n/index';
+import pagesCss from '../../../../../../frontend/src/styles/pages.css?raw';
 
 // rc-util otherwise gives every modal the same test-id, breaking dialog names.
 declare const process: { env: { NODE_ENV: string | undefined } };
@@ -248,7 +249,7 @@ describe('PostsPage', () => {
 		expect(screen.getAllByRole('button', { name: /New post/ })).toHaveLength(1);
 	});
 
-	it('loads further batches without pagination and resets after search and size changes', async () => {
+	it('loads further batches without pagination and resets after a search', async () => {
 		vi.stubGlobal('IntersectionObserver', undefined);
 		vi.mocked(management.listPosts).mockResolvedValue({ posts: [samplePost], total: 25 });
 		mountPosts();
@@ -274,7 +275,7 @@ describe('PostsPage', () => {
 			])
 		);
 
-		// Loading more keeps the query and the selected batch size.
+		// Loading more keeps the query and the fixed batch size.
 		expect(screen.queryByLabelText('Page 2')).toBeNull();
 		fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
 		await waitFor(() =>
@@ -286,19 +287,11 @@ describe('PostsPage', () => {
 			])
 		);
 
-		// Changing the page size returns to page one and drives the same size.
-		fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Posts per load' }));
-		fireEvent.click(
-			await screen.findByText('50 posts', { selector: '.ant-select-item-option-content' })
-		);
-		await waitFor(() =>
-			expect(vi.mocked(management.listPosts).mock.calls.at(-1)).toEqual([
-				expect.anything(),
-				'hello',
-				1,
-				50
-			])
-		);
+		// The batch size is not a control any more; once the final batch is in,
+		// the footer states the total instead of offering more.
+		expect(screen.queryByRole('combobox', { name: 'Posts per load' })).toBeNull();
+		await screen.findByText('All 1 loaded');
+		expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
 	});
 
 	it('offers a working retry after a failed list load', async () => {
@@ -366,12 +359,10 @@ describe('PostsPage', () => {
 			path: `tech/${index}.md`,
 			title: `Post ${index}`
 		}));
+		let finishBatch!: (result: management.PostList) => void;
 		vi.mocked(management.listPosts)
 			.mockResolvedValueOnce({ posts: first, total: 21 })
-			.mockResolvedValueOnce({
-				posts: [{ ...samplePost, path: 'tech/20.md', title: 'Post 20' }],
-				total: 21
-			});
+			.mockImplementationOnce(() => new Promise((resolve) => { finishBatch = resolve; }));
 		render(
 			<div className="posts-table">
 				<table>
@@ -382,10 +373,18 @@ describe('PostsPage', () => {
 		mountPosts();
 		const lastRow = (await screen.findByText('Post 19')).closest('tr');
 		await waitFor(() => expect(observe).toHaveBeenCalledWith(lastRow));
+		// The footer (Ant Design's Listy infinite-loading example) holds one
+		// height: a small spin while the batch loads, a hint before and after.
+		const footer = document.querySelector('.table-load-more')!;
+		expect(pagesCss).toMatch(/\.table-load-more\s*\{[^}]*block-size:\s*24px/);
 		const notify = trigger!;
 		const entries = [{ isIntersecting: true } as IntersectionObserverEntry];
 		act(() => notify(entries, {} as IntersectionObserver));
-		expect(await screen.findByText('Post 20')).toBeDefined();
+		await waitFor(() => expect(footer.querySelector('.ant-spin')).not.toBeNull());
+		await act(async () => finishBatch({ posts: [{ ...samplePost, path: 'tech/20.md', title: 'Post 20' }], total: 21 }));
+		expect(screen.getByText('Post 20')).toBeDefined();
+		expect(footer.querySelector('.ant-spin')).toBeNull();
+		expect(footer.textContent).toContain('All 21 loaded');
 		expect(management.listPosts).toHaveBeenLastCalledWith(ownerSite.siteId, '', 2, 20);
 		expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
 		act(() => notify(entries, {} as IntersectionObserver));

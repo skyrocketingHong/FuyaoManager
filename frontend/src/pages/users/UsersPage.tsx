@@ -158,12 +158,6 @@ export default function UsersPage() {
 					label: t(`admin.status.${value}`)
 				}))}
 			/>
-			<Select
-				aria-label={t('audit.pageSize')}
-				value={pageSize}
-				onChange={(value) => setParams({ size: value === 50 ? null : String(value) })}
-				options={[25, 50, 100, 200].map((value) => ({ value, label: t('audit.pageRows', { count: value }) }))}
-			/>
 		</div>
 	);
 	const actions = (

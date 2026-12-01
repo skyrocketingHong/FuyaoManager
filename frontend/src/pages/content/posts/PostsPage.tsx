@@ -1,6 +1,6 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Alert, Button, Input, Select, Typography, type TableRef } from 'antd';
+import { Alert, Button, Input, Typography, type TableRef } from 'antd';
 import { useFeedback } from '../../../lib/ui/feedback';
 import { useConfirmDialog } from '../../../lib/ui/confirmation';
 import Trans from '../../../components/i18n/Trans';
@@ -42,7 +42,8 @@ function PostListWorkspace({ scope }: { scope: ReturnType<typeof useContentScope
 	const target = scope.target;
 	const navigate = useNavigate();
 	const basePath = siteId ? `/sites/${encodeURIComponent(siteId)}/posts` : '/content/posts';
-	const [pageSize, setPageSize] = useState(20);
+	// Rows arrive in fixed batches of 20 and keep loading as the list is scrolled.
+	const pageSize = 20;
 	const [ordering, setOrdering] = useState<PostListSort>();
 	const [query, setQuery] = useState('');
 	const [search, setSearch] = useState('');
@@ -135,15 +136,6 @@ function PostListWorkspace({ scope }: { scope: ReturnType<typeof useContentScope
 				value={search}
 				onChange={(event) => setSearch(event.target.value)}
 				onSearch={searchPosts}
-			/>
-			<Select
-				aria-label={t('posts.batchSize')}
-				value={pageSize}
-				onChange={setPageSize}
-				options={[10, 20, 50, 100].map((value) => ({
-					value,
-					label: t('posts.batchRows', { count: value })
-				}))}
 			/>
 		</div>
 	);

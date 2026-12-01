@@ -168,17 +168,6 @@ export default function LogsPage() {
 					});
 				}}
 			/>
-			<Select
-				aria-label={t('audit.pageSize')}
-				value={pageSize}
-				onChange={(value) => {
-					setURL({ size: value === 50 ? null : String(value) });
-				}}
-				options={[25, 50, 100, 200].map((value) => ({
-					value,
-					label: t('audit.pageRows', { count: value })
-				}))}
-			/>
 		</>
 	);
 	const actions = (

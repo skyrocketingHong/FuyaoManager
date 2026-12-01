@@ -1,5 +1,5 @@
 import { useEffect, type RefObject } from 'react';
-import { Button, type TableRef } from 'antd';
+import { Button, Spin, Typography, type TableRef } from 'antd';
 import { t } from '../lib/i18n/index';
 
 export type LoadMoreControls = {
@@ -13,9 +13,17 @@ type LoadMoreProps = LoadMoreControls & {
 	rows: readonly object[] | undefined;
 };
 
+/**
+ * Reaching the last loaded row loads the next batch. The footer follows Ant
+ * Design's infinite-loading example for `Listy`: one area of fixed height
+ * that shows a small `Spin` while loading and a secondary hint otherwise, so
+ * the table below never jumps between the two states. A browser without
+ * IntersectionObserver gets the button in the same place.
+ */
 export default function LoadMore({ active, loading, onLoad, tableRef, rows }: LoadMoreProps) {
+	const automatic = typeof IntersectionObserver !== 'undefined';
 	useEffect(() => {
-		if (!active || loading || !rows?.length || typeof IntersectionObserver === 'undefined') return;
+		if (!automatic || !active || loading || !rows?.length) return;
 		const lastRow = tableRef.current?.nativeElement.querySelector('tbody > tr[data-row-key]:last-of-type');
 		if (!lastRow) return;
 		let observing = true;
@@ -31,11 +39,23 @@ export default function LoadMore({ active, loading, onLoad, tableRef, rows }: Lo
 		}
 		observer.observe(lastRow);
 		return stop;
-	}, [active, loading, onLoad, tableRef, rows]);
-	if (!active) return null;
+	}, [automatic, active, loading, onLoad, tableRef, rows]);
+	if (!rows?.length) return null;
+	const count = rows.length;
 	return (
-		<div className="table-load-more">
-			<Button loading={loading} onClick={onLoad}>{t('common.loadMore')}</Button>
+		<div className="table-load-more" role="status" aria-live="polite">
+			{loading ? (
+				<>
+					<Spin size="small" />
+					<span className="sr-only">{t('common.loading')}</span>
+				</>
+			) : automatic || !active ? (
+				<Typography.Text type="secondary">
+					{t(active ? 'common.loadedCount' : 'common.allLoaded', { count })}
+				</Typography.Text>
+			) : (
+				<Button onClick={onLoad}>{t('common.loadMore')}</Button>
+			)}
 		</div>
 	);
 }

@@ -30,7 +30,7 @@ FuyaoManager 的侧栏有 208px 展开和 52px 图标栏两档，按浏览器保
 | --- | --- |
 | 页头筛选、页签和操作 | 始终调用 `usePageHeader({ leading, content, actions }, enabled)`。页签使用 `PageTabs` 和 `usePageQuery`。若单独挂载页面，可依 Hook 的返回值渲染本地操作栏 |
 | 信息区、表单和加载 | `Panel` 提供标题、状态、操作和区块加载。字段采用 Ant Design `Form.Item`、`Input` 或 `Select`。页面首载使用 `PageLoading`，刷新同一授权范围和查询时保留已加载的数据与当前选择 |
-| 比较同一组字段 | `TablePanel` 管理标题、操作和外框，`DataTable` 管理表头、列及滚动。以稳定业务 ID 作 `rowKey`，分页与续载放在同一面板内。排序在服务端分页前完成 |
+| 比较同一组字段 | `TablePanel` 管理标题、操作和外框，`DataTable` 管理表头与列。以稳定业务 ID 作 `rowKey`，排序在服务端分页前完成。上下层记录共用列时用树形 `children`（友链分组、城市与地点），分组行只作汇总。分批列表滚动到底自动加载，页脚按 Ant Design `Listy` 无限加载示例保持同一高度：加载中显示 `Spin`，否则显示次要文字提示 |
 | 浏览和编辑一维条目 | 社交链接采用 Ant Design `Listy`，以稳定的草稿行键保持输入和焦点。记录比较用 `DataTable` |
 | 请求结果和危险确认 | `useFeedback()` 将短反馈交给 `Message`，将错误或持久反馈交给 `Notification`。同一操作可用 ID 更新结果。破坏性操作写明对象、影响及能否恢复，复用 `useConfirmDialog` 让取消按钮优先获焦 |
 | 状态、读数和机器标识 | 使用 `StatusTag` 表达有文字的状态，用 `NumericReadout` 保留读数和缺测的区别，用 `VersionText`、`VersionBadge` 表达版本和标识。顶栏仅为需要持续保留的版本入口使用 `VersionPopover` |
@@ -57,8 +57,8 @@ FuyaoManager 的侧栏有 208px 展开和 52px 图标栏两档，按浏览器保
 | `frontend/lib/workspaceNavigation.ts`（`4d5a679e`） | `lib/navigation/query.ts`，由页面校验并更新查询参数 |
 | `modules/frontend-updates/ui/src/PlatformComponentsPage.tsx`（`c838b03f`） | 平台更新和 GitHub 主题来源复用维护表格，用应用版本作为主显示 |
 | `frontend/components/platform/operationbar/TopBar.tsx`、`useToolbarScroll.ts` 与 `libraries/ui/operationbar/operationbar.css` | `TopBar`、`useToolbarScroll` 与 `styles/statusbar/statusbar.css` 的单行操作栏；`PlatformVersion` 展开查看运行服务版本和提交 |
-| `libraries/ui/styles/progressive-blur.css` | 操作栏的边缘分层模糊、实色回退 |
-| `libraries/ui-sdk/src/scrollFade.ts` 与 `scroll-fade.css` | `lib/ui/scrollFade.ts` 与 `styles/shell.css` 的滚动边缘计算和渐隐 |
+| `libraries/ui/ProgressiveBlur.tsx` 与 `libraries/ui/styles/progressive-blur.css` | `components/layout/ProgressiveBlur.tsx` 与 `styles/shell.css`：顶栏与窗口底边的分层模糊、实色回退 |
+| `libraries/ui-sdk/src/scrollFade.ts` 与 `scroll-fade.css` | `lib/ui/scrollFade.ts` 的滚动边缘计算，驱动底边模糊的显隐 |
 | `libraries/ui-sdk/src/status.css` 与 `loading.css` | `styles/base.css` 的状态标签和加载状态规格 |
 | `libraries/ui/styles/base.css` 与 `controls.css` | `styles/base.css` 与 `styles/pages.css` 的界面标题排版、按钮按压反馈和操作按钮禁用提示 |
 | `libraries/ui/styles/forms.css` 与 `stage.css` | `styles/pages.css` 的桌面控件密度与两列表单栅格；`lib/navigation/pageTransition.ts` 与 `styles/shell.css` 的页面切换过渡 |
@@ -67,6 +67,7 @@ FuyaoManager 的侧栏有 208px 展开和 52px 图标栏两档，按浏览器保
 | `modules/login/ui/src/LoginAurora.tsx`、`LoginSurface.tsx` 与 `login.css`（`b336dd75`） | 登录页与通行密钥绑定页的极光：`AuthAurora`、`lib/ui/aurora.ts` 与 `styles/base.css` |
 | `libraries/platform-ui/components/AppearanceProvider.tsx` 与 `libraries/platform-ui/lib/appearance.ts` | `lib/theme` 的浏览器级明暗模式、12 个强调色预设、自定义颜色和个人内容底色（`3ce49448`） |
 | `modules/decoration.snow`、`PlatformBackground.tsx`（`303a00e6`）和 `modules/frontend-appearance`（`2206b14a`） | `components/decoration` 的内置覆盖层和随机六向分枝雪花，`pages/appearance` 的装饰排班 |
+| `frontend/styles/shell.css` 的 `.workspace-surface`、`.workspace` 与 `scroll-edge-blur` | `styles/shell.css` 的到边滚动：桌面端滚动面上探至顶栏下方并延伸到窗口底边，列表随正文滚动、表头吸顶于模糊带下方，编辑器伸展页贴到窗口底边 |
 | `libraries/core/temporal.ts`（`165a6512`） | `lib/time/temporal.ts` 优先使用全局原生 Temporal，回退到同一兼容库。兼容库及 JSBI 许可在 `/licenses/` |
 
 页面入口集中在 `App.tsx` 和 `lib/navigation`，页面位于 `pages/`，按路由路径逐级分目录，页面专属控件、逻辑与样式随页存放；表格、面板、版本入口和顶栏插槽留在 `components/`。相对导入只指向同层或下层：`lib`、`components`、`pages` 依次向上依赖，入口文件不受限制，组合多个页面的组件归 `pages/`。`tests/frontend/src/boundaries.test.ts` 校验导入方向，并校验 `App.tsx` 的页面登记表覆盖全部导航项。页面切换过渡由 `withPageTransitions` 在路由器入口（`main.tsx`）集中启用，各导航调用点与链接无须逐个传 `viewTransition`；只对改变路径的前进导航及对应的前进后退生效。应用入口通过 `StyleProvider layer` 让共享样式与组件令牌参与明确的级联。站点权限、会话、日期偏好与静态发布沿用 FuyaoManager 的业务边界。
@@ -77,4 +78,4 @@ FuyaoManager 的侧栏有 208px 展开和 52px 图标栏两档，按浏览器保
 
 后端参考 `43f0f670`、`2b49c132`、`b5223cb8` 按业务归属整理 HTTP 登记，保留同包的运行状态和现有 OpenAPI 契约。源项目的账号授权预设和工作区归档回退（`bd11ea24`、`12d9e487`）基于其工作区及归档模型。FuyaoManager 由平台角色、站点成员角色和工作区能力共同控制访问。整体职责与数据走向见[架构](../README_ZH.md#架构)。
 
-设备、驱动、驾驶舱和监控工作台属于机器人业务。FuyaoManager 将飘雪登记为随管理台构建交付的内置效果，在覆盖层使用局部样式。构建预览独立打开，以全高 iframe 隔离来源。临时连接失败时保留内容并显示重连状态，探测确认访问失效或租约结束时关闭预览。宽屏与窄屏侧栏均保留浏览器原生链接行为和草稿保护。
+设备、驱动、驾驶舱和监控工作台属于机器人业务。FuyaoManager 将飘雪登记为随管理台构建交付的内置效果，在覆盖层使用局部样式。构建预览独立打开，以全高 iframe 隔离来源。临时连接失败时保留内容并显示重连状态，探测确认访问失效或租约结束时关闭预览。宽屏与窄屏侧栏均保留浏览器原生链接行为和草稿保护。到边滚动沿用机器人平台的滚动面与边缘模糊；列表不设内部纵向滚动，带 `scroll.x` 的表格保留 Ant Design 内层横向视口。

@@ -219,9 +219,18 @@
 	width: 260px;
 	max-width: 100%;
 }
+/* One height for the loading indicator and the hint (Ant Design's Listy
+   infinite-loading example uses 24px); only the fallback button shown
+   without IntersectionObserver grows the area. */
 .table-load-more {
 	display: flex;
 	justify-content: center;
+	align-items: center;
+	block-size: 24px;
+}
+
+.table-load-more:has(> .ant-btn) {
+	block-size: auto;
 	padding: var(--space-2);
 }
 

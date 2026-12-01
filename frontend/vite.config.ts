@@ -56,8 +56,8 @@ export default defineConfig({
 		setupFiles: ['tests/fixtures/setup.ts'],
 		environment: 'node',
 		// Vitest replaces stylesheet imports with empty modules, `?raw`
-		// included. The sidebar and base stylesheets are read as text by the
-		// sidebar layout guard, so they alone go through the normal pipeline.
-		css: { include: [/styles\/(sidebar\/sidebar|shell|base)\.css/] }
+		// included. The sidebar, base and page surface stylesheets are read as
+		// text by layout guards, so they alone go through the normal pipeline.
+		css: { include: [/styles\/(sidebar\/sidebar|shell|base|pages)\.css/] }
 	}
 });
