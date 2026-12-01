@@ -38,3 +38,7 @@ Optional Cloudflare statistics reuse a fixed loopback read source bound to one s
 Only site.yaml, content.yaml, favicon and the posts/data/albums/images/wp-content trees are copied. Runtime state and secret environment files are excluded. Imports reject links, overlapping roots and changed source manifests; source directories are retained. After database blog migration completes, this command no longer accepts inputs containing a legacy posts tree. The site configuration preserves unmodeled YAML fields. Importing data does not itself select a theme, switch Caddy roots or publish a build.
 
 Program release directories, platform data, website releases and root-sealed serving trees have different lifecycles. Retain database/configuration backups and the previous serving configuration during migration. Existing public-data and legacy services can continue independently; website edits use the new platform authority after publication.
+
+## The album list
+
+The album page has one view, the list. Each row shows the thumbnail with the title and the photo's ID (the file name the indexer gave it), the date taken, the camera, the settings (aperture, shutter, ISO, focal length with its 35mm equivalent) and the position in degrees, minutes and seconds; the photo dialog lists the lens, altitude and the rest. Photos with a position are plotted on a map above the list, converted from WGS-84 to GCJ-02, and a marker opens its photo. The EXIF is read by the theme's album indexer in the media task and written to the year metadata; the console only reads those fields.
