@@ -7,6 +7,12 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the
 product uses the `Y.M.P` version scheme. API and theme-contract versions
 are maintained separately.
 
+## 0.15.4 - 2026-12-01
+
+- Align sticky table headers with their frames, preserve rounded table edges, and use consistent backgrounds and dividers for row headers. Batched-list footers use a single compact row.
+- Move the theme registration hint into the toolbar. Expanded API operations use the full row, with two columns when space allows.
+- Add platform settings for the public access page and personal controls for scroll-edge transparency and blur.
+
 ## 0.15.3 - 2026-12-01
 
 - Use monospace for camera settings and coordinates. In the album list, give each setting, latitude, and longitude its own line.
