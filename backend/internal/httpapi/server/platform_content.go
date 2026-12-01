@@ -2,11 +2,15 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
+	"github.com/skyrocketingHong/FuyaoManager/backend/internal/aiproxy"
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/content"
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/httpapi/httprequest"
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/model"
@@ -113,7 +117,230 @@ func (a *API) platformContentRoutes() []RouteSpec {
 		{"DELETE", "/api/v1/content/albums/{year}/{filename}", "platformDeleteAlbumPhoto", write((*API).handleDeleteAlbumPhoto)},
 		{"GET", "/api/v1/content/amap", "platformGetAMap", read((*API).handleGetPlatformAMap)},
 		{"PUT", "/api/v1/content/amap", "platformPutAMap", write((*API).handlePutPlatformAMap)},
+		{"GET", "/api/v1/content/ai", "platformGetAI", read((*API).handleGetPlatformAI)},
+		{"PUT", "/api/v1/content/ai", "platformPutAI", write((*API).handlePutPlatformAI)},
+		// The model call runs on the backend so the provider's key stays here.
+		{"POST", "/api/v1/ai/describe-photo", "platformDescribePhoto", write((*API).handleDescribePhoto)},
 	}
+}
+
+// platformAI is the platform library's model configuration. The API key is
+// write-only: only whether one is stored is reported.
+type platformAI struct {
+	Format    string `json:"format"`
+	BaseURL   string `json:"baseUrl"`
+	Model     string `json:"model"`
+	APIKeySet bool   `json:"apiKeySet"`
+	Digest    string `json:"digest"`
+}
+
+func writePlatformAI(w http.ResponseWriter, config content.SiteConfigDoc, digest string) {
+	w.Header().Set("ETag", `"`+digest+`"`)
+	httprequest.WriteJSON(w, http.StatusOK, platformAI{
+		Format:    config.Services.AI.Format,
+		BaseURL:   config.Services.AI.BaseURL,
+		Model:     config.Services.AI.Model,
+		APIKeySet: config.Services.AI.APIKey != "",
+		Digest:    digest,
+	})
+}
+
+// handleGetPlatformAI returns the platform library's model configuration.
+func (a *API) handleGetPlatformAI(w http.ResponseWriter, r *http.Request, auth store.AuthSession) {
+	target, ok := a.contentTarget(w, r, auth, false)
+	if !ok {
+		return
+	}
+	config, _, digest, err := a.content.GetSiteConfig(target.ID)
+	if err != nil {
+		writeContentError(w, err, "Failed to read the model configuration.")
+		return
+	}
+	writePlatformAI(w, config, digest)
+}
+
+// handlePutPlatformAI saves the model configuration under If-Match
+// semantics. Omitting the API key keeps the stored value, an empty string
+// clears it, and it is never returned.
+func (a *API) handlePutPlatformAI(w http.ResponseWriter, r *http.Request, auth store.AuthSession) {
+	target, ok := a.contentTarget(w, r, auth, true)
+	if !ok {
+		return
+	}
+	var body struct {
+		Format  string  `json:"format"`
+		BaseURL string  `json:"baseUrl"`
+		Model   string  `json:"model"`
+		APIKey  *string `json:"apiKey"`
+	}
+	if !httprequest.DecodeJSON(w, r, &body, false) {
+		return
+	}
+	expected, err := requireDigestIfMatch(w, r)
+	if err != nil {
+		return
+	}
+	saved, digest, err := a.content.SaveAIConfig(target.ID, body.Format, body.BaseURL, body.Model, body.APIKey, expected)
+	if err != nil {
+		writeContentError(w, err, "Failed to save the model configuration.")
+		return
+	}
+	writePlatformAI(w, saved, digest)
+}
+
+// describePhotoRequest asks the model for a title, a description and an
+// alt text for one stored photo.
+type describePhotoRequest struct {
+	Year     string `json:"year"`
+	Filename string `json:"filename"`
+	Language string `json:"language,omitempty"`
+}
+
+// describePhotoResult is the model's text for a photo, trimmed to the
+// fields the console edits.
+type describePhotoResult struct {
+	Title       string `json:"title"`
+	Description string `json:"description"`
+	Alt         string `json:"alt"`
+}
+
+// handleDescribePhoto sends a photo's thumbnail and camera facts to the
+// configured model and returns its title, description and alt text as a
+// draft; nothing is saved until the administrator applies it.
+func (a *API) handleDescribePhoto(w http.ResponseWriter, r *http.Request, auth store.AuthSession) {
+	target, ok := a.contentTarget(w, r, auth, true)
+	if !ok {
+		return
+	}
+	var body describePhotoRequest
+	if !httprequest.DecodeJSON(w, r, &body, false) {
+		return
+	}
+	config, _, _, err := a.content.GetSiteConfig(target.ID)
+	if err != nil || config.Services.AI.Model == "" || config.Services.AI.BaseURL == "" {
+		httprequest.WriteProblem(w, http.StatusServiceUnavailable, "ai_unconfigured", "No model is configured for the platform. Set one in Platform settings.")
+		return
+	}
+	year, _, err := a.content.GetAlbumYear(target.ID, body.Year)
+	if err != nil {
+		writeContentError(w, err, "Failed to read the album.")
+		return
+	}
+	var photo *content.AlbumPhoto
+	for i := range year.Photos {
+		if year.Photos[i].Filename == body.Filename {
+			photo = &year.Photos[i]
+			break
+		}
+	}
+	if photo == nil {
+		httprequest.WriteProblem(w, http.StatusNotFound, "not_found", "The photo is not in the album.")
+		return
+	}
+	// The widest derivative under 960px is plenty for a caption and keeps the
+	// request small; fall back to the smallest available.
+	var variant *content.AlbumVariant
+	for i := range photo.Variants {
+		v := &photo.Variants[i]
+		if v.Width <= 0 || (variant != nil && v.Width <= variant.Width) {
+			continue
+		}
+		if v.Width <= 960 || variant == nil {
+			variant = v
+		}
+	}
+	// Only the generated derivative leaves the store for this: the originals
+	// stay behind the content boundary and the request stays small.
+	if variant == nil {
+		httprequest.WriteProblem(w, http.StatusNotFound, "not_found", "The photo has no processed image yet.")
+		return
+	}
+	data, mediaType, err := a.content.ReadAlbumThumbnail(target.ID, variant.Path)
+	if err != nil {
+		writeContentError(w, err, "Failed to read the photo image.")
+		return
+	}
+	image := &aiproxy.Image{Data: data, MediaType: mediaType}
+	language := body.Language
+	if language == "" {
+		language = "English"
+	}
+	prompt := describePhotoPrompt(photo, language)
+	ctx, cancel := context.WithTimeout(r.Context(), 150*time.Second)
+	defer cancel()
+	text, err := aiproxy.Config{
+		Format:  aiproxy.Format(config.Services.AI.Format),
+		BaseURL: config.Services.AI.BaseURL,
+		Model:   config.Services.AI.Model,
+		APIKey:  config.Services.AI.APIKey,
+	}.Complete(ctx, aiproxy.Request{
+		System:    "You write concise, factual metadata for a photo library. Describe only what is visible. Never guess names of people or places you cannot read.",
+		Prompt:    prompt,
+		Images:    []aiproxy.Image{*image},
+		MaxTokens: 600,
+		JSON:      true,
+	})
+	if err != nil {
+		var rejected *aiproxy.ErrRejected
+		switch {
+		case errors.As(err, &rejected):
+			httprequest.WriteProblem(w, http.StatusBadGateway, "ai_rejected", rejected.Error())
+		case errors.Is(err, aiproxy.ErrUnavailable):
+			httprequest.WriteProblem(w, http.StatusBadGateway, "ai_unavailable", err.Error())
+		default:
+			httprequest.WriteProblem(w, http.StatusBadRequest, "ai_failed", "The model did not return a usable answer.")
+		}
+		return
+	}
+	result, err := parseDescription(text)
+	if err != nil {
+		httprequest.WriteProblem(w, http.StatusBadGateway, "ai_unusable", "The model did not return a title, description and alt text.")
+		return
+	}
+	httprequest.WriteJSON(w, http.StatusOK, result)
+}
+
+// describePhotoPrompt names the task and the language, with the facts the
+// camera recorded so the model does not contradict them.
+func describePhotoPrompt(photo *content.AlbumPhoto, language string) string {
+	var facts []string
+	if photo.Make != "" || photo.Model != "" {
+		facts = append(facts, "camera: "+strings.TrimSpace(photo.Make+" "+photo.Model))
+	}
+	if photo.Date != "" {
+		facts = append(facts, "taken: "+photo.Date)
+	}
+	if photo.Width > 0 && photo.Height > 0 {
+		facts = append(facts, fmt.Sprintf("pixels: %dx%d", photo.Width, photo.Height))
+	}
+	factText := "none"
+	if len(facts) > 0 {
+		factText = strings.Join(facts, "; ")
+	}
+	return fmt.Sprintf("Write metadata for this photo in %s. Return a JSON object with exactly three string fields: "+
+		"\"title\" (at most 8 words), \"description\" (one or two sentences) and \"alt\" (a plain alt text under 125 characters). "+
+		"Known facts: %s. Use the facts only as context; describe the picture.", language, factText)
+}
+
+// parseDescription accepts a JSON object, optionally fenced in markdown.
+func parseDescription(text string) (describePhotoResult, error) {
+	text = strings.TrimSpace(text)
+	if start := strings.Index(text, "{"); start >= 0 {
+		if end := strings.LastIndex(text, "}"); end > start {
+			text = text[start : end+1]
+		}
+	}
+	var result describePhotoResult
+	if err := json.Unmarshal([]byte(text), &result); err != nil {
+		return result, err
+	}
+	result.Title = strings.TrimSpace(result.Title)
+	result.Description = strings.TrimSpace(result.Description)
+	result.Alt = strings.TrimSpace(result.Alt)
+	if result.Title == "" && result.Description == "" && result.Alt == "" {
+		return result, errors.New("empty description")
+	}
+	return result, nil
 }
 
 // platformAMap is the platform library's AMap configuration. The security

@@ -175,6 +175,57 @@ func TestWorkspacePlatformCountsReflectContentAndHideSecrets(t *testing.T) {
 	}
 }
 
+func TestPlatformAIConfigurationIsAdminWriteWithWriteOnlyKey(t *testing.T) {
+	w := newWorkspaceTestWorld(t)
+	_, token, csrf := w.env.createUserSession("model-reader")
+	reader := w.env.clientFor(token, csrf)
+	const path = "/api/v1/content/ai"
+	// No model configured on a fresh library: an empty document with its digest.
+	_, raw := workspaceRequest(t, w.client, "GET", path, nil, "", 200)
+	var current platformAI
+	decodeJSONBody(t, raw, &current)
+	if current.Model != "" || current.APIKeySet {
+		t.Fatalf("unexpected model configuration: %+v", current)
+	}
+	etag := `"` + current.Digest + `"`
+	// An unconfigured model answers the describe call before any provider is contacted.
+	workspaceRequest(t, w.client, "POST", "/api/v1/ai/describe-photo", map[string]any{"year": "2024", "filename": "x"}, "", 503)
+	workspaceRequest(t, reader, "PUT", path, map[string]any{"format": "openai", "baseUrl": "https://api.example.com/v1", "model": "m"}, etag, 403)
+	workspaceRequest(t, w.client, "PUT", path, map[string]any{"format": "other", "baseUrl": "https://api.example.com/v1", "model": "m"}, etag, 400)
+	workspaceRequest(t, w.client, "PUT", path, map[string]any{"format": "openai", "baseUrl": "https://api.example.com/v1"}, etag, 400)
+	_, raw = workspaceRequest(t, w.client, "PUT", path, map[string]any{
+		"format": "anthropic", "baseUrl": "https://api.example.com/v1/", "model": "claude-x", "apiKey": "sk-test-secret",
+	}, etag, 200)
+	var saved platformAI
+	decodeJSONBody(t, raw, &saved)
+	if saved.Format != "anthropic" || saved.BaseURL != "https://api.example.com/v1" || saved.Model != "claude-x" || !saved.APIKeySet {
+		t.Fatalf("wrong saved configuration: %+v", saved)
+	}
+	if strings.Contains(string(raw), "sk-test-secret") {
+		t.Fatal("the API key leaked into the response")
+	}
+	// Omitting the key keeps it; the file on disk holds it once.
+	_, raw = workspaceRequest(t, w.client, "PUT", path, map[string]any{"format": "openai", "baseUrl": "https://api.example.com/v1", "model": "gpt-x"}, `"`+saved.Digest+`"`, 200)
+	var kept platformAI
+	decodeJSONBody(t, raw, &kept)
+	if !kept.APIKeySet || kept.Model != "gpt-x" {
+		t.Fatalf("omitting the key must keep it: %+v", kept)
+	}
+	stored, err := os.ReadFile(filepath.Join(w.library.ConfigRoot(content.PlatformScopeID), "site.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(stored), "apiKey: sk-test-secret") || strings.Count(string(stored), "sk-test-secret") != 1 {
+		t.Fatalf("site.yaml lost or duplicated the key: %s", stored)
+	}
+	_, raw = workspaceRequest(t, w.client, "PUT", path, map[string]any{"format": "openai", "baseUrl": "https://api.example.com/v1", "model": "gpt-x", "apiKey": ""}, `"`+kept.Digest+`"`, 200)
+	var cleared platformAI
+	decodeJSONBody(t, raw, &cleared)
+	if cleared.APIKeySet {
+		t.Fatalf("an empty key must clear the stored one: %+v", cleared)
+	}
+}
+
 func TestPlatformAMapConfigurationIsAdminWriteWithWriteOnlyCode(t *testing.T) {
 	w := newWorkspaceTestWorld(t)
 	_, token, csrf := w.env.createUserSession("map-reader")

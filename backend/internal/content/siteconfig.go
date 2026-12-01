@@ -58,6 +58,13 @@ type SiteConfigDoc struct {
 			SecurityCode string `json:"-" yaml:"securityCode,omitempty"` // secret: write-only through the API
 			ServiceHost  string `json:"serviceHost,omitempty" yaml:"serviceHost,omitempty"`
 		} `json:"amap" yaml:"amap"`
+		AI struct {
+			// Format is the provider's request shape: "openai" or "anthropic".
+			Format  string `json:"format,omitempty" yaml:"format,omitempty"`
+			BaseURL string `json:"baseUrl,omitempty" yaml:"baseUrl,omitempty"`
+			Model   string `json:"model,omitempty" yaml:"model,omitempty"`
+			APIKey  string `json:"-" yaml:"apiKey,omitempty"` // secret: write-only through the API
+		} `json:"ai" yaml:"ai"`
 		GitHubProxyURL          string `json:"githubProxyUrl,omitempty" yaml:"githubProxyUrl,omitempty"`
 		AnalyticsProxyURL       string `json:"analyticsProxyUrl,omitempty" yaml:"analyticsProxyUrl,omitempty"`
 		CodingActivityProxyURL  string `json:"codingActivityProxyUrl,omitempty" yaml:"codingActivityProxyUrl,omitempty"`
@@ -234,6 +241,83 @@ func (s *Store) SaveAMapConfig(siteID uuid.UUID, browserKey, serviceHost string,
 		}
 		doc.Services.Amap.BrowserKey = browserKey
 		doc.Services.Amap.ServiceHost = serviceHost
+		existingRaw, _, readErr := s.ReadFile(siteID, RootConfig, "site.yaml")
+		if readErr != nil && !errors.Is(readErr, ErrNotFound) {
+			return readErr
+		}
+		out, err := marshalSiteConfig(&doc, existingRaw)
+		if err != nil {
+			return err
+		}
+		newDigest, err = s.WriteFile(siteID, RootConfig, "site.yaml", out)
+		if err != nil {
+			return err
+		}
+		saved, _, _, err = s.GetSiteConfig(siteID)
+		return err
+	})
+	return saved, newDigest, err
+}
+
+// validateAI checks the model configuration: an optional, bounded
+// format, address, model and key without whitespace or control characters.
+// An empty configuration (no model) is valid and simply disables the calls.
+func validateAI(format, baseURL, model, apiKey string) error {
+	if format != "" && format != "openai" && format != "anthropic" {
+		return fieldError("services.ai.format", "must be openai or anthropic")
+	}
+	if !validAMapText(baseURL, 512) || (baseURL != "" && validHTTPURL(baseURL) != nil) {
+		return fieldError("services.ai.baseUrl", "must be empty or an absolute http(s) URL without whitespace")
+	}
+	if !validAMapText(model, 200) {
+		return fieldError("services.ai.model", "must be at most 200 characters without whitespace")
+	}
+	if !validAMapText(apiKey, 512) {
+		return fieldError("services.ai.apiKey", "must be at most 512 characters without whitespace")
+	}
+	if (baseURL == "") != (model == "") {
+		return fieldError("services.ai.model", "address and model are set together")
+	}
+	return nil
+}
+
+// SaveAIConfig rewrites only the model keys of config/site.yaml under
+// If-Match semantics, keeping every other key as written. The API key
+// keeps its stored value unless the request supplies a non-nil replacement
+// through apiKey (empty string clears it).
+func (s *Store) SaveAIConfig(siteID uuid.UUID, format, baseURL, model string, apiKey *string, expectedDigest string) (SiteConfigDoc, string, error) {
+	format = strings.TrimSpace(format)
+	baseURL = strings.TrimRight(strings.TrimSpace(baseURL), "/")
+	model = strings.TrimSpace(model)
+	key := ""
+	if apiKey != nil {
+		key = strings.TrimSpace(*apiKey)
+		apiKey = &key
+	}
+	if err := validateAI(format, baseURL, model, key); err != nil {
+		return SiteConfigDoc{}, "", err
+	}
+	var saved SiteConfigDoc
+	var newDigest string
+	err := s.withFileLock(siteID, "config", "site.yaml", func() error {
+		doc, _, currentDigest, err := s.GetSiteConfig(siteID)
+		if err != nil && !errors.Is(err, ErrNotFound) {
+			return err
+		}
+		if expectedDigest != "" {
+			if err != nil {
+				return err
+			}
+			if currentDigest != expectedDigest {
+				return ErrConflict
+			}
+		}
+		if apiKey != nil {
+			doc.Services.AI.APIKey = key
+		}
+		doc.Services.AI.Format = format
+		doc.Services.AI.BaseURL = baseURL
+		doc.Services.AI.Model = model
 		existingRaw, _, readErr := s.ReadFile(siteID, RootConfig, "site.yaml")
 		if readErr != nil && !errors.Is(readErr, ErrNotFound) {
 			return readErr

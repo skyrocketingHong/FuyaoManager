@@ -5083,6 +5083,178 @@ paths:
                 $ref: '#/components/schemas/Problem'
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/content/ai:
+    get:
+      operationId: platformGetAI
+      tags:
+        - Platform content
+      summary: Read the platform model configuration
+      description: |
+        A full session may read the API format, base URL and model name the
+        console calls. The API key is write-only: reads report only whether
+        one is stored.
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: The model configuration plus the digest of the file that holds it.
+          headers:
+            ETag:
+              description: Quoted digest ETag for If-Match saves.
+              schema: { type: string }
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformAI'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          description: The platform library has no `config/site.yaml` (`not_found`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: The platform content library is not configured (`content_unavailable`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+    put:
+      operationId: platformPutAI
+      tags:
+        - Platform content
+      summary: Save the platform model configuration
+      description: |
+        A full platform administrator session and CSRF are required. The
+        save is guarded by If-Match and rewrites only the model keys; every
+        other key of the platform `site.yaml` stays as written. `apiKey`
+        is write-only: omitted keeps the stored value, an empty string
+        clears it, and the value never appears in any response.
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/CSRFTokenHeader'
+        - name: If-Match
+          in: header
+          required: true
+          description: The quoted digest ETag returned by the last read.
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlatformAIWrite'
+      responses:
+        '200':
+          description: The saved configuration with its new digest.
+          headers:
+            ETag:
+              description: Quoted digest ETag for the next save.
+              schema: { type: string }
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformAI'
+        '400':
+          description: A field failed validation (`validation_error`) or the body is not a single strict JSON object.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: The platform library has no `config/site.yaml` (`not_found`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '412':
+          description: The file changed after it was read (`precondition_failed`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '428':
+          description: The If-Match header is missing.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: The platform content library is not configured (`content_unavailable`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/ai/describe-photo:
+    post:
+      operationId: platformDescribePhoto
+      tags:
+        - Platform content
+      summary: Draft a title, description and alt text for one photo with the configured model
+      description: |
+        A full platform administrator session and CSRF are required. The
+        backend sends the photo's generated thumbnail and camera facts to
+        the configured model and returns its text as a draft; nothing is
+        saved. The provider's API key never reaches the browser.
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/CSRFTokenHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DescribePhotoRequest'
+      responses:
+        '200':
+          description: The drafted metadata.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DescribePhotoResult'
+        '400':
+          description: The body is not a single strict JSON object or the model returned no usable answer (`ai_failed`, `ai_unusable`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: The photo or its processed image is not there (`not_found`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '502':
+          description: The model service refused the call (`ai_rejected`) or could not be reached (`ai_unavailable`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: No model is configured (`ai_unconfigured`) or the platform content library is not configured (`content_unavailable`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/content:
     get:
       operationId: getPlatformContent
@@ -7269,6 +7441,56 @@ components:
           type: boolean
         digest:
           type: string
+    PlatformAI:
+      type: object
+      required: [format, baseUrl, model, apiKeySet, digest]
+      properties:
+        format:
+          type: string
+          enum: [openai, anthropic, ""]
+          description: The provider's request shape; empty when no model is configured.
+        baseUrl: { type: string }
+        model: { type: string }
+        apiKeySet:
+          type: boolean
+          description: Whether a write-only API key is stored; the key itself is never returned.
+        digest: { type: string }
+    PlatformAIWrite:
+      type: object
+      required: [format, baseUrl, model]
+      properties:
+        format:
+          type: string
+          enum: [openai, anthropic, ""]
+        baseUrl:
+          type: string
+          maxLength: 512
+          description: The API root, empty or an absolute http(s) URL without whitespace; set together with model.
+        model:
+          type: string
+          maxLength: 200
+        apiKey:
+          type: string
+          writeOnly: true
+          maxLength: 512
+    DescribePhotoRequest:
+      type: object
+      additionalProperties: false
+      required: [year, filename]
+      properties:
+        year: { type: string, pattern: '^[0-9]{4}$' }
+        filename: { type: string }
+        language:
+          type: string
+          maxLength: 40
+          description: The language to write in; defaults to English.
+    DescribePhotoResult:
+      type: object
+      required: [title, description, alt]
+      properties:
+        title: { type: string }
+        description: { type: string }
+        alt: { type: string }
     PlatformAMapWrite:
       type: object
       required:

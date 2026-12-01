@@ -2114,6 +2114,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/content/ai": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the platform model configuration
+         * @description A full session may read the API format, base URL and model name the
+         *     console calls. The API key is write-only: reads report only whether
+         *     one is stored.
+         */
+        get: operations["platformGetAI"];
+        /**
+         * Save the platform model configuration
+         * @description A full platform administrator session and CSRF are required. The
+         *     save is guarded by If-Match and rewrites only the model keys; every
+         *     other key of the platform `site.yaml` stays as written. `apiKey`
+         *     is write-only: omitted keeps the stored value, an empty string
+         *     clears it, and the value never appears in any response.
+         */
+        put: operations["platformPutAI"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/describe-photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Draft a title, description and alt text for one photo with the configured model
+         * @description A full platform administrator session and CSRF are required. The
+         *     backend sends the photo's generated thumbnail and camera facts to
+         *     the configured model and returns its text as a draft; nothing is
+         *     saved. The provider's API key never reaches the browser.
+         */
+        post: operations["platformDescribePhoto"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/content": {
         parameters: {
             query?: never;
@@ -3310,6 +3363,37 @@ export interface components {
             serviceHost: string;
             amapSecurityCodeSet: boolean;
             digest: string;
+        };
+        PlatformAI: {
+            /**
+             * @description The provider's request shape; empty when no model is configured.
+             * @enum {string}
+             */
+            format: "openai" | "anthropic" | "";
+            baseUrl: string;
+            model: string;
+            /** @description Whether a write-only API key is stored; the key itself is never returned. */
+            apiKeySet: boolean;
+            digest: string;
+        };
+        PlatformAIWrite: {
+            /** @enum {string} */
+            format: "openai" | "anthropic" | "";
+            /** @description The API root, empty or an absolute http(s) URL without whitespace; set together with model. */
+            baseUrl: string;
+            model: string;
+            apiKey?: string;
+        };
+        DescribePhotoRequest: {
+            year: string;
+            filename: string;
+            /** @description The language to write in; defaults to English. */
+            language?: string;
+        };
+        DescribePhotoResult: {
+            title: string;
+            description: string;
+            alt: string;
         };
         PlatformAMapWrite: {
             browserKey: string;
@@ -8598,6 +8682,193 @@ export interface operations {
                 };
             };
             /** @description The platform content library is not configured (`content_unavailable`). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    platformGetAI: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The model configuration plus the digest of the file that holds it. */
+            200: {
+                headers: {
+                    /** @description Quoted digest ETag for If-Match saves. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformAI"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            /** @description The platform library has no `config/site.yaml` (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The platform content library is not configured (`content_unavailable`). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    platformPutAI: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description CSRF token bound to the session. */
+                "X-CSRF-Token": components["parameters"]["CSRFTokenHeader"];
+                /** @description The quoted digest ETag returned by the last read. */
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlatformAIWrite"];
+            };
+        };
+        responses: {
+            /** @description The saved configuration with its new digest. */
+            200: {
+                headers: {
+                    /** @description Quoted digest ETag for the next save. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformAI"];
+                };
+            };
+            /** @description A field failed validation (`validation_error`) or the body is not a single strict JSON object. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description The platform library has no `config/site.yaml` (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The file changed after it was read (`precondition_failed`). */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The If-Match header is missing. */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The platform content library is not configured (`content_unavailable`). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    platformDescribePhoto: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description CSRF token bound to the session. */
+                "X-CSRF-Token": components["parameters"]["CSRFTokenHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DescribePhotoRequest"];
+            };
+        };
+        responses: {
+            /** @description The drafted metadata. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DescribePhotoResult"];
+                };
+            };
+            /** @description The body is not a single strict JSON object or the model returned no usable answer (`ai_failed`, `ai_unusable`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description The photo or its processed image is not there (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The model service refused the call (`ai_rejected`) or could not be reached (`ai_unavailable`). */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No model is configured (`ai_unconfigured`) or the platform content library is not configured (`content_unavailable`). */
             503: {
                 headers: {
                     [name: string]: unknown;
