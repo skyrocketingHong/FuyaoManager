@@ -55,7 +55,7 @@ it('pins the column header below the blur zone and below a list heading', () => 
 });
 
 it('blurs the whole bar with every layer and fades each one out below it', () => {
-	expect(rule(shellCss, barOverlay)).toContain('--progressive-blur-tint: 36%');
+	expect(rule(shellCss, barOverlay)).toContain('--progressive-blur-tint: 60%');
 	expect(rule(shellCss, `${barOverlay} > span`)).toContain('--blur-depth: 100%');
 	expect(rule(shellCss, `${barOverlay} > span`)).toContain(
 		'--blur-mask: linear-gradient(to bottom, #000 var(--topbar-height), transparent var(--blur-end))'

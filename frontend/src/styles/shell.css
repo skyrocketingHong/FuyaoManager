@@ -219,14 +219,17 @@
 	}
 }
 
+/* The window's bottom edge carries no controls, so its veil stays lighter
+   than the bar's; the layers hold a plateau of their blur rather than a
+   solid band. */
 .scroll-edge-blur {
 	--progressive-blur-color: var(--content-surface, var(--background));
-	--progressive-blur-tint: 24%;
+	--progressive-blur-tint: 42%;
 	block-size: var(--scroll-edge-depth);
 }
 
 .scroll-edge-blur[data-edge] > span {
-	--blur-mask: linear-gradient(var(--blur-direction), #000 5%, rgb(0 0 0 / 20%) 40%, transparent 90%);
+	--blur-mask: linear-gradient(var(--blur-direction), #000 5%, rgb(0 0 0 / 40%) 40%, transparent 90%);
 }
 
 /* The bar's overlay is as tall as the bar plus its fade zone. Every layer
@@ -234,7 +237,7 @@
    under the bar meets the complete stack; below the bar each layer thins
    out at its own pace, the stronger the layer the sooner it is gone. */
 .topbar > .scroll-edge-blur[data-edge='top'] {
-	--progressive-blur-tint: 36%;
+	--progressive-blur-tint: 60%;
 }
 
 .topbar > .scroll-edge-blur[data-edge='top'] > span {
