@@ -7,6 +7,14 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the
 product uses the `Y.M.P` version scheme. API and theme-contract versions
 are maintained separately.
 
+## 0.13.0 - 2026-12-01
+
+- Present Friends and Places as tree tables. The online and offline friend groups share one frame and one set of column headings, new entries take the group chosen in the top bar, and dragging reorders within a group. City rows open onto their places, with edit, add-place and remove in a row menu. Albums drop the repeated page heading and show the photo count in the toolbar.
+- Scroll the workspace edge to edge. On desktop the content scrolls under the top bar and reaches the window bottom, with a progressive blur at both edges; lists scroll with the page and keep their header below the top bar, and editor panes reach the window bottom.
+- Load the next batch of posts, users and audit logs when the list is scrolled to its end. The footer keeps one height and shows the indicator while loading, then the loaded or total count. The per-load size option is removed.
+- Sync the management console design and interaction guide with its 2026-11-30 revisions.
+- Align the code structure with the robot platform: pages follow the route paths, frontend suites live in the repository `tests/` directory, and the backend `httpapi` splits into an entry point, `server`, `httprequest` and `ui`.
+
 ## 0.12.2 - 2026-11-30
 
 - Move the sidebar toggle to the left edge of the top bar and keep the brand in the sidebar. Balance Chinese group headings in the icon rail and distinguish the site heading from its overview link.
