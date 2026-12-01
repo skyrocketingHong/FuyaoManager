@@ -27,16 +27,18 @@ declare global {
 	}
 }
 
-// loadAMap injects the AMap script once per key.
-const amapLoads = new Map<string, Promise<AMapLike | null>>();
-function loadAMap(key: string, serviceHost?: string): Promise<AMapLike | null> {
+// The console always loads the map through its own same-origin service
+// proxy (the backend forwards to AMap and adds the stored security code), so
+// the browser never handles the code and the CSP needs no AMap data host.
+// The SDK reads the security config once, at script load, so the proxy is
+// the only mode the console uses.
+const amapServiceHost = `${window.location.origin}/_AMapService`;
+let amapLoad: Promise<AMapLike | null> | undefined;
+function loadAMap(key: string): Promise<AMapLike | null> {
 	if (!key) return Promise.resolve(null);
-	const cached = amapLoads.get(key);
-	if (cached) return cached;
-	const load = new Promise<AMapLike | null>((resolve) => {
-		if (serviceHost) {
-			window._AMapSecurityConfig = { serviceHost };
-		}
+	if (amapLoad) return amapLoad;
+	amapLoad = new Promise<AMapLike | null>((resolve) => {
+		window._AMapSecurityConfig = { serviceHost: amapServiceHost };
 		const existing = document.querySelector<HTMLScriptElement>('script[data-amap-key]');
 		const settle = () => {
 			if (window.AMap) resolve(window.AMap);
@@ -56,8 +58,7 @@ function loadAMap(key: string, serviceHost?: string): Promise<AMapLike | null> {
 		script.addEventListener('error', () => resolve(null));
 		document.head.appendChild(script);
 	});
-	amapLoads.set(key, load);
-	return load;
+	return amapLoad;
 }
 
 export default function FootprintEditorDialog({
@@ -65,8 +66,6 @@ export default function FootprintEditorDialog({
 	title,
 	record,
 	mapKey,
-	mapServiceHost,
-	mapSecurityCodeSet,
 	hasDuplicateId,
 	onApply,
 	onDirty,
@@ -77,9 +76,6 @@ export default function FootprintEditorDialog({
 	title: string;
 	record: FootprintCity | FootprintPlace;
 	mapKey: string;
-	mapServiceHost: string;
-	/** A security code is stored for this scope; the console picker cannot use it. */
-	mapSecurityCodeSet?: boolean;
 	hasDuplicateId: (id: string) => boolean;
 	onApply: (fields: FootprintFields) => void;
 	onDirty: (dirty: boolean) => void;
@@ -99,7 +95,7 @@ export default function FootprintEditorDialog({
 		let cancelled = false;
 		let map: InstanceType<AMapLike['Map']> | undefined;
 		setMapState('loading');
-		void loadAMap(mapKey, mapServiceHost).then((AMap) => {
+		void loadAMap(mapKey).then((AMap) => {
 			if (cancelled || !mapHost.current) return;
 			if (!AMap) {
 				setMapState('failed');
@@ -123,7 +119,7 @@ export default function FootprintEditorDialog({
 			cancelled = true;
 			map?.destroy?.();
 		};
-	}, [open, showMap, mapKey, mapServiceHost, form, record, onDirty]);
+	}, [open, showMap, mapKey, form, record, onDirty]);
 
 	return (
 		<Modal
@@ -174,9 +170,7 @@ export default function FootprintEditorDialog({
 				{showMap && (
 					<section id={mapId} className="footprint-map" aria-label={t('footprints.pickerTitle')}>
 						{mapState === 'loading' && <PageLoading spec="section" />}
-						{mapState === 'failed' && <Alert type="warning" showIcon title={t('footprints.mapUnavailable')} description={t(
-							mapSecurityCodeSet && !mapServiceHost ? 'footprints.mapNeedsServiceHost' : 'footprints.mapUnavailableBody'
-						)} />}
+						{mapState === 'failed' && <Alert type="warning" showIcon title={t('footprints.mapUnavailable')} description={t('footprints.mapUnavailableBody')} />}
 						{mapState === 'ready' && <p>{t('footprints.picking')}</p>}
 						<div ref={mapHost} hidden={mapState === 'failed'} className="footprint-map-canvas" />
 					</section>

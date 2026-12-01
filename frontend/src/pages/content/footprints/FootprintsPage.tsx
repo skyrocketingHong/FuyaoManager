@@ -91,7 +91,9 @@ export default function FootprintsPage() {
 	const confirmDialog = useConfirmDialog(scope.key);
 	const feedback = useFeedback();
 	const [site, setSite] = useState<Site | null>(null);
-	const [amap, setAMap] = useState<{ key: string; serviceHost: string; securityCodeSet: boolean }>();
+	// The site's browser key for independent places; the console proxy adds
+	// the platform's stored security code, so only the key is read here.
+	const [amapKey, setAMapKey] = useState<string>();
 	const [errorKey, setErrorKey] = useState<MessageKey | null>(null);
 	const [writeError, setWriteError] = useState<MessageKey | null>(null);
 	const [expandedKeys, setExpandedKeys] = useState<Key[]>([]);
@@ -135,7 +137,7 @@ export default function FootprintsPage() {
 
 	useEffect(() => {
 		setSite(null);
-		setAMap(undefined);
+		setAMapKey(undefined);
 		setExpandedKeys([]);
 		setEdit(null);
 		setEditOpen(false);
@@ -146,13 +148,9 @@ export default function FootprintsPage() {
 			void getSite(siteId).then((site) => { if (active) setSite(site); }).catch(() => {});
 		}
 		if (siteId && !scope.amap) {
-			void getSiteConfig(siteId).then(({ config, amapSecurityCodeSet }) => {
+			void getSiteConfig(siteId).then(({ config }) => {
 				if (!active) return;
-				setAMap({
-					key: config.services?.amap?.browserKey ?? '',
-					serviceHost: config.services?.amap?.serviceHost ?? '',
-					securityCodeSet: amapSecurityCodeSet ?? false
-				});
+				setAMapKey(config.services?.amap?.browserKey ?? '');
 			}).catch(() => {});
 		}
 		void load();
@@ -455,9 +453,7 @@ export default function FootprintsPage() {
 				record={edit.record}
 				title={t(edit.creating ? (edit.record.type === 'city' ? 'footprints.addCity' : 'footprints.addPlace') :
 					(edit.record.type === 'city' ? 'footprints.editCity' : 'footprints.editPlace'))}
-				mapKey={scope.amap ? scope.amap.browserKey ?? '' : amap?.key ?? ''}
-				mapServiceHost={scope.amap ? scope.amap.serviceHost ?? '' : amap?.serviceHost ?? ''}
-				mapSecurityCodeSet={scope.amap ? scope.amap.amapSecurityCodeSet : amap?.securityCodeSet}
+				mapKey={scope.amap ? scope.amap.browserKey ?? '' : amapKey ?? ''}
 				hasDuplicateId={(id) => cities.some((entry, index) =>
 					((edit.record.type !== 'city' || edit.creating || index !== edit.cityIndex) && entry.id === id) ||
 					entry.places?.some((place, placeIndex) =>

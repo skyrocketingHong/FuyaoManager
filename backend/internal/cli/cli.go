@@ -35,6 +35,7 @@ import (
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/db"
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/edge"
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/httpapi"
+	"github.com/skyrocketingHong/FuyaoManager/backend/internal/httpapi/ui/amapproxy"
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/managedpublish"
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/mediatask"
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/model"
@@ -544,6 +545,15 @@ func runServe(ctx context.Context) error {
 			previewHost = parsed.Hostname()
 		}
 		handler = httpapi.WithUI(handler, cfg.AdminUIDir, previewHost)
+		// The console's map picker talks to AMap through a same-origin service
+		// path (the SDK appends it to its service host); the proxy in front of
+		// the console forwards to fixed AMap upstreams and adds the stored
+		// security code, so the console CSP needs no third-party data source.
+		consoleOrigin := ""
+		if len(cfg.RPOrigins) > 0 {
+			consoleOrigin = cfg.RPOrigins[0]
+		}
+		handler = amapproxy.New(consoleOrigin, amapproxy.PlatformSecurityCode(platformContent), handler)
 	}
 
 	server := &http.Server{

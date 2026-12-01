@@ -12,9 +12,12 @@ import (
 // uiCSP keeps the console self-contained: same-origin scripts, connections,
 // and fonts; antd's runtime styling requires inline styles. The console
 // never embeds third-party content, with one named exception: the Places
-// map picker loads the AMap browser SDK, so its script host and the AMap
-// and Autonavi hosts it fetches tiles and data from are allowed.
-const uiCSP = "default-src 'self'; script-src 'self' https://webapi.amap.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.amap.com https://*.autonavi.com; font-src 'self' data:; connect-src 'self' https://*.amap.com https://*.autonavi.com; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+// map picker loads the AMap browser SDK from its script host and plugin CDN.
+// The SDK runs one inline size probe (it needs 'unsafe-inline' for
+// scripts) and, behind the same-origin service proxy (amapproxy), sends its
+// data requests to this origin instead of AMap's REST hosts; only map
+// tiles may still come from AMap and Autonavi image hosts.
+const uiCSP = "default-src 'self'; script-src 'self' 'unsafe-inline' https://webapi.amap.com https://jsapi-service.amap.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.amap.com https://*.autonavi.com; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
 
 // Handler serves the built admin console for non-API paths and delegates
 // everything under /api/ to the management API. The console is a static SPA:
