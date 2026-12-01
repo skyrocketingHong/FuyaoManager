@@ -7,6 +7,11 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the
 product uses the `Y.M.P` version scheme. API and theme-contract versions
 are maintained separately.
 
+## 0.15.1 - 2026-12-01
+
+- Pinned list headers sat too low on desktop. The workspace scroller's top inset is now a spacer, so the column header and the list heading pin below the bar's blur zone, and a column header follows its pinned list heading.
+- The bar's progressive blur is stronger: all five layers span the whole bar and end one after another below it instead of being cut off inside the bar.
+
 ## 0.15.0 - 2026-12-01
 
 - Platform settings gains "Model access": the API format, base URL, model name and a write-only API key. Album photos get a one-click title, description and alt text, and articles a summary with tag suggestions; the result fills the form as a draft for the administrator to apply.
