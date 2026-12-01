@@ -398,9 +398,11 @@ describe('deep links and menu selection', () => {
 			return fallback(method, path, ...rest);
 		});
 		renderAt('/sites/abc/posts/tech%2Fhello.md/edit');
-		const title = (await screen.findByLabelText(zh['posts.fieldTitle'])) as HTMLInputElement;
-		expect(title.value).toBe('Loaded article');
-		expect(title.disabled).toBe(true);
+		await waitFor(() => {
+			const title = screen.getByLabelText(zh['posts.fieldTitle']) as HTMLInputElement;
+			expect(title.value).toBe('Loaded article');
+			expect(title.disabled).toBe(true);
+		});
 		expect(
 			(
 				screen.getByRole('button', {
