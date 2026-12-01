@@ -7,6 +7,13 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the
 product uses the `Y.M.P` version scheme. API and theme-contract versions
 are maintained separately.
 
+## 0.16.0 - 2026-12-02
+
+- Shorten the bottom scroll fade to 16px. Both edges fade in or out as the workspace scrolls, including after more articles load. Fix the extra column and off-center drag handles in Friends.
+- Present API operations in a collapsible list. Expanded details use up to three columns according to the space available.
+- Add permanent removal of completed build and historical release records and their files. File-only cleanup remains available. Active previews, live releases and referenced builds are protected.
+- Administrators can remove unused theme versions and retry interrupted managed-package cleanup. Apply database migration 0024 with the new backend before updating the console.
+
 ## 0.15.8 - 2026-12-01
 
 - Update the platform and FuyaoHomepage together. Site builds now prepare their inputs with the theme’s TypeScript entry point, and album tasks run its TypeScript indexer.
