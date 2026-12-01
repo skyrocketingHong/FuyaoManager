@@ -47,7 +47,7 @@
 
 .appearance-transparency-control {
 	display: grid;
-	grid-template-columns: minmax(0, 1fr) 4ch;
+	grid-template-columns: minmax(0, 1fr) 5ch;
 	align-items: center;
 	inline-size: min(16rem, 100%);
 	min-block-size: var(--field-min-height);

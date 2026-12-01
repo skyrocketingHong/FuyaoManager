@@ -1,6 +1,6 @@
 /**
- * Pinned list headers in the workspace: the column header pins at the blur
- * zone's lower edge, and right below the list heading when there is one.
+ * Pinned list headers in the workspace: the column header pins below the
+ * toolbar, and right below the list heading when there is one.
  * Chromium measures sticky offsets from the scroller's content edge, so the
  * workspace's top inset must be a spacer instead of padding. The CSS is
  * asserted as source, the heading measurement against the rendered TablePanel.
@@ -36,7 +36,7 @@ it('keeps the top inset of the workspace scroller out of its padding', () => {
 	);
 });
 
-it('pins the column header below the blur zone and below a list heading', () => {
+it('pins the column header below the toolbar and below a list heading', () => {
 	expect(
 		rule(
 			desktopPages,
@@ -53,22 +53,27 @@ it('pins the column header below the blur zone and below a list heading', () => 
 	).toContain('--table-head-top: calc(var(--panel-sticky-base, 0px) + var(--panel-heading-block, 0px))');
 });
 
-it('mirrors the appearance-controlled fade and keeps coverage over the wrapped bar', () => {
+it('mirrors the long gradient without changing the toolbar clearance', () => {
+	const tokens = rule(shellCss, ':root');
 	const top = rule(shellCss, ".scroll-edge-blur[data-edge='top']");
 	const bottom = rule(shellCss, ".scroll-edge-blur[data-edge='bottom']");
 	const edgeTint = rule(shellCss, '.scroll-edge-blur::before');
 	const effects = shellCss.slice(shellCss.indexOf('@supports (backdrop-filter: blur(2px))'));
 	const edgeBlur = rule(effects, '.scroll-edge-blur::before');
 
+	expect(tokens).toContain('--scroll-edge-depth: calc(var(--topbar-height) + var(--space-5))');
+	expect(tokens).toContain('--scroll-edge-visual-depth: min(150px, 30dvh)');
+	expect(rule(shellCss, '::view-transition-group(workspace)')).toContain('clip-path: inset(var(--scroll-edge-depth) 0 0)');
 	expect(top).toContain('--edge-direction: to bottom');
-	expect(top).toContain('--edge-solid: calc(100% - var(--scroll-edge-fade))');
-	expect(top).toContain('inset-block-end: calc(-1 * var(--scroll-edge-fade))');
+	expect(top).toContain('position: sticky');
+	expect(top).toContain('block-size: 0');
+	expect(top).toContain('z-index: 1');
 	expect(bottom).toContain('--edge-direction: to top');
-	expect(bottom).toContain('block-size: var(--scroll-edge-fade)');
-	expect(edgeTint).toContain('calc(100% - var(--appearance-transparency, 40%))');
-	expect(edgeTint).toContain('linear-gradient(var(--edge-direction), var(--edge-tint) var(--edge-solid), transparent)');
-	expect(edgeBlur).toContain('linear-gradient(var(--edge-direction), #000 var(--edge-solid), transparent)');
-	expect(edgeBlur).toContain('var(--appearance-blur-scale, 1)');
+	expect(edgeTint).toContain('block-size: var(--scroll-edge-visual-depth)');
+	expect(edgeTint).toContain('var(--appearance-opacity, 60%)');
+	expect(edgeTint).toContain('linear-gradient(var(--edge-direction), var(--edge-tint), transparent)');
+	expect(edgeBlur).toContain('linear-gradient(var(--edge-direction), #000 50%, transparent)');
+	expect(edgeBlur).toContain('backdrop-filter: blur(4px)');
 });
 
 it('hides the edges in accessibility modes and the bottom fade at the end of scrolling', () => {

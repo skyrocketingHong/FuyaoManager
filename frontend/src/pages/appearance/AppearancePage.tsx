@@ -20,7 +20,6 @@ import {
 import {
 	accentPresets,
 	defaultAppearance,
-	maxAppearanceTransparency,
 	resetAppearance,
 	setAppearance,
 	subscribeTheme,
@@ -75,7 +74,7 @@ export default function AppearancePage() {
 		appearance.mode === defaultAppearance.mode &&
 		appearance.accent === defaultAppearance.accent &&
 		tint === defaultAppearance.contentBackground &&
-		appearance.transparency === defaultAppearance.transparency &&
+		appearance.opacity === defaultAppearance.opacity &&
 		appearance.sidebarHoverExpand === defaultAppearance.sidebarHoverExpand &&
 		time.timezone === defaultTimePreferences.timezone &&
 		time.preset === defaultTimePreferences.preset &&
@@ -200,15 +199,15 @@ export default function AppearancePage() {
 						<div className="appearance-transparency-control">
 							<Slider
 								min={0}
-								max={maxAppearanceTransparency}
-								value={appearance.transparency}
+								max={100}
+								value={appearance.opacity}
 								ariaLabelledByForHandle={transparencyLabel}
 								ariaValueTextFormatterForHandle={(value) => `${value}%`}
 								tooltip={{ open: false }}
-								onChange={(transparency) => setAppearance({ transparency })}
+								onChange={(opacity) => setAppearance({ opacity })}
 							/>
 							<span className="appearance-transparency-value" aria-hidden="true">
-								{appearance.transparency}%
+								{appearance.opacity}%
 							</span>
 						</div>
 					</div>

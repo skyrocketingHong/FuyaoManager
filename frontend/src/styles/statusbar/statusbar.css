@@ -128,8 +128,7 @@
 /* A fade over each edge of the page area while content is hidden behind it. */
 .topbar-scroll::before,
 .topbar-scroll::after {
-	--toolbar-fade-radius: calc(6px * var(--appearance-blur-scale, 1));
-	--toolbar-fade-tint: calc(100% - var(--appearance-transparency, 40%) * 0.45);
+	--toolbar-fade-tint: calc(55% + var(--appearance-opacity, 60%) * 0.45);
 	content: '';
 	position: absolute;
 	z-index: 2;
@@ -137,8 +136,8 @@
 	width: 18px;
 	opacity: 0;
 	pointer-events: none;
-	-webkit-backdrop-filter: blur(var(--toolbar-fade-radius));
-	backdrop-filter: blur(var(--toolbar-fade-radius));
+	-webkit-backdrop-filter: blur(6px);
+	backdrop-filter: blur(6px);
 	background: color-mix(in srgb, var(--card) var(--toolbar-fade-tint), transparent);
 }
 @media (prefers-reduced-motion: no-preference) {

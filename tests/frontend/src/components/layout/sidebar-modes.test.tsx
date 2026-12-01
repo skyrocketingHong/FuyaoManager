@@ -126,6 +126,19 @@ afterAll(() => {
 });
 
 describe('sidebar modes', () => {
+	it('keeps the progressive blur outside the toolbar controls and scrolling content', async () => {
+		renderAt('/sites');
+		await screen.findByText('page-sites');
+		const topbar = document.querySelector('.topbar');
+		const top = document.querySelector(".scroll-edge-blur[data-edge='top']");
+		const bottom = document.querySelector(".scroll-edge-blur[data-edge='bottom']");
+
+		expect(top?.nextElementSibling).toBe(topbar);
+		expect(bottom?.previousElementSibling).toBe(document.getElementById('workspace'));
+		expect(top?.getAttribute('aria-hidden')).toBe('true');
+		expect(bottom?.getAttribute('aria-hidden')).toBe('true');
+	});
+
 	it('keeps the navigation tree, account and focused toggle through repeated explicit changes', async () => {
 		renderAt('/sites');
 		await screen.findByText('page-sites');

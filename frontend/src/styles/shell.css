@@ -1,7 +1,7 @@
 /* Workspace scroll geometry follows robot-platform/frontend/styles/shell.css. */
 :root {
-	--scroll-edge-fade: var(--space-5);
-	--scroll-edge-depth: calc(var(--topbar-height) + var(--scroll-edge-fade));
+	--scroll-edge-depth: calc(var(--topbar-height) + var(--space-5));
+	--scroll-edge-visual-depth: min(150px, 30dvh);
 	/* Keep the first table header at or below its sticky offset. */
 	--workspace-top-inset: var(--scroll-edge-depth);
 }
@@ -119,47 +119,49 @@
 /* Mirrored gradient tint and backdrop mask adapted from Skiper UI's
    Progressive Blur (https://skiper-ui.com/v1/skiper41), inspired by Devouring Details. */
 .scroll-edge-blur {
-	--edge-solid: 0px;
 	position: absolute;
 	inset-inline: 0;
+	flex: none;
 	pointer-events: none;
 }
 
+/* The zero-height anchor follows the toolbar. Its decoration sits below
+   the toolbar controls and the sticky table headings. */
 .scroll-edge-blur[data-edge='top'] {
 	--edge-direction: to bottom;
-	--edge-solid: calc(100% - var(--scroll-edge-fade));
+	position: sticky;
 	inset-block-start: 0;
-	inset-block-end: calc(-1 * var(--scroll-edge-fade));
-	z-index: 0;
+	block-size: 0;
+	z-index: 1;
 }
 
 .scroll-edge-blur[data-edge='bottom'] {
 	--edge-direction: to top;
 	display: none;
 	inset-block-end: 0;
-	block-size: var(--scroll-edge-fade);
+	block-size: var(--scroll-edge-visual-depth);
 	z-index: 4;
-	flex: none;
 }
 
 .scroll-edge-blur::before {
 	--edge-tint: color-mix(
 		in oklab,
-		var(--content-surface, var(--background)) calc(100% - var(--appearance-transparency, 40%)),
+		var(--content-surface, var(--background)) var(--appearance-opacity, 60%),
 		transparent
 	);
 	content: '';
 	position: absolute;
-	inset: 0;
-	background: linear-gradient(var(--edge-direction), var(--edge-tint) var(--edge-solid), transparent);
+	inset-block-start: 0;
+	inset-inline: 0;
+	block-size: var(--scroll-edge-visual-depth);
+	background: linear-gradient(var(--edge-direction), var(--edge-tint), transparent);
 }
 
 @supports (backdrop-filter: blur(2px)) and (mask-image: linear-gradient(black, transparent)) {
 	.scroll-edge-blur::before {
-		--edge-mask: linear-gradient(var(--edge-direction), #000 var(--edge-solid), transparent);
-		--edge-radius: calc(14px * var(--appearance-blur-scale, 1));
-		-webkit-backdrop-filter: blur(var(--edge-radius));
-		backdrop-filter: blur(var(--edge-radius));
+		--edge-mask: linear-gradient(var(--edge-direction), #000 50%, transparent);
+		-webkit-backdrop-filter: blur(4px);
+		backdrop-filter: blur(4px);
 		-webkit-mask-image: var(--edge-mask);
 		mask-image: var(--edge-mask);
 	}
@@ -179,7 +181,7 @@
 	.shell-content {
 		flex: 1 1 0;
 		padding-block: 0 var(--space-4);
-		scroll-padding-block: var(--scroll-edge-depth) var(--scroll-edge-fade);
+		scroll-padding-block: var(--scroll-edge-depth) var(--space-5);
 	}
 
 	/* The top inset is a spacer, not padding: Chromium measures sticky
@@ -204,14 +206,14 @@
 		.scroll-edge-blur[data-edge='bottom'] {
 			display: block;
 			position: sticky;
-			margin-block-start: calc(-1 * var(--scroll-edge-fade));
+			margin-block-start: calc(-1 * var(--scroll-edge-visual-depth));
 		}
 
 		.scroll-edge-blur[data-edge='bottom']::before {
 			opacity: 0;
 			animation: workspace-bottom-fade linear both;
 			animation-timeline: scroll(root block);
-			animation-range: calc(100% - var(--scroll-edge-fade)) 100%;
+			animation-range: calc(100% - var(--scroll-edge-visual-depth)) 100%;
 		}
 	}
 }

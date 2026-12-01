@@ -6,19 +6,18 @@ export interface AppearancePreferences {
 	accent: string;
 	/** Personal tint mixed into the content surface; null follows the theme. */
 	contentBackground: string | null;
-	transparency: number;
+	opacity: number;
 	sidebarHoverExpand: boolean;
 }
 export interface ThemeState extends AppearancePreferences {
 	dark: boolean;
 }
 export const appearanceStorageKey = 'fuyao-manager-appearance:v1';
-export const maxAppearanceTransparency = 70;
 export const defaultAppearance: AppearancePreferences = {
 	mode: 'system',
 	accent: '#1677ff',
 	contentBackground: null,
-	transparency: 40,
+	opacity: 60,
 	sidebarHoverExpand: false
 };
 export const accentPresets = [
@@ -36,8 +35,18 @@ export const accentPresets = [
 	{ name: 'graphite', color: '#64748b' }
 ] as const;
 
+function normalizePercentage(value: unknown): number | undefined {
+	if (typeof value === 'number' && Number.isFinite(value)) {
+		return Math.round(Math.min(100, Math.max(0, value)));
+	}
+}
+
 export function normalizeAppearance(value: unknown): AppearancePreferences {
-	const input = value && typeof value === 'object' ? (value as Partial<AppearancePreferences>) : {};
+	const input = value && typeof value === 'object'
+		? (value as Partial<AppearancePreferences> & { transparency?: unknown })
+		: {};
+	// The former setting stored the complement of opacity, up to 70%.
+	const legacyTransparency = normalizePercentage(input.transparency);
 	return {
 		mode:
 			input.mode === 'light' || input.mode === 'dark' || input.mode === 'system'
@@ -51,10 +60,9 @@ export function normalizeAppearance(value: unknown): AppearancePreferences {
 			typeof input.contentBackground === 'string' && /^#[\da-f]{6}$/i.test(input.contentBackground)
 				? input.contentBackground.toLowerCase()
 				: null,
-		transparency:
-			typeof input.transparency === 'number' && Number.isFinite(input.transparency)
-				? Math.round(Math.min(maxAppearanceTransparency, Math.max(0, input.transparency)))
-				: defaultAppearance.transparency,
+		opacity: normalizePercentage(input.opacity) ?? (
+			legacyTransparency === undefined ? defaultAppearance.opacity : 100 - Math.min(70, legacyTransparency)
+		),
 		sidebarHoverExpand: input.sidebarHoverExpand === true
 	};
 }
@@ -130,7 +138,7 @@ export function setAppearance(patch: Partial<AppearancePreferences>): void {
 				mode: state.mode,
 				accent: state.accent,
 				contentBackground: state.contentBackground,
-				transparency: state.transparency,
+				opacity: state.opacity,
 				sidebarHoverExpand: state.sidebarHoverExpand
 			})
 		);
