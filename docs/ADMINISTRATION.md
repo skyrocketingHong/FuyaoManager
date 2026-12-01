@@ -1,8 +1,8 @@
 English | [简体中文](./ADMINISTRATION_ZH.md)
 
-# Accounts, operation logs and console appearance
+# Accounts, operation logs and platform settings
 
-The platform sidebar's settings group provides user management, operation logs and appearance. User management and audit reads require a full administrator session; writes also require an allowed Origin and CSRF token. Members can use their own account settings and console appearance.
+The platform sidebar's settings group provides user management, operation logs and the Platform settings page. User management and audit reads require a full administrator session; writes also require an allowed Origin and CSRF token. Members can use their own account settings and console the personal appearance options of Platform settings.
 
 ## Accounts and authorization
 
@@ -30,9 +30,13 @@ The log covers authentication, administrative/business mutations and denied requ
 
 The management HTTP surface provides audit reads only. PostgreSQL records follow the existing database backup process; no external centralized audit archive is configured in this iteration. Detailed build output remains on the builds page.
 
-## Console appearance
+## Platform settings
 
-Appearance provides light, dark and system modes, twelve accent presets, a custom color picker and reset. Changes immediately update console components and CSS variables and persist in the browser. System mode follows OS changes; other tabs synchronize. The account menu also links to appearance, and the top-bar quick toggle preserves the accent. Error/warning colors remain semantic; custom accent text is adjusted for contrast against its actual surfaces.
+The Platform settings page holds the personal appearance, date and time, decoration schedule, and the map service that only platform administrators may edit.
+
+The personal appearance provides light, dark and system modes, twelve accent presets, a custom color picker and reset. Changes immediately update console components and CSS variables and persist in the browser. System mode follows OS changes; other tabs synchronize. The account menu also links to appearance, and the top-bar quick toggle preserves the accent. Error/warning colors remain semantic; custom accent text is adjusted for contrast against its actual surfaces.
+
+The map service stores the platform library's AMap browser key, service host and security code under an ETag-guarded save; the security code is write-only. The platform Places picker and the builds of sites on platform sources use these keys. The console picker loads the map only through the service host proxy and is unavailable without one, while coordinate inputs keep working. The endpoints are `GET|PUT /api/v1/content/amap`.
 
 See the [management OpenAPI](../contracts/openapi/openapi.yaml) for the contract and [UI_REFERENCE.md](./UI_REFERENCE.md) for reused UI sources. Business publishing stays isolated: account authorization and appearance changes do not apply Caddy or switch running websites.
 

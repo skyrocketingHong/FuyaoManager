@@ -68,6 +68,16 @@ vi.mock('../../../../frontend/src/lib/sites/site-list', () => ({
 	loadSiteList: vi.fn(),
 	upsertSite: vi.fn()
 }));
+// The settings page reads the platform AMap keys; keep that read answered
+// instead of going through the stub client, which has no ETag to return.
+vi.mock('../../../../frontend/src/lib/api/content', async (original) => ({
+	...(await original<typeof import('../../../../frontend/src/lib/api/content')>()),
+	getPlatformAMap: async () => ({
+		data: { browserKey: '', serviceHost: '', amapSecurityCodeSet: false, digest: 'sha256:none' },
+		etag: '"sha256:none"'
+	}),
+	putPlatformAMap: vi.fn()
+}));
 vi.mock('../../../../frontend/src/lib/api/client', () => ({
 	currentAuthGeneration: () => 0,
 	api: async () => ({ data: {}, etag: null }),

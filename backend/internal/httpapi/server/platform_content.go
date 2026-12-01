@@ -111,7 +111,71 @@ func (a *API) platformContentRoutes() []RouteSpec {
 		{"GET", "/api/v1/content/albums/{year}", "platformGetAlbumYear", read((*API).handleGetAlbumYear)},
 		{"PUT", "/api/v1/content/albums/{year}", "platformPutAlbumYear", write((*API).handlePutAlbumYear)},
 		{"DELETE", "/api/v1/content/albums/{year}/{filename}", "platformDeleteAlbumPhoto", write((*API).handleDeleteAlbumPhoto)},
+		{"GET", "/api/v1/content/amap", "platformGetAMap", read((*API).handleGetPlatformAMap)},
+		{"PUT", "/api/v1/content/amap", "platformPutAMap", write((*API).handlePutPlatformAMap)},
 	}
+}
+
+// platformAMap is the platform library's AMap configuration. The security
+// code is write-only: only whether one is stored is reported.
+type platformAMap struct {
+	BrowserKey      string `json:"browserKey"`
+	ServiceHost     string `json:"serviceHost"`
+	SecurityCodeSet bool   `json:"amapSecurityCodeSet"`
+	Digest          string `json:"digest"`
+}
+
+func writePlatformAMap(w http.ResponseWriter, status int, config content.SiteConfigDoc, securitySet bool, digest string) {
+	w.Header().Set("ETag", `"`+digest+`"`)
+	httprequest.WriteJSON(w, status, platformAMap{
+		BrowserKey:      config.Services.Amap.BrowserKey,
+		ServiceHost:     config.Services.Amap.ServiceHost,
+		SecurityCodeSet: securitySet,
+		Digest:          digest,
+	})
+}
+
+// handleGetPlatformAMap returns the platform library's AMap keys with the
+// digest of the file that holds them.
+func (a *API) handleGetPlatformAMap(w http.ResponseWriter, r *http.Request, auth store.AuthSession) {
+	target, ok := a.contentTarget(w, r, auth, false)
+	if !ok {
+		return
+	}
+	config, securitySet, digest, err := a.content.GetSiteConfig(target.ID)
+	if err != nil {
+		writeContentError(w, err, "Failed to read the platform map configuration.")
+		return
+	}
+	writePlatformAMap(w, http.StatusOK, config, securitySet, digest)
+}
+
+// handlePutPlatformAMap saves the platform library's AMap keys under
+// If-Match semantics. Omitting the security code keeps the stored value, an
+// empty string clears it, and it is never returned.
+func (a *API) handlePutPlatformAMap(w http.ResponseWriter, r *http.Request, auth store.AuthSession) {
+	target, ok := a.contentTarget(w, r, auth, true)
+	if !ok {
+		return
+	}
+	var body struct {
+		BrowserKey   string  `json:"browserKey"`
+		ServiceHost  string  `json:"serviceHost"`
+		SecurityCode *string `json:"securityCode"`
+	}
+	if !httprequest.DecodeJSON(w, r, &body, false) {
+		return
+	}
+	expected, err := requireDigestIfMatch(w, r)
+	if err != nil {
+		return
+	}
+	saved, digest, err := a.content.SaveAMapConfig(target.ID, body.BrowserKey, body.ServiceHost, body.SecurityCode, expected)
+	if err != nil {
+		writeContentError(w, err, "Failed to save the platform map configuration.")
+		return
+	}
+	writePlatformAMap(w, http.StatusOK, saved, saved.Services.Amap.SecurityCode != "", digest)
 }
 
 func (a *API) enqueueContentMediaTask(r *http.Request, id, actor uuid.UUID) (store.MediaTask, error) {

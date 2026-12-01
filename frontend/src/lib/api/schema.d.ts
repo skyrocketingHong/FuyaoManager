@@ -2084,6 +2084,36 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/content/amap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the platform library's AMap keys
+         * @description A full session may read the AMap browser key and service host the
+         *     platform Places page and platform-source builds use. The security
+         *     code is write-only: reads report only whether one is stored.
+         */
+        get: operations["platformGetAMap"];
+        /**
+         * Save the platform library's AMap keys
+         * @description A full platform administrator session and CSRF are required. The
+         *     save is guarded by If-Match and rewrites only the AMap keys; every
+         *     other key of the platform `site.yaml` stays as written.
+         *     `securityCode` is write-only: omitted keeps the stored value, an
+         *     empty string clears it, and the value never appears in any response.
+         */
+        put: operations["platformPutAMap"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/content": {
         parameters: {
             query?: never;
@@ -3226,7 +3256,21 @@ export interface components {
             amap: {
                 browserKey?: string;
                 serviceHost?: string;
+                /** @description Whether a write-only AMap security code is stored; the code itself is never returned. */
+                amapSecurityCodeSet?: boolean;
             };
+        };
+        PlatformAMap: {
+            browserKey: string;
+            serviceHost: string;
+            amapSecurityCodeSet: boolean;
+            digest: string;
+        };
+        PlatformAMapWrite: {
+            browserKey: string;
+            /** @description Empty or an absolute http(s) URL without whitespace. */
+            serviceHost: string;
+            securityCode?: string;
         };
         SiteOverview: {
             counts: components["schemas"]["ContentCounts"];
@@ -8388,6 +8432,127 @@ export interface operations {
                 };
             };
             /** @description The content store is not configured (`content_unavailable`). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    platformGetAMap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The AMap keys plus the digest of the file that holds them. */
+            200: {
+                headers: {
+                    /** @description Quoted digest ETag for If-Match saves. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformAMap"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            /** @description The platform library has no `config/site.yaml` (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The platform content library is not configured (`content_unavailable`). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    platformPutAMap: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description CSRF token bound to the session. */
+                "X-CSRF-Token": components["parameters"]["CSRFTokenHeader"];
+                /** @description The quoted digest ETag returned by the last read. */
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlatformAMapWrite"];
+            };
+        };
+        responses: {
+            /** @description The saved keys with their new digest. */
+            200: {
+                headers: {
+                    /** @description Quoted digest ETag for the next save. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformAMap"];
+                };
+            };
+            /** @description A key failed validation (`validation_error`) or the body is not a single strict JSON object. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description The platform library has no `config/site.yaml` (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The file changed after it was read (`precondition_failed`). */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The If-Match header is missing. */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The platform content library is not configured (`content_unavailable`). */
             503: {
                 headers: {
                     [name: string]: unknown;

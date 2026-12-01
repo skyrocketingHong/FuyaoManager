@@ -7,6 +7,7 @@ import { Panel } from '../../components/Panel';
 import { usePageHeader, ViewSwitchLabel } from '../../components/PageHeader';
 import DateTimeSettings from './DateTimeSettings';
 import DecorationSettings from './DecorationSettings';
+import AMapSettings from './AMapSettings';
 import { t } from '../../lib/i18n/index';
 import {
 	defaultTimePreferences,
@@ -203,6 +204,7 @@ export default function AppearancePage() {
 			</Panel>
 			<DateTimeSettings />
 			<DecorationSettings />
+			<AMapSettings />
 		</div>
 	);
 }

@@ -148,15 +148,20 @@ func TestWorkspacePlatformCountsReflectContentAndHideSecrets(t *testing.T) {
 	}{{w.client, true}, {reader, false}} {
 		headers, raw := workspaceRequest(t, entry.client, "GET", "/api/v1/content", nil, "", 200)
 		var result struct {
-			Counts  contentCounts     `json:"counts"`
-			CanEdit bool              `json:"canEdit"`
-			Amap    map[string]string `json:"amap"`
+			Counts  contentCounts `json:"counts"`
+			CanEdit bool          `json:"canEdit"`
+			Amap    struct {
+				BrowserKey      string `json:"browserKey"`
+				ServiceHost     string `json:"serviceHost"`
+				SecurityCodeSet bool   `json:"amapSecurityCodeSet"`
+			} `json:"amap"`
 		}
 		decodeJSONBody(t, raw, &result)
 		if result.Counts != (contentCounts{Posts: 2, Albums: 2, Photos: 7, Places: 3, Friends: 3}) || result.CanEdit != entry.canEdit {
 			t.Fatalf("wrong content statistics or permission: %+v", result)
 		}
-		if result.Amap["browserKey"] != "browser-test-key" || headers.Get("Cache-Control") != "no-store" {
+		if result.Amap.BrowserKey != "browser-test-key" || result.Amap.ServiceHost != "https://maps.fixture.invalid" ||
+			!result.Amap.SecurityCodeSet || headers.Get("Cache-Control") != "no-store" {
 			t.Fatal("platform metadata lost safe configuration or cache policy")
 		}
 		if strings.Contains(string(raw), "TEST-AMAP-SECRET") || strings.Contains(string(raw), "securityCode") {
@@ -167,6 +172,67 @@ func TestWorkspacePlatformCountsReflectContentAndHideSecrets(t *testing.T) {
 	_, raw := workspaceRequest(t, w.client, "GET", "/api/v1/content", nil, "", 500)
 	if strings.Contains(string(raw), `"counts"`) {
 		t.Fatal("unreadable content was presented as zero counts")
+	}
+}
+
+func TestPlatformAMapConfigurationIsAdminWriteWithWriteOnlyCode(t *testing.T) {
+	w := newWorkspaceTestWorld(t)
+	_, token, csrf := w.env.createUserSession("map-reader")
+	reader := w.env.clientFor(token, csrf)
+	const path = "/api/v1/content/amap"
+	read := func(client *tclient) (platformAMap, http.Header) {
+		t.Helper()
+		headers, raw := workspaceRequest(t, client, "GET", path, nil, "", 200)
+		var value platformAMap
+		decodeJSONBody(t, raw, &value)
+		if strings.Contains(string(raw), "TEST-AMAP-SECRET") {
+			t.Fatal("the platform map configuration leaked the write-only code")
+		}
+		return value, headers
+	}
+	current, headers := read(w.client)
+	if current.BrowserKey != "browser-test-key" || current.ServiceHost != "https://maps.fixture.invalid" ||
+		!current.SecurityCodeSet || headers.Get("ETag") != `"`+current.Digest+`"` {
+		t.Fatalf("wrong platform map configuration: %+v %q", current, headers.Get("ETag"))
+	}
+	if shared, _ := read(reader); shared != current {
+		t.Fatalf("members read the same configuration: %+v", shared)
+	}
+	workspaceRequest(t, reader, "PUT", path, map[string]any{"browserKey": "member-key"}, `"`+current.Digest+`"`, 403)
+	workspaceRequest(t, w.client, "PUT", path, map[string]any{"browserKey": "no-etag"}, "", 428)
+	workspaceRequest(t, w.client, "PUT", path, map[string]any{"browserKey": "stale", "digest": "extra"}, `"`+current.Digest+`"`, 400)
+	workspaceRequest(t, w.client, "PUT", path, map[string]any{"browserKey": "key", "serviceHost": "not a url"}, `"`+current.Digest+`"`, 400)
+
+	etag := `"` + current.Digest + `"`
+	savedHeaders, raw := workspaceRequest(t, w.client, "PUT", path,
+		map[string]any{"browserKey": "platform-key", "serviceHost": "https://maps.example.com/_AMapService"}, etag, 200)
+	var saved platformAMap
+	decodeJSONBody(t, raw, &saved)
+	if saved.BrowserKey != "platform-key" || saved.ServiceHost != "https://maps.example.com/_AMapService" || !saved.SecurityCodeSet {
+		t.Fatalf("omitting the code must keep the stored one: %+v", saved)
+	}
+	if saved.Digest == current.Digest || savedHeaders.Get("ETag") != `"`+saved.Digest+`"` {
+		t.Fatal("saving the map keys did not produce a new digest")
+	}
+	workspaceRequest(t, w.client, "PUT", path, map[string]any{"browserKey": "late"}, etag, 412)
+
+	clearedHeaders, raw := workspaceRequest(t, w.client, "PUT", path,
+		map[string]any{"browserKey": "platform-key", "serviceHost": "https://maps.example.com/_AMapService", "securityCode": ""}, `"`+saved.Digest+`"`, 200)
+	var cleared platformAMap
+	decodeJSONBody(t, raw, &cleared)
+	if cleared.SecurityCodeSet || clearedHeaders.Get("ETag") == `"`+saved.Digest+`"` {
+		t.Fatalf("an empty code must clear the stored one: %+v", cleared)
+	}
+	if reread, _ := read(w.client); reread != cleared {
+		t.Fatalf("the saved configuration was not persisted: %+v", reread)
+	}
+	// Keys written on disk stay scoped to services.amap; other site.yaml keys are untouched.
+	stored, err := os.ReadFile(filepath.Join(w.library.ConfigRoot(content.PlatformScopeID), "site.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(stored), "browserKey: platform-key") || !strings.Contains(string(stored), "serviceHost: https://maps.example.com/_AMapService") {
+		t.Fatalf("site.yaml lost the saved map keys: %s", stored)
 	}
 }
 

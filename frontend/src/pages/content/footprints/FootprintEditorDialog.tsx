@@ -66,6 +66,7 @@ export default function FootprintEditorDialog({
 	record,
 	mapKey,
 	mapServiceHost,
+	mapSecurityCodeSet,
 	hasDuplicateId,
 	onApply,
 	onDirty,
@@ -77,6 +78,8 @@ export default function FootprintEditorDialog({
 	record: FootprintCity | FootprintPlace;
 	mapKey: string;
 	mapServiceHost: string;
+	/** A security code is stored for this scope; the console picker cannot use it. */
+	mapSecurityCodeSet?: boolean;
 	hasDuplicateId: (id: string) => boolean;
 	onApply: (fields: FootprintFields) => void;
 	onDirty: (dirty: boolean) => void;
@@ -171,7 +174,9 @@ export default function FootprintEditorDialog({
 				{showMap && (
 					<section id={mapId} className="footprint-map" aria-label={t('footprints.pickerTitle')}>
 						{mapState === 'loading' && <PageLoading spec="section" />}
-						{mapState === 'failed' && <Alert type="warning" showIcon title={t('footprints.mapUnavailable')} description={t('footprints.mapUnavailableBody')} />}
+						{mapState === 'failed' && <Alert type="warning" showIcon title={t('footprints.mapUnavailable')} description={t(
+							mapSecurityCodeSet && !mapServiceHost ? 'footprints.mapNeedsServiceHost' : 'footprints.mapUnavailableBody'
+						)} />}
 						{mapState === 'ready' && <p>{t('footprints.picking')}</p>}
 						<div ref={mapHost} hidden={mapState === 'failed'} className="footprint-map-canvas" />
 					</section>

@@ -4970,6 +4970,119 @@ paths:
         default:
           $ref: '#/components/responses/Problem'
       x-required-platform-role: admin
+  /api/v1/content/amap:
+    get:
+      operationId: platformGetAMap
+      tags:
+        - Platform content
+      summary: Read the platform library's AMap keys
+      description: |
+        A full session may read the AMap browser key and service host the
+        platform Places page and platform-source builds use. The security
+        code is write-only: reads report only whether one is stored.
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: The AMap keys plus the digest of the file that holds them.
+          headers:
+            ETag:
+              description: Quoted digest ETag for If-Match saves.
+              schema: { type: string }
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformAMap'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          description: The platform library has no `config/site.yaml` (`not_found`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: The platform content library is not configured (`content_unavailable`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+    put:
+      operationId: platformPutAMap
+      tags:
+        - Platform content
+      summary: Save the platform library's AMap keys
+      description: |
+        A full platform administrator session and CSRF are required. The
+        save is guarded by If-Match and rewrites only the AMap keys; every
+        other key of the platform `site.yaml` stays as written.
+        `securityCode` is write-only: omitted keeps the stored value, an
+        empty string clears it, and the value never appears in any response.
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/CSRFTokenHeader'
+        - name: If-Match
+          in: header
+          required: true
+          description: The quoted digest ETag returned by the last read.
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlatformAMapWrite'
+      responses:
+        '200':
+          description: The saved keys with their new digest.
+          headers:
+            ETag:
+              description: Quoted digest ETag for the next save.
+              schema: { type: string }
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformAMap'
+        '400':
+          description: A key failed validation (`validation_error`) or the body is not a single strict JSON object.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: The platform library has no `config/site.yaml` (`not_found`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '412':
+          description: The file changed after it was read (`precondition_failed`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '428':
+          description: The If-Match header is missing.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: The platform content library is not configured (`content_unavailable`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/content:
     get:
       operationId: getPlatformContent
@@ -7092,6 +7205,42 @@ components:
               type: string
             serviceHost:
               type: string
+            amapSecurityCodeSet:
+              type: boolean
+              description: Whether a write-only AMap security code is stored; the code itself is never returned.
+    PlatformAMap:
+      type: object
+      required:
+        - browserKey
+        - serviceHost
+        - amapSecurityCodeSet
+        - digest
+      properties:
+        browserKey:
+          type: string
+        serviceHost:
+          type: string
+        amapSecurityCodeSet:
+          type: boolean
+        digest:
+          type: string
+    PlatformAMapWrite:
+      type: object
+      required:
+        - browserKey
+        - serviceHost
+      properties:
+        browserKey:
+          type: string
+          maxLength: 128
+        serviceHost:
+          type: string
+          description: Empty or an absolute http(s) URL without whitespace.
+          maxLength: 512
+        securityCode:
+          type: string
+          writeOnly: true
+          maxLength: 128
     SiteOverview:
       type: object
       required:

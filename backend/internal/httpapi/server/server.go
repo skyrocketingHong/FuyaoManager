@@ -118,6 +118,8 @@ type ContentStore interface {
 	SaveSocialLinks(siteID uuid.UUID, links []content.SocialLink, expectedDigest string) ([]content.SocialLink, string, error)
 	GetSiteConfig(siteID uuid.UUID) (doc content.SiteConfigDoc, securitySet bool, digest string, err error)
 	SaveSiteConfig(siteID uuid.UUID, doc content.SiteConfigDoc, securityCode *string, expectedDigest string) (content.SiteConfigDoc, string, error)
+	// SaveAMapConfig rewrites only the AMap keys (the platform library has no site fields).
+	SaveAMapConfig(siteID uuid.UUID, browserKey, serviceHost string, securityCode *string, expectedDigest string) (content.SiteConfigDoc, string, error)
 	UpdateSiteBaseURL(siteID uuid.UUID, url string) error
 	GetAlbumIndex(siteID uuid.UUID) (content.AlbumIndex, string, error)
 	ReadAlbumThumbnail(siteID uuid.UUID, name string) ([]byte, string, error)

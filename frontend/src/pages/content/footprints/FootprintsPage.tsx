@@ -91,7 +91,7 @@ export default function FootprintsPage() {
 	const confirmDialog = useConfirmDialog(scope.key);
 	const feedback = useFeedback();
 	const [site, setSite] = useState<Site | null>(null);
-	const [amap, setAMap] = useState<{ key: string; serviceHost: string }>();
+	const [amap, setAMap] = useState<{ key: string; serviceHost: string; securityCodeSet: boolean }>();
 	const [errorKey, setErrorKey] = useState<MessageKey | null>(null);
 	const [writeError, setWriteError] = useState<MessageKey | null>(null);
 	const [expandedKeys, setExpandedKeys] = useState<Key[]>([]);
@@ -146,11 +146,12 @@ export default function FootprintsPage() {
 			void getSite(siteId).then((site) => { if (active) setSite(site); }).catch(() => {});
 		}
 		if (siteId && !scope.amap) {
-			void getSiteConfig(siteId).then(({ config }) => {
+			void getSiteConfig(siteId).then(({ config, amapSecurityCodeSet }) => {
 				if (!active) return;
 				setAMap({
 					key: config.services?.amap?.browserKey ?? '',
-					serviceHost: config.services?.amap?.serviceHost ?? ''
+					serviceHost: config.services?.amap?.serviceHost ?? '',
+					securityCodeSet: amapSecurityCodeSet ?? false
 				});
 			}).catch(() => {});
 		}
@@ -456,6 +457,7 @@ export default function FootprintsPage() {
 					(edit.record.type === 'city' ? 'footprints.editCity' : 'footprints.editPlace'))}
 				mapKey={scope.amap ? scope.amap.browserKey ?? '' : amap?.key ?? ''}
 				mapServiceHost={scope.amap ? scope.amap.serviceHost ?? '' : amap?.serviceHost ?? ''}
+				mapSecurityCodeSet={scope.amap ? scope.amap.amapSecurityCodeSet : amap?.securityCodeSet}
 				hasDuplicateId={(id) => cities.some((entry, index) =>
 					((edit.record.type !== 'city' || edit.creating || index !== edit.cityIndex) && entry.id === id) ||
 					entry.places?.some((place, placeIndex) =>

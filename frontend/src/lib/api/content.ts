@@ -49,6 +49,17 @@ export async function putContentSources(
 	if (!response.etag) throw new Error('Missing content sources ETag');
 	return response;
 }
+export type PlatformAMap = components['schemas']['PlatformAMap'];
+export type PlatformAMapWrite = components['schemas']['PlatformAMapWrite'];
+/** The platform library's AMap keys; the response ETag guards the save. */
+export async function getPlatformAMap(signal?: AbortSignal): Promise<ApiResult<PlatformAMap>> {
+	const response = await api<PlatformAMap>('GET', '/api/v1/content/amap', { signal });
+	if (!response.etag) throw new Error('Missing platform map configuration ETag');
+	return response;
+}
+export async function putPlatformAMap(body: PlatformAMapWrite, etag: string): Promise<PlatformAMap> {
+	return (await api<PlatformAMap>('PUT', '/api/v1/content/amap', { body, etag })).data;
+}
 export async function getSiteOverview(siteId: string, signal?: AbortSignal): Promise<SiteOverview> {
 	return (
 		await api<SiteOverview>('GET', `/api/v1/sites/${encodeURIComponent(siteId)}/overview`, {

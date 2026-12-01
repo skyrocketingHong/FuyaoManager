@@ -84,10 +84,12 @@ func (a *API) handlePlatformContent(w http.ResponseWriter, r *http.Request, auth
 		writeContentError(w, err, "Cannot read platform content statistics.")
 		return
 	}
-	amap := map[string]string{}
-	if config, _, _, err := a.cfg.PlatformContent.GetSiteConfig(content.PlatformScopeID); err == nil {
+	amap := map[string]any{}
+	if config, securitySet, _, err := a.cfg.PlatformContent.GetSiteConfig(content.PlatformScopeID); err == nil {
 		amap["browserKey"] = config.Services.Amap.BrowserKey
 		amap["serviceHost"] = config.Services.Amap.ServiceHost
+		// The code itself is write-only; whether one is stored guides the picker.
+		amap["amapSecurityCodeSet"] = securitySet
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	httprequest.WriteJSON(w, 200, map[string]any{"canEdit": auth.User.PlatformRole == model.PlatformRoleAdmin, "counts": counts, "amap": amap})

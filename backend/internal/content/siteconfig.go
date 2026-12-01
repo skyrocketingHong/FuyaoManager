@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"unicode"
 
 	"github.com/google/uuid"
 	"gopkg.in/yaml.v3"
@@ -168,7 +169,87 @@ func validateSiteConfig(doc *SiteConfigDoc) error {
 	if doc.Site.DefaultLocale != "zh-CN" && doc.Site.DefaultLocale != "en-US" {
 		return fieldError("site.defaultLocale", "must be zh-CN or en-US")
 	}
+	return validateAMap(doc.Services.Amap.BrowserKey, doc.Services.Amap.ServiceHost, doc.Services.Amap.SecurityCode)
+}
+
+// validAMapText accepts a key, code or host: bounded length and no whitespace
+// or control characters, so a pasted value cannot carry a second YAML token.
+func validAMapText(value string, limit int) bool {
+	if len(value) > limit {
+		return false
+	}
+	return strings.IndexFunc(value, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }) == -1
+}
+
+// validateAMap checks the AMap keys shared by per-site and platform
+// documents: an optional browser key and security code without whitespace,
+// and a service host that is either empty or an absolute http(s) URL.
+func validateAMap(browserKey, serviceHost, securityCode string) error {
+	if !validAMapText(browserKey, 128) {
+		return fieldError("services.amap.browserKey", "must be at most 128 characters without whitespace")
+	}
+	if !validAMapText(securityCode, 128) {
+		return fieldError("services.amap.securityCode", "must be at most 128 characters without whitespace")
+	}
+	if serviceHost != "" && (!validAMapText(serviceHost, 512) || validHTTPURL(serviceHost) != nil) {
+		return fieldError("services.amap.serviceHost", "must be empty or an absolute http(s) URL without whitespace")
+	}
 	return nil
+}
+
+// SaveAMapConfig rewrites only the AMap keys of config/site.yaml under
+// If-Match semantics. The platform library's site.yaml carries map keys
+// without the site fields a per-site document needs, so the AMap fields are
+// validated on their own and every other key is kept as written. The
+// security code keeps its stored value unless the request supplies a
+// non-nil replacement through securityCode (empty string clears it).
+func (s *Store) SaveAMapConfig(siteID uuid.UUID, browserKey, serviceHost string, securityCode *string, expectedDigest string) (SiteConfigDoc, string, error) {
+	browserKey = strings.TrimSpace(browserKey)
+	serviceHost = strings.TrimSpace(serviceHost)
+	code := ""
+	if securityCode != nil {
+		code = strings.TrimSpace(*securityCode)
+		securityCode = &code
+	}
+	if err := validateAMap(browserKey, serviceHost, code); err != nil {
+		return SiteConfigDoc{}, "", err
+	}
+	var saved SiteConfigDoc
+	var newDigest string
+	err := s.withFileLock(siteID, "config", "site.yaml", func() error {
+		doc, _, currentDigest, err := s.GetSiteConfig(siteID)
+		if err != nil && !errors.Is(err, ErrNotFound) {
+			return err
+		}
+		if expectedDigest != "" {
+			if err != nil {
+				return err
+			}
+			if currentDigest != expectedDigest {
+				return ErrConflict
+			}
+		}
+		if securityCode != nil {
+			doc.Services.Amap.SecurityCode = code
+		}
+		doc.Services.Amap.BrowserKey = browserKey
+		doc.Services.Amap.ServiceHost = serviceHost
+		existingRaw, _, readErr := s.ReadFile(siteID, RootConfig, "site.yaml")
+		if readErr != nil && !errors.Is(readErr, ErrNotFound) {
+			return readErr
+		}
+		out, err := marshalSiteConfig(&doc, existingRaw)
+		if err != nil {
+			return err
+		}
+		newDigest, err = s.WriteFile(siteID, RootConfig, "site.yaml", out)
+		if err != nil {
+			return err
+		}
+		saved, _, _, err = s.GetSiteConfig(siteID)
+		return err
+	})
+	return saved, newDigest, err
 }
 
 // UpdateSiteBaseURL rewrites only site.yaml's site.url (used when the
