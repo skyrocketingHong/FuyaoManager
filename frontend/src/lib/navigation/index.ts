@@ -153,6 +153,14 @@ export const navItems: readonly NavItem[] = [
 		titleKey: 'nav.overview'
 	},
 	{
+		id: 'site.public-page',
+		path: '/sites/:siteId/public-page',
+		scope: 'site',
+		group: 'content',
+		titleKey: 'nav.publicPage',
+		adminOnly: true
+	},
+	{
 		id: 'site.posts',
 		path: '/sites/:siteId/posts',
 		scope: 'site',

@@ -1,9 +1,23 @@
 import { t, type MessageKey } from '../i18n/index';
 import { formatTime } from '../time/index';
+import type { Site } from '../api/management';
 
 export function timeText(value: string | null): string {
 	if (!value) return t('admin.never');
 	return formatTime(value);
+}
+
+const siteKindLabels: Record<NonNullable<Site['kind']>, MessageKey> = {
+	theme: 'nav.theme',
+	public_page: 'nav.publicPage',
+	static: 'caddy.static',
+	redirect: 'caddy.redirect',
+	reverse_proxy: 'caddy.proxy',
+	unsupported: 'caddy.complex'
+};
+
+export function siteKindText(kind: Site['kind']): string {
+	return t(siteKindLabels[kind ?? 'theme'] ?? 'caddy.complex');
 }
 
 // Same action-label lookup pattern as robot-platform's

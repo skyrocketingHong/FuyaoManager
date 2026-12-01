@@ -55,12 +55,14 @@ export interface paths {
         };
         /**
          * Read the public access page appearance
-         * @description Returns the system color scheme and aurora background before the first save.
+         * @deprecated
+         * @description Legacy appearance-only view. Once the public site is synchronized, requires its owner.
          */
         get: operations["getAdminPublicPage"];
         /**
          * Save and publish the public access page appearance
-         * @description Replaces the public stylesheet atomically with styles generated from the selected options. Requires a full platform administrator session, same-origin request and CSRF token.
+         * @deprecated
+         * @description Updates the two legacy appearance fields without replacing the title, notice or template. Once the public site is synchronized, requires its owner.
          */
         put: operations["putAdminPublicPage"];
         post?: never;
@@ -118,7 +120,7 @@ export interface paths {
         put?: never;
         /**
          * Synchronize the real Caddy inventory through a fixed read-only helper
-         * @description Does not rewrite Caddyfile or grant root access. Existing complex configuration is retained and exposed read-only. Manager control-plane routes are excluded.
+         * @description Imports the Manager public access page when its static entrance is recognized. Manager control-plane routes are excluded. Synchronization does not rewrite Caddyfile or grant root access.
          */
         post: operations["syncCaddySites"];
         delete?: never;
@@ -2252,6 +2254,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sites/{siteId}/public-page": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Site UUID. */
+                siteId: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Read the public access page settings
+         * @description Requires an administrator who owns the public page site.
+         */
+        get: operations["getSitePublicPage"];
+        /**
+         * Save and publish the public access page settings
+         * @description Atomically publishes the page settings for the platform template. Requires an administrator who owns the public page site.
+         */
+        put: operations["putSitePublicPage"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sites/{siteId}/content-sources": {
         parameters: {
             query?: never;
@@ -2278,6 +2307,19 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         PublicPageAppearance: {
+            /** @enum {string} */
+            colorScheme: "system" | "light" | "dark";
+            /** @enum {string} */
+            background: "aurora" | "plain";
+        };
+        PublicPageSettings: {
+            title: string;
+            /** @enum {string} */
+            noticePreset: "internal-network" | "restricted" | "custom";
+            /** @description Plain text for the custom preset. For other presets the published value is empty. */
+            notice: string;
+            /** @enum {string} */
+            template: "centered" | "compact";
             /** @enum {string} */
             colorScheme: "system" | "light" | "dark";
             /** @enum {string} */
@@ -2361,7 +2403,7 @@ export interface components {
             siteId: string;
             sourceKey: string;
             /** @enum {string} */
-            kind: "static" | "redirect" | "reverse_proxy" | "unsupported";
+            kind: "static" | "redirect" | "reverse_proxy" | "unsupported" | "public_page";
             definition: {
                 [key: string]: unknown;
             };
@@ -3136,7 +3178,7 @@ export interface components {
              * @description Determines the available workspace; legacy omitted values mean theme.
              * @enum {string}
              */
-            kind?: "theme" | "static" | "redirect" | "reverse_proxy" | "unsupported";
+            kind?: "theme" | "static" | "redirect" | "reverse_proxy" | "unsupported" | "public_page";
             /** Format: uuid */
             siteId: string;
             slug: string;
@@ -3401,6 +3443,8 @@ export interface components {
             buildable: boolean;
             deployable: boolean;
             hasCaddy: boolean;
+            /** @description The caller can manage the platform-rendered public page for this site. */
+            publicPage?: boolean;
         };
         PlatformContent: {
             canEdit: boolean;
@@ -3492,6 +3536,16 @@ export interface components {
         };
     };
     responses: {
+        /** @description Published or built-in public page settings with an exact ETag. */
+        PublicPageSettings: {
+            headers: {
+                ETag?: string;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["PublicPageSettings"];
+            };
+        };
         /** @description The exact revision ETag no longer matches (`precondition_failed`). */
         PreconditionFailed: {
             headers: {
@@ -9124,6 +9178,61 @@ export interface operations {
             };
             403: components["responses"]["Problem"];
             default: components["responses"]["Problem"];
+        };
+    };
+    getSitePublicPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Site UUID. */
+                siteId: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["PublicPageSettings"];
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    putSitePublicPage: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description CSRF token bound to the session. */
+                "X-CSRF-Token": components["parameters"]["CSRFTokenHeader"];
+                /** @description Exact quoted digest ETag from the previous read or save. */
+                "If-Match": string;
+            };
+            path: {
+                /** @description Site UUID. */
+                siteId: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublicPageSettings"];
+            };
+        };
+        responses: {
+            200: components["responses"]["PublicPageSettings"];
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Problem"];
+            412: components["responses"]["PreconditionFailed"];
+            413: components["responses"]["RequestBodyTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            428: components["responses"]["PreconditionRequired"];
+            503: components["responses"]["Problem"];
         };
     };
     getContentSources: {

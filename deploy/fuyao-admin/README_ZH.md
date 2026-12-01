@@ -21,7 +21,7 @@ Fuyao 管理平台在目标服务器上的部署产物。部署刻意采用文�
 ├── data/                                # 持久运行数据（绝不放在 releases/ 内）
 │   ├── sites/                           # 按站点内容/配置树
 │   ├── builds/                          # 构建任务工作区、快照、产物
-│   ├── public-page/                     # 可选，已发布的公网样式 appearance.css
+│   ├── public-page/                     # 已发布的公网页面配置
 │   └── releases/                        # 冻结发布目录 + 按站点 current 指针
 └── etc/
     ├── db.env                           # FUYAO_ADMIN_DATABASE_URL（权限 600）
@@ -33,11 +33,11 @@ Fuyao 管理平台在目标服务器上的部署产物。部署刻意采用文�
 ## 拓扑（已部署：HTTPS 域名）
 
 - 生产管理台位于 `https://manager.fuyaoskyrocket.ing`。管理 API 只监听回环（`127.0.0.1:8787`），由 Caddy 终止 TLS 并反向代理。
-- **公网** vhost 提供 `static-page/` 下的独立静态页，以及已发布的 `/appearance.css` 样式。API、管理台资源和预览路径返回 404。将 `caddy/manager.public.caddy.example` 安装在平台受管片段目录之外，受管片段由后端整体覆写。
+- **公网** vhost 提供平台内置公网页面和已发布的 `/page-settings.json`，只开放页面及其指定资源。同步 Caddy 后，公网 HTTPS 入口作为网站展示在平台首页。
 - **私网** vhost（同域名，绑定私网地址）反向代理到回环监听；两个 vhost 共用该域名自动签发的证书。私网入口配置、Split DNS 与完整切换手册按约定为运维本地文件（不提交仓库），见随服务器运维资料保存的运行手册。
 - 私有构建预览保留自己的绑定/端口/URL 规则（平台分配端口，默认 `20000-20100`）；管理域名不是它们的统一替代。
 - 已发布站点由系统 Caddy 经平台受管片段 `/etc/caddy/fuyao-admin/fuyao-admin.caddy` 服务（由 `/etc/caddy/Caddyfile` import）。私有入口只绑定私网地址；公开入口绑定全部接口并以公网 IP 通告。
-- reload 特权：服务用户 `fuyao-admin` 仅可通过 sudoers 执行一个 root 命令（`/usr/local/sbin/fuyao-caddy-apply`，固定参数的校验+reload）；服务本身绝不由 root 运行。
+- 已登记源仅通过零参数 Caddy 控制程序和只读清单程序操作。服务账号授权见 [Caddy 源配置控制程序安装](../../docs/CADDY_INTEGRATION_ZH.md#源配置控制程序安装)。
 - 通行密钥要求域名 RP（`FUYAO_ADMIN_RP_ID=manager.fuyaoskyrocket.ing`、HTTPS origins）；一次性 CLI 码是身份确认与恢复入口。
 
 ## 本目录文件
@@ -72,11 +72,11 @@ Fuyao 管理平台在目标服务器上的部署产物。部署刻意采用文�
 
 回滚：若旧程序目录已清理，先从受限备份归档恢复，再成套恢复对应程序指针、环境和入口配置。数据库不会随指针自动降级；回退前检查迁移与认证语义兼容性，失败时恢复最后良好配置，不反复重启错误版本。
 
-## 公网页面外观
+## 公网页面站点
 
-首装或升级时，单独安装新版 `static-page/` 文件并合并公网 Caddy 模板，按上述流程校验并重载 Caddy。静态文件、Caddy 配置与程序及控制台指针分开更新。
+首装或升级时，配合新版应用安装 `static-page/` 文件和公网 Caddy 模板。将公网配置保存为旧版生成目录之外的独立 root 文件，并在主 Caddyfile 中按确切绝对路径导入。由通配导入升级时，确保原公网文件只加载一次，并保留其他虚拟主机的导入。以 Caddy 服务账号完成校验和重载。
 
-要在“平台设置”中启用编辑，先创建由 `fuyao-admin` 持有的专用目录。为 `caddy` 用户授予数据目录的遍历权限，以及专用目录的读取和遍历权限。
+创建由 `fuyao-admin` 持有的专用发布目录。为 `caddy` 用户授予数据目录的遍历权限，以及发布目录的读取和遍历权限。
 
 ```bash
 sudo install -d -o fuyao-admin -g fuyao-admin -m 0750 /srv/fuyao-admin/data/public-page
@@ -84,9 +84,9 @@ sudo setfacl -m u:caddy:--x /srv/fuyao-admin/data
 sudo setfacl -m u:caddy:r-x /srv/fuyao-admin/data/public-page
 ```
 
-在 `/srv/fuyao-admin/etc/config.env` 中设置 `FUYAO_ADMIN_PUBLIC_PAGE_DIR=/srv/fuyao-admin/data/public-page`，重启管理服务使其生效。管理服务以 `0644` 权限原子替换 `appearance.css`。Caddy 只从专用目录读取该文件，缺失时使用随页面部署的默认样式。未设置变量时，编辑功能停用。
+在 `/srv/fuyao-admin/etc/config.env` 中设置 `FUYAO_ADMIN_PUBLIC_PAGE_DIR=/srv/fuyao-admin/data/public-page`，重启管理服务。在平台首页同步 Caddy，打开对应站点的“公网页面”，即可发布标题、提示语、模板、配色和背景。管理服务以 `0644` 权限原子替换 `page-settings.json`。首次发布前，Caddy 使用内置默认内容和已有的 `appearance.css`。升级时保留发布目录。
 
-在“平台设置”中保存后，从公网核对 `/appearance.css` 已返回保存的样式，并确认 `/api/`、`/assets/` 和预览路径仍返回 404。升级时保留 `data/public-page/`。
+同一站点的 Caddy 配置按[公网源登记流程](../../docs/CADDY_INTEGRATION_ZH.md#公网源登记)接管。发布后，从外部网络确认 `/page-settings.json` 返回已保存内容，`/api/`、`/assets/` 和预览路径返回 404，再从私网核对同一域名仍能打开管理台。
 
 ## 运维
 

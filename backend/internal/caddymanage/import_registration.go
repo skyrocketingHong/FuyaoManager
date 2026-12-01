@@ -13,17 +13,17 @@ import (
 func ProtectedEntry(site caddyconfig.Site) bool { return protectedEntry(site) }
 func protectedEntry(site caddyconfig.Site) bool {
 	for _, host := range site.Hosts {
-		if strings.EqualFold(host, "manager.fuyaoskyrocket.ing") {
+		if strings.EqualFold(host, caddyconfig.PublicPageHost) {
 			return true
 		}
 	}
-	return filepath.Clean(site.Root) == "/srv/fuyao-admin/static-page"
+	return filepath.Clean(site.Root) == caddyconfig.PublicPageRoot
 }
 
 // A direct imported document can be migrated as one immutable source while
 // adding slots only inside its unique static block. Other hosts in that file
 // stay byte-identical. Wildcard and parameterized imports are not expanded.
-func (e *Engine) importedBlock(master []byte, target caddyconfig.Site) ([]byte, *sourceBlock, int, int, string, error) {
+func (e *Engine) importedBlock(master []byte, target caddyconfig.Site, sites []caddyconfig.Site) ([]byte, *sourceBlock, int, int, string, error) {
 	tokens, err := sourceTokens(master)
 	if err != nil {
 		return nil, nil, 0, 0, "", ErrUnsupported
@@ -68,15 +68,20 @@ func (e *Engine) importedBlock(master []byte, target caddyconfig.Site) ([]byte, 
 			if selected != nil {
 				return nil, nil, 0, 0, "", fmt.Errorf("site matches multiple imported blocks: %w", ErrUnsupported)
 			}
-			// Additional static roots would need their own independently
-			// authorized regions; do not expose them through this site's slots.
-			otherTokens, err := sourceTokens(append(append([]byte(nil), data[:block.start]...), data[block.end:]...))
-			if err != nil {
-				return nil, nil, 0, 0, "", err
-			}
-			for i, other := range otherTokens {
-				if other.text == "root" && (i == 0 || oneOf(otherTokens[i-1].text, "\n", "{")) {
-					return nil, nil, 0, 0, "", fmt.Errorf("import has another static root outside the registered block: %w", ErrUnsupported)
+			if caddyconfig.IsPublicPage(target) {
+				if !publicPageImport(data, blocks, block, sites) {
+					return nil, nil, 0, 0, "", fmt.Errorf("public page source also defines another site: %w", ErrUnsupported)
+				}
+			} else {
+				// Additional static roots require independently authorized regions.
+				otherTokens, err := sourceTokens(append(append([]byte(nil), data[:block.start]...), data[block.end:]...))
+				if err != nil {
+					return nil, nil, 0, 0, "", err
+				}
+				for i, other := range otherTokens {
+					if other.text == "root" && (i == 0 || oneOf(otherTokens[i-1].text, "\n", "{")) {
+						return nil, nil, 0, 0, "", fmt.Errorf("import has another static root outside the registered block: %w", ErrUnsupported)
+					}
 				}
 			}
 			copied := block

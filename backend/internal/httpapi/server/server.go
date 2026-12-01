@@ -312,7 +312,9 @@ func (a *API) requireFullScope(h authedHandler) http.HandlerFunc {
 			tail := strings.TrimPrefix(r.URL.Path, base)
 			genericContent := strings.HasPrefix(tail, "/posts") || strings.HasPrefix(tail, "/albums") || tail == "/content/friends" || tail == "/content/footprints"
 			publicationRead := r.Method == http.MethodGet && (tail == "/release" || strings.HasPrefix(tail, "/releases"))
-			if !site.ThemeEnabled && site.Kind != "theme" && r.URL.Path != base && r.URL.Path != base+"/caddy" && !strings.HasPrefix(r.URL.Path, base+"/caddy/") && r.URL.Path != base+"/settings" && r.URL.Path != base+"/overview" && r.URL.Path != base+"/content-sources" && !(selectable && (tail == "/theme" || genericContent || publicationRead)) {
+			commonRoute := tail == "" || tail == "/caddy" || strings.HasPrefix(tail, "/caddy/") || tail == "/settings" || tail == "/overview" || tail == "/content-sources"
+			publicPageRoute := site.Kind == store.PublicPageSiteKind && tail == "/public-page"
+			if !site.ThemeEnabled && site.Kind != "theme" && !commonRoute && !publicPageRoute && !(selectable && (tail == "/theme" || genericContent || publicationRead)) {
 				httprequest.WriteProblem(w, 409, "site_kind_mismatch", "This route is only available for theme-managed sites.")
 				return
 			}

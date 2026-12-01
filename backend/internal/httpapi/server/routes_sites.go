@@ -10,6 +10,8 @@ func (a *API) routesSites() []RouteSpec {
 		{http.MethodGet, "/api/v1/sites/{siteId}", "getSite", a.requireFullScope(a.handleGetSite)},
 		{http.MethodGet, "/api/v1/content", "getPlatformContent", a.requireFullScope(a.handlePlatformContent)},
 		{http.MethodGet, "/api/v1/sites/{siteId}/overview", "getSiteOverview", a.requireFullScope(a.handleSiteOverview)},
+		{http.MethodGet, "/api/v1/sites/{siteId}/public-page", "getSitePublicPage", a.requireFullScope(a.adminRoute(a.handleGetSitePublicPage))},
+		{http.MethodPut, "/api/v1/sites/{siteId}/public-page", "putSitePublicPage", a.requireFullScope(a.withCSRF(a.adminRoute(a.handlePutSitePublicPage)))},
 		{http.MethodGet, "/api/v1/sites/{siteId}/content-sources", "getContentSources", a.requireFullScope(a.handleGetContentSources)},
 		{http.MethodPut, "/api/v1/sites/{siteId}/content-sources", "setContentSources", a.requireFullScope(a.withCSRF(a.handleSetContentSources))},
 		{http.MethodPost, "/api/v1/sites/{siteId}/provision", "provisionSite", a.requireFullScope(a.withCSRF(a.handleProvisionSite))},

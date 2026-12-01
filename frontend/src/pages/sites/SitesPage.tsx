@@ -8,6 +8,7 @@ import { Link } from 'react-router-dom';
 import { Alert, Button, Empty, Form, Input, Modal, Select } from 'antd';
 import { api } from '../../lib/api/client';
 import { useAdminMutation, useAdminQuery } from '../../lib/admin/requests';
+import { siteKindText } from '../../lib/admin/presentation';
 import {
 	createSite,
 	canEditSite,
@@ -38,6 +39,7 @@ import ActionButton, { RefreshButton, RetryButton } from '../../components/Actio
 import { discardDraftOptions, useConfirmDialog } from '../../lib/ui/confirmation';
 import { useUnsavedGuard } from '../../lib/editing/useUnsavedGuard';
 import { useFeedback } from '../../lib/ui/feedback';
+import { allowSitePage } from '../../lib/navigation/workspace';
 
 function managementMode(site: Site): 'platform' | 'caddy' | 'unknown' {
 	if (
@@ -63,6 +65,13 @@ function provisionKind(site: Site): StatusKind {
 	if (site.provisionState === 'ready') return 'success';
 	if (site.provisionState === 'failed') return 'danger';
 	return 'info';
+}
+
+function siteManagementPath(site: Site): string {
+	const overview = `/sites/${site.siteId}`;
+	if (allowSitePage(site, 'site.public-page')) return `${overview}/public-page`;
+	if (site.kind && site.kind !== 'theme' && site.kind !== 'public_page') return `${overview}/caddy`;
+	return overview;
 }
 
 export default function SitesPage() {
@@ -269,18 +278,7 @@ export default function SitesPage() {
 								{
 									title: t('caddy.kind'),
 									sorter: (a, b) => (a.kind ?? 'theme').localeCompare(b.kind ?? 'theme'),
-									render: (_, site) =>
-										(site.kind ?? 'theme') === 'theme'
-											? t('nav.theme')
-											: t(
-													site.kind === 'static'
-														? 'caddy.static'
-														: site.kind === 'redirect'
-															? 'caddy.redirect'
-															: site.kind === 'reverse_proxy'
-																? 'caddy.proxy'
-																: 'caddy.complex'
-												)
+									render: (_, site) => siteKindText(site.kind)
 								},
 								{
 									title: t('site.name'),
@@ -350,7 +348,7 @@ export default function SitesPage() {
 									title: t('admin.actions'),
 									render: (_, site) => (
 										<Link
-											to={`/sites/${site.siteId}${site.kind === 'theme' || !site.kind ? '' : '/caddy'}`}
+											to={siteManagementPath(site)}
 										>
 											{t('admin.manage')}
 										</Link>

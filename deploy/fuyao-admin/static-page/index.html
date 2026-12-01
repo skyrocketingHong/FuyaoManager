@@ -6,10 +6,10 @@
 	<meta name="color-scheme" content="light dark">
 	<meta name="referrer" content="no-referrer">
 	<meta name="robots" content="noindex, nofollow">
-	<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+	<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
 	<link rel="icon" type="image/svg+xml" href="/favicon.svg">
 	<link rel="stylesheet" href="/public-page.css">
-	<link rel="stylesheet" href="/appearance.css">
+	<link id="legacy-appearance" rel="stylesheet" href="/appearance.css">
 	<script type="module" src="/public-page.js"></script>
 	<title>FuyaoManager · 访问说明</title>
 </head>
@@ -20,14 +20,14 @@
 		</div>
 		<div class="auth-layout-inner">
 			<header class="auth-identity">
-				<h1>FuyaoManager</h1>
+				<h1 id="page-title">FuyaoManager</h1>
 				<p>站点管理与发布</p>
 			</header>
 			<section class="access-notice" aria-labelledby="access-title">
 				<h2 id="access-title">访问说明</h2>
 				<div class="access-copy">
-					<p>管理台仅限授权管理员通过内部网络访问。请连接内部网络后，重新打开此地址。</p>
-					<p lang="en">The console is available to authorized administrators on the internal network. Connect to that network, then reopen this address.</p>
+					<p id="notice-primary">管理台仅限授权管理员通过内部网络访问。请连接内部网络后，重新打开此地址。</p>
+					<p id="notice-secondary" lang="en">The console is available to authorized administrators on the internal network. Connect to that network, then reopen this address.</p>
 				</div>
 			</section>
 		</div>

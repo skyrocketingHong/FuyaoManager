@@ -27,6 +27,7 @@ import SitesPage from './pages/sites/SitesPage';
 import ThemesCatalogPage from './pages/themes/ThemesCatalogPage';
 import SiteOverviewPage from './pages/sites/[siteId]/SiteOverviewPage';
 import ContentSourcesPage from './pages/sites/[siteId]/content-sources/ContentSourcesPage';
+import PublicPageSettings from './pages/sites/[siteId]/public-page/PublicPageSettings';
 import { ContentScopeProvider } from './components/ContentScopeProvider';
 import type { ContentResource } from './lib/api/content';
 import SettingsPage from './pages/sites/[siteId]/settings/SettingsPage';
@@ -75,6 +76,7 @@ const pageByNavId: Record<string, ComponentType> = {
 	sites: SitesPage,
 	themes: ThemesCatalogPage,
 	'site.overview': SiteOverviewPage,
+	'site.public-page': PublicPageSettings,
 	'site.settings': SettingsPage,
 	'site.config': SiteConfigPage,
 	'site.posts': PostWorkspace,

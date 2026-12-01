@@ -2,7 +2,7 @@ English | [简体中文](./CADDY_INTEGRATION_ZH.md)
 
 # Caddy sites and preview entry
 
-An operator-selected fixed read capability runs Caddy's own adapter. The platform parses the real JSON and registers sites without changing website directories, theme sources or existing Caddy rules. Newly discovered sites belong to the synchronizing administrator; other accounts use explicit site memberships. Manager/control hostnames are excluded.
+An operator-selected fixed read capability runs Caddy's own adapter. The platform parses the real JSON and registers sites without changing website directories, theme sources or existing Caddy rules. Newly discovered sites belong to the synchronizing administrator; other accounts use explicit site memberships. The public HTTPS access page appears once as a site. Its public IP aliases, the private console and control subdomains do not appear as separate websites.
 
 Inventory classifies static, redirect, proxy and other configuration, retaining hosts, listeners, recognizable document roots and redirect targets. Composite configurations are never reduced to a lossy template. Missing source routes are marked absent rather than deleting authorization/history. Imported private/ready values are registration metadata, not network reachability or health claims.
 
@@ -35,3 +35,16 @@ Extract the complete existing host block without simplifying it. Replace that bl
 Caddy needs read/traverse access to live source and validation-work files; it does not need write access. Keep registration/templates and `/var/lib/fuyao-caddy-control/` inaccessible to the application. The controller uses the fixed `/run/caddy/admin.sock` endpoint and the daemon's environment to avoid losing parse-time secrets. Enable the independent source-control setting only after these checks. Changing the master template or other imported configuration invalidates existing validation plans and may require operator reconciliation.
 
 The sudo helper inherits the application's filesystem namespace. With `ProtectSystem=full`, allow only the root-owned source directory through `ReadWritePaths`; Unix ownership must still deny writes by the application user. Keep templates and executables read-only. A successful root-shell operation does not verify the service namespace: exercise deployment through the real authenticated management API.
+
+## Public page source registration
+
+Follow the [public page site deployment](../deploy/fuyao-admin/README.md#public-page-site) to install the built-in resources and import the dedicated public source. Use the source key for the static `manager.fuyaoskyrocket.ing` route listening on `:443` with document root `/srv/fuyao-admin/static-page`. The private vhost with the same hostname remains in its independent, operator-controlled source.
+
+Build `./cmd/fuyao-caddy-register` from `backend/` and install it for direct root use. Do not grant this binary to the service account. Run the following with the exact source key from the safe Caddy inventory.
+
+```bash
+fuyao-caddy-register --site-key '<public-https-source-key>'
+fuyao-caddy-register --site-key '<public-https-source-key>' --apply
+```
+
+The first command checks that extracting the public source leaves the adapted configuration equivalent. The apply step registers the source with `kind: public_page` and reloads it after validating the complete configuration. Do not proceed if the dry run fails. Open the site's Caddy configuration to adopt the registered source and use the existing draft, validation, deployment and rollback workflow. The public policy grants HTTPS compression only. The allowlisted paths, required response headers and direct HTTP aliases remain fixed, and this site has no theme publication capability. Publishing a content edit does not require a Caddy reload.

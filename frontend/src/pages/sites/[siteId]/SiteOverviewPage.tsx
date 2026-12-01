@@ -139,6 +139,19 @@ export default function SiteOverviewPage() {
 	);
 	const query = useAdminQuery(load, { retainOnError: true });
 	const overview = query.data;
+	if (site?.kind === 'public_page') {
+		return (
+			<Panel title={site.name}>
+				{site.description && <Typography.Paragraph>{site.description}</Typography.Paragraph>}
+				<div className="control-group">
+					{allowSitePage(site, 'site.public-page') && (
+						<Link to={`/sites/${siteId}/public-page`}>{t('nav.publicPage')}</Link>
+					)}
+					{hasCaddy && <Link to={`/sites/${siteId}/caddy`}>{t('nav.caddy')}</Link>}
+				</div>
+			</Panel>
+		);
+	}
 	if (!hasContent) return <CaddySitePage />;
 	return (
 		<div className="page-stack">

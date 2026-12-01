@@ -38,6 +38,11 @@ func caddyProtected(c store.CaddySite) bool {
 	return json.Unmarshal(c.Definition, &def) == nil && caddymanage.ProtectedEntry(def)
 }
 
+func caddyPublicPage(c store.CaddySite) bool {
+	var def caddyconfig.Site
+	return c.Kind == store.PublicPageSiteKind && json.Unmarshal(c.Definition, &def) == nil && caddyconfig.IsPublicPage(def)
+}
+
 func (a *API) writeCaddyState(w http.ResponseWriter, r *http.Request, auth store.AuthSession, id uuid.UUID) {
 	c, err := a.store.GetCaddySite(r.Context(), id, auth.User.ID)
 	if err != nil {
@@ -59,10 +64,11 @@ func (a *API) writeCaddyState(w http.ResponseWriter, r *http.Request, auth store
 		return
 	}
 	owner := auth.User.PlatformRole == model.PlatformRoleAdmin && site.Role == model.RoleOwner
+	publicPage := caddyPublicPage(c)
 	switch {
-	case caddyProtected(c):
+	case caddyProtected(c) && !publicPage:
 		state.UnavailableReason = "protected_control_plane"
-	case !caddyStatic(c):
+	case !publicPage && !caddyStatic(c):
 		state.UnavailableReason = "site_kind_unsupported"
 	case !c.Present:
 		state.UnavailableReason = "source_missing"
@@ -188,7 +194,7 @@ func (a *API) mutateCaddy(w http.ResponseWriter, r *http.Request, auth store.Aut
 	}
 	_, err := a.store.MutateCaddyManagement(r.Context(), auth.User.ID, id, r.Header.Get("If-Match"), operation,
 		func(c store.CaddySite, current *store.CaddyManagement) (*store.CaddyManagement, string, error) {
-			if !caddyStatic(c) {
+			if !caddyStatic(c) && !caddyPublicPage(c) {
 				return nil, "", caddymanage.ErrUnsupported
 			}
 			request := caddymanage.Request{SiteKey: c.SourceKey}

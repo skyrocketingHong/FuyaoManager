@@ -1,19 +1,21 @@
 import { api, type ApiResult } from './client';
 import type { components } from './schema';
 
-export type PublicPageAppearance = components['schemas']['PublicPageAppearance'];
+export type PublicPageSettings = components['schemas']['PublicPageSettings'];
 
-const path = '/api/v1/admin/public-page';
+function publicPagePath(siteId: string) {
+	return `/api/v1/sites/${encodeURIComponent(siteId)}/public-page`;
+}
 
-function readAppearance({ data, etag }: ApiResult<PublicPageAppearance>) {
-	if (!etag) throw new Error('Missing public page appearance ETag');
+function readSettings({ data, etag }: ApiResult<PublicPageSettings>) {
+	if (!etag) throw new Error('Missing public page settings ETag');
 	return { data, etag };
 }
 
-export async function getPublicPageAppearance(signal?: AbortSignal) {
-	return readAppearance(await api<PublicPageAppearance>('GET', path, { signal }));
+export async function getPublicPageSettings(siteId: string, signal?: AbortSignal) {
+	return readSettings(await api<PublicPageSettings>('GET', publicPagePath(siteId), { signal }));
 }
 
-export async function putPublicPageAppearance(body: PublicPageAppearance, etag: string) {
-	return readAppearance(await api<PublicPageAppearance>('PUT', path, { body, etag }));
+export async function putPublicPageSettings(siteId: string, body: PublicPageSettings, etag: string) {
+	return readSettings(await api<PublicPageSettings>('PUT', publicPagePath(siteId), { body, etag }));
 }

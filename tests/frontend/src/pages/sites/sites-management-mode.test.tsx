@@ -81,6 +81,13 @@ it('groups by configuration ownership independently of site kind and links to th
 			site('theme', 'theme', 'platform'),
 			site('adopted-static', 'static', 'platform'),
 			site('redirect', 'redirect', 'caddy'),
+			{
+				...site('notice', 'public_page', 'caddy'),
+				workspace: {
+					themeEnabled: false, themeSelectable: false, buildable: false, deployable: false,
+					hasCaddy: true, publicPage: true
+				}
+			},
 			site('missing-mode', 'static', undefined)
 		]
 	};
@@ -95,14 +102,21 @@ it('groups by configuration ownership independently of site kind and links to th
 	expect(within(unknown).getByRole('link', { name: 'missing-mode website' })).toBeDefined();
 	const themeRow = within(platform).getByText('theme website').closest('tr')!;
 	const staticRow = within(platform).getByText('adopted-static website').closest('tr')!;
+	const redirectRow = within(caddy).getByText('redirect website').closest('tr')!;
+	const publicPageRow = within(caddy).getByText('notice website').closest('tr')!;
 	expect(within(themeRow).getByRole('link', { name: 'Manage' }).getAttribute('href')).toBe(
 		'/sites/theme'
 	);
 	expect(within(staticRow).getByRole('link', { name: 'Manage' }).getAttribute('href')).toBe(
 		'/sites/adopted-static/caddy'
 	);
-	expect(within(caddy).getByRole('link', { name: 'Manage' }).getAttribute('href')).toBe(
+	expect(within(redirectRow).getByRole('link', { name: 'Manage' }).getAttribute('href')).toBe(
 		'/sites/redirect/caddy'
+	);
+	expect(within(publicPageRow).getByText('Public page')).toBeDefined();
+	expect(within(publicPageRow).getByRole('link', { name: 'notice website' }).getAttribute('href')).toBe('/sites/notice');
+	expect(within(publicPageRow).getByRole('link', { name: 'Manage' }).getAttribute('href')).toBe(
+		'/sites/notice/public-page'
 	);
 	expect(screen.queryByRole('button', { name: 'Convert to platform management' })).toBeNull();
 	expect(await screen.findByText('42')).toBeDefined();

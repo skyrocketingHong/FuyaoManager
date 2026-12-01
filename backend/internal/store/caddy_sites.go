@@ -22,6 +22,9 @@ type CaddySite struct {
 	SyncedAt   time.Time       `json:"syncedAt"`
 }
 
+// PublicPageSiteKind is a platform content kind backed by one real Caddy route.
+const PublicPageSiteKind = "public_page"
+
 // SyncCaddySites registers real routes without provisioning directories,
 // selecting themes or changing the running Caddy configuration.
 func (s *Store) SyncCaddySites(ctx context.Context, operator uuid.UUID, entries []caddyconfig.Site) (int, error) {
@@ -38,27 +41,38 @@ func (s *Store) SyncCaddySites(ctx context.Context, operator uuid.UUID, entries 
 	}
 	count := 0
 	for _, entry := range entries {
+		if caddyconfig.IsPublicPageAlias(entry) {
+			continue
+		}
+		isPublicPage := caddyconfig.IsPublicPage(entry)
 		protected := false
 		for _, host := range entry.Hosts {
 			if strings.EqualFold(host, "manager.fuyaoskyrocket.ing") || strings.HasSuffix(strings.ToLower(host), ".manager.fuyaoskyrocket.ing") {
 				protected = true
 			}
 		}
-		if protected {
+		if protected && !isPublicPage {
 			continue
+		}
+		kind, visibility := string(entry.Kind), "private"
+		if isPublicPage {
+			kind, visibility = PublicPageSiteKind, "public"
 		}
 		var id uuid.UUID
 		err = tx.QueryRow(ctx, `SELECT site_id FROM caddy_sites WHERE source_key=$1`, entry.ID).Scan(&id)
 		if errors.Is(err, pgx.ErrNoRows) {
 			id = newUUID()
 			name := strings.Join(entry.Hosts, ", ")
+			if isPublicPage {
+				name = "FuyaoManager · " + name
+			}
 			if name == "" {
 				name = "Caddy " + strings.Join(entry.Listen, ", ")
 			}
 			if len([]rune(name)) > 200 {
 				name = string([]rune(name)[:200])
 			}
-			if _, err = tx.Exec(ctx, `INSERT INTO sites(id,slug,visibility,provision_state) VALUES($1,$2,'private','ready')`, id, "caddy-"+id.String()); err != nil {
+			if _, err = tx.Exec(ctx, `INSERT INTO sites(id,slug,visibility,provision_state) VALUES($1,$2,$3,'ready')`, id, "caddy-"+id.String(), visibility); err != nil {
 				return 0, err
 			}
 			if _, err = tx.Exec(ctx, `INSERT INTO site_settings(site_id,name,default_locale) VALUES($1,$2,'zh-CN')`, id, name); err != nil {
@@ -75,7 +89,7 @@ func (s *Store) SyncCaddySites(ctx context.Context, operator uuid.UUID, entries 
 			return 0, err
 		}
 		_, err = tx.Exec(ctx, `INSERT INTO caddy_sites(site_id,source_key,kind,definition) VALUES($1,$2,$3,$4)
-   ON CONFLICT(source_key) DO UPDATE SET kind=EXCLUDED.kind,definition=EXCLUDED.definition,present=true,synced_at=now()`, id, entry.ID, entry.Kind, definition)
+   ON CONFLICT(source_key) DO UPDATE SET kind=EXCLUDED.kind,definition=EXCLUDED.definition,present=true,synced_at=now()`, id, entry.ID, kind, definition)
 		if err != nil {
 			return 0, err
 		}

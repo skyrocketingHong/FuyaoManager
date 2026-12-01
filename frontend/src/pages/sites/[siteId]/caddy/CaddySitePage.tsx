@@ -13,7 +13,7 @@ import { PageTabs, usePageHeader } from '../../../../components/PageHeader';
 import PageLoading from '../../../../components/PageLoading';
 import ActionButton, { RefreshButton, RetryButton } from '../../../../components/ActionButton';
 import { useAdminMutation, useAdminQuery } from '../../../../lib/admin/requests';
-import { timeText } from '../../../../lib/admin/presentation';
+import { siteKindText, timeText } from '../../../../lib/admin/presentation';
 import { useUnsavedGuard } from '../../../../lib/editing/useUnsavedGuard';
 import { currentAuthGeneration } from '../../../../lib/api/client';
 import {
@@ -326,15 +326,7 @@ function CaddySiteEditor({ siteId }: { siteId: string }) {
 										{
 											key: 'kind',
 											label: t('caddy.kind'),
-											children: t(
-												config.kind === 'redirect'
-													? 'caddy.redirect'
-													: config.kind === 'static'
-														? 'caddy.static'
-														: config.kind === 'reverse_proxy'
-															? 'caddy.proxy'
-															: 'caddy.complex'
-											)
+											children: siteKindText(config.kind)
 										},
 										{
 											key: 'hosts',

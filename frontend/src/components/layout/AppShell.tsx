@@ -49,6 +49,7 @@ const navIcons: Partial<Record<string, IconName>> = {
 	'site.theme': 'palette',
 	'site.theme-config': 'palette',
 	'site.sources': 'link2',
+	'site.public-page': 'globe',
 	'site.builds': 'hammer',
 	'site.releases': 'rocket',
 	'site.posts': 'posts',

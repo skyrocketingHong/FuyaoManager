@@ -29,6 +29,9 @@ func (e *Engine) ConfigurePublication(ctx context.Context, key string, publicati
 	if err != nil {
 		return result, err
 	}
+	if p.Kind == publicPageRegistration {
+		return result, ErrUnsupported
+	}
 	if p.Publication != nil {
 		return result, ErrConflict
 	}

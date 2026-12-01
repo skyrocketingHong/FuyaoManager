@@ -1,10 +1,9 @@
 # FuyaoManager public entrance (manager.fuyaoskyrocket.ing).
 #
-# Install: copy to a directory imported by the main Caddyfile but OUTSIDE the
-# platform-managed snippet directory (/etc/caddy/fuyao-admin/fuyao-admin.caddy
-# is fully re-rendered by the backend; anything written there is lost), e.g.
+# Copy to a root-owned directory outside the legacy generated snippets, e.g.
 #   /etc/caddy/fuyao-admin-manager/manager.public.caddy
-# and add `import /etc/caddy/fuyao-admin-manager/*.caddy` to /etc/caddy/Caddyfile.
+# Import that exact file once from the main Caddyfile, so the Caddy source
+# controller can register it without replacing adjacent or private vhosts.
 #
 # The public vhost serves ONLY the standalone page and its static assets. The management
 # API, the console bundle, and private previews are never proxied here;
@@ -20,34 +19,26 @@
 
 	root * /srv/fuyao-admin/static-page
 
-	# Management surface stays closed on the public network.
-	@api path /api /api/* /assets /assets/*
-	handle @api {
-		respond 404
-	}
-	@previews path /preview /preview/* /_preview /_preview/*
-	handle @previews {
-		respond 404
-	}
-
-	# The backend publishes just this file. If absent, serve the bundled
-	# appearance.css from the standalone page directory below.
-	@appearance {
-		path /appearance.css
+	# Only the public settings and the legacy stylesheet are addressable in
+	# the publication directory. Missing files fall through to the defaults.
+	@published {
+		path /page-settings.json /appearance.css
 		file {
 			root /srv/fuyao-admin/data/public-page
-			try_files /appearance.css
+			try_files {path}
 		}
 	}
-	handle @appearance {
+	handle @published {
 		root * /srv/fuyao-admin/data/public-page
 		file_server
 	}
 
-	handle {
-		# Static files only; no SPA fallback, no index rewrite beyond
-		# file_server's own directory index behavior.
+	@bundled path / /index.html /appearance.css /public-page.css /public-page.js /aurora-painter.js /aurora-playback.js /favicon.svg
+	handle @bundled {
 		file_server
+	}
+	handle {
+		respond 404
 	}
 
 	header {

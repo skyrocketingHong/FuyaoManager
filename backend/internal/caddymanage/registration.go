@@ -87,8 +87,12 @@ func (e *Engine) RegisterStatic(ctx context.Context, options OperatorRegistratio
 	if target == nil || target.Kind != caddyconfig.KindStatic || target.Root == "" || target.RootHasPlaceholder || target.DuplicateCount > 1 {
 		return result, fmt.Errorf("site is not an unambiguous static directory: %w", ErrUnsupported)
 	}
-	if protectedEntry(*target) {
+	publicPage := caddyconfig.IsPublicPage(*target)
+	if protectedEntry(*target) && !publicPage {
 		return result, fmt.Errorf("protected manager control or public entry: %w", ErrUnsupported)
+	}
+	if publicPage && options.Publication != nil {
+		return result, fmt.Errorf("public page cannot publish theme artifacts: %w", ErrUnsupported)
 	}
 	info, err := os.Stat(target.Root)
 	if err != nil || !info.IsDir() {
@@ -111,7 +115,7 @@ func (e *Engine) RegisterStatic(ctx context.Context, options OperatorRegistratio
 		}
 	}
 	if selected == nil {
-		document, selected, masterStart, masterEnd, oldSource, err = e.importedBlock(master, *target)
+		document, selected, masterStart, masterEnd, oldSource, err = e.importedBlock(master, *target, sites)
 		if err != nil {
 			return result, err
 		}
@@ -123,12 +127,12 @@ func (e *Engine) RegisterStatic(ctx context.Context, options OperatorRegistratio
 			return result, fmt.Errorf("source block crosses multiple inventory boundaries: %w", ErrUnsupported)
 		}
 	}
-	source := append([]byte(nil), document[selected.start:selected.end]...)
-	open := selected.open - selected.start
+	sourceStart, sourceEnd := selected.start, selected.end
 	if oldSource != "" {
-		source = append([]byte(nil), document...)
-		open = selected.open
+		sourceStart, sourceEnd = 0, len(document)
 	}
+	source := document[sourceStart:sourceEnd]
+	open := selected.open - sourceStart
 	if bytes.Contains(source, []byte("__FUYAO_")) {
 		return result, ErrUnsupported
 	}
@@ -146,7 +150,17 @@ func (e *Engine) RegisterStatic(ctx context.Context, options OperatorRegistratio
 		}
 		originalConfigName = oldSource
 	}
-	base := append(append(append([]byte(nil), source[:open]...), []byte("__FUYAO_SECURITY_HEADERS__")...), source[open:]...)
+	var base []byte
+	if publicPage {
+		reg.Kind = publicPageRegistration
+		reg.Capabilities = Capabilities{Compression: true}
+		base, reg.Preserve.Compression, err = publicPageTemplate(source, open, selected.end-sourceStart)
+		if err != nil {
+			return result, err
+		}
+	} else {
+		base = append(append(append([]byte(nil), source[:open]...), []byte("__FUYAO_SECURITY_HEADERS__")...), source[open:]...)
+	}
 	if options.Publication != nil {
 		base, reg.Publication, err = AttachPublication(base, target.Root, *options.Publication, options.MediaRoots)
 		if err != nil {

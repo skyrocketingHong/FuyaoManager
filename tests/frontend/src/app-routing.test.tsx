@@ -9,6 +9,7 @@ import { render, screen, waitFor, cleanup, act, fireEvent, within } from '@testi
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { ConfigProvider } from 'antd';
 import zh from '../../../frontend/src/lib/i18n/locales/zh-CN.json';
+import type { Site } from '../../../frontend/src/lib/api/management';
 
 const alice = {
 	id: '11111111-1111-1111-1111-111111111111',
@@ -16,8 +17,8 @@ const alice = {
 	displayName: 'Alice',
 	platformRole: 'admin'
 };
-const siteAbc = {
-	kind: 'theme' as 'theme' | 'static' | 'redirect' | 'reverse_proxy' | 'unsupported',
+const siteAbc: Site = {
+	kind: 'theme',
 	siteId: 'abc',
 	slug: 'abc',
 	visibility: 'private',
@@ -284,6 +285,44 @@ describe('guards', () => {
 
 describe('deep links and menu selection', () => {
 	beforeEach(() => authenticated());
+
+	it('opens the public page and Caddy workspaces for the registered site', async () => {
+		const publicSite: Site = {
+			...siteAbc,
+			name: 'Public access',
+			kind: 'public_page',
+			workspace: {
+				themeEnabled: false, themeSelectable: false, buildable: false, deployable: false,
+				hasCaddy: true, publicPage: true
+			}
+		};
+		const otherSite = { ...siteAbc, siteId: 'other' };
+		mockSiteListState.sites = [publicSite, otherSite];
+		getSite.mockImplementation(async (id: string) => id === publicSite.siteId ? publicSite : otherSite);
+		const fallback = apiRequest.getMockImplementation()!;
+		const path = '/api/v1/sites/abc/public-page';
+		apiRequest.mockImplementation(async (method: string, url: string, ...rest: unknown[]) => {
+			if (url === path) return {
+				data: {
+					title: 'FuyaoManager', noticePreset: 'internal-network', notice: '',
+					template: 'centered', background: 'aurora', colorScheme: 'system'
+				},
+				etag: '"public-settings"'
+			};
+			return fallback(method, url, ...rest);
+		});
+		const { router } = renderAt('/sites/abc');
+		const overview = within(await screen.findByRole('region', { name: 'Public access' }));
+		expect(overview.getByRole('link', { name: zh['nav.caddy'] }).getAttribute('href')).toBe('/sites/abc/caddy');
+		expect(screen.queryByRole('link', { name: zh['nav.builds'] })).toBeNull();
+		fireEvent.click(overview.getByRole('link', { name: zh['nav.publicPage'] }));
+		expect(await screen.findByDisplayValue('FuyaoManager')).toBeDefined();
+		expect(apiRequest).toHaveBeenCalledWith('GET', path, expect.anything());
+		expect(document.querySelector('.sidebar-nav [aria-current="page"]')?.textContent).toContain(zh['nav.publicPage']);
+		await act(async () => router.navigate('/sites/other/public-page'));
+		expect(await screen.findByText(zh['caddy.unsupportedPage'])).toBeDefined();
+		expect(apiRequest.mock.calls.some(([, url]) => url === '/api/v1/sites/other/public-page')).toBe(false);
+	}, 15000);
 
 	it.each([
 		['/content/posts/vocabulary?view=categories', '/content/posts?tab=categories'],
@@ -553,9 +592,9 @@ describe('site kind workspaces', () => {
 		expect(document.querySelector('.app-sider nav')?.textContent).not.toContain(zh['nav.posts']);
 	});
 	it('offers theme selection and content sources for an adopted static site before a theme is selected', async () => {
-		const site = {
+		const site: Site = {
 			...siteAbc,
-			kind: 'static' as const,
+			kind: 'static',
 			managementMode: 'platform',
 			workspace: {
 				themeEnabled: false,
@@ -577,9 +616,9 @@ describe('site kind workspaces', () => {
 		expect(menu.textContent).not.toContain(zh['nav.builds']);
 	});
 	it('uses declared theme workspace capabilities while retaining the static source identity', async () => {
-		const site = {
+		const site: Site = {
 			...siteAbc,
-			kind: 'static' as const,
+			kind: 'static',
 			managementMode: 'platform',
 			workspace: {
 				themeEnabled: true,

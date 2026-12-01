@@ -15,6 +15,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/skyrocketingHong/FuyaoManager/backend/internal/caddyconfig"
 )
 
 type Runner interface {
@@ -344,7 +346,10 @@ func (e *Engine) loadPolicy(key string) (policy, error) {
 	if err != nil {
 		return p, err
 	}
-	if strictJSON(raw, &p.Registration) != nil || p.SiteKey != key || p.Kind != "static" || !digestPattern.MatchString(p.InitialDigest) {
+	if strictJSON(raw, &p.Registration) != nil || p.SiteKey != key || !oneOf(p.Kind, "static", publicPageRegistration) || !digestPattern.MatchString(p.InitialDigest) {
+		return p, ErrUnsupported
+	}
+	if p.Kind == publicPageRegistration && (p.StaticRoot != caddyconfig.PublicPageRoot || p.Publication != nil || p.Capabilities != (Capabilities{Compression: true})) {
 		return p, ErrUnsupported
 	}
 	if !filepath.IsAbs(p.StaticRoot) {

@@ -86,12 +86,7 @@ vi.mock('../../../../frontend/src/lib/api/content', async (original) => ({
 vi.mock('../../../../frontend/src/lib/api/client', async (original) => ({
 	...(await original<typeof import('../../../../frontend/src/lib/api/client')>()),
 	currentAuthGeneration: () => 0,
-	api: async (method: string, path: string) => {
-		if (method === 'GET' && path === '/api/v1/admin/public-page') {
-			return { data: { colorScheme: 'system', background: 'aurora' }, etag: '"public-page"' };
-		}
-		return { data: {}, etag: null };
-	}
+	api: async () => ({ data: {}, etag: null })
 }));
 vi.mock('../../../../frontend/src/pages/users/UsersPage', () => ({
 	default: function UsersMarker() {
@@ -176,7 +171,7 @@ describe('PageBoundary', () => {
 		const appearance = screen.getByRole('link', { name: entryTitle('appearance') });
 		fireEvent.click(appearance);
 		expect(await within(workspace).findByText(zh['appearance.interface'])).toBeDefined();
-		expect(await within(workspace).findByRole('form', { name: zh['settings.publicPage.title'] })).toBeDefined();
+		expect(within(workspace).queryByRole('form', { name: zh['settings.publicPage.title'] })).toBeNull();
 		expect(appearance.getAttribute('aria-current')).toBe('page');
 		expect(topBarActions.getByRole('button', { name: zh['appearance.reset'] })).toBeDefined();
 		expect(topBarActions.queryByRole('button', { name: saveName })).toBeNull();

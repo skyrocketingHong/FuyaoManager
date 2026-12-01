@@ -43,6 +43,7 @@ type siteWorkspace struct {
 	Buildable       bool `json:"buildable"`
 	Deployable      bool `json:"deployable"`
 	HasCaddy        bool `json:"hasCaddy"`
+	PublicPage      bool `json:"publicPage,omitempty"`
 }
 
 // siteCreate is the strict POST /api/v1/sites body. themeId/themeVersion/

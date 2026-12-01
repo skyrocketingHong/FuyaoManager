@@ -20,7 +20,7 @@ Deployment artifacts for the Fuyao management platform on the target server. The
 ├── data/                                # persistent runtime data (never inside releases/)
 │   ├── sites/                           # per-site content/config trees
 │   ├── builds/                          # build task workspaces, snapshots, artifacts
-│   ├── public-page/                     # optional published public-page appearance.css
+│   ├── public-page/                     # published public-page settings
 │   └── releases/                        # frozen release dirs + per-site `current` pointer
 └── etc/
     ├── db.env                           # FUYAO_ADMIN_DATABASE_URL (mode 600)
@@ -32,11 +32,11 @@ Program and data are separated: replacing `current` never touches content, relea
 ## Topology (deployed: HTTPS domain)
 
 - The production console lives at `https://manager.fuyaoskyrocket.ing`. The management API listens on loopback only (`127.0.0.1:8787`); Caddy terminates TLS and reverse-proxies.
-- The **public** vhost serves the standalone page in `static-page/` and, when published, the single `/appearance.css` override. API, console asset and preview paths return 404. Install `caddy/manager.public.caddy.example` outside the platform-managed snippet directory, which the backend fully re-renders.
+- The **public** vhost serves the built-in public page and its published `/page-settings.json`. It permits only the page and its named resources. The HTTPS route appears as a website on the platform home after Caddy inventory sync.
 - The **private** vhost (same hostname, bound to the private-network address) reverse-proxies to the loopback listener; both vhosts share the hostname's automatically issued certificate. Its configuration, the split-DNS setup, and the full cutover runbook are operator-local documents by policy (not committed to the repository); see the deployment runbook kept with the server's ops notes.
 - Private build previews keep their own bind/port/URL rules (platform-allocated ports on the private address, default `20000-20100`); the management domain is not a blanket replacement for them.
 - Published sites are served by the system Caddy through the platform-managed snippet at `/etc/caddy/fuyao-admin/fuyao-admin.caddy` (imported from `/etc/caddy/Caddyfile`). Private entries bind exactly the private address; public entries bind all interfaces and are announced with the public IP.
-- Reload privilege: the service user `fuyao-admin` may run exactly one root command (`/usr/local/sbin/fuyao-caddy-apply`, validate + reload with fixed arguments) through sudoers; the service itself never runs as root.
+- Registered sources use the fixed zero-argument Caddy control and read-only inventory helpers. Follow the [Caddy source control setup](../../docs/CADDY_INTEGRATION.md#source-controller-installation) for the service account's grants.
 - Passkeys require the domain relying party (`FUYAO_ADMIN_RP_ID=manager.fuyaoskyrocket.ing`, HTTPS origins); the one-time CLI code is the identity-proofing and recovery entry.
 
 ## Files in this directory
@@ -73,11 +73,11 @@ in the roadmap for actual verification and remaining manual acceptance.
 
 Rollback: restore the old program from its restricted backup archive if its directory was removed, then restore the corresponding program pointer, environment and entrance configuration together. A pointer change does not downgrade the database. Check migration and authentication semantics before rolling back; restore the last good configuration rather than repeatedly restarting a failing version.
 
-## Public page appearance
+## Public page site
 
-For a fresh install or upgrade, install the updated `static-page/` files and merge the public Caddy template. Validate and reload Caddy as described above. The static files and Caddy configuration are installed separately from the application and console pointers.
+Install the updated `static-page/` files and the public Caddy template alongside the new application release. Use a dedicated root-owned public source file outside the legacy generated snippets. In the master Caddyfile, import that file by its exact absolute path. When upgrading a wildcard import, ensure the old public file is loaded only once and keep the imports for other virtual hosts intact. Validate and reload as the Caddy service account.
 
-To enable editing in Platform settings, create a dedicated directory owned by `fuyao-admin`. Give the `caddy` user traversal on the data directory and read/traversal permissions on the dedicated directory.
+Create a dedicated publication directory owned by `fuyao-admin`. Give the `caddy` user traversal on the data directory and read/traversal permissions on the dedicated directory.
 
 ```bash
 sudo install -d -o fuyao-admin -g fuyao-admin -m 0750 /srv/fuyao-admin/data/public-page
@@ -85,9 +85,9 @@ sudo setfacl -m u:caddy:--x /srv/fuyao-admin/data
 sudo setfacl -m u:caddy:r-x /srv/fuyao-admin/data/public-page
 ```
 
-Set `FUYAO_ADMIN_PUBLIC_PAGE_DIR=/srv/fuyao-admin/data/public-page` in `/srv/fuyao-admin/etc/config.env` and restart the management service to load it. The service atomically replaces `appearance.css` with mode `0644`. Caddy serves only that exact path from the dedicated directory and uses the bundled stylesheet when the published file is absent. Leave the variable unset to disable editing.
+Set `FUYAO_ADMIN_PUBLIC_PAGE_DIR=/srv/fuyao-admin/data/public-page` in `/srv/fuyao-admin/etc/config.env` and restart the management service. Sync Caddy from the platform home to find the public website. Open its **Public page** entry to publish the title, notice, template, color scheme and background. The service atomically replaces `page-settings.json` with mode `0644`. Caddy uses the bundled defaults and any existing `appearance.css` until the first publish. Preserve the publication directory across upgrades.
 
-After saving in Platform settings, use an external network to check that `/appearance.css` serves the saved styles and that `/api/`, `/assets/` and the preview paths still return 404. Preserve `data/public-page/` across upgrades.
+To manage the Caddy source from the same website, use the [public source registration procedure](../../docs/CADDY_INTEGRATION.md#public-page-source-registration). After publishing, confirm from an external network that `/page-settings.json` returns the saved content and that `/api/`, `/assets/` and preview paths return 404. From the private network, verify that the same hostname still opens the console.
 
 ## Operations
 

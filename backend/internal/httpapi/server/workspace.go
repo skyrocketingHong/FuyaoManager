@@ -32,6 +32,7 @@ func (a *API) canPublishManaged(ctx context.Context, site store.SiteRecord, auth
 func (a *API) siteDTO(r *http.Request, site store.SiteRecord, auth store.AuthSession) siteDTO {
 	dto := toSiteDTO(site)
 	dto.Workspace.Deployable = (!site.HasCaddy && a.deployEnabled && (site.Role == "owner" || site.Role == "editor")) || a.canPublishManaged(r.Context(), site, auth)
+	dto.Workspace.PublicPage = site.Kind == store.PublicPageSiteKind && site.Role == model.RoleOwner && auth.User.PlatformRole == model.PlatformRoleAdmin
 	return dto
 }
 

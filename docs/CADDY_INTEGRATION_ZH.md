@@ -2,7 +2,7 @@
 
 # Caddy 站点与预览入口
 
-平台通过运维配置的固定只读命令调用 Caddy 自己的 adapter，解析真实配置 JSON 后登记站点。同步只更新管理数据库，不修改网站目录、主题源或原 Caddy 规则。首次登记的站点归同步管理员所有，其他账号通过既有站点授权获得访问权限。管理域名及其控制子域不作为业务站点导入。
+平台通过运维配置的固定只读命令调用 Caddy 自己的 adapter，解析真实配置 JSON 后登记站点。同步只更新管理数据库，不修改网站目录、主题源或原 Caddy 规则。首次登记的站点归同步管理员所有，其他账号通过既有站点授权获得访问权限。公网 HTTPS 访问说明页作为一个网站展示。公网 IP 别名、私网管理台和控制子域不单独建站。
 
 站点按静态、重定向、反向代理及其他配置分类，保留实际域名、监听、可识别的根目录和跳转目标。页面不会把组合配置重新渲染成简化模板。已从源配置移除的站点标为缺失，不自动删除其授权和历史。登记记录中的私有可见性和ready状态是平台元数据，实际监听与来源状态以Caddy快照为准。
 
@@ -35,3 +35,16 @@ HTTPS管理会话和认证事务使用`__Host-` Cookie，Secure、HttpOnly、Pat
 Caddy 账号需要读取和遍历在线源及校验工作文件，无需写权限；登记、模板和 `/var/lib/fuyao-caddy-control/` 不对应用账号开放。控制程序固定使用 `/run/caddy/admin.sock`，适配命令使用运行中 Caddy 的环境，避免丢失解析期秘密。完成上述校验后才启用独立源配置开关。主模板或其他导入配置发生变化会使已有校验计划失效，可能需要运维核对。
 
 sudo helper 继承应用服务的文件系统 namespace。使用 `ProtectSystem=full` 时，只将 root 拥有的源目录纳入精确 `ReadWritePaths`，Unix 权限仍须拒绝应用账号直接写入；模板和二进制继续只读。root 终端成功不能代替服务上下文验证，须通过真实认证管理 API 执行部署闭环。
+
+## 公网源登记
+
+按[公网页面站点部署](../deploy/fuyao-admin/README_ZH.md#公网页面站点)安装内置资源并导入独立公网源。从 Caddy 安全清单选取监听 `:443`、文档根为 `/srv/fuyao-admin/static-page` 的 `manager.fuyaoskyrocket.ing` 静态路由的确切 source key。私网同域名入口由运维保留在独立源配置。
+
+在 `backend/` 构建 `./cmd/fuyao-caddy-register`，安装后由 root 直接执行。应用账号不得运行该程序。将命令中的占位符替换为 Caddy 清单中的公网 source key。
+
+```bash
+fuyao-caddy-register --site-key '<public-https-source-key>'
+fuyao-caddy-register --site-key '<public-https-source-key>' --apply
+```
+
+首条命令检查抽取公网源前后完整 adapter 结果是否等价。检查通过后再应用，程序校验完整配置、重载并写入 `kind: public_page` 的登记。随后在该站点的 Caddy 配置页接管，沿用现有草稿、校验、部署和回滚流程。公网策略只开放 HTTPS 压缩，精确资源路径、必要响应头和直接 HTTP 别名由模板固定。公网页面不接入主题产物发布，修改页面内容无需重载 Caddy。

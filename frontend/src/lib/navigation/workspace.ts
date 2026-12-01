@@ -21,6 +21,7 @@ export function allowSitePage(site: Site | null | undefined, page: string): bool
 	if (!site) return false;
 	const workspace = siteWorkspace(site);
 	if (page === 'site.overview') return true;
+	if (page === 'site.public-page') return workspace.publicPage === true;
 	if (page === 'site.caddy') return workspace.hasCaddy;
 	if (page === 'site.theme') return workspace.themeSelectable || workspace.themeEnabled;
 	if (page === 'site.theme-config' || page === 'site.config' || page === 'site.settings')

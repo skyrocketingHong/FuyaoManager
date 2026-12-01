@@ -11,6 +11,14 @@
 	--aurora-horizon: #dfcddd;
 }
 
+:root[data-color-scheme="light"] {
+	color-scheme: light;
+}
+
+:root[data-color-scheme="dark"] {
+	color-scheme: dark;
+}
+
 @supports (color: light-dark(white, black)) {
 	:root {
 		--background: light-dark(#f2f5fa, #10151d);
@@ -54,6 +62,10 @@ body {
 	opacity: 0.42;
 }
 
+:root[data-background="plain"] .auth-atmosphere {
+	display: none;
+}
+
 .auth-atmosphere > canvas {
 	position: absolute;
 	inset: 0;
@@ -71,6 +83,16 @@ body {
 	align-items: center;
 	gap: clamp(24px, 6vw, 88px);
 	inline-size: min(100%, 1060px);
+}
+
+:root[data-template="compact"] .auth-layout-inner {
+	grid-template-columns: minmax(0, 1fr);
+	gap: 24px;
+	inline-size: min(100%, 480px);
+}
+
+:root[data-template="compact"] .auth-identity {
+	padding-inline-end: 0;
 }
 
 .auth-identity {
@@ -117,6 +139,8 @@ body {
 
 .access-copy p {
 	margin: 0;
+	overflow-wrap: anywhere;
+	white-space: pre-line;
 }
 
 .access-copy p[lang="en"] {

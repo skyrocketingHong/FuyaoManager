@@ -149,8 +149,9 @@ paths:
   /api/v1/admin/public-page:
     get:
       operationId: getAdminPublicPage
+      deprecated: true
       summary: Read the public access page appearance
-      description: Returns the system color scheme and aurora background before the first save.
+      description: Legacy appearance-only view. Once the public site is synchronized, requires its owner.
       tags: [Administration]
       x-permissions: [platform-admin]
       responses:
@@ -172,8 +173,9 @@ paths:
               schema: { $ref: '#/components/schemas/Problem' }
     put:
       operationId: putAdminPublicPage
+      deprecated: true
       summary: Save and publish the public access page appearance
-      description: Replaces the public stylesheet atomically with styles generated from the selected options. Requires a full platform administrator session, same-origin request and CSRF token.
+      description: Updates the two legacy appearance fields without replacing the title, notice or template. Once the public site is synchronized, requires its owner.
       tags: [Administration]
       security:
         - sessionCookie: []
@@ -261,7 +263,7 @@ paths:
       tags: [Administration]
       summary: Synchronize the real Caddy inventory through a fixed read-only helper
       x-required-platform-role: admin
-      description: Does not rewrite Caddyfile or grant root access. Existing complex configuration is retained and exposed read-only. Manager control-plane routes are excluded.
+      description: Imports the Manager public access page when its static entrance is recognized. Manager control-plane routes are excluded. Synchronization does not rewrite Caddyfile or grant root access.
       security:
         - sessionCookie: []
           csrfHeader: []
@@ -5410,6 +5412,54 @@ paths:
         '403': &a1
           $ref: '#/components/responses/Problem'
         default: *a1
+  /api/v1/sites/{siteId}/public-page:
+    parameters:
+      - $ref: '#/components/parameters/SiteId'
+    get:
+      operationId: getSitePublicPage
+      tags: [Sites]
+      summary: Read the public access page settings
+      description: Requires an administrator who owns the public page site.
+      x-required-platform-role: admin
+      responses:
+        '200': { $ref: '#/components/responses/PublicPageSettings' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+    put:
+      operationId: putSitePublicPage
+      tags: [Sites]
+      summary: Save and publish the public access page settings
+      description: Atomically publishes the page settings for the platform template. Requires an administrator who owns the public page site.
+      x-required-platform-role: admin
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters:
+        - $ref: '#/components/parameters/CSRFTokenHeader'
+        - name: If-Match
+          in: header
+          required: true
+          description: Exact quoted digest ETag from the previous read or save.
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PublicPageSettings' }
+      responses:
+        '200': { $ref: '#/components/responses/PublicPageSettings' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '413': { $ref: '#/components/responses/RequestBodyTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '503': { $ref: '#/components/responses/Problem' }
   /api/v1/sites/{siteId}/content-sources:
     parameters:
       - $ref: '#/components/parameters/SiteId'
@@ -5564,6 +5614,14 @@ components:
         minLength: 1
 
   responses:
+    PublicPageSettings:
+      description: Published or built-in public page settings with an exact ETag.
+      headers:
+        ETag:
+          schema: { type: string }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/PublicPageSettings' }
     PreconditionFailed:
       description: The exact revision ETag no longer matches (`precondition_failed`).
       content:
@@ -5659,6 +5717,20 @@ components:
         background:
           type: string
           enum: [aurora, plain]
+    PublicPageSettings:
+      type: object
+      additionalProperties: false
+      required: [title, noticePreset, notice, template, colorScheme, background]
+      properties:
+        title: { type: string, minLength: 1, maxLength: 80 }
+        noticePreset: { type: string, enum: [internal-network, restricted, custom] }
+        notice:
+          type: string
+          maxLength: 500
+          description: Plain text for the custom preset. For other presets the published value is empty.
+        template: { type: string, enum: [centered, compact] }
+        colorScheme: { type: string, enum: [system, light, dark] }
+        background: { type: string, enum: [aurora, plain] }
     PlatformUpdateVersion:
       type: object
       required: [version, commit, runId, attempt, branch, createdAt, url]
@@ -5783,7 +5855,7 @@ components:
       properties:
         siteId: { type: string, format: uuid }
         sourceKey: { type: string }
-        kind: { type: string, enum: [static, redirect, reverse_proxy, unsupported] }
+        kind: { type: string, enum: [static, redirect, reverse_proxy, unsupported, public_page] }
         definition: { type: object, additionalProperties: true }
         present: { type: boolean }
         syncedAt: { type: string, format: date-time }
@@ -7033,7 +7105,7 @@ components:
           description: Configuration ownership; separate from the content kind.
         kind:
           type: string
-          enum: [theme, static, redirect, reverse_proxy, unsupported]
+          enum: [theme, static, redirect, reverse_proxy, unsupported, public_page]
           description: Determines the available workspace; legacy omitted values mean theme.
         siteId:
           type: string
@@ -7536,6 +7608,9 @@ components:
           type: boolean
         hasCaddy:
           type: boolean
+        publicPage:
+          type: boolean
+          description: The caller can manage the platform-rendered public page for this site.
     PlatformContent:
       type: object
       required:
