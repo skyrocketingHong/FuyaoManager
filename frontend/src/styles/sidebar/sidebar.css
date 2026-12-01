@@ -275,13 +275,6 @@
 	}
 }
 
-@media (max-width: 991px) {
-	.app-sider[data-mode='expanded'] .sidebar-panel {
-		border-inline-end: 0;
-		border-block-end: 1px solid var(--border);
-	}
-}
-
 @media (forced-colors: active) {
 	.sidebar-row[aria-current],
 	.sidebar-account[aria-expanded='true'] {

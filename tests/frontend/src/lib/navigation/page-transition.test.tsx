@@ -176,7 +176,7 @@ describe('page change transitions', () => {
 
 	it.each([
 		['the system asks to reduce motion', 'prefers-reduced-motion'],
-		['the narrow workspace scrolls beneath the status bar', 'max-width']
+		['the workspace is narrow', 'max-width']
 	])('switches instantly when %s', async (_description, preference) => {
 		const startViewTransition = installViewTransition();
 		vi.spyOn(window, 'matchMedia').mockImplementation(

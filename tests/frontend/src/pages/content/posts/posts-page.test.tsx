@@ -133,7 +133,7 @@ function mountPosts() {
 						<AntApp>
 							<PageHeaderProvider scope="posts">
 								<Header />
-								<Outlet />
+								<main id="workspace"><Outlet /></main>
 							</PageHeaderProvider>
 						</AntApp>
 					</ConfigProvider>
@@ -258,13 +258,16 @@ describe('PostsPage', () => {
 		expect(scrollRegion.tabIndex).toBe(0);
 		scrollRegion.focus();
 		expect(document.activeElement).toBe(scrollRegion);
-		scrollRegion.scrollTop = 120;
+		const workspace = screen.getByRole('main');
+		workspace.scrollTop = 120;
+		scrollRegion.scrollLeft = 64;
 
 		// Searching returns to page one with the typed query.
 		const search = screen.getByPlaceholderText('Search title / slug / tag');
 		fireEvent.change(search, { target: { value: 'hello' } });
 		fireEvent.keyDown(search, { key: 'Enter' });
-		await waitFor(() => expect(scrollRegion.scrollTop).toBe(0));
+		await waitFor(() => expect(workspace.scrollTop).toBe(0));
+		expect(scrollRegion.scrollLeft).toBe(64);
 		await waitFor(() =>
 			expect(vi.mocked(management.listPosts).mock.calls.at(-1)).toEqual([
 				expect.anything(),
@@ -276,6 +279,7 @@ describe('PostsPage', () => {
 
 		// Loading more keeps the query and the fixed batch size.
 		expect(screen.queryByLabelText('Page 2')).toBeNull();
+		workspace.scrollTop = 90;
 		fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
 		await waitFor(() =>
 			expect(vi.mocked(management.listPosts).mock.calls.at(-1)).toEqual([
@@ -290,6 +294,7 @@ describe('PostsPage', () => {
 		// the footer states the total instead of offering more.
 		expect(screen.queryByRole('combobox', { name: 'Posts per load' })).toBeNull();
 		await screen.findByText('All 1 loaded');
+		expect(workspace.scrollTop).toBe(90);
 		expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
 	});
 
@@ -334,8 +339,11 @@ describe('PostsPage', () => {
 		await waitFor(() => expect(management.listPosts).toHaveBeenLastCalledWith(expect.anything(), '', 1, 20, { field: 'title', direction: 'asc' }));
 		fireEvent.click(await screen.findByRole('button', { name: 'Load more' }));
 		await waitFor(() => expect(management.listPosts).toHaveBeenLastCalledWith(expect.anything(), '', 2, 20, { field: 'title', direction: 'asc' }));
+		const workspace = screen.getByRole('main');
+		workspace.scrollTop = 180;
 		fireEvent.click(title);
 		await waitFor(() => expect(management.listPosts).toHaveBeenLastCalledWith(expect.anything(), '', 1, 20, { field: 'title', direction: 'desc' }));
+		expect(workspace.scrollTop).toBe(0);
 		fireEvent.click(title);
 		await waitFor(() => expect(management.listPosts).toHaveBeenLastCalledWith(expect.anything(), '', 1, 20));
 	});

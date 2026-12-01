@@ -1,8 +1,22 @@
 // Adapted from robot-platform/frontend/components/platform/sidebar/sidebarMode.ts.
+import { useSyncExternalStore } from 'react';
+
 export type SidebarMode = 'expanded' | 'icons';
 
 export const sidebarModeStorageKey = 'fuyao-manager-sidebar:v1';
 export const narrowSidebarViewport = '(max-width: 991px)';
+
+function subscribeViewport(notify: () => void) {
+	const media = window.matchMedia(narrowSidebarViewport);
+	media.addEventListener('change', notify);
+	return () => media.removeEventListener('change', notify);
+}
+
+const isNarrow = () => window.matchMedia(narrowSidebarViewport).matches;
+
+export function useNarrowSidebar() {
+	return useSyncExternalStore(subscribeViewport, isNarrow, () => true);
+}
 
 export function readSidebarMode(): SidebarMode {
 	try {

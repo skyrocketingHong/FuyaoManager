@@ -1,5 +1,4 @@
-/* The bar adapts to the width left by the sidebar. The page tools scroll
-   in their own region on desktop and wrap onto a second row when narrow. */
+/* Only the controls scroll. The bar fills the width left by the sidebar. */
 .topbar {
 	--field-min-height: var(--topbar-control-height);
 	position: sticky;
@@ -10,6 +9,8 @@
 	gap: var(--control-gap);
 	height: var(--topbar-height);
 	flex: 0 0 auto;
+	box-sizing: border-box;
+	inline-size: 100%;
 	min-width: 0;
 	padding: 0 var(--space-4);
 	border-bottom: 1px solid var(--border);
@@ -21,19 +22,6 @@
 	.topbar {
 		background: transparent;
 		border-bottom: 0;
-	}
-}
-@container (max-width: 719px) {
-	.topbar {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr) auto;
-		grid-template-areas:
-			'nav session'
-			'scroll scroll';
-		align-items: center;
-		height: auto;
-		min-height: var(--topbar-height);
-		padding-block: 6px;
 	}
 }
 
@@ -92,7 +80,7 @@
 }
 
 .topbar-scroll {
-	flex: 1 1 auto;
+	flex: 1 1 0;
 	min-width: 0;
 }
 .topbar-main {
@@ -182,48 +170,8 @@
 .topbar-page-content {
 	min-width: max-content;
 }
-@container (min-width: 720px) {
-	.topbar-items .control-group {
-		flex-wrap: nowrap;
-	}
-}
-/* Narrow containers: the page area spans its own row and wraps. */
-@container (max-width: 719px) {
-	.topbar-navigation {
-		grid-area: nav;
-	}
-	.topbar-scroll {
-		grid-area: scroll;
-	}
-	.topbar-scroll::before,
-	.topbar-scroll::after {
-		display: none;
-	}
-	.topbar-main {
-		overflow: visible;
-		scroll-padding-inline: 0;
-	}
-	.topbar-items {
-		width: auto;
-		flex-wrap: wrap;
-	}
-	.topbar-items > * {
-		flex-shrink: 1;
-	}
-	.topbar-page-leading,
-	.topbar-page-content,
-	.topbar-page-actions {
-		flex-wrap: wrap;
-		flex: 0 1 auto;
-		min-width: 0;
-		max-width: 100%;
-	}
-	.topbar-page-actions .ant-space-compact {
-		max-width: 100%;
-	}
-	.topbar-page-actions .ant-space-compact input {
-		min-width: 0;
-	}
+.topbar-items .control-group {
+	flex-wrap: nowrap;
 }
 .topbar .ant-btn:not(.ant-btn-link) {
 	height: var(--topbar-control-height);
@@ -281,15 +229,6 @@
 		outline-offset: -3px;
 	}
 }
-@container (max-width: 719px) {
-	/* Rigid tab strips are the only horizontally scrolling widgets: they cap
-	   at their own bounds instead of widening the wrapping row. */
-	.topbar-tabs.ant-segmented {
-		max-width: 100%;
-		overflow-x: auto;
-		scrollbar-width: thin;
-	}
-}
 .topbar-session {
 	flex: none;
 	display: flex;
@@ -297,14 +236,6 @@
 	align-items: center;
 	justify-content: flex-end;
 	gap: var(--control-gap);
-	min-width: 0;
-	max-inline-size: 55%;
-}
-@container (max-width: 719px) {
-	.topbar-session {
-		grid-area: session;
-		max-inline-size: none;
-	}
 }
 @container (max-width: 440px) {
 	.topbar-session .version-badge-label {

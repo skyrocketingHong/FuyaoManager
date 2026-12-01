@@ -30,8 +30,7 @@ export function pageTransitionSupported(): boolean {
 		typeof document.startViewTransition === 'function' &&
 		typeof window !== 'undefined' &&
 		typeof window.matchMedia === 'function' &&
-		// The narrow workspace scrolls behind the sticky top bar. The desktop
-		// rail can also temporarily expand above the workspace.
+		// Cross-fade desktop pages only, with the hover preview closed.
 		!window.matchMedia('(max-width: 991px), (prefers-reduced-motion: reduce)').matches &&
 		!document.querySelector('.app-sider[data-peeking]')
 	);

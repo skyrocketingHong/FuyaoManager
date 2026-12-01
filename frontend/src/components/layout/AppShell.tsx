@@ -34,7 +34,7 @@ import { ProgressiveBlur } from './ProgressiveBlur';
 import { usePlatformDecoration } from '../decoration/PlatformDecoration';
 import CaddyIcon from '../CaddyIcon';
 import Sidebar from './Sidebar';
-import { narrowSidebarViewport, readSidebarMode, writeSidebarMode } from './sidebarMode';
+import { readSidebarMode, useNarrowSidebar, writeSidebarMode } from './sidebarMode';
 import { allowSitePage } from '../../lib/navigation/workspace';
 
 const navIcons: Partial<Record<string, IconName>> = {
@@ -93,11 +93,13 @@ export default function AppShell({ children }: { children: ReactNode }) {
 		if (session.status === 'authenticated') void loadSiteList();
 	}, [session.status, session.user?.id, authGeneration]);
 
-	const [sidebarMode, setSidebarMode] = useState(readSidebarMode);
+	const [desktopMode, setDesktopMode] = useState(readSidebarMode);
+	const narrow = useNarrowSidebar();
+	const sidebarMode = narrow ? 'icons' : desktopMode;
 	const sidebarId = useId();
 	const sidebarExpanded = sidebarMode === 'expanded';
 	const sidebarAction = t(sidebarExpanded ? 'app.collapseSidebar' : 'app.expandSidebar');
-	const sidebarButton = (
+	const sidebarButton = !narrow && (
 		<button
 			type="button"
 			className="sidebar-mode-button"
@@ -108,12 +110,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
 			onClick={(event) => {
 				const next = sidebarExpanded ? 'icons' : 'expanded';
 				writeSidebarMode(next);
-				setSidebarMode(next);
+				setDesktopMode(next);
 				event.currentTarget.focus({ preventScroll: true });
-				// The expanded narrow panel sits above the sticky top bar.
-				if (next === 'expanded' && window.scrollY > 0 && window.matchMedia(narrowSidebarViewport).matches) {
-					window.scrollTo({ top: 0, behavior: 'instant' });
-				}
 			}}
 		>
 			<Icon name={sidebarExpanded ? 'panelLeftClose' : 'panelLeftOpen'} size={18} />
@@ -178,7 +176,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
 				<Sidebar
 					id={sidebarId}
 					mode={sidebarMode}
-					hoverExpand={sidebarHoverExpand}
+					hoverExpand={!narrow && sidebarHoverExpand}
 					location={location}
 					actions={actions}
 					menuGroups={menuGroups}
@@ -187,6 +185,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
 				<Layout className="shell-main">
 					<ProgressiveBlur edge="top" />
 					<TopBar
+						compactNavigation={narrow}
 						navigationSlot={sidebarButton}
 						scopeSlot={scopeSlot}
 						decorationSlot={decoration.control}

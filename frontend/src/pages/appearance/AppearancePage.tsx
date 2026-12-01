@@ -5,6 +5,7 @@ import ActionButton from '../../components/ActionButton';
 import Icon from '../../components/icons/Icon';
 import { Panel } from '../../components/Panel';
 import { usePageHeader, ViewSwitchLabel } from '../../components/PageHeader';
+import { useNarrowSidebar } from '../../components/layout/sidebarMode';
 import DateTimeSettings from './DateTimeSettings';
 import DecorationSettings from './DecorationSettings';
 import AMapSettings from './AMapSettings';
@@ -60,6 +61,7 @@ function ColorControl({
 
 export default function AppearancePage() {
 	const appearance = useSyncExternalStore(subscribeTheme, themeSnapshot);
+	const narrow = useNarrowSidebar();
 	const time = useSyncExternalStore(subscribeTime, timeSnapshot);
 	const feedback = useFeedback();
 	const id = useId();
@@ -210,18 +212,20 @@ export default function AppearancePage() {
 							</span>
 						</div>
 					</div>
-					<div className="appearance-setting">
-						<label htmlFor={sidebarHoverId} className="appearance-setting-label">
-							{t('appearance.sidebarHoverExpand')}
-						</label>
-						<div className="appearance-setting-controls">
-							<Switch
-								id={sidebarHoverId}
-								checked={appearance.sidebarHoverExpand}
-								onChange={(sidebarHoverExpand) => setAppearance({ sidebarHoverExpand })}
-							/>
+					{!narrow && (
+						<div className="appearance-setting">
+							<label htmlFor={sidebarHoverId} className="appearance-setting-label">
+								{t('appearance.sidebarHoverExpand')}
+							</label>
+							<div className="appearance-setting-controls">
+								<Switch
+									id={sidebarHoverId}
+									checked={appearance.sidebarHoverExpand}
+									onChange={(sidebarHoverExpand) => setAppearance({ sidebarHoverExpand })}
+								/>
+							</div>
 						</div>
-					</div>
+					)}
 				</div>
 			</Panel>
 			<DateTimeSettings />

@@ -68,11 +68,6 @@
 		min-height: 0;
 	}
 
-	.shell-content .table-panel-content:has(> .data-table) {
-		/* Two-axis clipping follows the frame radius without creating a scroller. */
-		overflow: clip;
-	}
-
 	.shell-content .ant-table:not(.ant-table-scroll-horizontal) > .ant-table-container > .ant-table-content .ant-table-thead > tr > th {
 		top: var(--table-head-top, var(--scroll-edge-depth));
 	}
@@ -92,16 +87,22 @@
 	}
 }
 
-/* PostsPage fill table: the existing .ant-table-content node carries both
-   axes — the table keeps a page-local minimum width, so narrow viewports
-   scroll it horizontally inside the fill chain. scroll.x is deliberately
-   not used: rc-table would inline overflowY:hidden onto the content node
-   and break the vertical chain. */
+/* Page-specific width floors keep columns readable when a table scrolls. */
 .posts-table .ant-table-content > table {
 	min-width: 720px;
 }
+.sites-table {
+	container: sites-table / inline-size;
+}
 .sites-table .ant-table-content > table {
 	min-width: 760px;
+}
+/* An expanded desktop sidebar can leave less space than this table's floor. */
+@container sites-table (width < 760px) {
+	.sites-table .ant-table-content {
+		--table-head-top: 0px;
+		overflow-x: auto;
+	}
 }
 .taxonomy-table .ant-table-content > table {
 	min-width: 560px;
@@ -224,12 +225,6 @@
 		scale: none;
 	}
 }
-/* Themes catalog fill table: same local-min-width approach as the posts
-   table — the existing content node carries both axes without scroll.x. */
-.themes-table .ant-table-content > table {
-	min-width: 880px;
-}
-
 /* Blog search box: 260px target width, never wider than its container in
    either the top-bar slot or the local fallback toolbar. */
 .posts-search {
@@ -258,8 +253,17 @@
 }
 
 @media (max-width: 991px) {
+	.page-stack--fill,
 	.page-stack--fill > .fill-height {
+		flex: none;
 		min-height: 0;
+	}
+
+	/* The table's labelled, focusable viewport scrolls sideways; the
+	   workspace keeps the full height of every row, heading and footer. */
+	.data-table .ant-table-content {
+		--table-head-top: 0px;
+		overflow-x: auto;
 	}
 }
 .subtle,
@@ -290,6 +294,7 @@
 }
 
 .panel .panel-card-title {
+	min-inline-size: 0;
 	white-space: normal;
 	overflow: visible;
 }
@@ -297,6 +302,7 @@
 .panel > .panel-card-body {
 	padding: 0;
 	display: flow-root;
+	overflow-wrap: anywhere;
 }
 
 .panel-body {
@@ -401,6 +407,11 @@
 .table-panel-content {
 	min-width: 0;
 	overflow-x: auto;
+}
+
+.shell-content .table-panel-content:has(> .data-table) {
+	/* Two-axis clipping follows the frame radius without creating a scroller. */
+	overflow: clip;
 }
 
 .table-panel-content:has(> .data-table),
@@ -647,10 +658,6 @@
 	inline-size: 100%;
 	aspect-ratio: 16 / 9;
 	min-block-size: 12rem;
-}
-
-.repository-table:not(.themes-table) .ant-table-content > table {
-	min-inline-size: 540px;
 }
 
 .maintenance-identity,

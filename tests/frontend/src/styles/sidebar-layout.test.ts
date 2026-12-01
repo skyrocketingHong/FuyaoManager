@@ -23,12 +23,14 @@ describe('sidebar layout', () => {
 		expect(rule(sidebarCss, '.sidebar-icon > svg[viewBox]')).toContain('width: 20px');
 	});
 
-	it('uses the top panel and rail tracks at narrow widths', () => {
+	it('keeps a narrow rail beside the independently scrolling workspace', () => {
 		const narrow = shellCss.slice(shellCss.indexOf('@media (max-width: 991px)'));
-		expect(rule(narrow, '.app-shell.ant-layout')).toContain('--sidebar-width: 0px');
-		expect(rule(narrow, '.app-shell.ant-layout')).toContain('grid-template-rows: var(--sidebar-top-height) auto');
-		expect(rule(narrow, ".app-shell[data-sidebar='icons'].ant-layout")).toContain('--sidebar-top-height: 0px');
-		expect(rule(narrow, ".app-shell[data-sidebar='icons'].ant-layout")).toContain('--sidebar-width: var(--sidebar-rail-width)');
+		expect(rule(narrow, '.app-shell.ant-layout')).toContain('--sidebar-width: var(--sidebar-rail-width)');
+		expect(rule(narrow, ':root:has(.app-shell)')).toContain('height: 100dvh');
+		expect(rule(shellCss, '.app-shell.ant-layout')).toContain('height: 100%');
+		expect(rule(shellCss, '.app-shell.ant-layout')).toContain('overflow: hidden');
+		expect(rule(shellCss, '.shell-content')).toContain('overflow-y: auto');
+		expect(rule(narrow, '.shell-content')).toContain('overflow-x: hidden');
 		expect(sidebarCss).toContain('-webkit-line-clamp: 2');
 	});
 

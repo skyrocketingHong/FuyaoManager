@@ -19,8 +19,7 @@ function rule(css: string, selector: string) {
 }
 
 const desktopShellStart = shellCss.indexOf('@media (min-width: 992px)');
-const mobileShellStart = shellCss.indexOf('@media (max-width: 991px)', desktopShellStart);
-const desktopShell = shellCss.slice(desktopShellStart, mobileShellStart);
+const desktopShell = shellCss.slice(desktopShellStart);
 const desktopPages = pagesCss.slice(
 	pagesCss.indexOf('@media (min-width: 992px)'),
 	pagesCss.indexOf('.posts-table .ant-table-content > table')
@@ -47,10 +46,19 @@ it('pins the column header below the toolbar and below a list heading', () => {
 	const heading = rule(pagesCss, '.table-panel-content > .panel-heading');
 	expect(heading).toContain('top: var(--panel-sticky-base, 0px)');
 	expect(heading).not.toMatch(/margin-(?:bottom|block)/);
-	expect(rule(desktopPages, '.shell-content .table-panel-content:has(> .data-table)')).toContain('overflow: clip');
+	expect(rule(pagesCss, '.shell-content .table-panel-content:has(> .data-table)')).toContain('overflow: clip');
 	expect(
 		rule(pagesCss, '.table-panel-content > .panel-heading ~ .data-table:not(:has(.ant-table-scroll-horizontal))')
 	).toContain('--table-head-top: calc(var(--panel-sticky-base, 0px) + var(--panel-heading-block, 0px))');
+});
+
+it('keeps narrow lists at their content height and scrolls the table inside its frame', () => {
+	const narrowPages = pagesCss.slice(pagesCss.indexOf('@media (max-width: 991px)'), pagesCss.indexOf('.subtle,'));
+	const viewport = rule(narrowPages, '.data-table .ant-table-content');
+	expect(rule(narrowPages, '.page-stack--fill,\n\t.page-stack--fill > .fill-height')).toContain('flex: none');
+	expect(viewport).toContain('overflow-x: auto');
+	expect(viewport).toContain('--table-head-top: 0px');
+	expect(rule(desktopPages, '.data-table .ant-table-content')).toBe('');
 });
 
 it('mirrors the long gradient without changing the toolbar clearance', () => {
@@ -78,15 +86,12 @@ it('mirrors the long gradient without changing the toolbar clearance', () => {
 
 it('hides the edges in accessibility modes and the bottom fade at the end of scrolling', () => {
 	const accessibilityStart = shellCss.indexOf('@media (prefers-reduced-transparency: reduce), (forced-colors: active)');
-	const mobileShell = shellCss.slice(mobileShellStart, accessibilityStart);
 	const accessibility = shellCss.slice(accessibilityStart);
 	const selector = ".scroll-edge-blur[data-edge='bottom']";
 
 	expect(rule(shellCss, selector)).toContain('display: none');
-	expect(rule(desktopShell, `:where(.shell-content[data-scroll-fade-bottom]) + ${selector}`)).toContain('display: block');
-	expect(rule(mobileShell, `${selector}::before`)).toContain('animation-timeline: scroll(root block)');
-	expect(rule(shellCss, 'to')).toContain('opacity: 0');
-	expect(accessibilityStart).toBeGreaterThan(mobileShellStart);
+	expect(rule(shellCss, `:where(.shell-content[data-scroll-fade-bottom]) + ${selector}`)).toContain('display: block');
+	expect(shellCss).not.toContain('scroll(root block)');
 	expect(rule(accessibility, '.scroll-edge-blur[data-edge]')).toContain('display: none');
 });
 

@@ -68,51 +68,15 @@
 	transform: translateY(0);
 }
 @media (max-width: 991px) {
+	/* Size the percentage-height chain to the viewport left by mobile browser chrome. */
+	:root:has(.app-shell) {
+		height: 100dvh;
+	}
 	.app-shell.ant-layout {
-		--sidebar-width: 0px;
-		--sidebar-top-height: clamp(160px, 55dvh, 360px);
-		--sidebar-narrow-width: 100%;
-		--sidebar-narrow-height: var(--sidebar-top-height);
-		display: grid;
-		grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
-		grid-template-rows: var(--sidebar-top-height) auto;
-		align-items: start;
-		height: auto;
-		min-height: 100%;
-		overflow: visible;
-	}
-	.app-shell[data-sidebar='icons'].ant-layout {
 		--sidebar-width: var(--sidebar-rail-width);
-		--sidebar-top-height: 0px;
-		--sidebar-narrow-width: var(--sidebar-rail-width);
-		--sidebar-narrow-height: 100dvh;
-	}
-	.app-shell > .app-sider {
-		grid-area: 1 / 1 / -1 / -1;
-		inline-size: var(--sidebar-narrow-width);
-		block-size: var(--sidebar-narrow-height);
-	}
-	.app-shell[data-sidebar='icons'] > .app-sider {
-		position: sticky;
-		inset-block-start: 0;
-	}
-	.shell-main {
-		grid-area: 2 / 2;
-		align-self: stretch;
-		height: auto;
-		min-height: 0;
 	}
 	.shell-content {
-		overflow: visible;
-	}
-	@media (prefers-reduced-motion: no-preference) {
-		.app-shell.ant-layout {
-			transition: grid-template-columns var(--motion-slow) ease-in-out,
-				grid-template-rows var(--motion-slow) ease-in-out;
-		}
-		.app-shell > .app-sider {
-			transition: inline-size var(--motion-slow) ease-in-out, block-size var(--motion-slow) ease-in-out;
-		}
+		overflow-x: hidden;
 	}
 }
 
@@ -193,44 +157,15 @@
 		flex: none;
 		block-size: var(--workspace-top-inset);
 	}
-
-	:where(.shell-content[data-scroll-fade-bottom]) + .scroll-edge-blur[data-edge='bottom'] {
-		display: block;
-	}
 }
 
-@media (max-width: 991px) {
-	/* The document scrolls here. The hint clears at the document's end
-	   and stays hidden when there is no active scroll timeline. */
-	@supports (animation-timeline: scroll(root block)) {
-		.scroll-edge-blur[data-edge='bottom'] {
-			display: block;
-			position: sticky;
-			margin-block-start: calc(-1 * var(--scroll-edge-visual-depth));
-		}
-
-		.scroll-edge-blur[data-edge='bottom']::before {
-			opacity: 0;
-			animation: workspace-bottom-fade linear both;
-			animation-timeline: scroll(root block);
-			animation-range: calc(100% - var(--scroll-edge-visual-depth)) 100%;
-		}
-	}
+:where(.shell-content[data-scroll-fade-bottom]) + .scroll-edge-blur[data-edge='bottom'] {
+	display: block;
 }
 
 @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
 	.scroll-edge-blur[data-edge] {
 		display: none;
-	}
-}
-
-@keyframes workspace-bottom-fade {
-	from {
-		opacity: 1;
-	}
-
-	to {
-		opacity: 0;
 	}
 }
 

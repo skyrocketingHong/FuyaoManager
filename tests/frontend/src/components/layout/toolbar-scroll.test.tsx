@@ -1,7 +1,7 @@
 /**
  * Operation bar tests (the robot platform's single-row page area): the page
- * slots sit inside one scrolling region, navigation and the session controls
- * stay outside it, and the fades follow the edges that still hide content.
+ * slots sit inside one scrolling region alongside narrow navigation. The
+ * session controls stay outside it, and fades track the hidden content.
  * jsdom has no layout, so the scroll region reports its geometry through
  * stand-in properties and the test plays the browser by setting scrollLeft
  * and firing scroll. Covered: a vertical wheel scrolls the region sideways
@@ -53,13 +53,14 @@ function Page() {
 	return null;
 }
 
-function mount() {
+function mount(compactNavigation = false) {
 	return render(
 		<ConfigProvider theme={{ token: { motion: false } }}>
 			<MemoryRouter>
 				<PageHeaderProvider scope="test">
 					<TopBar
-						navigationSlot={<button type="button">navigation-control</button>}
+						compactNavigation={compactNavigation}
+						navigationSlot={compactNavigation ? undefined : <button type="button">navigation-control</button>}
 						scopeSlot={<a href="/sites/example">site scope</a>}
 						decorationSlot={<button type="button">pause-decoration</button>}
 					/>
@@ -161,6 +162,21 @@ describe('operation bar', () => {
 		fireEvent.scroll(scroller()!);
 		expect(region()!.hasAttribute('data-fade-left')).toBe(false);
 		expect(region()!.hasAttribute('data-fade-right')).toBe(false);
+	});
+
+	it('scrolls the narrow scope link and page controls together while keeping the capsule fixed', () => {
+		mount(true);
+		const scope = screen.getByRole('link', { name: 'site scope' });
+		const tools = scroller()!;
+		expect(tools.contains(scope)).toBe(true);
+		expect(tools.contains(screen.getByRole('button', { name: 'primary-action' }))).toBe(true);
+		const capsule = document.querySelector('.topbar-version')!;
+		expect(tools.contains(capsule)).toBe(false);
+		const geometry = layout(112, 500);
+		expect(wheel({ deltaY: 80 }, scope)).toBe(true);
+		expect(geometry.left).toBe(80);
+		expect(wheel({ deltaY: 80 }, capsule)).toBe(false);
+		expect(geometry.left).toBe(80);
 	});
 
 	it('turns a vertical wheel into sideways scrolling', () => {

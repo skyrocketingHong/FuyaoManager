@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { expect, it, vi, afterAll, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor, cleanup, fireEvent } from '@testing-library/react';
+import { act, render, screen, waitFor, cleanup, fireEvent } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import zh from '../../../../../frontend/src/lib/i18n/locales/zh-CN.json';
 
@@ -16,6 +16,7 @@ const [{ App: AntApp, ConfigProvider }, { default: App }, { setLocale }] =
 	]);
 
 const { narrowSidebarViewport, sidebarModeStorageKey } = await import('../../../../../frontend/src/components/layout/sidebarMode');
+const { setAppearance } = await import('../../../../../frontend/src/lib/theme/index');
 
 const alice = {
 	id: '11111111-1111-1111-1111-111111111111',
@@ -172,10 +173,23 @@ function renderAt(path: string) {
 	);
 }
 
+let viewport: EventTarget & { matches: boolean };
+
+function resizeViewport(narrow: boolean) {
+	act(() => {
+		viewport.matches = narrow;
+		viewport.dispatchEvent(new Event('change'));
+	});
+}
+
 beforeEach(() => {
 	vi.clearAllMocks();
 	localStorage.clear();
-	localStorage.setItem(sidebarModeStorageKey, 'icons');
+	const matchMedia = window.matchMedia;
+	viewport = Object.assign(new EventTarget(), { matches: true });
+	vi.stubGlobal('matchMedia', (query: string) =>
+		query === narrowSidebarViewport ? viewport : matchMedia(query)
+	);
 	authenticated();
 	setLocale('zh-CN');
 	mockSiteListState = { status: 'ready', sites: [siteAbc], errorKey: null };
@@ -228,6 +242,7 @@ beforeEach(() => {
 
 afterEach(() => {
 	cleanup();
+	setAppearance({ sidebarHoverExpand: false });
 	vi.unstubAllGlobals();
 });
 
@@ -239,54 +254,46 @@ function sidebar() {
 	return document.querySelector<HTMLElement>('.app-sider')!;
 }
 
-it('keeps the same navigation tree, draft and top-bar slots through rail and panel modes', async () => {
-	const matchMedia = window.matchMedia;
-	vi.stubGlobal('matchMedia', (query: string) => query === narrowSidebarViewport
-		? { ...matchMedia(query), matches: true }
-		: matchMedia(query));
-	vi.stubGlobal('scrollY', 420);
-	const scrollTo = vi.fn();
-	vi.stubGlobal('scrollTo', scrollTo);
+it('forces the narrow rail and restores the saved desktop mode without losing the draft or navigation', async () => {
+	localStorage.setItem(sidebarModeStorageKey, 'expanded');
+	setAppearance({ sidebarHoverExpand: true });
 	renderAt('/sites');
 	const input = (await screen.findByRole('textbox', { name: 'draft-value' })) as HTMLInputElement;
 	fireEvent.change(input, { target: { value: 'unsaved' } });
 	const nav = sidebar().querySelector('nav');
-	const toggle = screen.getByRole('button', { name: zh['app.expandSidebar'] });
-	const navigation = document.querySelector('.topbar-navigation')!;
-	expect(navigation.firstElementChild).toBe(toggle);
+	expect(sidebar().dataset.mode).toBe('icons');
+	expect(sidebar().hasAttribute('data-compact')).toBe(true);
+	expect(document.querySelector('.sidebar-mode-button')).toBeNull();
+	const hover = new MouseEvent('pointerover', { bubbles: true });
+	Object.defineProperty(hover, 'pointerType', { value: 'mouse' });
+	fireEvent(sidebar(), hover);
+	expect(sidebar().hasAttribute('data-peeking')).toBe(false);
 
-	fireEvent.click(toggle);
+	resizeViewport(false);
 	expect(sidebar().dataset.mode).toBe('expanded');
 	expect(sidebar().querySelector('nav')).toBe(nav);
-	expect(document.activeElement).toBe(toggle);
-	expect(navigation.firstElementChild).toBe(toggle);
-	expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'instant' });
+	expect(screen.getByRole('button', { name: zh['app.collapseSidebar'] })).toBeDefined();
 	expect(screen.getByText('marker-slot-content')).toBeDefined();
 	expect(screen.getByText('marker-slot-action')).toBeDefined();
 	expect(input.value).toBe('unsaved');
 
-	fireEvent.click(toggle);
+	resizeViewport(true);
 	expect(sidebar().dataset.mode).toBe('icons');
 	expect(sidebar().querySelector('nav')).toBe(nav);
 	expect(screen.getByRole('textbox', { name: 'draft-value' })).toBe(input);
-	expect(document.activeElement).toBe(toggle);
-	expect(navigation.firstElementChild).toBe(toggle);
-	expect(scrollTo).toHaveBeenCalledTimes(1);
+	expect(document.querySelector('.sidebar-mode-button')).toBeNull();
+	expect(localStorage.getItem(sidebarModeStorageKey)).toBe('expanded');
 	expect(input.value).toBe('unsaved');
 });
 
-it('keeps the site scope link after the toggle in rail mode', async () => {
+it('keeps the site scope link in the scrolling controls on a narrow viewport', async () => {
 	renderAt('/sites/abc/posts');
 	await screen.findByText('page-posts');
-	const navigation = document.querySelector('.topbar-navigation')!;
-	const toggle = screen.getByRole('button', { name: zh['app.expandSidebar'] });
-	expect(navigation.firstElementChild).toBe(toggle);
-	expect(toggle.nextElementSibling?.textContent).toBe(siteAbc.name);
-	expect(toggle.nextElementSibling?.getAttribute('href')).toBe('/sites/abc');
-
-	fireEvent.click(toggle);
-	expect(navigation.firstElementChild).toBe(toggle);
-	expect(toggle.nextElementSibling).toBeNull();
+	const scope = screen.getByRole('link', { name: siteAbc.name });
+	expect(scope.getAttribute('href')).toBe('/sites/abc');
+	expect(scope.closest('.topbar-scroll')).not.toBeNull();
+	expect(document.querySelector('.sidebar-mode-button')).toBeNull();
+	expect(localStorage.getItem(sidebarModeStorageKey)).toBeNull();
 });
 
 it('opens the rail account menu and restores focus on Escape', async () => {

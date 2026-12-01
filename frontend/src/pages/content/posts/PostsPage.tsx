@@ -77,7 +77,8 @@ function PostListWorkspace({ scope }: { scope: ReturnType<typeof useContentScope
 	}, []);
 	useLayoutEffect(() => {
 		const content = tableScrollContent(tableRef.current);
-		if (content) content.scrollTop = 0;
+		const viewport = content?.closest<HTMLElement>('#workspace') ?? content;
+		if (viewport) viewport.scrollTop = 0;
 	}, [identity]);
 
 	async function handleDelete(post: Post) {

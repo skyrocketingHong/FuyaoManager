@@ -6,7 +6,7 @@
 	min-width: 0;
 }
 @container (max-width: 719px) {
-	.topbar-api-content {
+	.table-panel-header .topbar-api-content {
 		flex-wrap: wrap;
 	}
 }

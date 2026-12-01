@@ -7,7 +7,7 @@ import SidebarNav, { type SidebarNavGroup } from './SidebarNav';
 import SidebarActions, { type SidebarAction } from './SidebarActions';
 import SidebarFoot from './SidebarFoot';
 import SidebarLink from './SidebarLink';
-import { narrowSidebarViewport, type SidebarMode } from './sidebarMode';
+import type { SidebarMode } from './sidebarMode';
 
 export default function Sidebar({ id, mode, hoverExpand, location, actions, menuGroups, selected }: {
 	id: string;
@@ -25,19 +25,11 @@ export default function Sidebar({ id, mode, hoverExpand, location, actions, menu
 	useLayoutEffect(() => setHovering(false), [mode, hoverExpand]);
 	useEffect(() => {
 		if (!peeking) return;
-		const narrow = window.matchMedia(narrowSidebarViewport);
 		const dismiss = (event: KeyboardEvent) => {
 			if (event.key === 'Escape' && !event.defaultPrevented) setHovering(false);
 		};
-		const onNarrow = (event: MediaQueryListEvent) => {
-			if (event.matches) setHovering(false);
-		};
 		window.addEventListener('keydown', dismiss);
-		narrow.addEventListener('change', onNarrow);
-		return () => {
-			window.removeEventListener('keydown', dismiss);
-			narrow.removeEventListener('change', onNarrow);
-		};
+		return () => window.removeEventListener('keydown', dismiss);
 	}, [peeking]);
 
 	return (
@@ -47,7 +39,7 @@ export default function Sidebar({ id, mode, hoverExpand, location, actions, menu
 			data-peeking={peeking ? '' : undefined}
 			data-compact={compact ? '' : undefined}
 			onPointerEnter={(event) => {
-				if (compact && hoverExpand && event.pointerType === 'mouse' && !window.matchMedia(narrowSidebarViewport).matches) {
+				if (compact && hoverExpand && event.pointerType === 'mouse') {
 					setHovering(true);
 				}
 			}}
