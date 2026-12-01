@@ -7,6 +7,13 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the
 product uses the `Y.M.P` version scheme. API and theme-contract versions
 are maintained separately.
 
+## 0.14.0 - 2026-12-01
+
+- Functional icons are driven by the Kubai Line motion engine: when the pointer enters the owning control or the control is activated, the icon plays its own effect on its layers and returns to rest; touch plays on activation only and reduced motion keeps it still.
+- The top bar becomes a progressive blur: content scrolls beneath it, the opaque fill and divider are gone, and pinned table headers sit below the blur zone.
+- Display settings becomes Platform settings and gains a map service for administrators that stores the platform library’s AMap browser key, service host and write-only security code. The Places map picker loads in the console and explains a missing service host.
+- Platform updates separate the console from the application: the console sits behind its own pointer and can be updated or rolled back without restarting the service. The update log is monospace and scrolls with the page.
+
 ## 0.13.0 - 2026-12-01
 
 - Present Friends and Places as tree tables. The online and offline friend groups share one frame and one set of column headings, new entries take the group chosen in the top bar, and dragging reorders within a group. City rows open onto their places, with edit, add-place and remove in a row menu. Albums drop the repeated page heading and show the photo count in the toolbar.
