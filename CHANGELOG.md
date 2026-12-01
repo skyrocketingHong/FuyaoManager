@@ -7,6 +7,10 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the
 product uses the `Y.M.P` version scheme. API and theme-contract versions
 are maintained separately.
 
+## 0.15.5 - 2026-12-01
+
+- Fix AMap loading in the Places picker and album map. The SDK runs in a sandboxed frame, and its telemetry proxy returns validated JSONP with a JavaScript content type. Update the application and console together.
+
 ## 0.15.4 - 2026-12-01
 
 - Align sticky table headers with their frames, preserve rounded table edges, and use consistent backgrounds and dividers for row headers. Batched-list footers use a single compact row.
