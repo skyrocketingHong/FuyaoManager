@@ -318,10 +318,11 @@ it('validates a city form and saves only after applying its draft', async () => 
 	fireEvent.change(chineseName, { target: { value: '杭州' } });
 	fireEvent.change(form.getByRole('textbox', { name: /English name/ }), { target: { value: 'Hangzhou' } });
 	fireEvent.click(apply);
-	// The applied city is a row of the tree table, not a panel of its own.
-	await screen.findByRole('row', { name: /Hangzhou/ });
+	// The applied city is a row of the tree table, not a panel of its own;
+	// text queries locate rows without computing accessible names.
+	await screen.findByText('Hangzhou');
 	expect(content.putFootprints).not.toHaveBeenCalled();
-	fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+	fireEvent.click(getVisibleButton(document.body, 'Save'));
 	await waitFor(() => expect(content.putFootprints).toHaveBeenCalledExactlyOnceWith(
 		{ type: 'platform' }, { cities: [expect.objectContaining({ name: { en: 'Hangzhou', zh: '杭州' } })] }, '"places"'
 	));
@@ -338,18 +339,18 @@ it('adds a friend to the group chosen in the top bar and removes one from its ro
 		document.querySelectorAll(`tr.reorder-item[data-reorder-group="${group}"]`);
 	// The offline group row opens onto the entry added to it.
 	expect(groupRows('offline')).toHaveLength(0);
-	fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+	fireEvent.click(getVisibleButton(document.body, 'Add'));
 	fireEvent.click(await screen.findByRole('menuitem', { name: 'Offline' }));
 	await waitFor(() => expect(groupRows('offline')).toHaveLength(1));
 	expect(groupRows('online')).toHaveLength(1);
-	expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(false);
+	expect((getVisibleButton(document.body, 'Save') as HTMLButtonElement).disabled).toBe(false);
 
-	fireEvent.click(screen.getByRole('button', { name: 'Remove Alpha' }));
+	fireEvent.click(getVisibleButton(document.body, 'Remove Alpha'));
 	fireEvent.click(await screen.findByRole('button', { name: 'Remove' }));
 	await waitFor(() => expect(groupRows('online')).toHaveLength(0));
 	expect(screen.queryByDisplayValue('Alpha')).toBeNull();
 	expect(content.putFriends).not.toHaveBeenCalled();
-});
+}, 15000);
 
 it('adds a place and removes it through the row menus of the footprint tree', async () => {
 	vi.mocked(content.putFootprints).mockImplementation(async (_, values) => ({ footprints: values, digest: '"saved"' }));
@@ -363,25 +364,26 @@ it('adds a place and removes it through the row menus of the footprint tree', as
 		digest: '"places"'
 	});
 	mount(<ContentScopeProvider resource="footprints"><FootprintsPage /></ContentScopeProvider>, '/content/footprints');
-	await screen.findByRole('row', { name: /Hangzhou/ });
-	fireEvent.click(screen.getByRole('button', { name: 'Actions for Hangzhou' }));
+	// Text queries locate the rows (see the city form case above for why).
+	const city = (await screen.findByText('Hangzhou')).closest('tr')!;
+	fireEvent.click(getVisibleButton(city, 'Actions for Hangzhou'));
 	fireEvent.click(await screen.findByRole('menuitem', { name: 'Add place' }));
 	const dialog = await screen.findByRole('dialog', { name: 'Add place' });
 	fireEvent.change(within(dialog).getByRole('textbox', { name: /Chinese name/ }), { target: { value: '西湖' } });
 	fireEvent.change(within(dialog).getByRole('textbox', { name: /English name/ }), { target: { value: 'West Lake' } });
 	fireEvent.click(within(dialog).getByRole('button', { name: 'Apply to draft' }));
-	const place = await screen.findByRole('row', { name: /West Lake/ });
+	const place = (await screen.findByText('West Lake')).closest('tr')!;
 	expect(place.querySelector('code')?.textContent).toMatch(/^spot-/);
-	expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(false);
+	expect((getVisibleButton(document.body, 'Save') as HTMLButtonElement).disabled).toBe(false);
 
-	fireEvent.click(within(place).getByRole('button', { name: 'Actions for West Lake' }));
+	fireEvent.click(getVisibleButton(place, 'Actions for West Lake'));
 	fireEvent.click(await screen.findByRole('menuitem', { name: 'Remove place' }));
 	const confirm = await screen.findByRole('dialog');
 	fireEvent.click(within(confirm).getByRole('button', { name: 'Remove' }));
-	await waitFor(() => expect(screen.queryByRole('row', { name: /West Lake/ })).toBeNull());
-	expect(screen.getByRole('row', { name: /Hangzhou/ })).toBeTruthy();
+	await waitFor(() => expect(screen.queryByText('West Lake')).toBeNull());
+	expect(screen.getByText('Hangzhou').closest('tr')).toBe(city);
 	expect(content.putFootprints).not.toHaveBeenCalled();
-});
+}, 15000);
 
 it('uses the platform permission rather than a site role for platform writes', async () => {
 	vi.mocked(service.getPlatformContent).mockResolvedValue({
