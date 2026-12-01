@@ -14,19 +14,14 @@ import type { ReactNode, Ref, RefObject } from 'react';
 import { Card } from 'antd';
 import PageLoading from './PageLoading';
 
-/** Publishes the list heading's block (its height plus the margin below it)
- * as --panel-heading-block on the frame, so the column header pins right
- * below the pinned heading (robot-platform libraries/ui/Panel.tsx). */
+/** Publishes the list heading's height so the column header pins flush below it. */
 function usePanelHeadingBlock(frame: RefObject<HTMLDivElement | null>, hasHeading: boolean) {
 	useLayoutEffect(() => {
 		const content = frame.current;
 		if (!content || !hasHeading) return;
 		const heading = content.querySelector<HTMLElement>(':scope > .panel-heading');
 		if (!heading) return;
-		const measure = () => {
-			const margin = parseFloat(getComputedStyle(heading).marginBottom) || 0;
-			content.style.setProperty('--panel-heading-block', `${heading.offsetHeight + margin}px`);
-		};
+		const measure = () => content.style.setProperty('--panel-heading-block', `${heading.offsetHeight}px`);
 		measure();
 		if (typeof ResizeObserver === 'undefined') return;
 		const observer = new ResizeObserver(measure);

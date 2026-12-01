@@ -3,7 +3,7 @@
 	--scroll-edge-fade: var(--space-5);
 	--scroll-edge-depth: calc(var(--topbar-height) + var(--scroll-edge-fade));
 	/* Keep the first table header at or below its sticky offset. */
-	--workspace-top-inset: calc(var(--topbar-height) + var(--space-4));
+	--workspace-top-inset: var(--scroll-edge-depth);
 }
 .app-shell.ant-layout {
 	--sidebar-expanded-width: 208px;

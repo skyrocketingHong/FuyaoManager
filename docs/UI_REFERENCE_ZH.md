@@ -32,7 +32,7 @@ FuyaoManager 的侧栏有 208px 展开和 52px 图标栏两档，按浏览器保
 | --- | --- |
 | 页头筛选、页签和操作 | 始终调用 `usePageHeader({ leading, content, actions }, enabled)`。页签使用 `PageTabs` 和 `usePageQuery`。若单独挂载页面，可依 Hook 的返回值渲染本地操作栏 |
 | 信息区、表单和加载 | `Panel` 提供标题、状态、操作和区块加载。字段采用 Ant Design `Form.Item`、`Input` 或 `Select`。页面首载使用 `PageLoading`，刷新同一授权范围和查询时保留已加载的数据与当前选择 |
-| 比较同一组字段 | `TablePanel` 管理标题、操作和外框，`DataTable` 管理表头与列。以稳定业务 ID 作 `rowKey`，排序在服务端分页前完成。上下层记录共用列时用树形 `children`（友链分组、城市与地点），分组行只作汇总。分批列表滚动到底自动加载，页脚按 Ant Design `Listy` 无限加载示例保持同一高度：加载中显示 `Spin`，否则显示次要文字提示 |
+| 比较同一组字段 | `TablePanel` 管理标题、操作和外框，`DataTable` 管理表头与列。以稳定业务 ID 作 `rowKey`，排序在服务端分页前完成。上下层记录共用列时用树形 `children`（友链分组、城市与地点），分组行只作汇总。分批列表点击按钮加载下一批。加载按钮、指示器和最终总数共用 40px 页脚 |
 | 浏览和编辑一维条目 | 社交链接采用 Ant Design `Listy`，以稳定的草稿行键保持输入和焦点。记录比较用 `DataTable` |
 | 请求结果和危险确认 | `useFeedback()` 将短反馈交给 `Message`，将错误或持久反馈交给 `Notification`。同一操作可用 ID 更新结果。破坏性操作写明对象、影响及能否恢复，复用 `useConfirmDialog` 让取消按钮优先获焦 |
 | 状态、读数和机器标识 | 使用 `StatusTag` 表达有文字的状态，用 `NumericReadout` 保留读数和缺测的区别，用 `VersionText`、`VersionBadge` 表达版本和标识。顶栏仅为需要持续保留的版本入口使用 `VersionPopover` |

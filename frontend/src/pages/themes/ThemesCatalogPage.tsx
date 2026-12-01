@@ -83,12 +83,26 @@ export default function ThemesCatalogPage() {
 			)}
 		</div>
 	);
-	const actions = tab === 'catalog' ? <RefreshButton loading={catalog.loading} onClick={catalog.reload} /> : undefined;
+	const actions = tab === 'catalog' ? (
+		<>
+			<RefreshButton loading={catalog.loading} onClick={catalog.reload} />
+			{authorized && catalog.data && (
+				<Tooltip title={t('themes.registerHint')} placement="bottom" trigger={['hover', 'focus', 'click']}>
+					<Button type="text" icon={<Icon name="info" size={16} />} aria-label={t('themes.registerHintShort')} />
+				</Tooltip>
+			)}
+		</>
+	) : undefined;
 	const inHeader = usePageHeader({ content, actions });
 
 	return (
 		<div className="page-stack page-stack--fill">
-			{!inHeader && <div className="table-panel-header">{content}{actions}</div>}
+			{!inHeader && (
+				<div className="table-panel-header">
+					{content}
+					{actions && <div className="control-group">{actions}</div>}
+				</div>
+			)}
 			{tab === 'github' ? <ThemeSourcesTable onInstalled={catalog.reload} /> : (
 				<>
 					{catalog.error && (
@@ -102,16 +116,7 @@ export default function ThemesCatalogPage() {
 					)}
 					{catalog.loading && !catalog.data && <PageLoading />}
 					{catalog.data && (
-						<TablePanel
-							className="fill-height"
-							actions={
-								authorized && (
-									<Tooltip title={t('themes.registerHint')} trigger={['hover', 'focus']}>
-										<Button type="text" icon={<Icon name="info" size={16} />} aria-label={t('themes.registerHintShort')} />
-									</Tooltip>
-								)
-							}
-						>
+						<TablePanel className="fill-height">
 							<DataTable<Theme>
 								className="themes-table"
 								scrollLabel={t('nav.themesCatalog')}

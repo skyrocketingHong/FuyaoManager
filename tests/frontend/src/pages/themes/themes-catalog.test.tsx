@@ -36,6 +36,7 @@ vi.mock('../../../../../frontend/src/lib/session/index', () => ({
 }));
 
 import ThemesCatalogPage from '../../../../../frontend/src/pages/themes/ThemesCatalogPage';
+import { PageHeaderProvider, usePageHeaderContent } from '../../../../../frontend/src/components/PageHeader';
 import { setLocale } from '../../../../../frontend/src/lib/i18n/index';
 import { ApiError } from '../../../../../frontend/src/lib/api/client';
 
@@ -66,8 +67,19 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
-function mountPage(search = '') {
-	const router = createMemoryRouter([{ path: '/themes', element: <ThemesCatalogPage /> }], {
+function HeaderActions() {
+	return <div data-testid="theme-header-actions">{usePageHeaderContent()?.actions}</div>;
+}
+
+function mountPage(search = '', withHeader = false) {
+	const page = <ThemesCatalogPage />;
+	const element = withHeader ? (
+		<PageHeaderProvider scope="themes">
+			<HeaderActions />
+			{page}
+		</PageHeaderProvider>
+	) : page;
+	const router = createMemoryRouter([{ path: '/themes', element }], {
 		initialEntries: [`/themes${search}`]
 	});
 	return render(
@@ -84,6 +96,19 @@ describe('ThemesCatalogPage', () => {
 		await waitFor(() => {
 			expect(screen.getByText(zh['themes.emptyCatalog'])).toBeDefined();
 		});
+		expect(screen.queryByRole('button', { name: zh['themes.registerHintShort'] })).toBeNull();
+	});
+
+	it('puts the administrator registration help in the page actions without a table heading', async () => {
+		mockSession.user.platformRole = 'admin';
+		listThemes.mockResolvedValue([]);
+		const { container } = mountPage('', true);
+		await screen.findByText(zh['themes.emptyCatalog']);
+		const actions = within(screen.getByTestId('theme-header-actions'));
+		const help = actions.getByRole('button', { name: zh['themes.registerHintShort'] });
+		expect(container.querySelector('.table-panel-content > .panel-heading')).toBeNull();
+		fireEvent.click(help);
+		expect((await screen.findByRole('tooltip')).textContent).toContain(zh['themes.registerHint']);
 	});
 
 	it('shows the failure state, not the empty directory', async () => {

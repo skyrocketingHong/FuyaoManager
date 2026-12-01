@@ -6,7 +6,7 @@
  * asserted as source, the heading measurement against the rendered TablePanel.
  */
 // @vitest-environment jsdom
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it } from 'vitest';
 import { createRef } from 'react';
 import { cleanup, render } from '@testing-library/react';
 import shellCss from '../../../../frontend/src/styles/shell.css?raw';
@@ -29,7 +29,7 @@ const desktopPages = pagesCss.slice(
 it('keeps the top inset of the workspace scroller out of its padding', () => {
 	expect(rule(desktopShell, '.shell-content')).toContain('padding-block: 0 var(--space-4)');
 	expect(rule(desktopShell, '.shell-content::before')).toContain('block-size: var(--workspace-top-inset)');
-	expect(rule(shellCss, ':root')).toContain('--workspace-top-inset: calc(var(--topbar-height) + var(--space-4))');
+	expect(rule(shellCss, ':root')).toContain('--workspace-top-inset: var(--scroll-edge-depth)');
 	// A short page fills the space below the spacer without becoming scrollable.
 	expect(rule(desktopPages, '.shell-content > .page-stack:not(.page-stack--fill)')).toContain(
 		'min-height: calc(100% - var(--workspace-top-inset))'
@@ -44,7 +44,10 @@ it('pins the column header below the blur zone and below a list heading', () => 
 		)
 	).toContain('top: var(--table-head-top, var(--scroll-edge-depth))');
 	expect(rule(desktopPages, '.shell-content .table-panel-content')).toContain('--panel-sticky-base: var(--scroll-edge-depth)');
-	expect(rule(pagesCss, '.table-panel-content > .panel-heading')).toContain('top: var(--panel-sticky-base, 0px)');
+	const heading = rule(pagesCss, '.table-panel-content > .panel-heading');
+	expect(heading).toContain('top: var(--panel-sticky-base, 0px)');
+	expect(heading).not.toMatch(/margin-(?:bottom|block)/);
+	expect(rule(desktopPages, '.shell-content .table-panel-content:has(> .data-table)')).toContain('overflow: clip');
 	expect(
 		rule(pagesCss, '.table-panel-content > .panel-heading ~ .data-table:not(:has(.ant-table-scroll-horizontal))')
 	).toContain('--table-head-top: calc(var(--panel-sticky-base, 0px) + var(--panel-heading-block, 0px))');
@@ -86,7 +89,6 @@ let headingHeight = 36;
 let resized: (() => void) | undefined;
 const nativeObserver = globalThis.ResizeObserver;
 const offsetHeight = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight');
-const nativeComputedStyle = window.getComputedStyle;
 
 beforeEach(() => {
 	headingHeight = 36;
@@ -101,18 +103,10 @@ beforeEach(() => {
 		disconnect(): void {}
 	} as unknown as typeof ResizeObserver;
 	Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, get: () => headingHeight });
-	vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
-		const style = nativeComputedStyle.call(window, element, pseudo);
-		if (element.classList.contains('panel-heading')) {
-			Object.defineProperty(style, 'marginBottom', { configurable: true, value: '8px' });
-		}
-		return style;
-	});
 });
 
 afterEach(() => {
 	cleanup();
-	vi.restoreAllMocks();
 	globalThis.ResizeObserver = nativeObserver;
 	if (offsetHeight) Object.defineProperty(HTMLElement.prototype, 'offsetHeight', offsetHeight);
 });
@@ -124,11 +118,10 @@ it('publishes the heading block and follows its changes', () => {
 		</TablePanel>
 	);
 	const frame = document.querySelector<HTMLElement>('.table-panel-content')!;
-	// The heading's height plus the margin below it.
-	expect(frame.style.getPropertyValue('--panel-heading-block')).toBe('44px');
+	expect(frame.style.getPropertyValue('--panel-heading-block')).toBe('36px');
 	headingHeight = 64;
 	resized?.();
-	expect(frame.style.getPropertyValue('--panel-heading-block')).toBe('72px');
+	expect(frame.style.getPropertyValue('--panel-heading-block')).toBe('64px');
 });
 
 it('leaves the block unset without a heading and still hands the frame to the page ref', () => {

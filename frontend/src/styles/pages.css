@@ -69,9 +69,8 @@
 	}
 
 	.shell-content .table-panel-content:has(> .data-table) {
-		overflow-x: clip;
-		overflow-y: visible;
-		overflow-clip-margin: var(--space-2);
+		/* Two-axis clipping follows the frame radius without creating a scroller. */
+		overflow: clip;
 	}
 
 	.shell-content .ant-table:not(.ant-table-scroll-horizontal) > .ant-table-container > .ant-table-content .ant-table-thead > tr > th {
@@ -245,7 +244,7 @@
 	justify-content: center;
 	align-items: center;
 	block-size: 40px;
-	margin-block: var(--space-2) var(--space-3);
+	border-block-start: 1px solid var(--border);
 }
 
 .table-load-more-count {
@@ -371,7 +370,6 @@
 	z-index: 3;
 	min-block-size: 36px;
 	padding: var(--space-1) var(--space-3);
-	margin-bottom: var(--space-2);
 	border-block-end: 1px solid var(--border);
 	border-start-start-radius: calc(var(--radius-lg) - 1px);
 	border-start-end-radius: calc(var(--radius-lg) - 1px);
@@ -424,13 +422,20 @@
 }
 
 .table-panel-content > .data-table .ant-table-container > :is(.ant-table-content, .ant-table-body)
-	> table > tbody > :is(.ant-table-row, .ant-table-expanded-row) > td {
+	> table > tbody > :is(.ant-table-row, .ant-table-expanded-row) > :is(th, td) {
 	border-block-end: 0;
 }
 
 .table-panel-content > .data-table .ant-table-container > :is(.ant-table-content, .ant-table-body)
-	> table > tbody > :is(.ant-table-row, .ant-table-expanded-row) ~ :is(.ant-table-row, .ant-table-expanded-row) > td {
+	> table > tbody > :is(.ant-table-row, .ant-table-expanded-row) ~ :is(.ant-table-row, .ant-table-expanded-row) > :is(th, td) {
 	border-block-start: 1px solid var(--border);
+}
+
+/* Keep row headers semantic and let Ant Design paint interactive cell states. */
+.table-panel-content > .data-table .ant-table-container > :is(.ant-table-content, .ant-table-body)
+	> table > tbody > .ant-table-row:not(.ant-table-row-selected)
+	> th[scope='row']:not(.ant-table-cell-row-hover, .ant-table-cell-fix) {
+	background: transparent;
 }
 
 /* Ant Design draws a divider after every header cell but the last. Next

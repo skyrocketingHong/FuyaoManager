@@ -375,7 +375,7 @@ describe('PostsPage', () => {
 		// final count, with equal space above and below.
 		const footer = document.querySelector('.table-load-more')!;
 		expect(pagesCss).toMatch(/\.table-load-more\s*\{[^}]*block-size:\s*40px/);
-		expect(pagesCss).toMatch(/\.table-load-more\s*\{[^}]*margin-block:\s*var\(--space-2\) var\(--space-3\)/);
+		expect(pagesCss).not.toMatch(/\.table-load-more\s*\{[^}]*\bmargin/);
 		fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
 		await waitFor(() => expect(footer.querySelector('.ant-spin')).not.toBeNull());
 		expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
