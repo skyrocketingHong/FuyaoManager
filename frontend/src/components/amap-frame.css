@@ -1,0 +1,8 @@
+.amap-frame {
+	display: block;
+	border: 0;
+}
+
+.amap-frame[aria-hidden="true"] {
+	visibility: hidden;
+}

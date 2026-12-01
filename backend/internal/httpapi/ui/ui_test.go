@@ -5,8 +5,47 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+
+	"github.com/skyrocketingHong/FuyaoManager/backend/internal/httpapi/ui/amapproxy"
 )
+
+func TestAMapPermissionsAreLimitedToTheSandboxedDocument(t *testing.T) {
+	root := t.TempDir()
+	frameFile := filepath.Join(root, amapproxy.FramePath)
+	if err := os.MkdirAll(filepath.Dir(frameFile), 0755); err != nil {
+		t.Fatal(err)
+	}
+	for file, body := range map[string]string{
+		filepath.Join(root, "index.html"): "<html>console</html>",
+		frameFile:                         "<html>map frame</html>",
+	} {
+		if err := os.WriteFile(file, []byte(body), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	handler := Handler(http.NotFoundHandler(), root)
+	console := httptest.NewRecorder()
+	handler.ServeHTTP(console, httptest.NewRequest(http.MethodGet, "/content/footprints", nil))
+	consoleCSP := console.Header().Get("Content-Security-Policy")
+	if console.Code != http.StatusOK || strings.Contains(consoleCSP, "unsafe-eval") ||
+		strings.Contains(consoleCSP, "amap.com") || !strings.Contains(consoleCSP, "connect-src 'self';") {
+		t.Fatalf("unexpected console response: %d %q", console.Code, consoleCSP)
+	}
+
+	frame := httptest.NewRecorder()
+	handler.ServeHTTP(frame, httptest.NewRequest(http.MethodGet, amapproxy.FramePath, nil))
+	frameCSP := frame.Header().Get("Content-Security-Policy")
+	if frame.Code != http.StatusOK || frame.Body.String() != "<html>map frame</html>" ||
+		!strings.Contains(frameCSP, "sandbox allow-scripts; frame-ancestors 'self';") ||
+		strings.Contains(frameCSP, "allow-same-origin") || !strings.Contains(frameCSP, "'unsafe-eval'") ||
+		!strings.Contains(frameCSP, "https://jsapi.amap.com/web/init ") ||
+		frame.Header().Get("Referrer-Policy") != "strict-origin-when-cross-origin" ||
+		frame.Header().Get("X-Content-Type-Options") != "nosniff" {
+		t.Fatalf("unexpected frame response: %d %v", frame.Code, frame.Header())
+	}
+}
 
 func TestConsoleAssetsFallBackToThePreviousConsole(t *testing.T) {
 	root := t.TempDir()

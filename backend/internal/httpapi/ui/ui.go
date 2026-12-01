@@ -7,17 +7,23 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/skyrocketingHong/FuyaoManager/backend/internal/httpapi/ui/amapproxy"
 )
 
-// uiCSP keeps the console self-contained: same-origin scripts, connections,
-// and fonts; antd's runtime styling requires inline styles. The console
-// never embeds third-party content, with one named exception: the Places
-// map picker loads the AMap browser SDK from its script host and plugin CDN.
-// The SDK runs one inline size probe (it needs 'unsafe-inline' for
-// scripts) and, behind the same-origin service proxy (amapproxy), sends its
-// data requests to this origin instead of AMap's REST hosts; only map
-// tiles may still come from AMap and Autonavi image hosts.
-const uiCSP = "default-src 'self'; script-src 'self' 'unsafe-inline' https://webapi.amap.com https://jsapi-service.amap.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.amap.com https://*.autonavi.com; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+// antd uses inline styles. The map frame loads its SDK under its own policy.
+const uiCSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+
+// The SDK uses eval for renderer modules and a javascript: sizing probe.
+// Only the opaque frame gets those permissions. Service requests go through
+// amapproxy, while initialization and the standard basemap CDN are direct.
+const amapFrameCSP = "default-src 'none'; sandbox allow-scripts; frame-ancestors 'self'; base-uri 'none'; form-action 'none'; " +
+	"script-src 'self' 'unsafe-inline' 'unsafe-eval' https://webapi.amap.com https://jsapi-service.amap.com; " +
+	"style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.amap.com https://*.autonavi.com; worker-src blob:; " +
+	"connect-src 'self' https://jsapi.amap.com/web/init https://jsapi.amap.com/web_map/get_tile https://o4.amap.com/style/ https://o4.amap.com/icon/ " +
+	"https://o1.amap.com/combo https://o2.amap.com/combo https://o3.amap.com/combo https://o4.amap.com/combo https://o5.amap.com/combo https://o3.amap.com/tile/ " +
+	"https://glyph.amap.com https://glyph01.amap.com https://glyph02.amap.com https://glyph03.amap.com https://glyph04.amap.com " +
+	"https://sdf.amap.com/getsdfdata https://sdf01.amap.com/getsdfdata https://sdf02.amap.com/getsdfdata https://sdf03.amap.com/getsdfdata https://sdf04.amap.com/getsdfdata"
 
 // Handler serves the built admin console for non-API paths and delegates
 // everything under /api/ to the management API. The console is a static SPA:
@@ -46,6 +52,11 @@ func Handler(api http.Handler, uiDir string, previewHost ...string) http.Handler
 			api.ServeHTTP(w, r)
 			return
 		}
+		if r.URL.Path == amapproxy.FramePath {
+			w.Header().Set("Referrer-Policy", "strict-origin-when-cross-origin")
+			serveDocument(w, r, filepath.Join(root, amapproxy.FramePath), amapFrameCSP)
+			return
+		}
 
 		clean := filepath.Clean("/" + r.URL.Path)
 		candidate := filepath.Join(root, clean)
@@ -67,7 +78,7 @@ func Handler(api http.Handler, uiDir string, previewHost ...string) http.Handler
 			}
 		}
 		if err != nil || info.IsDir() {
-			serveIndex(w, r, indexFile)
+			serveDocument(w, r, indexFile, uiCSP)
 			return
 		}
 		w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -85,14 +96,14 @@ func Handler(api http.Handler, uiDir string, previewHost ...string) http.Handler
 	})
 }
 
-func serveIndex(w http.ResponseWriter, r *http.Request, indexFile string) {
+func serveDocument(w http.ResponseWriter, r *http.Request, filename, policy string) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
-	w.Header().Set("Content-Security-Policy", uiCSP)
+	w.Header().Set("Content-Security-Policy", policy)
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		w.Header().Set("Allow", "GET, HEAD")
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	http.ServeFile(w, r, indexFile)
+	http.ServeFile(w, r, filename)
 }

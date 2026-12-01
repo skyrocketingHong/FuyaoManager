@@ -1,9 +1,8 @@
-import { useEffect, useId, useRef, useState } from 'react';
-import { Alert, Button, Form, Input, InputNumber, Modal } from 'antd';
+import { useId, useState } from 'react';
+import { Button, Form, Input, InputNumber, Modal } from 'antd';
+import AMapFrame from '../../../components/AMapFrame';
 import Icon from '../../../components/icons/Icon';
-import PageLoading from '../../../components/PageLoading';
 import { t } from '../../../lib/i18n/index';
-import { loadAMap, type AMapLike } from '../../../lib/ui/amap';
 import type { FootprintCity, FootprintPlace } from '../../../lib/api/management';
 
 type FootprintFields = Pick<FootprintCity | FootprintPlace, 'id' | 'name' | 'visitDate' | 'coordinates' | 'description'>;
@@ -32,41 +31,7 @@ export default function FootprintEditorDialog({
 	const [form] = Form.useForm<FootprintFields>();
 	const formId = useId();
 	const mapId = useId();
-	const mapHost = useRef<HTMLDivElement>(null);
 	const [showMap, setShowMap] = useState(false);
-	const [mapState, setMapState] = useState<'loading' | 'ready' | 'failed'>('loading');
-
-	// Initialize the picker map when a target is selected.
-	useEffect(() => {
-		if (!open || !showMap) return;
-		let cancelled = false;
-		let map: InstanceType<AMapLike['Map']> | undefined;
-		setMapState('loading');
-		void loadAMap(mapKey).then((AMap) => {
-			if (cancelled || !mapHost.current) return;
-			if (!AMap) {
-				setMapState('failed');
-				return;
-			}
-			try {
-				const { lng, lat } = form.getFieldValue('coordinates') ?? record.coordinates;
-				map = new AMap.Map(mapHost.current, { zoom: 11, center: [lng, lat] });
-				map.on('click', (event) => {
-					if (cancelled) return;
-					const next = { lng: event.lnglat.getLng(), lat: event.lnglat.getLat() };
-					form.setFieldValue('coordinates', next);
-					onDirty(true);
-				});
-				setMapState('ready');
-			} catch {
-				setMapState('failed');
-			}
-		});
-		return () => {
-			cancelled = true;
-			map?.destroy?.();
-		};
-	}, [open, showMap, mapKey, form, record, onDirty]);
 
 	return (
 		<Modal
@@ -114,12 +79,23 @@ export default function FootprintEditorDialog({
 				<Button icon={<Icon name="globe" size={16} />} aria-expanded={showMap} aria-controls={showMap ? mapId : undefined} onClick={() => setShowMap((show) => !show)}>
 					{t('footprints.pick')}
 				</Button>
-				{showMap && (
+				{open && showMap && (
 					<section id={mapId} className="footprint-map" aria-label={t('footprints.pickerTitle')}>
-						{mapState === 'loading' && <PageLoading spec="section" />}
-						{mapState === 'failed' && <Alert type="warning" showIcon title={t('footprints.mapUnavailable')} description={t('footprints.mapUnavailableBody')} />}
-						{mapState === 'ready' && <p>{t('footprints.picking')}</p>}
-						<div ref={mapHost} hidden={mapState === 'failed'} className="footprint-map-canvas" />
+						<AMapFrame
+							mode="pick"
+							mapKey={mapKey}
+							title={t('footprints.pickerTitle')}
+							hint={t('footprints.picking')}
+							className="footprint-map-canvas"
+							getCenter={() => {
+								const { lng, lat } = form.getFieldValue('coordinates') ?? record.coordinates;
+								return [lng, lat];
+							}}
+							onPick={([lng, lat]) => {
+								form.setFieldValue('coordinates', { lng, lat });
+								onDirty(true);
+							}}
+						/>
 					</section>
 				)}
 				<Form.Item name="description" label={t('footprints.description')} className="footprint-description">

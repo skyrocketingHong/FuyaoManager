@@ -1,6 +1,7 @@
 package amapproxy
 
 import (
+	"compress/gzip"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -8,6 +9,102 @@ import (
 	"strings"
 	"testing"
 )
+
+func TestProxyCorrectsTheMediaTypeOfAMapTelemetryJSONP(t *testing.T) {
+	const callback = "jsonp_123456_1234567890123_"
+	const jsonp = callback + `({"status":"1"})`
+	const telemetry = "v3/log/init?callback=" + callback
+	const badResponse = "invalid map telemetry response\n"
+	const badCallback = "invalid map telemetry callback\n"
+	tests := []struct {
+		name         string
+		target       string
+		upstreamBody string
+		gzip         bool
+		wantStatus   int
+		wantType     string
+		wantBody     string
+	}{
+		{
+			name: "observed JSONP", target: telemetry, upstreamBody: jsonp,
+			wantStatus: http.StatusOK, wantType: "application/javascript", wantBody: jsonp,
+		},
+		{
+			name: "gzip JSONP", target: telemetry, upstreamBody: jsonp + ";", gzip: true,
+			wantStatus: http.StatusOK, wantType: "application/javascript", wantBody: jsonp + ";",
+		},
+		{
+			name: "ordinary JSON", target: "v3/log/init", upstreamBody: `{"status":"1"}`,
+			wantStatus: http.StatusOK, wantType: "application/json", wantBody: `{"status":"1"}`,
+		},
+		{
+			name: "another endpoint", target: "v3/log/init/other?callback=" + callback, upstreamBody: jsonp,
+			wantStatus: http.StatusOK, wantType: "application/json", wantBody: jsonp,
+		},
+		{
+			name: "wrong callback", target: telemetry, upstreamBody: `jsonp_1_2_({"status":"1"})`,
+			wantStatus: http.StatusBadGateway, wantType: "text/plain", wantBody: badResponse,
+		},
+		{
+			name: "additional code", target: telemetry, upstreamBody: jsonp + ";extra()",
+			wantStatus: http.StatusBadGateway, wantType: "text/plain", wantBody: badResponse,
+		},
+		{
+			name: "non-JSON payload", target: telemetry, upstreamBody: callback + "(undefined)",
+			wantStatus: http.StatusBadGateway, wantType: "text/plain", wantBody: badResponse,
+		},
+		{
+			name: "oversized payload", target: telemetry, upstreamBody: callback + `("` + strings.Repeat("x", 64<<10) + `")`,
+			wantStatus: http.StatusBadGateway, wantType: "text/plain", wantBody: badResponse,
+		},
+		{
+			name: "invalid callback", target: "v3/log/init?callback=unrelated",
+			wantStatus: http.StatusBadRequest, wantType: "text/plain", wantBody: badCallback,
+		},
+		{
+			name: "duplicate callback", target: telemetry + "&callback=" + callback,
+			wantStatus: http.StatusBadRequest, wantType: "text/plain", wantBody: badCallback,
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if tc.wantStatus == http.StatusBadRequest {
+					t.Error("request with invalid callback reached AMap")
+				}
+				w.Header().Set("Content-Type", "application/json; charset=utf-8")
+				if tc.gzip {
+					if r.Header.Get("Accept-Encoding") != "gzip" {
+						t.Errorf("Accept-Encoding = %q, want gzip via the transport", r.Header.Get("Accept-Encoding"))
+					}
+					w.Header().Set("Content-Encoding", "gzip")
+					encoded := gzip.NewWriter(w)
+					defer encoded.Close()
+					_, _ = io.WriteString(encoded, tc.upstreamBody)
+					return
+				}
+				_, _ = io.WriteString(w, tc.upstreamBody)
+			}))
+			defer upstream.Close()
+			withUpstream(t, upstream)
+			req := httptest.NewRequest(http.MethodGet, PathPrefix+tc.target, nil)
+			req.Header.Set("Referer", "https://manager.example/content/footprints")
+			req.Header.Set("Accept-Encoding", "gzip, br")
+			recorder := httptest.NewRecorder()
+			New("https://manager.example", nil, http.NotFoundHandler()).ServeHTTP(recorder, req)
+			contentType, _, _ := strings.Cut(recorder.Header().Get("Content-Type"), ";")
+			if recorder.Code != tc.wantStatus || contentType != tc.wantType || recorder.Body.String() != tc.wantBody {
+				t.Errorf("status=%d content-type=%q body=%q", recorder.Code, contentType, recorder.Body.String()[:min(recorder.Body.Len(), 100)])
+			}
+			if recorder.Header().Get("X-Content-Type-Options") != "nosniff" {
+				t.Error("proxy response must retain nosniff")
+			}
+			if tc.gzip && recorder.Header().Get("Content-Encoding") != "" {
+				t.Errorf("decoded response retains Content-Encoding: %q", recorder.Header().Get("Content-Encoding"))
+			}
+		})
+	}
+}
 
 // serveable replaces the fixed AMap upstreams with a test server recording
 // what the proxy sends; upstreamFor is a pure function, so the test rewrites
@@ -118,5 +215,98 @@ func TestProxyWithoutConsoleOriginServesAnyReferer(t *testing.T) {
 	proxy.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/_AMapService/v3/ip?key=k", nil))
 	if recorder.Code != 200 || strings.Contains(recorder.Body.String(), "jscode") {
 		t.Fatalf("proxied request without code failed: %d %q", recorder.Code, recorder.Body.String())
+	}
+}
+
+func TestProxyAllowsOnlyTheSandboxedMapFrameToReadCrossOrigin(t *testing.T) {
+	const console = "https://manager.example"
+	const local = "http://localhost:5174"
+	const backend = "http://127.0.0.1:8787"
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// The provider's permissive CORS headers must not reach the browser.
+		w.Header().Set("Access-Control-Allow-Origin", "*")
+		w.Header().Set("Access-Control-Allow-Credentials", "true")
+		_, _ = io.WriteString(w, "map data")
+	}))
+	defer upstream.Close()
+	withUpstream(t, upstream)
+
+	tests := []struct {
+		name        string
+		console     string
+		requestHost string
+		referer     string
+		origin      string
+		wantStatus  int
+		wantOrigin  string
+	}{
+		{
+			name: "production frame through reverse proxy", console: console, requestHost: backend,
+			referer: console + FramePath, origin: "null", wantStatus: 200, wantOrigin: "null",
+		},
+		{
+			name: "configured development frame", console: local, requestHost: local,
+			referer: local + FramePath, origin: "null", wantStatus: 200, wantOrigin: "null",
+		},
+		{
+			name: "unconfigured development frame", requestHost: local,
+			referer: local + FramePath, origin: "null", wantStatus: 200, wantOrigin: "null",
+		},
+		{
+			name: "ordinary same-origin request", console: console, requestHost: backend,
+			referer: console + "/content/footprints", wantStatus: 200,
+		},
+		{
+			name: "opaque origin on another console page", console: console, requestHost: backend,
+			referer: console + "/content/footprints", origin: "null", wantStatus: 200,
+		},
+		{
+			name: "frame path prefix is insufficient", console: console, requestHost: backend,
+			referer: console + FramePath + "/other", origin: "null", wantStatus: 200,
+		},
+		{
+			name: "foreign origin header", console: console, requestHost: backend,
+			referer: console + FramePath, origin: "https://other.example", wantStatus: 200,
+		},
+		{
+			name: "foreign frame referrer", console: console, requestHost: backend,
+			referer: "https://other.example" + FramePath, origin: "null", wantStatus: 403,
+		},
+		{
+			name: "foreign frame with unconfigured origin", requestHost: local,
+			referer: "http://other.example" + FramePath, origin: "null", wantStatus: 200,
+		},
+		{
+			name: "different scheme with unconfigured origin", requestHost: local,
+			referer: "https://localhost:5174" + FramePath, origin: "null", wantStatus: 200,
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodGet, tc.requestHost+PathPrefix+"v3/ip", nil)
+			req.Header.Set("Referer", tc.referer)
+			if tc.origin != "" {
+				req.Header.Set("Origin", tc.origin)
+			}
+			// Unconfigured development uses the received Host, never caller-supplied forwarding headers.
+			referer, err := url.Parse(tc.referer)
+			if err != nil {
+				t.Fatal(err)
+			}
+			req.Header.Set("X-Forwarded-Host", referer.Host)
+			req.Header.Set("X-Forwarded-Proto", referer.Scheme)
+			recorder := httptest.NewRecorder()
+			New(tc.console, nil, http.NotFoundHandler()).ServeHTTP(recorder, req)
+			headers := recorder.Header()
+			if recorder.Code != tc.wantStatus || headers.Get("Access-Control-Allow-Origin") != tc.wantOrigin {
+				t.Errorf("status=%d ACAO=%q, want %d and %q", recorder.Code, headers.Get("Access-Control-Allow-Origin"), tc.wantStatus, tc.wantOrigin)
+			}
+			if headers.Get("Access-Control-Allow-Credentials") != "" || headers.Get("Cache-Control") != "no-store" {
+				t.Error("proxy credentials or caching policy changed")
+			}
+			if headers.Get("Vary") != "Origin, Referer" {
+				t.Errorf("Vary = %q", headers.Get("Vary"))
+			}
+		})
 	}
 }
