@@ -1,7 +1,7 @@
 import { queryValue, usePageQuery } from '../../lib/navigation/query';
 // Layout and component calls from robot-platform/modules/frontend-api-catalog/ui/src/ApiPage.tsx.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Button, Empty, Input, Select } from 'antd';
+import { Alert, Button, Empty, Input, Select, type TableProps } from 'antd';
 import DataTable from '../../components/DataTable';
 import Icon from '../../components/icons/Icon';
 import ApiOperationDetail from './ApiOperationDetail';
@@ -20,6 +20,24 @@ import {
 	type ApiOperation
 } from '../../lib/apiCatalog';
 import './api.css';
+
+const apiTableComponents: TableProps<ApiOperation>['components'] = {
+	ExpandIcon(props) {
+		if (props.type !== 'row') return null;
+		const { expanded, onClick, record } = props;
+		return (
+			<Button
+				type="text"
+				size="small"
+				className="api-expand-button"
+				icon={<Icon name="chevronRight" size={16} />}
+				aria-expanded={expanded}
+				aria-label={`${t(expanded ? 'api.hideOperation' : 'api.showOperation')}: ${record.summary || record.path}`}
+				onClick={onClick}
+			/>
+		);
+	}
+};
 
 export default function ApiPage() {
 	const load = useCallback(
@@ -201,21 +219,11 @@ export default function ApiPage() {
 						dataSource={operations}
 						pagination={false}
 						locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('api.empty')} /> }}
+						components={apiTableComponents}
 						expandable={{
 							columnWidth: 48,
 							expandedRowKeys: expanded ? [expanded] : [],
 							onExpand: (open, operation) => setURL({ operation: open ? operation.id : null }),
-							expandIcon: ({ expanded: open, onExpand, record }) => (
-								<Button
-									type="text"
-									size="small"
-									className="api-expand-button"
-									icon={<Icon name="chevronRight" size={16} />}
-									aria-expanded={open}
-									aria-label={`${t(open ? 'api.hideOperation' : 'api.showOperation')}: ${record.summary || record.path}`}
-									onClick={(event) => onExpand(record, event)}
-								/>
-							),
 							expandedRowRender: (operation) => (
 								<ApiOperationDetail
 									operation={operation}

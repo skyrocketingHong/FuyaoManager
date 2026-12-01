@@ -83,7 +83,9 @@ afterEach(() => {
 
 it('loads the authenticated contract, opens inline parameter/response details and filters operations', async () => {
 	mount();
-	fireEvent.click(await screen.findByRole('button', { name: /Read site/ }));
+	const expandButton = await screen.findByRole('button', { name: /Read site/, expanded: false });
+	fireEvent.click(expandButton);
+	expect(expandButton.getAttribute('aria-expanded')).toBe('true');
 	expect(screen.getByRole('heading', { name: 'Request parameters' })).toBeDefined();
 	expect(screen.getByText('siteId')).toBeDefined();
 	expect(screen.getByRole('heading', { name: '200 Site response' })).toBeDefined();

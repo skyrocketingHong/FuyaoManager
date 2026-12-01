@@ -36,6 +36,12 @@ if (typeof window !== 'undefined') {
 		})
 	});
 	}
+	// Ant Design measures scrollbar styles. jsdom returns the element's style
+	// for this pseudo-element and also reports that it cannot compute it.
+	const getComputedStyle = window.getComputedStyle.bind(window);
+	window.getComputedStyle = (element, pseudoElement) =>
+		getComputedStyle(element, pseudoElement === '::-webkit-scrollbar' ? undefined : pseudoElement);
+
 	// jsdom's getContext only reports "not implemented" and returns null. The
 	// sign-in aurora then shows its sky gradient alone; a suite that needs a 2D
 	// context installs its own stand-in.
