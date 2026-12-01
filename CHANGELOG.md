@@ -7,6 +7,10 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the
 product uses the `Y.M.P` version scheme. API and theme-contract versions
 are maintained separately.
 
+## 0.15.6 - 2026-12-01
+
+- Match the top and bottom scroll-edge blur to the reference gradient. The transparency slider now runs from 0% clear to 100% opaque at the edge and migrates saved preferences.
+
 ## 0.15.5 - 2026-12-01
 
 - Fix AMap loading in the Places picker and album map. The SDK runs in a sandboxed frame, and its telemetry proxy returns validated JSONP with a JavaScript content type. Update the application and console together.
