@@ -17,12 +17,12 @@
 	min-height: 100%;
 }
 
-/* Workspace fill mode, enabled per page with .page-stack--fill: the stack is
-   constrained to the scroll host's height (it may shrink below its content
-   height) and .fill-height surfaces scroll internally. When the surfaces hit
-   their floor they stop shrinking and overflow the stack, so the host
-   scrolls normally again. Stacks without the modifier stay in natural
-   document flow and never clip. */
+/* Workspace fill mode, enabled per page with .page-stack--fill: the stack
+   may take the scroll host's remaining height and .fill-height surfaces
+   stretch into it. On desktop a list stack keeps its natural height and
+   scrolls with the workspace (see the rules below); an editor stack keeps
+   its own scrolling pane and reaches the window's bottom edge. Stacks
+   without the modifier stay in natural document flow. */
 .page-stack--fill {
 	flex: 1 1 auto;
 	min-height: 0;
@@ -55,53 +55,30 @@
 	min-height: 0;
 }
 
-/* TablePanel fill plumbing, verified against the installed antd 6.7.0 DOM:
-   wrapper > .ant-spin > .ant-spin-container > .ant-table >
-   .ant-table-container > .ant-table-content > table, with pagination a
-   sibling of .ant-table inside .ant-spin-container and the loading overlay
-   absolutely positioned (out of flow). Child combinators scope the chain to
-   the enabled wrapper only, so loading indicators, nested tables, and other
-   Spin instances are untouched. Title and pagination keep natural heights;
-   the content area takes the remainder and scrolls (sticky headers stay
-   pinned). Tables that pass scroll props render a different split with
-   inline overflow styles and are not covered here yet. */
-.fill-height.table-panel > .table-panel-content,
-.fill-height.table-panel > .table-panel-content > .ant-table-wrapper,
-.fill-height.table-panel > .table-panel-content > .ant-table-wrapper > .ant-spin,
-.fill-height.table-panel
-	> .table-panel-content
-	> .ant-table-wrapper
-	> .ant-spin
-	> .ant-spin-container,
-.fill-height.table-panel
-	> .table-panel-content
-	> .ant-table-wrapper
-	> .ant-spin
-	> .ant-spin-container
-	> .ant-table,
-.fill-height.table-panel
-	> .table-panel-content
-	> .ant-table-wrapper
-	> .ant-spin
-	> .ant-spin-container
-	> .ant-table
-	> .ant-table-container {
-	display: flex;
-	flex-direction: column;
-	flex: 1 1 auto;
-	min-height: 0;
-}
-.fill-height.table-panel
-	> .table-panel-content
-	> .ant-table-wrapper
-	> .ant-spin
-	> .ant-spin-container
-	> .ant-table
-	> .ant-table-container
-	> .ant-table-content {
-	flex: 1 1 auto;
-	min-height: 0;
-	overflow-y: auto;
+/* Lists scroll with the workspace on desktop (robot-platform
+   frontend/styles/shell.css: 可信列表随正文纵向滚动): the table panel no
+   longer opens a scroll container of its own, so the header pins under the
+   top bar's blur zone while the rows pass beneath it. Tables that scroll
+   sideways keep Ant Design's inner viewport and their own header. Editor
+   panes keep their inner scrolling and run to the window's bottom edge. */
+@media (min-width: 992px) {
+	.page-stack--fill:has(> .fill-height.table-panel),
+	.page-stack--fill:has(> .fill-height.table-panel) > .fill-height {
+		flex: 0 0 auto;
+		min-height: 0;
+	}
+
+	.shell-content .table-panel-content:has(> .data-table) {
+		overflow: clip;
+	}
+
+	.shell-content .ant-table:not(.ant-table-scroll-horizontal) > .ant-table-container > .ant-table-content .ant-table-thead > tr > th {
+		top: var(--scroll-edge-depth);
+	}
+
+	.page-stack--fill:not(:has(> .fill-height.table-panel)) {
+		margin-block-end: calc(-1 * var(--space-4));
+	}
 }
 
 /* PostsPage fill table: the existing .ant-table-content node carries both

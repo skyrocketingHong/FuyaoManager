@@ -28,69 +28,7 @@
 		padding-block: 6px;
 	}
 }
-.topbar-blur {
-	display: none;
-	position: absolute;
-	inset: 0;
-	z-index: 0;
-	pointer-events: none;
-}
-@supports ((backdrop-filter: blur(2px)) or (-webkit-backdrop-filter: blur(2px))) and
-	((mask-image: linear-gradient(black, transparent)) or (-webkit-mask-image: linear-gradient(black, transparent))) {
-	.topbar {
-		background: transparent;
-	}
-	.topbar-blur {
-		display: block;
-	}
-}
-.topbar-blur i {
-	position: absolute;
-	inset: 0 0 auto;
-	block-size: var(--blur-depth);
-	-webkit-backdrop-filter: blur(var(--blur));
-	backdrop-filter: blur(var(--blur));
-	-webkit-mask-image: linear-gradient(to bottom, #000 var(--blur-solid), transparent);
-	mask-image: linear-gradient(to bottom, #000 var(--blur-solid), transparent);
-}
-/* robot-platform/libraries/ui/styles/progressive-blur.css: stronger layers
-   occupy narrower bands near the edge. */
-.topbar-blur i:nth-child(1) {
-	--blur: 2px;
-	--blur-depth: 100%;
-	--blur-solid: 62%;
-}
-.topbar-blur i:nth-child(2) {
-	--blur: 5px;
-	--blur-depth: 96%;
-	--blur-solid: 64%;
-}
-.topbar-blur i:nth-child(3) {
-	--blur: 11px;
-	--blur-depth: 88%;
-	--blur-solid: 60%;
-}
-.topbar-blur i:nth-child(4) {
-	--blur: 20px;
-	--blur-depth: 76%;
-	--blur-solid: 56%;
-}
-.topbar-blur i:nth-child(5) {
-	--blur: 30px;
-	--blur-depth: 62%;
-	--blur-solid: 52%;
-}
-.topbar-blur::after {
-	content: '';
-	position: absolute;
-	inset: 0;
-	background: linear-gradient(
-		to bottom,
-		color-mix(in srgb, var(--card) 86%, transparent),
-		color-mix(in srgb, var(--card) 55%, transparent) 68%,
-		transparent
-	);
-}
+
 .topbar-navigation,
 .topbar-scroll,
 .topbar-session {
@@ -217,7 +155,6 @@
 	.topbar {
 		background: var(--card);
 	}
-	.topbar-blur,
 	.topbar-scroll::before,
 	.topbar-scroll::after {
 		display: none;

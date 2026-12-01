@@ -30,6 +30,7 @@ import { PageHeaderProvider } from '../PageHeader';
 import type { SidebarNavGroup, SidebarNavItem } from './SidebarNav';
 import type { SidebarAction } from './SidebarActions';
 import TopBar from './TopBar';
+import { ProgressiveBlur } from './ProgressiveBlur';
 import { usePlatformDecoration } from '../decoration/PlatformDecoration';
 import CaddyIcon from '../CaddyIcon';
 import Sidebar from './Sidebar';
@@ -189,10 +190,12 @@ export default function AppShell({ children }: { children: ReactNode }) {
 						decorationSlot={decoration.control}
 						pageName={pageName}
 					/>
-					<Layout.Content id="workspace" ref={workspaceRef} tabIndex={-1} aria-label={pageName} className="shell-content" data-workspace={article ? 'article' : 'console'}>
-						{children}
-					</Layout.Content>
-					<div className="workspace-scroll-edge" aria-hidden="true" />
+					<div className="workspace-surface">
+						<Layout.Content id="workspace" ref={workspaceRef} tabIndex={-1} aria-label={pageName} className="shell-content" data-workspace={article ? 'article' : 'console'}>
+							{children}
+						</Layout.Content>
+						<ProgressiveBlur edge="bottom" className="scroll-edge-blur" />
+					</div>
 				</Layout>
 				{decoration.overlay}
 			</Layout>

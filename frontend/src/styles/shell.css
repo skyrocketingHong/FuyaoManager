@@ -1,5 +1,11 @@
 /* Responsive host for the robot-platform workspace shell, without its
-   device-specific fixed-ratio stage. */
+   device-specific fixed-ratio stage. On desktop the scroll surface reaches
+   both window edges (frontend/styles/shell.css): content passes under the
+   top bar, and each edge is a stacked backdrop overlay rather than a mask. */
+:root {
+	--topbar-fade-height: min(12px, var(--space-4));
+	--scroll-edge-depth: calc(var(--topbar-height) + var(--topbar-fade-height));
+}
 .app-shell.ant-layout {
 	--sidebar-expanded-width: 208px;
 	--sidebar-rail-width: 52px;
@@ -38,6 +44,15 @@
 }
 .shell-content:focus {
 	outline: none;
+}
+/* Wraps the scroll surface so the bottom-edge overlay can sit beside it. */
+.workspace-surface {
+	position: relative;
+	display: flex;
+	flex: 1 1 auto;
+	flex-direction: column;
+	min-width: 0;
+	min-height: 0;
 }
 .skip-workspace {
 	position: fixed;
@@ -102,55 +117,212 @@
 	}
 }
 
-/* Scroll edges follow the robot-platform workspace's remaining content
-   (libraries/ui-sdk/src/scroll-fade.css): the fade eases in and out, the
-   edge narrows with the viewport, and scrolled-into-view targets clear the
-   faded edge. */
-@property --scroll-top {
-	syntax: '<color>';
-	inherits: false;
-	initial-value: #000;
-}
-@property --scroll-bottom {
-	syntax: '<color>';
-	inherits: false;
-	initial-value: #000;
-}
-
-.workspace-scroll-edge {
+/* Scroll edges follow robot-platform (frontend/styles/shell.css,
+   libraries/ui/styles/progressive-blur.css): the content keeps its pixels
+   and events, and each window edge is covered by a sibling overlay of
+   stacked backdrop layers; the stronger the layer, the narrower its band
+   next to the edge. */
+.progressive-blur {
 	position: absolute;
-	inset: auto 0 0;
-	block-size: 14px;
+	inset-inline: 0;
 	pointer-events: none;
-	opacity: 0;
-	background: linear-gradient(to top, var(--content-surface), transparent);
 }
 
-.shell-content[data-scroll-fade-bottom] + .workspace-scroll-edge {
-	opacity: 1;
+.progressive-blur[data-edge='top'] {
+	--blur-direction: to bottom;
+	inset-block-start: 0;
 }
 
-.shell-content {
-	scroll-padding-block: var(--space-5);
+.progressive-blur[data-edge='bottom'] {
+	--blur-direction: to top;
+	inset-block-end: 0;
 }
 
-@supports (backdrop-filter: blur(5px)) and (mask-image: linear-gradient(black, transparent)) {
-	.workspace-scroll-edge {
-		background: color-mix(in srgb, var(--content-surface) 55%, transparent);
-		backdrop-filter: blur(5px);
-		mask-image: linear-gradient(to top, black 5%, transparent);
+.progressive-blur::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	border-radius: inherit;
+	background: linear-gradient(
+		var(--blur-direction),
+		color-mix(in oklab, var(--progressive-blur-color, var(--card)) var(--progressive-blur-tint, 42%), transparent),
+		transparent
+	);
+}
+
+.progressive-blur > span {
+	display: none;
+}
+
+@supports (backdrop-filter: blur(2px)) and (mask-image: linear-gradient(black, transparent)) {
+	.progressive-blur > span {
+		--blur-mask: linear-gradient(var(--blur-direction), #000 var(--blur-solid), transparent);
+		display: block;
+		position: absolute;
+		inset-inline: 0;
+		block-size: var(--blur-depth);
+		-webkit-backdrop-filter: blur(var(--blur-radius));
+		backdrop-filter: blur(var(--blur-radius));
+		-webkit-mask-image: var(--blur-mask);
+		mask-image: var(--blur-mask);
 	}
-}
 
-@media (prefers-reduced-motion: no-preference) {
-	.workspace-scroll-edge {
-		transition: opacity var(--motion-fast) ease-in-out;
+	.progressive-blur[data-edge='top'] > span {
+		inset-block-start: 0;
+	}
+
+	.progressive-blur[data-edge='bottom'] > span {
+		inset-block-end: 0;
+	}
+
+	.progressive-blur > :nth-child(1) {
+		--blur-radius: 2px;
+		--blur-depth: 100%;
+		--blur-solid: 62%;
+	}
+
+	.progressive-blur > :nth-child(2) {
+		--blur-radius: 5px;
+		--blur-depth: 96%;
+		--blur-solid: 64%;
+	}
+
+	.progressive-blur > :nth-child(3) {
+		--blur-radius: 11px;
+		--blur-depth: 88%;
+		--blur-solid: 60%;
+	}
+
+	.progressive-blur > :nth-child(4) {
+		--blur-radius: 20px;
+		--blur-depth: 76%;
+		--blur-solid: 56%;
+	}
+
+	.progressive-blur > :nth-child(5) {
+		--blur-radius: 30px;
+		--blur-depth: 62%;
+		--blur-solid: 52%;
 	}
 }
 
 @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
-	.workspace-scroll-edge {
+	.progressive-blur > span {
 		display: none;
+	}
+
+	.progressive-blur::after {
+		background: var(--progressive-blur-color, var(--card));
+	}
+}
+
+.scroll-edge-blur {
+	--progressive-blur-color: var(--content-surface, var(--background));
+	--progressive-blur-tint: 24%;
+	block-size: var(--scroll-edge-depth);
+}
+
+.scroll-edge-blur[data-edge] > span {
+	--blur-mask: linear-gradient(var(--blur-direction), #000 5%, rgb(0 0 0 / 20%) 40%, transparent 90%);
+}
+
+/* The top overlay covers the bar plus its fade zone below; the bottom one
+   only appears while content still remains below the viewport. */
+/* Sized by the bar (one row on desktop, two when narrow) plus the fade
+   zone below it. */
+.topbar > .scroll-edge-blur {
+	z-index: 0;
+	block-size: auto;
+	inset-block-end: calc(-1 * var(--topbar-fade-height));
+}
+
+.workspace-surface > .scroll-edge-blur[data-edge='bottom'] {
+	display: none;
+	z-index: 4;
+	flex: none;
+}
+
+@media (min-width: 992px) {
+	.shell-main {
+		overflow: clip;
+	}
+
+	/* The scroll surface reaches the window's top edge under the bar; the
+	   first content still starts below the bar. */
+	.workspace-surface {
+		margin-block-start: calc(-1 * var(--topbar-height));
+	}
+
+	.shell-content {
+		flex: 1 1 0;
+		padding-block: calc(var(--topbar-height) + var(--space-4)) var(--space-4);
+		scroll-padding-block: var(--scroll-edge-depth) var(--space-4);
+	}
+
+	.shell-content[data-scroll-fade-bottom] + .scroll-edge-blur[data-edge='bottom'] {
+		display: block;
+	}
+
+}
+
+/* Scrolled content passes under the bar on every width: the overlay carries
+   the bar's legibility, so the bar itself loses its opaque fill and edge. */
+@supports (backdrop-filter: blur(2px)) and (mask-image: linear-gradient(black, transparent)) {
+	.topbar {
+		background: transparent;
+		border-bottom: 0;
+	}
+}
+
+@media (prefers-reduced-transparency: reduce) {
+	.topbar {
+		background: var(--content-surface, var(--background));
+	}
+
+	.topbar > .scroll-edge-blur {
+		display: none;
+	}
+}
+
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+	.workspace-surface > .scroll-edge-blur {
+		display: none;
+	}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.workspace-surface > .scroll-edge-blur {
+		transition: opacity var(--motion-fast) ease-in-out;
+	}
+}
+
+@media (max-width: 991px) {
+	/* The document scrolls: the bottom overlay sticks to the viewport and
+	   fades out over the last screen of content. */
+	.workspace-surface > .scroll-edge-blur[data-edge='bottom'] {
+		display: block;
+		position: sticky;
+		margin-block-start: calc(-1 * var(--scroll-edge-depth));
+	}
+
+	@supports (animation-timeline: scroll(root block)) {
+		.workspace-surface > .scroll-edge-blur[data-edge='bottom'] > span,
+		.workspace-surface > .scroll-edge-blur[data-edge='bottom']::after {
+			opacity: 0;
+			animation: workspace-bottom-fade linear both;
+			animation-timeline: scroll(root block);
+			animation-range: calc(100% - var(--scroll-edge-depth)) 100%;
+		}
+	}
+}
+
+@keyframes workspace-bottom-fade {
+	from {
+		opacity: 1;
+	}
+
+	to {
+		opacity: 0;
 	}
 }
 
@@ -215,7 +387,10 @@
 		opacity: 0;
 	}
 }
+/* The scroll surface extends under the top bar; the snapshot leaves the
+   bar's zone out of the cross-fade. */
 ::view-transition-group(workspace) {
+	clip-path: inset(var(--scroll-edge-depth) 0 0);
 	animation-duration: var(--motion-mid);
 }
 ::view-transition-old(workspace) {

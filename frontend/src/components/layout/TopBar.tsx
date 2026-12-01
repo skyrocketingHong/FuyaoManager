@@ -2,6 +2,7 @@
 import type { ReactNode } from 'react';
 import { ConfigProvider } from 'antd';
 import PlatformVersion from './PlatformVersion';
+import { ProgressiveBlur } from './ProgressiveBlur';
 import { usePageHeaderContent } from '../PageHeader';
 import { t } from '../../lib/i18n/index';
 import { useToolbarScroll } from './useToolbarScroll';
@@ -19,13 +20,7 @@ export default function TopBar({ navigationSlot, scopeSlot, decorationSlot, page
 	return (
 		<ConfigProvider componentSize="middle">
 			<header className="topbar shell-header">
-				<span className="topbar-blur" aria-hidden="true">
-					<i />
-					<i />
-					<i />
-					<i />
-					<i />
-				</span>
+				<ProgressiveBlur edge="top" className="scroll-edge-blur" />
 				<div className="topbar-navigation">{navigationSlot}{scopeSlot}</div>
 				{/* The page area in one row that scrolls sideways; the fades
 				    follow the edges that still hide content. */}
