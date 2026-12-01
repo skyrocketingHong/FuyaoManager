@@ -20,7 +20,7 @@ export default function TopBar({ navigationSlot, scopeSlot, decorationSlot, page
 	return (
 		<ConfigProvider componentSize="middle">
 			<header className="topbar shell-header">
-				<ProgressiveBlur edge="top" className="scroll-edge-blur" />
+				<ProgressiveBlur edge="top" />
 				<div className="topbar-navigation">{navigationSlot}{scopeSlot}</div>
 				{/* The page area in one row that scrolls sideways; the fades
 				    follow the edges that still hide content. */}

@@ -15,10 +15,8 @@
 	border-bottom: 1px solid var(--border);
 	background: var(--card);
 }
-/* Scrolled content passes under the bar (shell.css pulls the workspace up
-   beneath it). Where backdrop layers exist, the progressive blur overlay
-   inside the bar carries its legibility, so the bar itself turns
-   transparent and loses its hard edge; other setups keep the solid bar. */
+/* The workspace scrolls beneath the bar. The solid bar is the fallback
+   when a masked backdrop cannot provide the surface. */
 @supports (backdrop-filter: blur(2px)) and (mask-image: linear-gradient(black, transparent)) {
 	.topbar {
 		background: transparent;
@@ -130,6 +128,8 @@
 /* A fade over each edge of the page area while content is hidden behind it. */
 .topbar-scroll::before,
 .topbar-scroll::after {
+	--toolbar-fade-radius: calc(6px * var(--appearance-blur-scale, 1));
+	--toolbar-fade-tint: calc(100% - var(--appearance-transparency, 40%) * 0.45);
 	content: '';
 	position: absolute;
 	z-index: 2;
@@ -137,9 +137,9 @@
 	width: 18px;
 	opacity: 0;
 	pointer-events: none;
-	-webkit-backdrop-filter: blur(6px);
-	backdrop-filter: blur(6px);
-	background: color-mix(in srgb, var(--card) 82%, transparent);
+	-webkit-backdrop-filter: blur(var(--toolbar-fade-radius));
+	backdrop-filter: blur(var(--toolbar-fade-radius));
+	background: color-mix(in srgb, var(--card) var(--toolbar-fade-tint), transparent);
 }
 @media (prefers-reduced-motion: no-preference) {
 	.topbar-scroll::before,

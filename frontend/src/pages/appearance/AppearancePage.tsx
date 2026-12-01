@@ -1,6 +1,6 @@
 // Adapted from robot-platform's modules/frontend-appearance/ui/src/AppearancePage.tsx.
 import { useId, useSyncExternalStore } from 'react';
-import { Button, ColorPicker, Segmented, Select, Switch } from 'antd';
+import { Button, ColorPicker, Segmented, Select, Slider, Switch } from 'antd';
 import ActionButton from '../../components/ActionButton';
 import Icon from '../../components/icons/Icon';
 import { Panel } from '../../components/Panel';
@@ -20,6 +20,7 @@ import {
 import {
 	accentPresets,
 	defaultAppearance,
+	maxAppearanceTransparency,
 	resetAppearance,
 	setAppearance,
 	subscribeTheme,
@@ -67,12 +68,14 @@ export default function AppearancePage() {
 	const modeLabel = `${id}-mode`;
 	const accentLabel = `${id}-accent`;
 	const backgroundLabel = `${id}-background`;
+	const transparencyLabel = `${id}-transparency`;
 	const sidebarHoverId = `${id}-sidebar-hover`;
 	const tint = appearance.contentBackground;
 	const isDefault =
 		appearance.mode === defaultAppearance.mode &&
 		appearance.accent === defaultAppearance.accent &&
 		tint === defaultAppearance.contentBackground &&
+		appearance.transparency === defaultAppearance.transparency &&
 		appearance.sidebarHoverExpand === defaultAppearance.sidebarHoverExpand &&
 		time.timezone === defaultTimePreferences.timezone &&
 		time.preset === defaultTimePreferences.preset &&
@@ -188,6 +191,25 @@ export default function AppearancePage() {
 									onChange={(contentBackground) => setAppearance({ contentBackground })}
 								/>
 							)}
+						</div>
+					</div>
+					<div className="appearance-setting">
+						<span id={transparencyLabel} className="appearance-setting-label">
+							{t('appearance.transparency')}
+						</span>
+						<div className="appearance-transparency-control">
+							<Slider
+								min={0}
+								max={maxAppearanceTransparency}
+								value={appearance.transparency}
+								ariaLabelledByForHandle={transparencyLabel}
+								ariaValueTextFormatterForHandle={(value) => `${value}%`}
+								tooltip={{ open: false }}
+								onChange={(transparency) => setAppearance({ transparency })}
+							/>
+							<span className="appearance-transparency-value" aria-hidden="true">
+								{appearance.transparency}%
+							</span>
 						</div>
 					</div>
 					<div className="appearance-setting">

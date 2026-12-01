@@ -2,9 +2,8 @@
  * Pinned list headers in the workspace: the column header pins at the blur
  * zone's lower edge, and right below the list heading when there is one.
  * Chromium measures sticky offsets from the scroller's content edge, so the
- * workspace's top inset must be a spacer instead of padding; the bar's blur
- * layers must each span the whole bar. The CSS is asserted as source, the
- * heading measurement against the rendered TablePanel.
+ * workspace's top inset must be a spacer instead of padding. The CSS is
+ * asserted as source, the heading measurement against the rendered TablePanel.
  */
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -19,16 +18,13 @@ function rule(css: string, selector: string) {
 		.find(([, names]) => names.trim() === selector)?.[2] ?? '';
 }
 
-const desktopShell = shellCss.slice(
-	shellCss.indexOf('@media (min-width: 992px)'),
-	shellCss.indexOf('@media (prefers-reduced-transparency: reduce) {')
-);
+const desktopShellStart = shellCss.indexOf('@media (min-width: 992px)');
+const mobileShellStart = shellCss.indexOf('@media (max-width: 991px)', desktopShellStart);
+const desktopShell = shellCss.slice(desktopShellStart, mobileShellStart);
 const desktopPages = pagesCss.slice(
 	pagesCss.indexOf('@media (min-width: 992px)'),
 	pagesCss.indexOf('.posts-table .ant-table-content > table')
 );
-
-const barOverlay = ".topbar > .scroll-edge-blur[data-edge='top']";
 
 it('keeps the top inset of the workspace scroller out of its padding', () => {
 	expect(rule(desktopShell, '.shell-content')).toContain('padding-block: 0 var(--space-4)');
@@ -54,23 +50,36 @@ it('pins the column header below the blur zone and below a list heading', () => 
 	).toContain('--table-head-top: calc(var(--panel-sticky-base, 0px) + var(--panel-heading-block, 0px))');
 });
 
-it('blurs the whole bar with every layer and fades each one out below it', () => {
-	expect(rule(shellCss, barOverlay)).toContain('--progressive-blur-tint: 60%');
-	expect(rule(shellCss, `${barOverlay} > span`)).toContain('--blur-depth: 100%');
-	expect(rule(shellCss, `${barOverlay} > span`)).toContain(
-		'--blur-mask: linear-gradient(to bottom, #000 var(--topbar-height), transparent var(--blur-end))'
-	);
-	const fadeEnds = [1, 2, 3, 4, 5].map((layer) =>
-		rule(shellCss, `${barOverlay} > :nth-child(${layer})`).match(/--blur-end: (.+);/)?.[1] ?? ''
-	);
-	// Fully masked across the bar; below it the stronger layers end sooner.
-	expect(fadeEnds).toEqual([
-		'100%',
-		'calc(var(--topbar-height) + var(--topbar-fade-height) * 0.8)',
-		'calc(var(--topbar-height) + var(--topbar-fade-height) * 0.62)',
-		'calc(var(--topbar-height) + var(--topbar-fade-height) * 0.45)',
-		'calc(var(--topbar-height) + var(--topbar-fade-height) * 0.3)'
-	]);
+it('mirrors the appearance-controlled fade and keeps coverage over the wrapped bar', () => {
+	const top = rule(shellCss, ".scroll-edge-blur[data-edge='top']");
+	const bottom = rule(shellCss, ".scroll-edge-blur[data-edge='bottom']");
+	const edgeTint = rule(shellCss, '.scroll-edge-blur::before');
+	const effects = shellCss.slice(shellCss.indexOf('@supports (backdrop-filter: blur(2px))'));
+	const edgeBlur = rule(effects, '.scroll-edge-blur::before');
+
+	expect(top).toContain('--edge-direction: to bottom');
+	expect(top).toContain('--edge-solid: calc(100% - var(--scroll-edge-fade))');
+	expect(top).toContain('inset-block-end: calc(-1 * var(--scroll-edge-fade))');
+	expect(bottom).toContain('--edge-direction: to top');
+	expect(bottom).toContain('block-size: var(--scroll-edge-fade)');
+	expect(edgeTint).toContain('calc(100% - var(--appearance-transparency, 40%))');
+	expect(edgeTint).toContain('linear-gradient(var(--edge-direction), var(--edge-tint) var(--edge-solid), transparent)');
+	expect(edgeBlur).toContain('linear-gradient(var(--edge-direction), #000 var(--edge-solid), transparent)');
+	expect(edgeBlur).toContain('var(--appearance-blur-scale, 1)');
+});
+
+it('hides the edges in accessibility modes and the bottom fade at the end of scrolling', () => {
+	const accessibilityStart = shellCss.indexOf('@media (prefers-reduced-transparency: reduce), (forced-colors: active)');
+	const mobileShell = shellCss.slice(mobileShellStart, accessibilityStart);
+	const accessibility = shellCss.slice(accessibilityStart);
+	const selector = ".scroll-edge-blur[data-edge='bottom']";
+
+	expect(rule(shellCss, selector)).toContain('display: none');
+	expect(rule(desktopShell, `:where(.shell-content[data-scroll-fade-bottom]) + ${selector}`)).toContain('display: block');
+	expect(rule(mobileShell, `${selector}::before`)).toContain('animation-timeline: scroll(root block)');
+	expect(rule(shellCss, 'to')).toContain('opacity: 0');
+	expect(accessibilityStart).toBeGreaterThan(mobileShellStart);
+	expect(rule(accessibility, '.scroll-edge-blur[data-edge]')).toContain('display: none');
 });
 
 let headingHeight = 36;

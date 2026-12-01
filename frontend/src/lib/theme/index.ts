@@ -6,16 +6,19 @@ export interface AppearancePreferences {
 	accent: string;
 	/** Personal tint mixed into the content surface; null follows the theme. */
 	contentBackground: string | null;
+	transparency: number;
 	sidebarHoverExpand: boolean;
 }
 export interface ThemeState extends AppearancePreferences {
 	dark: boolean;
 }
 export const appearanceStorageKey = 'fuyao-manager-appearance:v1';
+export const maxAppearanceTransparency = 70;
 export const defaultAppearance: AppearancePreferences = {
 	mode: 'system',
 	accent: '#1677ff',
 	contentBackground: null,
+	transparency: 40,
 	sidebarHoverExpand: false
 };
 export const accentPresets = [
@@ -48,6 +51,10 @@ export function normalizeAppearance(value: unknown): AppearancePreferences {
 			typeof input.contentBackground === 'string' && /^#[\da-f]{6}$/i.test(input.contentBackground)
 				? input.contentBackground.toLowerCase()
 				: null,
+		transparency:
+			typeof input.transparency === 'number' && Number.isFinite(input.transparency)
+				? Math.round(Math.min(maxAppearanceTransparency, Math.max(0, input.transparency)))
+				: defaultAppearance.transparency,
 		sidebarHoverExpand: input.sidebarHoverExpand === true
 	};
 }
@@ -123,6 +130,7 @@ export function setAppearance(patch: Partial<AppearancePreferences>): void {
 				mode: state.mode,
 				accent: state.accent,
 				contentBackground: state.contentBackground,
+				transparency: state.transparency,
 				sidebarHoverExpand: state.sidebarHoverExpand
 			})
 		);

@@ -45,6 +45,19 @@
 	inline-size: min(12rem, 100%);
 }
 
+.appearance-transparency-control {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 4ch;
+	align-items: center;
+	inline-size: min(16rem, 100%);
+	min-block-size: var(--field-min-height);
+}
+
+.appearance-transparency-value {
+	font-variant-numeric: tabular-nums;
+	text-align: end;
+}
+
 .appearance-segmented {
 	min-inline-size: 0;
 	max-inline-size: 100%;

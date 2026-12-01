@@ -1083,6 +1083,7 @@
 	"appearance.backgroundPick": "Choose a tint",
 	"appearance.backgroundFollow": "Follow theme",
 	"appearance.backgroundCustom": "Custom tint",
+	"appearance.transparency": "Transparency",
 	"auth.pauseMotion": "Pause motion",
 	"auth.resumeMotion": "Resume motion"
 }

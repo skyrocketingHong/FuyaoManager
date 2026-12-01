@@ -12,6 +12,8 @@ FuyaoManager 的侧栏有 208px 展开和 52px 图标栏两档，按浏览器保
 
 设计令牌由现有 Ant Design 主题和 CSS 变量共同驱动，运动时长分 100、200、300 毫秒三档（`--motion-fast`、`--motion-mid`、`--motion-slow`），版本浮层独立使用 420 毫秒展开和 300 毫秒退场。标签、普通控件和大型浮层使用 6、12、20px 三档语义圆角。卡片、列表外框和浮层在浏览器支持时使用连续圆角，其他浏览器沿用圆弧。输入与选择控件在 992px 及以上高 34px，更窄时保持 44px。常规卡片用描边与底色分层，表单和档案可在宽容器内按 8:4 或 6:6 分列，窄屏回到自然文档流；表单栅格最多两列，列距 20px。独立列表使用 `TablePanel` 与 `DataTable`。列表内容区统一绘制外框，表格负责列布局、滚动和表头，分隔线位于相邻数据行之间，长值保留完整内容。需要横向滚动的表格提供有名称的键盘可聚焦区域。工作区和表格内容区仅在边缘还有隐藏内容时渐隐，到达末端时平滑撤去渐隐，系统要求减少动态时立即更新，强制高对比模式下取消渐隐。状态标签有成功、警告、危险、信息和中性五种语义，颜色独立于强调色，底色与描边混入所在表面；标签可换行，表格单元格内保持单行。加载状态默认播报“加载中”。编号和版本使用等宽文本，字段名和危险后果保持可见。平台设置可为内容区选择个人底色：主题底色占 90%，个人颜色混入 10%。
 
+平台设置按浏览器保存透明度。顶栏与滚动底沿共用着色与背景模糊遮罩，方向互为镜像。顶栏换行后仍覆盖完整高度，底沿滚动到底时消失。顶栏页内工具的横向渐隐使用同一模糊倍率。系统减少透明度和强制配色优先于个人设置。滑杆参考 iOS 27，渐变与遮罩参考 Skiper UI 41。[iOS 27 Liquid Glass 调节](https://developer.apple.com/videos/play/wwdc2026/102/?id=408) · [Skiper UI 41](https://skiper-ui.com/v1/skiper41)
+
 页面路径标识主页面及站点，页签和可分享的筛选用查询参数。新增子页应经 `PageTabs` 和 `usePageQuery` 更新地址。浏览器前进、后退、刷新及登录跳转均可恢复子页。草稿确认、一次性操作和选中待删除的行保存在页面状态中。页面内的路由切换由 react-router 的导航拦截器保护；退出登录先经 `lib/editing/leaveGuard` 询问活动中的草稿守卫，确认后才清除会话。文章编辑及正文表格沿用原有组件和样式，分类、标签和媒体切换改用 `?tab=`，原地址会重定向。
 
 每个路由槽位由 `PageBoundary` 包裹。页面渲染异常时在工作区内报错并提供重试，侧栏、操作栏和会话保持挂载；位置变化后清除错误状态。
@@ -57,7 +59,7 @@ FuyaoManager 的侧栏有 208px 展开和 52px 图标栏两档，按浏览器保
 | `frontend/lib/workspaceNavigation.ts`（`4d5a679e`） | `lib/navigation/query.ts`，由页面校验并更新查询参数 |
 | `modules/frontend-updates/ui/src/PlatformComponentsPage.tsx`（`c838b03f`） | 平台更新和 GitHub 主题来源复用维护表格，用应用版本作为主显示。参考平台没有更新日志视图；本仓的更新日志为更新器任务流水，用 `--font-mono` 等宽排版并随工作区整体滚动，控制台与程序版本分列并各自更新、回滚（控制台只切换更新器指针，见 [CI_UPDATES_ZH.md](./CI_UPDATES_ZH.md#前后端分离更新)） |
 | `frontend/components/platform/operationbar/TopBar.tsx`、`useToolbarScroll.ts` 与 `libraries/ui/operationbar/operationbar.css` | `TopBar`、`useToolbarScroll` 与 `styles/statusbar/statusbar.css` 的单行操作栏；`PlatformVersion` 展开查看运行服务版本和提交 |
-| `libraries/ui/ProgressiveBlur.tsx` 与 `libraries/ui/styles/progressive-blur.css` | `components/layout/ProgressiveBlur.tsx` 与 `styles/shell.css`：顶栏与窗口底边的分层模糊、实色回退 |
+| `libraries/ui/ProgressiveBlur.tsx`、`libraries/ui/styles/progressive-blur.css` 与 Skiper UI 41 | `components/layout/ProgressiveBlur.tsx` 与 `styles/shell.css` 为两侧滚动边缘提供镜像模糊与着色，顶栏支持实色回退 |
 | `libraries/ui-sdk/src/scrollFade.ts` 与 `scroll-fade.css` | `lib/ui/scrollFade.ts` 的滚动边缘计算，驱动底边模糊的显隐 |
 | `libraries/ui-sdk/src/status.css` 与 `loading.css` | `styles/base.css` 的状态标签和加载状态规格 |
 | `libraries/ui/styles/base.css` 与 `controls.css` | `styles/base.css` 与 `styles/pages.css` 的界面标题排版、按钮按压反馈和操作按钮禁用提示 |
@@ -79,4 +81,4 @@ FuyaoManager 的侧栏有 208px 展开和 52px 图标栏两档，按浏览器保
 
 后端参考 `43f0f670`、`2b49c132`、`b5223cb8` 按业务归属整理 HTTP 登记，保留同包的运行状态和现有 OpenAPI 契约。源项目的账号授权预设和工作区归档回退（`bd11ea24`、`12d9e487`）基于其工作区及归档模型。FuyaoManager 由平台角色、站点成员角色和工作区能力共同控制访问。整体职责与数据走向见[架构](../README_ZH.md#架构)。
 
-设备、驱动、驾驶舱和监控工作台属于机器人业务。FuyaoManager 将飘雪登记为随管理台构建交付的内置效果，在覆盖层使用局部样式。构建预览独立打开，以全高 iframe 隔离来源。临时连接失败时保留内容并显示重连状态，探测确认访问失效或租约结束时关闭预览。宽屏与窄屏侧栏均保留浏览器原生链接行为和草稿保护。到边滚动沿用机器人平台的滚动面与边缘模糊；列表不设内部纵向滚动，带 `scroll.x` 的表格保留 Ant Design 内层横向视口。`.shell-content` 的顶部留白是 `::before` 占位而非 padding：Chromium 以滚动容器的内容边为吸顶基准，padding 会把吸顶元素再下推一个留白高度。`TablePanel` 把列表标题的高度连同下外边距写入 `--panel-heading-block`，列标题据此紧随吸顶的列表标题。顶栏模糊的五层各覆盖整个顶栏，在顶栏下方按层级依次收尾。
+设备、驱动、驾驶舱和监控工作台属于机器人业务。FuyaoManager 将飘雪登记为随管理台构建交付的内置效果，在覆盖层使用局部样式。构建预览独立打开，以全高 iframe 隔离来源。临时连接失败时保留内容并显示重连状态，探测确认访问失效或租约结束时关闭预览。宽屏与窄屏侧栏均保留浏览器原生链接行为和草稿保护。到边滚动沿用机器人平台的滚动面；列表不设内部纵向滚动，带 `scroll.x` 的表格保留 Ant Design 内层横向视口。`.shell-content` 的顶部留白是 `::before` 占位而非 padding：Chromium 以滚动容器的内容边为吸顶基准，padding 会把吸顶元素再下推一个留白高度。`TablePanel` 把列表标题的高度连同下外边距写入 `--panel-heading-block`，列标题据此紧随吸顶的列表标题。

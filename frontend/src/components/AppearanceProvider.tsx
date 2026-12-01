@@ -15,7 +15,7 @@ import { useReducedMotion } from '../lib/ui/useReducedMotion';
 
 export default function AppearanceProvider({ children }: { children: ReactNode }) {
 	const { locale } = useSyncExternalStore(subscribeI18n, i18nSnapshot);
-	const { dark, accent, contentBackground } = useSyncExternalStore(subscribeTheme, themeSnapshot);
+	const { dark, accent, contentBackground, transparency } = useSyncExternalStore(subscribeTheme, themeSnapshot);
 	const mode = dark ? 'dark' : 'light';
 	const reducedMotion = useReducedMotion();
 	const appearance = useMemo(
@@ -31,6 +31,12 @@ export default function AppearanceProvider({ children }: { children: ReactNode }
 			if (root.style.getPropertyValue(name) !== value) root.style.setProperty(name, value);
 		}
 	}, [appearance, mode]);
+
+	useLayoutEffect(() => {
+		const rootStyle = document.documentElement.style;
+		rootStyle.setProperty('--appearance-transparency', `${transparency}%`);
+		rootStyle.setProperty('--appearance-blur-scale', String((240 - transparency) / 200));
+	}, [transparency]);
 
 	return (
 		<ConfigProvider

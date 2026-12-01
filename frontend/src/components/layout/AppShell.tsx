@@ -194,7 +194,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
 						<Layout.Content id="workspace" ref={workspaceRef} tabIndex={-1} aria-label={pageName} className="shell-content" data-workspace={article ? 'article' : 'console'}>
 							{children}
 						</Layout.Content>
-						<ProgressiveBlur edge="bottom" className="scroll-edge-blur" />
+						<ProgressiveBlur edge="bottom" />
 					</div>
 				</Layout>
 				{decoration.overlay}

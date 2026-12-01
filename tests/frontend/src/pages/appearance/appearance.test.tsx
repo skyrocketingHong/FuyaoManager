@@ -56,23 +56,21 @@ it('validates stored preferences and preserves legacy day/night choices', () => 
 		defaultAppearance
 	);
 	expect(normalizeAppearance({ mode: 'dark', accent: '#AABBCC' })).toEqual({
+		...defaultAppearance,
 		mode: 'dark',
-		accent: '#aabbcc',
-		contentBackground: null,
-		sidebarHoverExpand: false
+		accent: '#aabbcc'
 	});
 	localStorage.setItem('fuyao-admin-theme', 'dark');
 	stop = initTheme();
 	expect(themeSnapshot().dark).toBe(true);
 	setAppearance({ accent: '#16856b' });
 	expect(JSON.parse(localStorage.getItem(appearanceStorageKey)!)).toEqual({
+		...defaultAppearance,
 		mode: 'dark',
-		accent: '#16856b',
-		contentBackground: null,
-		sidebarHoverExpand: false
+		accent: '#16856b'
 	});
 	stop = initTheme();
-	expect(themeSnapshot()).toEqual({ mode: 'dark', dark: true, accent: '#16856b', contentBackground: null, sidebarHoverExpand: false });
+	expect(themeSnapshot()).toEqual({ ...defaultAppearance, mode: 'dark', dark: true, accent: '#16856b' });
 });
 
 it('validates, persists and applies the personal content background', async () => {
@@ -89,10 +87,8 @@ it('validates, persists and applies the personal content background', async () =
 
 	setAppearance({ contentBackground: '#1c6e67' });
 	expect(JSON.parse(localStorage.getItem(appearanceStorageKey)!)).toEqual({
-		mode: 'system',
-		accent: '#1677ff',
-		contentBackground: '#1c6e67',
-		sidebarHoverExpand: false
+		...defaultAppearance,
+		contentBackground: '#1c6e67'
 	});
 	stop = initTheme();
 	expect(themeSnapshot().contentBackground).toBe('#1c6e67');
@@ -123,6 +119,46 @@ it('validates, persists and applies the personal content background', async () =
 	expect(screen.getByRole('button', { name: 'Choose a tint #1677FF' })).toBeDefined();
 });
 
+it('applies and persists the transparency slider, and resets both backdrop values', () => {
+	expect(normalizeAppearance({ transparency: '40' }).transparency).toBe(defaultAppearance.transparency);
+	expect(normalizeAppearance({ transparency: Number.NaN }).transparency).toBe(defaultAppearance.transparency);
+	expect(normalizeAppearance({ transparency: -12 }).transparency).toBe(0);
+	expect(normalizeAppearance({ transparency: 80 }).transparency).toBe(70);
+	render(
+		<MemoryRouter>
+			<AppearanceProvider>
+				<AppearancePage />
+			</AppearanceProvider>
+		</MemoryRouter>
+	);
+	const slider = screen.getByRole('slider', {
+		name: 'Transparency',
+		value: { now: 40, min: 0, max: 70, text: '40%' }
+	});
+	const rootStyle = document.documentElement.style;
+	expect(rootStyle.getPropertyValue('--appearance-transparency')).toBe('40%');
+	expect(rootStyle.getPropertyValue('--appearance-blur-scale')).toBe('1');
+
+	fireEvent.keyDown(slider, { key: 'End', keyCode: 35 });
+	expect(slider.getAttribute('aria-valuetext')).toBe('70%');
+	expect(JSON.parse(localStorage.getItem(appearanceStorageKey)!).transparency).toBe(70);
+	expect(rootStyle.getPropertyValue('--appearance-transparency')).toBe('70%');
+	expect(rootStyle.getPropertyValue('--appearance-blur-scale')).toBe('0.85');
+
+	fireEvent.keyDown(slider, { key: 'Home', keyCode: 36 });
+	expect(slider.getAttribute('aria-valuetext')).toBe('0%');
+	expect(rootStyle.getPropertyValue('--appearance-transparency')).toBe('0%');
+	expect(rootStyle.getPropertyValue('--appearance-blur-scale')).toBe('1.2');
+
+	const reset = screen.getByRole('button', { name: 'Reset appearance and time' });
+	expect(reset.getAttribute('aria-disabled')).not.toBe('true');
+	fireEvent.click(reset);
+	expect(slider.getAttribute('aria-valuetext')).toBe('40%');
+	expect(rootStyle.getPropertyValue('--appearance-transparency')).toBe('40%');
+	expect(rootStyle.getPropertyValue('--appearance-blur-scale')).toBe('1');
+	expect(reset.getAttribute('aria-disabled')).toBe('true');
+});
+
 it('keeps the sidebar hover preference off by default and persists the accessible switch', () => {
 	expect(normalizeAppearance({ sidebarHoverExpand: 'true' }).sidebarHoverExpand).toBe(false);
 	render(
@@ -146,17 +182,16 @@ it('tracks system changes, preserves accent on quick toggles, and synchronizes o
 	setAppearance({ accent: '#722ed1' });
 	toggleTheme();
 	expect(themeSnapshot()).toEqual({
+		...defaultAppearance,
 		mode: 'light',
 		dark: false,
-		accent: '#722ed1',
-		contentBackground: null,
-		sidebarHoverExpand: false
+		accent: '#722ed1'
 	});
 	onSystem?.();
 	expect(themeSnapshot().dark).toBe(false);
 	localStorage.setItem(
 		appearanceStorageKey,
-		JSON.stringify({ mode: 'system', accent: '#d4380d', contentBackground: '#030e1f' })
+		JSON.stringify({ mode: 'system', accent: '#d4380d', contentBackground: '#030e1f', transparency: 55 })
 	);
 	window.dispatchEvent(new StorageEvent('storage', { key: appearanceStorageKey }));
 	expect(themeSnapshot()).toEqual({
@@ -164,6 +199,7 @@ it('tracks system changes, preserves accent on quick toggles, and synchronizes o
 		dark: true,
 		accent: '#d4380d',
 		contentBackground: '#030e1f',
+		transparency: 55,
 		sidebarHoverExpand: false
 	});
 });

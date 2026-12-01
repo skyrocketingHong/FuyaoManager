@@ -1083,6 +1083,7 @@
 	"appearance.backgroundPick": "选择色调",
 	"appearance.backgroundFollow": "跟随主题",
 	"appearance.backgroundCustom": "自定义色调",
+	"appearance.transparency": "透明度",
 	"auth.pauseMotion": "暂停动效",
 	"auth.resumeMotion": "继续动效"
 }
