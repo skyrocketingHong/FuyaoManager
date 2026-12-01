@@ -85,6 +85,7 @@ export default function AlbumDialogs({
 	}
 
 	const { photo, values } = dialog;
+	const facts = cameraFacts(photo);
 	const fields = ['title', 'description', 'alt'] as const;
 	const labels = {
 		title: 'albums.fieldTitle',
@@ -118,12 +119,12 @@ export default function AlbumDialogs({
 							<span>{photo.width} × {photo.height}</span>
 						)}
 					</div>
-					{cameraFacts(photo).length > 0 && (
+					{facts.length > 0 && (
 						<dl className="album-photo-properties">
-							{cameraFacts(photo).map((fact) => (
+								{facts.map((fact) => (
 								<div key={fact.label}>
 									<dt>{t(`albums.fact.${fact.label}`)}</dt>
-									<dd>{fact.value}</dd>
+									<dd className={fact.label === 'camera' || fact.label === 'lens' ? undefined : 'album-reading'}>{fact.value}</dd>
 								</div>
 							))}
 						</dl>

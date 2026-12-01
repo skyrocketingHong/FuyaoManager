@@ -16,7 +16,7 @@ import type { AlbumPhotoEntry } from '../../../lib/api/management';
 import { t } from '../../../lib/i18n/index';
 import { useReorder } from '../../../lib/ui/useReorder';
 import { AlbumThumbnail } from './AlbumThumbnail';
-import { cameraFacts, photoId } from './albumPhoto';
+import { cameraFacts, formatPhotoCoordinates, photoId } from './albumPhoto';
 
 export type PhotoRemoval = 'detach' | 'delete';
 
@@ -123,9 +123,6 @@ export default function AlbumPhotos({
 		);
 	}
 
-	const fact = (photo: AlbumPhotoEntry, label: ReturnType<typeof cameraFacts>[number]['label']) =>
-		cameraFacts(photo).find((entry) => entry.label === label)?.value;
-
 	return (
 		<TablePanel contentRef={reorder.listRef}>
 			<DataTable<AlbumPhotoEntry>
@@ -178,22 +175,38 @@ export default function AlbumPhotos({
 					{
 						title: t('albums.cameraColumn'),
 						width: 200,
-						render: (_, photo) => <span className="cell-text">{fact(photo, 'camera') || '—'}</span>
+						render: (_, photo) => (
+							<span className="cell-text">{cameraFacts(photo).find(({ label }) => label === 'camera')?.value || '—'}</span>
+						)
 					},
 					{
 						title: t('albums.settingsColumn'),
 						width: 220,
 						render: (_, photo) => {
-							const settings = (['aperture', 'exposure', 'iso', 'focal'] as const)
-								.map((label) => fact(photo, label))
-								.filter(Boolean);
-							return settings.length ? <span className="cell-text">{settings.join(' · ')}</span> : <span className="cell-empty">—</span>;
+							const settings = cameraFacts(photo).filter(({ label }) =>
+								['aperture', 'exposure', 'iso', 'focal'].includes(label)
+							);
+							return settings.length ? (
+								<div className="album-reading">
+									{settings.map(({ label, value }) => <div key={label}>{value}</div>)}
+								</div>
+							) : <span className="cell-empty">—</span>;
 						}
 					},
 					{
 						title: t('albums.positionColumn'),
 						width: 150,
-						render: (_, photo) => <span className="cell-text">{fact(photo, 'position') || '—'}</span>
+						render: (_, photo) => {
+							const coordinates = formatPhotoCoordinates(photo);
+							if (!coordinates) return <span className="cell-empty">—</span>;
+							const [latitude, longitude] = coordinates;
+							return (
+								<div className="album-reading">
+									<div>{latitude}</div>
+									<div>{longitude}</div>
+								</div>
+							);
+						}
 					},
 					...(editable ? [{
 						title: t('admin.actions'),

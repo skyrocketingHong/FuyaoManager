@@ -79,6 +79,14 @@ export function formatCoordinate(value: number, positive: string, negative: stri
 	return `${degrees}°${minutes.toString().padStart(2, '0')}′${seconds}″${hemi}`;
 }
 
+export function formatPhotoCoordinates(photo: AlbumPhotoEntry): [latitude: string, longitude: string] | null {
+	const position = photoPosition(photo);
+	return position && [
+		formatCoordinate(position.latitude, 'N', 'S'),
+		formatCoordinate(position.longitude, 'E', 'W')
+	];
+}
+
 /** Every camera-setting fact a photo carries, in display order; empty facts are left out. */
 export function cameraFacts(photo: AlbumPhotoEntry): { label: 'camera' | 'lens' | 'aperture' | 'exposure' | 'iso' | 'focal' | 'position' | 'altitude'; value: string }[] {
 	const facts: { label: 'camera' | 'lens' | 'aperture' | 'exposure' | 'iso' | 'focal' | 'position' | 'altitude'; value: string }[] = [];
@@ -90,12 +98,8 @@ export function cameraFacts(photo: AlbumPhotoEntry): { label: 'camera' | 'lens' 
 	if (photo.iso) facts.push({ label: 'iso', value: `ISO ${photo.iso}` });
 	const focal = formatFocalLength(photo);
 	if (focal) facts.push({ label: 'focal', value: focal });
-	const position = photoPosition(photo);
-	if (position)
-		facts.push({
-			label: 'position',
-			value: `${formatCoordinate(position.latitude, 'N', 'S')} ${formatCoordinate(position.longitude, 'E', 'W')}`
-		});
+	const coordinates = formatPhotoCoordinates(photo);
+	if (coordinates) facts.push({ label: 'position', value: coordinates.join(' ') });
 	if (photo.altitude !== undefined) facts.push({ label: 'altitude', value: `${fixed(photo.altitude, 1)} m` });
 	return facts;
 }

@@ -76,9 +76,14 @@ it('lists each photo with its ID, date, camera, settings and position', async ()
 	expect(within(row).getByText('a1b2c3d4e5')).toBeTruthy();
 	expect(within(row).getByText('2025-03-14')).toBeTruthy();
 	expect(within(row).getByText('FUJIFILM X-T5')).toBeTruthy();
-	expect(within(row).getByText('f/2 · 1/250s · ISO 320 · 23mm (35mm equiv.)')).toBeTruthy();
+	const [settings, coordinates] = row.querySelectorAll('.album-reading');
+	expect(Array.from(settings.children, (line) => line.textContent)).toEqual([
+		'f/2', '1/250s', 'ISO 320', '23mm (35mm equiv.)'
+	]);
 	// Position is WGS-84 as recorded, in degrees, minutes and seconds.
-	expect(within(row).getByText(/31°13′49\.4″N 121°28′25\.3″E/)).toBeTruthy();
+	expect(Array.from(coordinates.children, (line) => line.textContent)).toEqual([
+		'31°13′49.4″N', '121°28′25.3″E'
+	]);
 	// No map key for the scope: the panel says the key is not configured.
 	const map = screen.getByRole('region', { name: 'Photo locations' });
 	expect(within(map).getByText('No map key is configured, so photo locations cannot be shown on a map.')).toBeTruthy();
@@ -91,8 +96,9 @@ it('shows the camera facts and the ID in the photo dialog', async () => {
 	const facts = within(dialog);
 	expect(facts.getByText('a1b2c3d4e5')).toBeTruthy();
 	expect(facts.getByText('XF23mmF2 R LM WR')).toBeTruthy();
-	expect(facts.getByText('f/2')).toBeTruthy();
-	expect(facts.getByText('4.5 m')).toBeTruthy();
+	for (const value of ['f/2', '31°13′49.4″N 121°28′25.3″E', '4.5 m']) {
+		expect(facts.getByText(value).classList.contains('album-reading')).toBe(true);
+	}
 });
 
 it('plots photos on the map only when the scope has a map key', async () => {

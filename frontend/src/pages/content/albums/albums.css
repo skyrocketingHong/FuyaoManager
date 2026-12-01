@@ -148,6 +148,11 @@
 	padding-inline: var(--space-2);
 }
 
+.album-reading {
+	font-family: var(--font-mono);
+	overflow-wrap: anywhere;
+}
+
 /* The photo dialog: the frame on the left, the facts and fields on the right. */
 .album-photo-detail {
 	display: grid;
