@@ -110,7 +110,7 @@ fs.mkdirSync('build',{recursive:true});
 fs.writeFileSync('build/index.html','<html>built:'+overrides.site.name+'</html>');
 fs.writeFileSync('build/200.html','<html>fallback</html>');
 `,
-		"scripts/prepare-build-inputs.js": `const fs=require('fs');
+		"scripts/prepare-build-inputs.ts": `const fs: typeof import('node:fs') = require('node:fs');
 for (const p of process.argv.slice(2)) if (!p.startsWith('--')) throw new Error('unexpected arg '+p);
 fs.mkdirSync('.fuyao/build-inputs/current/public/posts',{recursive:true});
 fs.mkdirSync('.fuyao/build-inputs/current/private',{recursive:true});
@@ -248,7 +248,7 @@ func TestWorkspaceIsolationConcurrent(t *testing.T) {
 		if sm.Aggregate == "" || sm.FileCount < 4 || sm.Aggregate == hex.EncodeToString(theme.ManifestDigest) {
 			t.Fatalf("task %s source manifest is not a full-tree identity", task.id)
 		}
-		if sm.Files["package.json"] == "" || sm.Files["scripts/prepare-build-inputs.js"] == "" {
+		if sm.Files["package.json"] == "" || sm.Files["scripts/prepare-build-inputs.ts"] == "" {
 			t.Fatalf("task %s source manifest missing per-file entries", task.id)
 		}
 	}

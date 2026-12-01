@@ -129,7 +129,7 @@ func TestAlbumPipelineRealMedia(t *testing.T) {
 	runIndexer := func(extraArgs ...string) {
 		t.Helper()
 		albumRoot := filepath.Join(contentStore.ContentRoot(site.Site.ID), "albums")
-		args := append([]string{filepath.Join(themeRoot, "scripts", "generate-album-index.js"), "--no-rename"}, extraArgs...)
+		args := append([]string{"--experimental-strip-types", filepath.Join(themeRoot, "scripts", "generate-album-index.ts"), "--no-rename"}, extraArgs...)
 		indexer := exec.Command("node", args...)
 		indexer.Env = append([]string{
 			"PATH=" + os.Getenv("PATH"),

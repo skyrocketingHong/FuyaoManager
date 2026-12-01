@@ -504,7 +504,7 @@ func (r *Runner) runBuild(ctx context.Context, build model.Build) error {
 	}
 	runPrepare := func() (string, error) {
 		return r.runCommand(ctx, build, "prepare", themeCopy,
-			[]string{"node", "$THEME/scripts/prepare-build-inputs.js",
+			[]string{"node", "--experimental-strip-types", "$THEME/scripts/prepare-build-inputs.ts",
 				"--mode=" + r.cfg.Mode,
 				"--site-overrides=" + filepath.Join(taskDir, "site-overrides.json"),
 				"--theme-config=" + filepath.Join(taskDir, "theme-config.json")},

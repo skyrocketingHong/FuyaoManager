@@ -140,7 +140,7 @@ func (r *Runner) runAlbumIndex(ctx context.Context, task store.MediaTask) error 
 	if err != nil {
 		return fmt.Errorf("the task's frozen theme is no longer registered: %w", err)
 	}
-	script := filepath.Join(theme.SourcePath, "scripts", "generate-album-index.js")
+	script := filepath.Join(theme.SourcePath, "scripts", "generate-album-index.ts")
 	if _, err := os.Stat(script); err != nil {
 		return fmt.Errorf("album indexer missing from the theme source: %w", err)
 	}
@@ -163,7 +163,7 @@ func (r *Runner) runAlbumIndex(ctx context.Context, task store.MediaTask) error 
 		}
 	}
 
-	cmd := exec.CommandContext(ctx, "node", script, "--no-rename")
+	cmd := exec.CommandContext(ctx, "node", "--experimental-strip-types", script, "--no-rename")
 	cmd.Dir = theme.SourcePath
 	cmd.Env = env
 	out, err := cmd.CombinedOutput()

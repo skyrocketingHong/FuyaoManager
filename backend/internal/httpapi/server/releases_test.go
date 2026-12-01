@@ -458,7 +458,7 @@ func writePublishFixtureTheme(t *testing.T, root string) {
 		"theme.json":   `{"contract":"fuyao.theme.manifest/v1","id":"pub-fixture-theme","version":"1.0.0","name":"Publish Fixture","adapter":"node22-sveltekit-static","inputProtocol":"fuyao.theme.build-input/v1","capabilities":["blog"],"outputs":{"spaFallback":"200.html","urlConventions":["posts","blog-rss","sitemap"],"requiredArtifacts":["nope.txt"]}}`,
 		"package.json": `{"name":"pub-fixture-theme","version":"1.0.0","private":true,"scripts":{"build":"node build.js"}}`,
 		"build.js":     "const fs=require('fs');\nfs.mkdirSync('build',{recursive:true});\nfs.writeFileSync('build/index.html','<html>fixture</html>');\nfs.writeFileSync('build/200.html','<html>fallback</html>');\n",
-		"scripts/prepare-build-inputs.js": "const fs=require('fs');" +
+		"scripts/prepare-build-inputs.ts": "const fs: typeof import('node:fs') = require('node:fs');" +
 			"fs.mkdirSync('.fuyao/build-inputs/current/public',{recursive:true});" +
 			"fs.mkdirSync('.fuyao/build-inputs/current/private',{recursive:true});" +
 			"fs.writeFileSync('.fuyao/build-inputs/current/public/index.html','<html>s</html>');" +

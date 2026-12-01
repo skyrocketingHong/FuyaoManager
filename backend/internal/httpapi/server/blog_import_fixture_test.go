@@ -129,7 +129,7 @@ func fixtureThemeIndex(t *testing.T, theme, posts string) map[string][]string {
 	if err := os.WriteFile(config, []byte(`{"site":{"url":"https://fixture.invalid","name":"Fixture"},"seo":{"description":""}}`), 0600); err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.Command("node", filepath.Join(theme, "scripts/generate-blog-index.js"))
+	cmd := exec.Command("node", "--experimental-strip-types", filepath.Join(theme, "scripts/generate-blog-index.ts"))
 	cmd.Dir = theme
 	cmd.Env = append(os.Environ(), "FUYAO_POSTS_SOURCE_DIR="+posts, "FUYAO_BLOG_OUTPUT_DIR="+filepath.Join(temp, "posts"), "FUYAO_STATIC_OUTPUT_DIR="+temp, "FUYAO_SITE_CONFIG_JSON="+config)
 	if _, err := cmd.CombinedOutput(); err != nil {
