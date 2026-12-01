@@ -47,4 +47,4 @@ fuyao-caddy-register --site-key '<public-https-source-key>'
 fuyao-caddy-register --site-key '<public-https-source-key>' --apply
 ```
 
-首条命令检查抽取公网源前后完整 adapter 结果是否等价。检查通过后再应用，程序校验完整配置、重载并写入 `kind: public_page` 的登记。随后在该站点的 Caddy 配置页接管，沿用现有草稿、校验、部署和回滚流程。公网策略只开放 HTTPS 压缩，精确资源路径、必要响应头和直接 HTTP 别名由模板固定。公网页面不接入主题产物发布，修改页面内容无需重载 Caddy。
+首条命令独立适配公网源，核对公网监听及 IP 别名，再比较抽取前后的完整配置。公网源必须通过确切路径导入，并包含自身的 `fuyao_manager_public_static` 片段。检查通过后再应用，程序校验完整配置、重载并写入 `kind: public_page` 的登记。随后在该站点的 Caddy 配置页接管，沿用现有草稿、校验、部署和回滚流程。公网策略只开放 HTTPS 压缩，精确资源路径、必要响应头和直接 HTTP 别名由模板固定。公网页面不接入主题产物发布，修改页面内容无需重载 Caddy。

@@ -2,6 +2,7 @@ package caddymanage
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"path/filepath"
 	"strings"
@@ -23,7 +24,7 @@ func protectedEntry(site caddyconfig.Site) bool {
 // A direct imported document can be migrated as one immutable source while
 // adding slots only inside its unique static block. Other hosts in that file
 // stay byte-identical. Wildcard and parameterized imports are not expanded.
-func (e *Engine) importedBlock(master []byte, target caddyconfig.Site, sites []caddyconfig.Site) ([]byte, *sourceBlock, int, int, string, error) {
+func (e *Engine) importedBlock(ctx context.Context, master []byte, target caddyconfig.Site, sites []caddyconfig.Site) ([]byte, *sourceBlock, int, int, string, error) {
 	tokens, err := sourceTokens(master)
 	if err != nil {
 		return nil, nil, 0, 0, "", ErrUnsupported
@@ -33,6 +34,7 @@ func (e *Engine) importedBlock(master []byte, target caddyconfig.Site, sites []c
 	var document []byte
 	var source string
 	start, end := 0, 0
+	publicPage := caddyconfig.IsPublicPage(target)
 	for index, token := range tokens {
 		if token.text == "{" {
 			depth++
@@ -65,14 +67,18 @@ func (e *Engine) importedBlock(master []byte, target caddyconfig.Site, sites []c
 			if !blockMatches(block, target) {
 				continue
 			}
+			if publicPage {
+				if !publicPageImport(data, blocks, block, sites) {
+					continue
+				}
+				if err := e.verifyPublicPageSource(ctx, path, target, sites); err != nil {
+					return nil, nil, 0, 0, "", err
+				}
+			}
 			if selected != nil {
 				return nil, nil, 0, 0, "", fmt.Errorf("site matches multiple imported blocks: %w", ErrUnsupported)
 			}
-			if caddyconfig.IsPublicPage(target) {
-				if !publicPageImport(data, blocks, block, sites) {
-					return nil, nil, 0, 0, "", fmt.Errorf("public page source also defines another site: %w", ErrUnsupported)
-				}
-			} else {
+			if !publicPage {
 				// Additional static roots require independently authorized regions.
 				otherTokens, err := sourceTokens(append(append([]byte(nil), data[:block.start]...), data[block.end:]...))
 				if err != nil {
@@ -95,6 +101,9 @@ func (e *Engine) importedBlock(master []byte, target caddyconfig.Site, sites []c
 		}
 	}
 	if selected == nil {
+		if publicPage {
+			return nil, nil, 0, 0, "", fmt.Errorf("public page has no dedicated direct import with its own static snippet: %w", ErrUnsupported)
+		}
 		return nil, nil, 0, 0, "", fmt.Errorf("site has no unique inline or direct-import static block: %w", ErrUnsupported)
 	}
 	return document, selected, start, end, source, nil

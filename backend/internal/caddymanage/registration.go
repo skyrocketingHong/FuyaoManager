@@ -106,25 +106,31 @@ func (e *Engine) RegisterStatic(ctx context.Context, options OperatorRegistratio
 	document := master
 	masterStart, masterEnd := 0, 0
 	oldSource := ""
-	for index := range blocks {
-		if blockMatches(blocks[index], *target) {
-			if selected != nil {
-				return result, fmt.Errorf("site matches multiple source blocks: %w", ErrUnsupported)
+	if !publicPage {
+		for index := range blocks {
+			if blockMatches(blocks[index], *target) {
+				if selected != nil {
+					return result, fmt.Errorf("site matches multiple source blocks: %w", ErrUnsupported)
+				}
+				selected = &blocks[index]
 			}
-			selected = &blocks[index]
 		}
 	}
 	if selected == nil {
-		document, selected, masterStart, masterEnd, oldSource, err = e.importedBlock(master, *target, sites)
+		document, selected, masterStart, masterEnd, oldSource, err = e.importedBlock(ctx, master, *target, sites)
 		if err != nil {
 			return result, err
 		}
 	} else {
 		masterStart, masterEnd = selected.start, selected.end
 	}
-	for _, other := range sites {
-		if other.ID != target.ID && blockMatches(*selected, other) {
-			return result, fmt.Errorf("source block crosses multiple inventory boundaries: %w", ErrUnsupported)
+	// The dedicated public import has already been adapted in isolation to
+	// distinguish it from the explicitly bound private entry at the same host.
+	if !publicPage {
+		for _, other := range sites {
+			if other.ID != target.ID && blockMatches(*selected, other) {
+				return result, fmt.Errorf("source block crosses multiple inventory boundaries: %w", ErrUnsupported)
+			}
 		}
 	}
 	sourceStart, sourceEnd := selected.start, selected.end
