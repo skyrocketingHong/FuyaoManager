@@ -32,6 +32,7 @@
 	"dependencies": {
 		"@ant-design/cssinjs": "~2.1.2",
 		"@js-temporal/polyfill": "^0.5.1",
+		"@ramka/react": "^0.1.0",
 		"antd": "^6.7.2",
 		"dayjs": "^1.11.23",
 		"github-slugger": "^2.0.0",

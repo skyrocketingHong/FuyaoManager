@@ -270,7 +270,7 @@ it('uses a year deep link, shows real thumbnails and keeps photo edits', async (
 	mount(<ContentScopeProvider resource="albums"><AlbumsPage /></ContentScopeProvider>, '/content/albums?year=2025');
 	const open = await screen.findByRole('button', { name: 'Open photo Morning' });
 	expect(content.getAlbumYear).toHaveBeenCalledWith({ type: 'platform' }, '2025', expect.any(AbortSignal));
-	expect(open.querySelector('img')?.getAttribute('src')).toBe(
+	expect(screen.getByRole('button', { name: 'Open Morning in the lightbox' }).querySelector('img')?.getAttribute('src')).toBe(
 		'/api/v1/content/albums/thumbnail?path=2025%2F01%2Fmorning+480.webp'
 	);
 	fireEvent.click(open);

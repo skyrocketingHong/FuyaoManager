@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <defs>
+    <linearGradient id="silver" x2=".25" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#fff"/><stop offset=".5" stop-color="#cdd0d4"/><stop offset="1" stop-color="#747981"/>
+    </linearGradient>
+    <radialGradient id="glass" cx="40%" cy="32%" r="68%">
+      <stop stop-color="#eeb9ff"/><stop offset=".32" stop-color="#b24af0"/><stop offset=".58" stop-color="#8521a4"/>
+      <stop offset=".78" stop-color="#330e58"/><stop offset="1" stop-color="#161725"/>
+    </radialGradient>
+    <linearGradient id="dial" x2=".7" y2="1"><stop stop-color="#ffdf61"/><stop offset=".47" stop-color="#f98e28"/><stop offset="1" stop-color="#b82827"/></linearGradient>
+    <linearGradient id="iso-bg" x2=".1" y2="1"><stop stop-color="#8c791c"/><stop offset=".48" stop-color="#544413"/><stop offset="1" stop-color="#201d11"/></linearGradient>
+  </defs>
+  <symbol id="camera" viewBox="0 0 32 32">
+    <path d="M3 8.5h5l2-3h10l2.3 3H28a2.8 2.8 0 0 1 2.8 2.8V26a2.8 2.8 0 0 1-2.8 2.8H4A2.8 2.8 0 0 1 1.2 26V11.5A3 3 0 0 1 3 8.5Z" fill="url(#silver)" stroke="#6c6c70" stroke-width="1.3"/>
+    <path d="m4 10 4.8-.1 2.1-3H19" fill="none" stroke="#fff" stroke-width="1.7"/>
+    <circle cx="16" cy="18" r="7.1" fill="#d9dbde" stroke="#777b82" stroke-width="1.6"/>
+    <circle cx="16" cy="18" r="5.15" fill="#414247"/><circle cx="14.9" cy="16.6" r="2.2" fill="#a4a4aa"/>
+    <rect x="25" y="11.3" width="3" height="2.5" rx="1" fill="#66686b"/>
+  </symbol>
+  <symbol id="lens" viewBox="0 0 32 32">
+    <circle cx="16" cy="16" r="15" fill="url(#silver)" stroke="#61616a"/><circle cx="16" cy="16" r="12.8" fill="#212029"/>
+    <circle cx="16" cy="16" r="10.8" fill="url(#glass)" stroke="#989caa"/><path d="M9 12a8 8 0 0 1 12-3" fill="none" stroke="#fff" stroke-opacity=".67" stroke-width="1.8" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="aperture" viewBox="0 0 32 32">
+    <circle cx="16" cy="16" r="14.5" fill="url(#silver)" stroke="#5e636c" stroke-width="1.6"/>
+    <g fill="none" stroke="#575a61" stroke-width="1.6">
+      <path id="blade" d="m11.7 3 10.6 18.3"/>
+      <use href="#blade" transform="rotate(60 16 16)"/><use href="#blade" transform="rotate(120 16 16)"/>
+      <use href="#blade" transform="rotate(180 16 16)"/><use href="#blade" transform="rotate(240 16 16)"/>
+      <use href="#blade" transform="rotate(300 16 16)"/>
+    </g>
+  </symbol>
+  <symbol id="exposure" viewBox="0 0 32 32">
+    <circle cx="16" cy="16" r="14.8" fill="url(#silver)" stroke="#73747a"/><circle cx="16" cy="16" r="11.3" fill="#fff"/>
+    <circle cx="16" cy="16" r="9.3" fill="url(#dial)"/><path d="m15 15 8-6-5.5 8.6Z" fill="#f4f3e5"/>
+    <circle cx="16" cy="16" r="2.6" fill="#c93c2e" stroke="#f8d2a1"/>
+  </symbol>
+  <symbol id="iso" viewBox="0 0 32 32">
+    <rect x="1" y="1" width="30" height="30" rx="6" fill="url(#iso-bg)" stroke="#443b13"/>
+    <path d="M4 8q0-4 4-4h16" stroke="#c0ac53" stroke-opacity=".75" stroke-width="1.4" fill="none"/>
+    <g fill="none" stroke="#ffe76b" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M7 10v12M16.7 11.3Q11 7.7 10.8 13q0 2 3.4 3 3 1 2.7 3.6-.5 4.6-6.7 1.7"/>
+      <rect x="20.2" y="10" width="5.8" height="12" rx="2.9"/>
+    </g>
+  </symbol>
+  <symbol id="pin" viewBox="0 0 32 32">
+    <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="16" cy="8.5" r="5.7"/><path d="M16 14.2V23M11 19H6l-4 8h28l-4-8h-5"/>
+    </g>
+  </symbol>
+  <symbol id="date" viewBox="0 0 32 32">
+    <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+      <rect x="3" y="6" width="26" height="23" rx="5"/><path d="M3 13h26M10 3v6m12-6v6"/>
+    </g>
+  </symbol>
+</svg>

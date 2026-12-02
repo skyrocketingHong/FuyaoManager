@@ -18,7 +18,7 @@ Paths identify primary pages and site scopes. Query parameters identify tabs and
 
 Each route slot is wrapped by `PageBoundary`. A page that fails to render reports the error inside the workspace with a retry, while the sidebar, operation bar and session stay mounted; the failure clears when the location changes.
 
-The built-in Snowfall effect starts when the first enabled, available schedule rule matches the browser's local clock. Platform settings provide the ordering, enable switch and rule editor. The top bar pauses and resumes the effect without changing the rules. Snow is decorative, does not receive input, and is suppressed while editing a post, in reduced motion or forced colors. A separate browser storage key keeps schedules available after an application rollback.
+The schedule uses the browser’s local date for New Year fireworks, Labour Day pinwheels, the Mid-Autumn moon, National Day lanterns, Christmas evergreens and National Memorial Day monochrome. Mid-Autumn uses the fifteenth day of the eighth Chinese lunar month. New profiles start with six holiday rules. Existing profiles can add missing holiday schedules in Platform settings. The top bar pauses and resumes the effect. Falling crystals collect along the bottom and can be dragged over unused page space. Forced colors suppress decorations. Reduced motion permits static effects.
 
 `lib/time/temporal.ts` initializes `globalThis.Temporal` before the app starts. Browsers with native support use their own implementation. Other browsers load the bundled polyfill. Date validation, sorting, UTC timestamps, localized display and scheduling use Temporal. Day.js adapts values at the Ant Design picker boundary. Existing display format patterns and date preferences remain compatible.
 
@@ -29,6 +29,8 @@ The API reference uses a collapsible list with a shareable URL for the open oper
 The entry point uses `StyleProvider layer` for CSS cascade order. `AppearanceProvider` supplies the same palette to `ConfigProvider` and CSS variables. Ant Design `App` provides feedback and confirmation in the active theme. The Ant Design radius tokens are 4, 8 and 12px, and shared surface contours use 6, 12 and 20px. Text, primary fills, selection and focus use separate semantic roles. Status colors are independent of the accent. An overflowing operation bar exposes a named, focusable scroll region. Reduced transparency and forced colors use a solid surface.
 
 Button groups use `--control-gap` (8px), read-only tag groups use `--tag-gap` (4px), and compact panel headers wrap with a 4px row gap. Album and schedule tables keep the reorder handle in the fixed leading column. A row action is rendered only while it applies to the record's current state; a button that applies but is blocked explains why through the `disabledReason` of `ActionButton`.
+
+Selecting an album thumbnail opens the fullscreen photo viewer. The title opens the photo’s metadata or editor. The viewer uses the largest authorized derivative, follows the list’s filter and sort order, and supports pinch zoom, keyboard navigation and swipe. The desktop layout places thumbnails to the left and capture settings below the image. On phones the strip moves below the image and Details opens the metadata panel. The lightbox uses [Ramka](https://github.com/arturbien/ramka) under the [MIT license and third-party notices](../frontend/public/licenses/ramka.txt).
 
 | Use case | Component usage |
 | --- | --- |

@@ -112,7 +112,22 @@
 	cursor: pointer;
 }
 
-.album-row-photo:focus-visible {
+.album-row-details,
+.album-lightbox-trigger {
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	text-align: start;
+	cursor: pointer;
+}
+
+.album-row-details { min-width: 0; flex: 1; }
+.album-lightbox-trigger { cursor: zoom-in; border-radius: var(--radius-sm); }
+
+.album-row-details:focus-visible,
+.album-lightbox-trigger:focus-visible {
 	outline-offset: 2px;
 }
 

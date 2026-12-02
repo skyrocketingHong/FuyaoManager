@@ -70,7 +70,7 @@ afterEach(() => { cleanup(); vi.unstubAllEnvs(); });
 it('lists each photo with its ID, date, camera, settings and position', async () => {
 	mount();
 	const open = await screen.findByRole('button', { name: 'Open photo Harbour' });
-	expect(open.querySelector('img')?.getAttribute('src')).toBe('/api/v1/content/albums/thumbnail?path=2025%2F03%2Fa1b2c3d4e5+120.webp');
+	expect(screen.getByRole('button', { name: 'Open Harbour in the lightbox' }).querySelector('img')?.getAttribute('src')).toBe('/api/v1/content/albums/thumbnail?path=2025%2F03%2Fa1b2c3d4e5+120.webp');
 	const row = open.closest('tr')!;
 	// The ID is the file name the indexer gave the photo.
 	expect(within(row).getByText('a1b2c3d4e5')).toBeTruthy();
