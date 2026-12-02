@@ -10,6 +10,8 @@ import { afterEach, beforeEach, expect, it } from 'vitest';
 import { createRef } from 'react';
 import { cleanup, render } from '@testing-library/react';
 import shellCss from '../../../../frontend/src/styles/shell.css?raw';
+import baseCss from '../../../../frontend/src/styles/base.css?raw';
+import statusbarCss from '../../../../frontend/src/styles/statusbar/statusbar.css?raw';
 import pagesCss from '../../../../frontend/src/styles/pages.css?raw';
 import { TablePanel } from '../../../../frontend/src/components/Panel';
 
@@ -95,6 +97,15 @@ it('uses the actual toolbar height and ends the top fade at the desktop pin offs
 	expect(edgeTint).toContain('linear-gradient(var(--edge-direction), var(--edge-tint), transparent)');
 	expect(edgeBlur).toContain('linear-gradient(var(--edge-direction), #000 50%, transparent)');
 	expect(edgeBlur).toContain('backdrop-filter: blur(4px)');
+});
+
+it('rests the bar controls on its bottom edge so their gap to the content is the shared inset', () => {
+	// Bar height = control height + the room above it; nothing below the controls.
+	expect(rule(baseCss, ':root')).toContain('--topbar-height: calc(var(--topbar-control-height) + var(--space-1))');
+	const bar = rule(statusbarCss, '.topbar');
+	expect(bar).toContain('height: var(--topbar-height)');
+	expect(bar).toContain('align-items: flex-end');
+	expect(bar).not.toMatch(/padding-block/);
 });
 
 it('fades each painted edge from its workspace flag and respects accessibility preferences', () => {

@@ -19,7 +19,10 @@
 	--motion-fast: 100ms;
 	--motion-mid: 200ms;
 	--motion-slow: 300ms;
-	--topbar-height: 44px;
+	/* The control height plus the room above it for focus rings. The controls
+	   rest on the bar's bottom edge (statusbar.css), so their distance to the
+	   first content is the workspace inset alone, as on the other three sides. */
+	--topbar-height: calc(var(--topbar-control-height) + var(--space-1));
 	--topbar-control-height: 32px;
 }
 

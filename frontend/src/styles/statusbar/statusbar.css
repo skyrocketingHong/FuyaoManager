@@ -5,7 +5,9 @@
 	top: 0;
 	z-index: 30;
 	display: flex;
-	align-items: center;
+	/* The controls rest on the bar's bottom edge: the gap they leave to the
+	   first content is then the workspace inset alone, as on the other sides. */
+	align-items: flex-end;
 	gap: var(--control-gap);
 	height: var(--topbar-height);
 	flex: 0 0 auto;

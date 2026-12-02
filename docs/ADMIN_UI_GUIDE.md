@@ -69,7 +69,7 @@ Place any environment label and copyright information above the signed-in accoun
 | Navigation row | Overview, back, and other navigation links share a row height. Use 40px on desktop, at least 44px with a coarse pointer, and an 8px radius for the selection background |
 | Menu alignment | Center the 24px icon slot 26px from the leading edge. Leave 8px above and below the divider between fixed links and the menu |
 | Group headings | Use a 36px heading area in both modes. Show one line in the expanded sidebar and hover preview. In icon-rail mode, split headings of 4–6 Chinese characters into lines of 2 + 2, 2 + 3, or 3 + 3. Allow up to two lines for other headings |
-| Top bar and controls | 44px top bar, 32px standard controls and capsules, 12px horizontal padding, and 8px between controls on the same row |
+| Top bar and controls | 36px top bar with the controls resting on its bottom edge, so they keep the workspace inset to the content below; 32px standard controls and capsules, 12px horizontal padding, and 8px between controls on the same row |
 
 Keep the icon rail collapsed on hover by default. Offer tooltips on hover and keyboard focus while only icons are visible, and close them when the labels expand. When users enable hover to expand in personal appearance settings, a desktop mouse can open a temporary preview. Pressing Escape closes it. Retain the current location, accessible names, and visible keyboard focus in both modes.
 
