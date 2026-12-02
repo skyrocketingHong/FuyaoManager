@@ -7,6 +7,11 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the
 product uses the `Y.M.P` version scheme. API and theme-contract versions
 are maintained separately.
 
+## 0.17.3 - 2026-12-02
+
+- Album maps and the place picker use the saved platform map key and can load AMap’s signed basemap tiles. Maps render beneath the loading indicator and can be retried in place.
+- Model connection tests and article and photo drafts report a malformed upstream response in the selected console language.
+
 ## 0.17.2 - 2026-12-02
 
 - On desktop, the content area keeps the same 12px gap below the top bar as below and beside the content. The top and bottom scroll-edge fades use the same depth, and pinned table headers move up with it.
