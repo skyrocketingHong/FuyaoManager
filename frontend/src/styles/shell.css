@@ -1,6 +1,8 @@
 /* Workspace scroll geometry follows robot-platform/frontend/styles/shell.css. */
 :root {
-	--scroll-edge-fade-depth: var(--space-5);
+	/* Equals the workspace's inline and bottom inset (--space-4), so the first
+	   content sits as far below the bar as from the other three edges. */
+	--scroll-edge-fade-depth: var(--space-4);
 	--scroll-edge-depth: calc(var(--topbar-height) + var(--scroll-edge-fade-depth));
 	/* Keep the first table header at or below its sticky offset. */
 	--workspace-top-inset: var(--scroll-edge-depth);

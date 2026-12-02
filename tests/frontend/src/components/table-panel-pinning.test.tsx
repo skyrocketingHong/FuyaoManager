@@ -78,7 +78,11 @@ it('uses the actual toolbar height and ends the top fade at the desktop pin offs
 	const effects = shellCss.slice(shellCss.indexOf('@supports (backdrop-filter: blur(2px))'));
 	const edgeBlur = rule(effects, '.scroll-edge-blur::before');
 
-	expect(tokens).toContain('--scroll-edge-fade-depth: var(--space-5)');
+	// The fade depth is the workspace's top gap; it equals the inline and
+	// bottom inset so all four edges sit at the same distance.
+	expect(tokens).toContain('--scroll-edge-fade-depth: var(--space-4)');
+	expect(rule(shellCss, '.shell-content')).toContain('padding-inline: var(--space-4)');
+	expect(rule(shellCss, '.shell-content')).toContain('--workspace-bottom-inset: var(--space-4)');
 	expect(tokens).toContain('--scroll-edge-depth: calc(var(--topbar-height) + var(--scroll-edge-fade-depth))');
 	expect(rule(shellCss, '::view-transition-group(workspace)')).toContain('clip-path: inset(var(--scroll-edge-depth) 0 0)');
 	expect(top).toContain('--edge-direction: to bottom');
