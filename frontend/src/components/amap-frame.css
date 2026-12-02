@@ -1,8 +1,18 @@
+.amap-viewport {
+	position: relative;
+	inline-size: 100%;
+	aspect-ratio: 16 / 9;
+}
+
 .amap-frame {
+	position: absolute;
+	inset: 0;
 	display: block;
+	inline-size: 100%;
+	block-size: 100%;
 	border: 0;
 }
 
 .amap-frame[aria-hidden="true"] {
-	visibility: hidden;
+	pointer-events: none;
 }

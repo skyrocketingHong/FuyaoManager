@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { Alert } from 'antd';
 import { t } from '../lib/i18n/index';
 import PageLoading from './PageLoading';
+import { RetryButton } from './ActionButton';
 import './amap-frame.css';
 
 export type MapPosition = [lng: number, lat: number];
@@ -150,23 +151,26 @@ function MapFrameInstance(props: MapProps & { renew: () => void }) {
 	if (state !== 'loading' && state !== 'ready') {
 		const message = t(`footprints.mapFailure.${state}`);
 		return <Alert type="warning" showIcon title={t('footprints.mapUnavailable')}
-			description={props.mode === 'pick' ? t('footprints.mapFailureWithCoordinates', { message }) : message} />;
+			description={props.mode === 'pick' ? t('footprints.mapFailureWithCoordinates', { message }) : message}
+			action={state !== 'missingKey' && <RetryButton onClick={renew} />} />;
 	}
 
 	return (
 		<>
-			{state === 'loading' && <PageLoading spec="section" />}
 			{state === 'ready' && props.mode === 'pick' && <p>{props.hint}</p>}
-			{ticket && <iframe
-				src="/_amap/frame.html"
-				sandbox="allow-scripts"
-				referrerPolicy="origin"
-				title={props.title}
-				className={`amap-frame ${props.className}`}
-				aria-hidden={state === 'loading' || undefined}
-				tabIndex={state === 'loading' ? -1 : undefined}
-				onLoad={(event) => connect(event.currentTarget)}
-			/>}
+			<div className={`amap-viewport ${props.className}`}>
+				{ticket && <iframe
+					src="/_amap/frame.html"
+					sandbox="allow-scripts"
+					referrerPolicy="origin"
+					title={props.title}
+					className="amap-frame"
+					aria-hidden={state === 'loading' || undefined}
+					tabIndex={state === 'loading' ? -1 : undefined}
+					onLoad={(event) => connect(event.currentTarget)}
+				/>}
+				{state === 'loading' && <PageLoading spec="fill" />}
+			</div>
 		</>
 	);
 }

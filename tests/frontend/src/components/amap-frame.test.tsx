@@ -64,6 +64,7 @@ test('isolates the picker and accepts valid coordinates only after the map is re
 	expect(frame.getAttribute('sandbox')).toBe('allow-scripts');
 	expect(frame.getAttribute('src')).toBe('/_amap/frame.html');
 	expect(frame.getAttribute('aria-hidden')).toBe('true');
+	expect(frame.parentElement?.querySelector('.page-loading--fill')).toBeTruthy();
 	expect(send).toHaveBeenCalledExactlyOnceWith(
 		{ type: 'init', key: 'browser-key', ticket: 'test-ticket', mode: 'pick', center: [120, 30] }, '*', [channel.port2]
 	);
@@ -97,7 +98,10 @@ test('updates the album markers in the existing frame and rejects old marker IDs
 
 	receive({ type: 'failed' });
 	expect(screen.queryByTitle('Photos')).toBeNull();
-	expect(screen.getByRole('alert').textContent).toContain('请重新打开地图。');
+	expect(screen.getByRole('alert').textContent).toContain('未能完成地图初始化');
+	fireEvent.click(screen.getByRole('button', { name: '重试' }));
+	expect(await screen.findByTitle('Photos')).not.toBe(frame);
+	expect(issue).toHaveBeenCalledTimes(2);
 });
 
 test.each([
