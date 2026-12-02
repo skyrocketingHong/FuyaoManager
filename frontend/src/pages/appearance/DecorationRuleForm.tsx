@@ -2,7 +2,7 @@
 import { useId, useState, type FormEvent } from 'react';
 import { Input, Modal, Select } from 'antd';
 import { CalendarIntervalEditor, calendarIntervalLabel } from '../../components/CalendarIntervalEditor';
-import { calendarStartDate, newCalendarInterval } from '../../lib/time/calendarInterval';
+import { newCalendarInterval } from '../../lib/time/calendarInterval';
 import type { DecorationEffect } from '../../lib/ui/decorationCatalog';
 import { useUnsavedGuard } from '../../lib/editing/useUnsavedGuard';
 import { t } from '../../lib/i18n/index';
@@ -16,7 +16,7 @@ import { discardDraftOptions, useConfirmDialog } from '../../lib/ui/confirmation
 type Draft = Pick<DecorationRule, 'effect' | 'schedule' | 'dateRange'>;
 type Mode = DecorationSchedule['mode'];
 type Field = 'start' | 'end' | 'date-start' | 'date-end' | `interval-${string}`;
-const modes: readonly Mode[] = ['always', 'calendar', 'period', 'daily', 'holiday', 'custom'];
+const modes: readonly Mode[] = ['always', 'calendar', 'holiday', 'period', 'daily', 'custom'];
 const ends = ['start', 'end'] as const;
 const noDates = { start: '', end: '' };
 
@@ -94,10 +94,11 @@ export function DecorationRuleForm({ open, rule, effects, onClose, onRemove, onS
 			if (schedule.mode === 'calendar') {
 				const invalid = event.currentTarget.querySelector<HTMLInputElement>('.calendar-interval-fields input:invalid');
 				if (invalid) fail(invalid.id.slice(id.length + 1) as Field, t('calendar.invalidInterval'));
-				else if (!calendarStartDate(schedule.calendar, schedule.start)) {
-					fail(schedule.calendar === 'lunar' || schedule.start.endsWith('-qingming') ? 'interval-year' : 'interval-date',
-						t('calendar.invalidInterval'));
-				} else fail('interval-end-time', t('calendar.invalidHours'));
+				else if (schedule.days === 1 && schedule.endTime && schedule.endTime <= (schedule.startTime ?? '00:00')) {
+					fail('interval-end-time', t('calendar.invalidHours'));
+				} else {
+					fail('interval-anchor', t('calendar.invalidInterval'));
+				}
 				return;
 			}
 			fail(timeFields?.start ? 'end' : 'start', t(!timeFields?.start || !timeFields.end ? 'decoration.bothTimes' :
@@ -124,8 +125,12 @@ export function DecorationRuleForm({ open, rule, effects, onClose, onRemove, onS
 				<div className="decoration-rule-field">
 					<label htmlFor={fieldId('mode')}>{t('decoration.schedule')}</label>
 					<Select<string> id={fieldId('mode')} value={preset ? `preset:${preset.id}` : schedule.mode} virtual={false}
-						options={[...modes.map(value => ({ value, label: t(`decoration.schedule.${value}`) })),
-							...presets.map(item => ({ value: `preset:${item.id}`, label: t(item.label) }))]}
+						options={[
+							...(presets.length ? [{ label: t('decoration.effectPresets'),
+								options: presets.map(item => ({ value: `preset:${item.id}`, label: t(item.label) })) }] : []),
+							{ label: t('decoration.generalRules'),
+								options: modes.map(value => ({ value, label: t(`decoration.schedule.${value}`) })) }
+						]}
 						onChange={value => {
 							const selected = presets.find(item => `preset:${item.id}` === value);
 							const mode = modes.find(item => item === value);

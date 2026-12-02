@@ -1,14 +1,21 @@
 // Scheduling from robot-platform/libraries/platform-ui/lib/presentation/decorationSchedule.ts (2206b14a).
-import { matchesCalendarInterval, normalizeCalendarInterval, toLunarDateText, type CalendarInterval } from '../time/calendarInterval';
+import { matchesCalendarInterval, normalizeCalendarInterval, type CalendarInterval } from '../time/calendarInterval';
 import { Temporal, type TemporalTypes } from '../time/temporal';
 
 export const decorationHolidays = [
-	{ id: 'new-year', month: 1, day: 1 },
-	{ id: 'labour-day', month: 5, day: 1 },
-	{ id: 'mid-autumn', month: 8, day: 15 },
-	{ id: 'memorial-day', month: 12, day: 13 },
-	{ id: 'national-day', month: 10, day: 1 },
-	{ id: 'christmas', month: 12, day: 25 }
+	{ id: 'new-year', calendar: 'gregorian', start: '01-01' },
+	{ id: 'new-years-eve', calendar: 'lunar', start: 'eve' },
+	{ id: 'spring-festival', calendar: 'lunar', start: '01-01' },
+	{ id: 'lantern-festival', calendar: 'lunar', start: '01-15' },
+	{ id: 'qingming', calendar: 'gregorian', start: 'qingming' },
+	{ id: 'labour-day', calendar: 'gregorian', start: '05-01' },
+	{ id: 'dragon-boat', calendar: 'lunar', start: '05-05' },
+	{ id: 'qixi', calendar: 'lunar', start: '07-07' },
+	{ id: 'mid-autumn', calendar: 'lunar', start: '08-15' },
+	{ id: 'double-ninth', calendar: 'lunar', start: '09-09' },
+	{ id: 'national-day', calendar: 'gregorian', start: '10-01' },
+	{ id: 'memorial-day', calendar: 'gregorian', start: '12-13' },
+	{ id: 'christmas', calendar: 'gregorian', start: '12-25' }
 ] as const;
 
 export const decorationSeasons = [
@@ -95,8 +102,8 @@ function matchesSchedule(schedule: DecorationSchedule, now: TemporalTypes.PlainD
 			return true;
 		case 'holiday': {
 			const holiday = decorationHolidays.find(({ id }) => id === schedule.holiday);
-			if (holiday?.id === 'mid-autumn') return toLunarDateText(now.toPlainDate()).endsWith('-08-15');
-			return holiday?.month === now.month && holiday.day === now.day;
+			return !!holiday && matchesCalendarInterval({ mode: 'calendar', calendar: holiday.calendar,
+				start: holiday.start, repeat: 'yearly', days: 1 }, now);
 		}
 		case 'period': {
 			const season = decorationSeasons.find(({ id }) => id === schedule.period);

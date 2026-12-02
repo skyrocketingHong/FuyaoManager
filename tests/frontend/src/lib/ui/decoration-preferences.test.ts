@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
+import { calendarStartDate } from '../../../../../frontend/src/lib/time/calendarInterval';
 import { Temporal } from '../../../../../frontend/src/lib/time/temporal';
 import { decorationEffects, holidayRules } from '../../../../../frontend/src/lib/ui/decorationCatalog';
 import {
 	decorationSnapshot, decorationStorageKey, initDecorationPreferences, readDecorationRules, updateDecorationRules
 } from '../../../../../frontend/src/lib/ui/decorationPreferences';
-import { selectDecorationRules, type DecorationRule } from '../../../../../frontend/src/lib/ui/decorationSchedule';
+import { decorationHolidays, selectDecorationRules, type DecorationRule } from '../../../../../frontend/src/lib/ui/decorationSchedule';
 
 const v1 = 'fuyao-manager-decoration:v1';
 const effects = new Set<string>(decorationEffects.map(effect => effect.id));
@@ -29,6 +30,42 @@ it('loads 15 provider presets, sharing effects across holidays and stacking over
 
 	const july = { id: 'july', effect: 'fireworks', enabled: true, schedule: { mode: 'always' } } as const;
 	expect(activeOn([july, ...holidayRules].reverse(), '2026-02-17T12:00')).toEqual(['lantern-court', 'fireworks']);
+});
+
+it('applies each general holiday for one day using the same calendar as its decoration preset', () => {
+	expect(decorationHolidays).toHaveLength(13);
+	for (const holiday of decorationHolidays) {
+		const presetId = holiday.id === 'memorial-day' ? 'national-memorial' : holiday.id;
+		const preset = holidayRules.find(rule => rule.id.endsWith(':' + presetId))!;
+		const rule: DecorationRule = { ...preset, schedule: { mode: 'holiday', holiday: holiday.id } };
+		const date = calendarStartDate(holiday.calendar, holiday.start, 2026)!;
+		expect(activeOn([rule], date.toString() + 'T23:59')).toEqual([rule.effect]);
+		expect(activeOn([rule], date.add({ days: 1 }).toString() + 'T00:00')).toEqual([]);
+	}
+});
+
+it('migrates dated v2 recurrences while distinguishing a stock holiday from a custom first year', () => {
+	const previousKey = 'fuyao-manager-decoration:v2';
+	const old = [
+		{ id: 'preset:fireworks:new-year', effect: 'fireworks', enabled: true,
+			schedule: { mode: 'calendar', calendar: 'gregorian', start: '2020-01-01', days: 1, repeat: 'yearly' } },
+		{ id: 'saved-custom', effect: 'fireworks', enabled: true,
+			schedule: { mode: 'calendar', calendar: 'gregorian', start: '2030-01-01', days: 1, repeat: 'yearly', count: 2 } }
+	];
+	old.push({ ...old[0], id: 'same-date-different-rule' });
+	localStorage.setItem(previousKey, JSON.stringify({ rules: old, order: old.map(rule => rule.id), hidden: holidayRules.map(rule => rule.id).filter(id => id !== old[0].id) }));
+	const stop = initDecorationPreferences();
+	try {
+		const [template, custom, custom2020] = decorationSnapshot();
+		expect(template.schedule).toEqual({ mode: 'calendar', calendar: 'gregorian', start: '01-01', days: 1, repeat: 'yearly' });
+		expect(custom.schedule).toEqual({ ...template.schedule, since: '2030-01-01', count: 2 });
+		expect(custom2020.schedule).toEqual({ ...template.schedule, since: '2020-01-01' });
+		expect(activeOn([custom], '2029-01-01T12:00')).toEqual([]);
+		expect(activeOn([custom], '2031-01-01T12:00')).toEqual(['fireworks']);
+		expect(activeOn([custom], '2032-01-01T12:00')).toEqual([]);
+		expect(JSON.parse(localStorage.getItem(decorationStorageKey)!).rules).toEqual([template, custom, custom2020]);
+		expect(readDecorationRules(localStorage)).toEqual([template, custom, custom2020]);
+	} finally { stop(); }
 });
 
 it('extends an untouched v1 schedule, retaining the relative order of existing holiday rows', () => {

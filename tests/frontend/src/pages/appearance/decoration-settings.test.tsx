@@ -8,8 +8,8 @@ import { CalendarIntervalEditor } from '../../../../../frontend/src/components/C
 import { calendarStartDate, type CalendarInterval } from '../../../../../frontend/src/lib/time/calendarInterval';
 import DecorationSettings from '../../../../../frontend/src/pages/appearance/DecorationSettings';
 import { setLocale } from '../../../../../frontend/src/lib/i18n/index';
-import { decorationEffects } from '../../../../../frontend/src/lib/ui/decorationCatalog';
-import { decorationSnapshot, decorationStorageKey, updateDecorationRules } from '../../../../../frontend/src/lib/ui/decorationPreferences';
+import { allPresetRules, decorationEffects, holidayRules } from '../../../../../frontend/src/lib/ui/decorationCatalog';
+import { decorationSnapshot, decorationStorageKey, readDecorationRules, updateDecorationRules } from '../../../../../frontend/src/lib/ui/decorationPreferences';
 
 beforeEach(() => {
 	setLocale('en-US');
@@ -41,33 +41,125 @@ it('hides the whole scheduling panel when there are no available effects', () =>
 	expect(decorationSnapshot()).toHaveLength(1);
 });
 
+it('offers effect-specific winter above general rules and preserves the existing layer order', async () => {
+	mount(decorationEffects.filter(effect => effect.id === 'snowfall'));
+	fireEvent.click(screen.getByRole('button', { name: 'Add rule' }));
+	const dialog = await screen.findByRole('dialog', { name: 'Add rule' });
+	fireEvent.mouseDown(within(dialog).getByRole('combobox', { name: 'Schedule' }));
+	const list = await screen.findByRole('listbox');
+	const presets = within(list).getByText('Effect presets');
+	const general = within(list).getByText('General rules');
+	expect(presets.compareDocumentPosition(general) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+	fireEvent.click(within(list).getByRole('option', { name: 'Winter' }));
+	fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+	await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+	expect(decorationSnapshot().map(rule => rule.schedule)).toEqual([{ mode: 'period', period: 'winter' }]);
+	expect(screen.queryByText('Layer order')).toBeNull();
+});
+
+it('uses the same layer handle for position selection and dragging, suppressing the click after a drop', async () => {
+	const initial = [holidayRules[0], holidayRules[4]];
+	updateDecorationRules(() => initial);
+	mount();
+	const [first, second] = initial;
+	const handle = screen.getByRole('button', { name: /^Reorder .*, position 1 of 2$/ });
+	fireEvent.click(handle);
+	fireEvent.click(await screen.findByRole('menuitem', { name: 'Move to position 2' }));
+	expect(readDecorationRules(localStorage)).toEqual([second, first]);
+	await waitFor(() => expect(handle.getAttribute('aria-expanded')).toBe('false'));
+	const rows = handle.closest('tbody')!.querySelectorAll('tr.reorder-item');
+	rows.forEach((row, i) => { row.getBoundingClientRect = () => new DOMRect(0, i * 48, 500, 40); });
+	const captured = new Set<number>();
+	Object.assign(handle, {
+		setPointerCapture: (id: number) => captured.add(id), hasPointerCapture: (id: number) => captured.has(id),
+		releasePointerCapture: (id: number) => captured.delete(id)
+	});
+	const pointer = { pointerId: 5, isPrimary: true, button: 0, pointerType: 'touch' };
+	fireEvent.pointerDown(handle, { ...pointer, clientY: 68 });
+	fireEvent.pointerMove(handle, { ...pointer, clientY: 20 });
+	fireEvent.pointerUp(handle, { ...pointer, clientY: 20 });
+	fireEvent.click(handle);
+	expect(readDecorationRules(localStorage)).toEqual(initial);
+	expect(handle.getAttribute('aria-expanded')).toBe('false');
+	expect(screen.queryByRole('menuitem')).toBeNull();
+	handle.closest('tbody')!.querySelectorAll('tr.reorder-item').forEach((row, i) => {
+		row.getBoundingClientRect = () => new DOMRect(0, i * 48, 500, 40);
+	});
+	fireEvent.keyDown(handle, { key: ' ' });
+	fireEvent.keyDown(handle, { key: 'ArrowDown' });
+	fireEvent.keyDown(handle, { key: 'Enter' });
+	expect(readDecorationRules(localStorage)).toEqual([second, first]);
+});
+
+it('imports every missing preset once and keeps edited, disabled and reordered entries', async () => {
+	const edited = { ...holidayRules[2], enabled: false, schedule: { mode: 'always' as const } };
+	const winter = allPresetRules.find(rule => rule.id === 'preset:snowfall:winter')!;
+	const customWinter = { ...winter, id: 'custom-winter' };
+	const limited = { ...holidayRules[3], id: 'custom-limited', dateRange: { start: '2025-01-01', end: '2025-12-31' } };
+	updateDecorationRules(() => [customWinter, limited, edited, holidayRules[0]]);
+	mount();
+	const button = screen.getByRole('button', { name: 'Import all presets' });
+	fireEvent.click(button);
+	expect(decorationSnapshot()).toEqual([customWinter, limited, edited, holidayRules[0],
+		...allPresetRules.filter(rule => ![winter.id, edited.id, holidayRules[0].id].includes(rule.id))]);
+	expect(decorationSnapshot()).toHaveLength(19);
+	expect(button.hasAttribute('disabled')).toBe(true);
+	expect(screen.queryByText('Layer order')).toBeNull();
+	fireEvent.click(button);
+	expect(decorationSnapshot()).toHaveLength(19);
+	expect(readDecorationRules(localStorage)).toEqual(decorationSnapshot());
+});
+
 it('edits an effect’s festival preset into a leap-month interval and saves through the schedule table', async () => {
 	mount(decorationEffects.filter(effect => effect.id === 'fireworks'));
 	fireEvent.click(screen.getByRole('button', { name: 'Add rule' }));
 	const dialog = await screen.findByRole('dialog', { name: 'Add rule' });
 	await choose(dialog, 'Schedule', 'Spring Festival');
 	const input = (name: string) => within(dialog).getByLabelText(name) as HTMLInputElement;
-	expect(input('Lunar year').value).toBe('2020');
+	expect(within(dialog).queryByLabelText('Lunar year')).toBeNull();
 	expect(input('Duration in days (including the first)').value).toBe('3');
-	fireEvent.change(input('Lunar year'), { target: { value: '2025' } });
 	await choose(dialog, 'Lunar month', 'Leap Month 6');
 	await choose(dialog, 'Lunar day', 'Day 3');
-	await choose(dialog, 'Repeat', 'Weekly');
 	fireEvent.change(input('Total occurrences (including the first)'), { target: { value: '2' } });
+	fireEvent.change(input('Count from'), { target: { value: '2025-01-01' } });
 	fireEvent.change(input('Start time on first day (default midnight)'), { target: { value: '15:00' } });
 	fireEvent.change(input('End time on last day (default end of day)'), { target: { value: '09:00' } });
 	fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
 	await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 	expect(decorationSnapshot()[0]).toMatchObject({
-		enabled: true, effect: 'fireworks', schedule: { mode: 'calendar', calendar: 'lunar', start: '2025-06L-03',
-			days: 3, repeat: 'weekly', count: 2, startTime: '15:00', endTime: '09:00' }
+		enabled: true, effect: 'fireworks', schedule: { mode: 'calendar', calendar: 'lunar', start: '06L-03',
+			days: 3, repeat: 'yearly', since: '2025-01-01', count: 2, startTime: '15:00', endTime: '09:00' }
 	});
-	expect(screen.getByText(/Lunar 2025, Leap Month 6, Day 3/).textContent).toContain('Weekly');
+	expect(screen.getByText(/Lunar Leap Month 6, Day 3/).textContent).toContain('Yearly');
+}, 15000);
+
+it('saves a December daily time window without an anchor date and a monthly rule by day number', async () => {
+	mount(decorationEffects.filter(effect => effect.id === 'snowfall'));
+	for (const repeat of ['Whole month', 'Monthly']) {
+		fireEvent.click(screen.getByRole('button', { name: 'Add rule' }));
+		const dialog = await screen.findByRole('dialog', { name: 'Add rule' });
+		await choose(dialog, 'Schedule', 'Calendar interval');
+		await choose(dialog, 'Repeat', repeat);
+		expect(within(dialog).queryByLabelText('Start date')).toBeNull();
+		if (repeat === 'Whole month') {
+			await choose(dialog, 'Restrict to month', 'December');
+			fireEvent.change(within(dialog).getByLabelText('Start time on first day (default midnight)'), { target: { value: '08:30' } });
+			fireEvent.change(within(dialog).getByLabelText('End time on last day (default end of day)'), { target: { value: '09:00' } });
+		} else {
+			await choose(dialog, 'Day of month', 'Day 15');
+		}
+		fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+		await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+	}
+	expect(decorationSnapshot().map(rule => rule.schedule)).toEqual([
+		{ mode: 'calendar', calendar: 'gregorian', days: 1, repeat: 'daily', month: 12, startTime: '08:30', endTime: '09:00' },
+		{ mode: 'calendar', calendar: 'gregorian', days: 1, repeat: 'monthly', start: '15' }
+	]);
 }, 15000);
 
 it('uses the same editor for Qingming and lunar year-end, including the final supported lunar year', async () => {
 	function Editor() {
-		const [value, setValue] = useState<CalendarInterval>({ mode: 'calendar', calendar: 'lunar', start: '2100-eve', days: 1, repeat: 'yearly' });
+		const [value, setValue] = useState<CalendarInterval>({ mode: 'calendar', calendar: 'lunar', start: '2100-eve', days: 1, repeat: 'once' });
 		return <CalendarIntervalEditor id="interval" value={value} onChange={setValue} />;
 	}
 	const { container } = render(<Editor />);

@@ -2,5 +2,8 @@
 import type { DecorationPack } from '../decorationCatalog';
 
 export default [
-	{ id: 'snowfall', presets: [['christmas', 'gregorian', '2020-12-25']] }
+	{ id: 'snowfall', presets: [
+		['christmas'],
+		{ id: 'winter', label: 'decoration.preset.winter', schedule: { mode: 'period', period: 'winter' }, default: false }
+	] }
 ] as const satisfies DecorationPack;

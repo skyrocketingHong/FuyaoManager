@@ -1,7 +1,7 @@
 // Schedule table adapted from robot-platform/modules/frontend-appearance/ui/src/DecorationSettings.tsx.
 import { useRef, useState, useSyncExternalStore } from 'react';
-import { Button, Switch, Tooltip, type TableProps } from 'antd';
-import { decorationEffects, holidayRules, type DecorationEffect } from '../../lib/ui/decorationCatalog';
+import { Button, Switch, type TableProps } from 'antd';
+import { decorationEffects, presetRules, type DecorationEffect } from '../../lib/ui/decorationCatalog';
 import DataTable from '../../components/DataTable';
 import Icon from '../../components/icons/Icon';
 import { TablePanel } from '../../components/Panel';
@@ -50,9 +50,9 @@ function DecorationScheduleTable({ effects }: { effects: readonly DecorationEffe
 			updateDecorationRules((current) => current.filter(({ id }) => id !== rule.id));
 		}
 	};
-	const missingHolidays = (current: readonly DecorationRule[]) => holidayRules.filter(preset =>
-		effects.some(effect => effect.id === preset.effect) && !current.some(rule => rule.id === preset.id ||
-			(rule.effect === preset.effect && sameDecorationSchedule(rule.schedule, preset.schedule))));
+	const missingPresets = (current: readonly DecorationRule[]) => presetRules(effects, true).filter(preset =>
+		!current.some(rule => rule.id === preset.id ||
+			(!rule.dateRange && rule.effect === preset.effect && sameDecorationSchedule(rule.schedule, preset.schedule))));
 	const columns: TableProps<DecorationRule>['columns'] = [
 		{
 			title: <span className="sr-only">{t('decoration.reorder')}</span>, key: 'reorder', fixed: 'start', width: 48,
@@ -60,19 +60,13 @@ function DecorationScheduleTable({ effects }: { effects: readonly DecorationEffe
 				<ReorderHandle reorder={reorder} name={labelFor(rule)} index={index} total={rules.length} />
 			)
 		},
-		{
-			title: <span className="control-group">{t('decoration.priority')}
-				<Tooltip title={t('decoration.layerHint')} trigger={['hover', 'focus', 'click']}>
-					<Button type="text" size="small" icon={<Icon name="info" size={14} />} aria-label={t('decoration.layerHint')} />
-				</Tooltip>
-			</span>, key: 'priority', render: (_, _rule, index) => index + 1
-		},
 		{ title: t('decoration.effect'), key: 'effect', render: (_, rule) => labelFor(rule) },
 		{
 			title: t('decoration.schedule'), key: 'schedule', render: (_, rule) => {
 				const effect = effects.find(item => item.id === rule.effect);
 				const preset = effect?.presets.find(item => sameDecorationSchedule(item.schedule, rule.schedule));
-				return <>{preset && <strong>{t(preset.label)} · </strong>}{decorationScheduleLabel(rule.schedule)}
+				const label = decorationScheduleLabel(rule.schedule);
+				return <>{preset && t(preset.label) !== label && <strong>{t(preset.label)} · </strong>}{label}
 					{rule.dateRange && <span className="subtle"> · {t('decoration.range', rule.dateRange)}</span>}</>;
 			}
 		},
@@ -98,8 +92,8 @@ function DecorationScheduleTable({ effects }: { effects: readonly DecorationEffe
 	return (
 		<TablePanel title={t('decoration.title')} contentRef={reorder.listRef}
 			actions={<div className="control-group">
-				{missingHolidays(rules).length > 0 && <Button onClick={() => updateDecorationRules(current =>
-					[...current, ...missingHolidays(current)])}>{t('decoration.addHolidays')}</Button>}
+				<Button disabled={missingPresets(rules).length === 0} onClick={() => updateDecorationRules(current =>
+					[...current, ...missingPresets(current)])}>{t('decoration.importPresets')}</Button>
 				<Button ref={addButton} icon={<Icon name="plus" size={16} />}
 				onClick={() => setEditor({ open: true })}>{t('decoration.add')}</Button></div>}>
 			<ReorderFeedback reorder={reorder} />

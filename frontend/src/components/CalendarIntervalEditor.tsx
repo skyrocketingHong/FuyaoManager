@@ -1,15 +1,16 @@
-// Adapted from robot-platform/libraries/ui/CalendarIntervalEditor.tsx (accea6b0).
+// Recurrence fields follow robot-platform/libraries/ui/CalendarIntervalEditor.tsx.
 import { Input, Select } from 'antd';
 import { LunarDay, LunarMonth, LunarYear } from 'tyme4ts';
 import { i18nSnapshot, t } from '../lib/i18n/index';
-import { calendarStartDate, calendarYearLimits, toLunarDateText, type CalendarInterval } from '../lib/time/calendarInterval';
+import { calendarFrequencies, calendarStartDate, calendarYearLimits, toLunarDateText, type CalendarInterval } from '../lib/time/calendarInterval';
 import { Temporal } from '../lib/time/temporal';
 import './calendar-interval.css';
 
 const anchors = ['gregorian', 'lunar', 'qingming', 'eve'] as const;
-const frequencies = ['once', 'daily', 'weekly', 'yearly'] as const;
 type Anchor = (typeof anchors)[number];
+type Frequency = CalendarInterval['repeat'] | 'whole-month';
 type FieldError = { input: string; description: string };
+const pad = (n: number) => String(n).padStart(2, '0');
 
 function inputProps(id: string, error?: FieldError) {
 	const invalid = error?.input === id;
@@ -17,111 +18,167 @@ function inputProps(id: string, error?: FieldError) {
 		'aria-invalid': invalid || undefined, 'aria-describedby': invalid ? error.description : undefined };
 }
 
-function lunarMonthName(month: number) {
+function Choice<T extends string | number>({ id, label, value, options, onChange }: {
+	id: string; label: string; value: T; options: { value: T; label: string }[]; onChange: (value: T) => void;
+}) {
+	return <div className="calendar-select-field">
+		<label htmlFor={id}>{label}</label>
+		<Select<T> id={id} value={value} options={options} virtual={false} onChange={onChange} />
+	</div>;
+}
+
+function monthName(calendar: CalendarInterval['calendar'], month: number) {
 	const n = Math.abs(month);
-	const name = i18nSnapshot().locale === 'zh-CN' ? LunarMonth.NAMES[n - 1] : t('calendar.monthNumber', { month: n });
+	const locale = i18nSnapshot().locale;
+	if (calendar === 'gregorian') return new Intl.DateTimeFormat(locale, { month: 'long', timeZone: 'UTC' }).format(Date.UTC(2000, n - 1, 1));
+	const name = locale === 'zh-CN' ? LunarMonth.NAMES[n - 1] : t('calendar.monthNumber', { month: n });
 	return month < 0 ? t('calendar.leapMonth', { month: name }) : name;
 }
 
-function lunarDayName(day: number) {
-	return i18nSnapshot().locale === 'zh-CN' ? LunarDay.NAMES[day - 1] : t('calendar.dayNumber', { day });
+function dayName(calendar: CalendarInterval['calendar'], day: number) {
+	if (calendar === 'lunar' && i18nSnapshot().locale === 'zh-CN') return LunarDay.NAMES[day - 1];
+	return t(calendar === 'lunar' ? 'calendar.dayNumber' : 'calendar.monthDayNumber', { day });
 }
 
-function splitLunarDate(start: string) {
-	const [, year, m, leap, day] = /^(.*)-(\d{2})(L?)-(\d{2})$/.exec(start) ?? [];
-	return { year: year ?? '', month: Number(m) * (leap ? -1 : 1), day: Number(day) };
+function weekdayName(day: number) {
+	return new Intl.DateTimeFormat(i18nSnapshot().locale, { weekday: 'long', timeZone: 'UTC' }).format(Date.UTC(2000, 0, 2 + day));
 }
+
+const monthNumbers = Array.from({ length: 12 }, (_, i) => i + 1);
 
 function validYear(year: string) {
 	return /^\d{4}$/.test(year) && +year >= calendarYearLimits.min && +year <= calendarYearLimits.max;
 }
 
-function LunarDateFields({ id, start, error, onChange }: {
-	id: string; start: string; error?: FieldError; onChange: (start: string) => void;
+function DateParts({ id, value, error, onChange }: {
+	id: string; value: CalendarInterval; error?: FieldError; onChange: (start: string) => void;
 }) {
-	const { year, month, day } = splitLunarDate(start);
-	const valid = validYear(year);
-	const leap = valid ? LunarYear.fromYear(year).getLeapMonth() : Math.max(0, -month);
-	const months = Array.from({ length: 12 }, (_, i) => i + 1).flatMap(n => n === leap ? [n, -n] : [n]);
-	const limit = valid ? LunarMonth.fromYm(year, month).getDayCount() : 30;
-	function change(nextYear: string, nextMonth: number, nextDay: number) {
-		if (validYear(nextYear)) {
-			if (nextMonth < 0 && LunarYear.fromYear(nextYear).getLeapMonth() !== -nextMonth) nextMonth = -nextMonth;
-			nextDay = Math.min(nextDay, LunarMonth.fromYm(nextYear, nextMonth).getDayCount());
-		}
-		onChange(`${nextYear}-${String(Math.abs(nextMonth)).padStart(2, '0')}${nextMonth < 0 ? 'L' : ''}-${String(nextDay).padStart(2, '0')}`);
+	const { calendar, repeat, start = '' } = value;
+	const fixed = repeat === 'once';
+	const lunar = calendar === 'lunar';
+	const parts = start.split('-');
+	const year = fixed ? parts.shift() ?? '' : '';
+	const [m = '01', d = '01'] = parts;
+	const month = parseInt(m, 10) * (m.endsWith('L') ? -1 : 1);
+	const day = Number(d);
+	const leap = validYear(year) ? LunarYear.fromYear(year).getLeapMonth() : 0;
+	const months = monthNumbers.flatMap(n => lunar && (!fixed || leap === n) ? [n, -n] : [n]);
+	const limit = (y: string, m: number) => lunar
+		? fixed && validYear(y) ? LunarMonth.fromYm(y, m).getDayCount() : 30
+		: Temporal.PlainDate.from({ year: 2000, month: m, day: 1 }).daysInMonth;
+	function change(y: string, m: number, d: number) {
+		if (lunar && fixed && validYear(y) && m < 0 && LunarYear.fromYear(y).getLeapMonth() !== -m) m = -m;
+		onChange(`${fixed ? y + '-' : ''}${pad(Math.abs(m))}${m < 0 ? 'L' : ''}-${pad(Math.min(d, limit(y, m)))}`);
 	}
 	return <>
-		<label htmlFor={`${id}-year`}>{t('calendar.lunarYear')}
-			<Input {...inputProps(`${id}-year`, error)} type="number" min={calendarYearLimits.min}
-				max={calendarYearLimits.max} required value={year} onChange={event => change(event.target.value, month, day)} />
-		</label>
-		<div className="calendar-select-field">
-			<label htmlFor={`${id}-month`}>{t('calendar.lunarMonth')}</label>
-			<Select id={`${id}-month`} value={month} virtual={false} options={months.map(value => ({ value, label: lunarMonthName(value) }))}
-				onChange={value => change(year, value, day)} />
-		</div>
-		<div className="calendar-select-field">
-			<label htmlFor={`${id}-day`}>{t('calendar.lunarDay')}</label>
-			<Select id={`${id}-day`} value={day} virtual={false}
-				options={Array.from({ length: limit }, (_, i) => ({ value: i + 1, label: lunarDayName(i + 1) }))}
-				onChange={value => change(year, month, value)} />
-		</div>
+		{fixed && <label htmlFor={`${id}-year`}>{t('calendar.lunarYear')}
+			<Input {...inputProps(`${id}-year`, error)} type="number" min={calendarYearLimits.min} max={calendarYearLimits.max}
+				required value={year} onChange={event => change(event.target.value, month, day)} />
+		</label>}
+		<Choice id={`${id}-month`} label={t(lunar ? 'calendar.lunarMonth' : 'calendar.month')} value={month}
+			options={months.map(value => ({ value, label: monthName(calendar, value) }))} onChange={next => change(year, next, day)} />
+		<Choice id={`${id}-day`} label={t(lunar ? 'calendar.lunarDay' : 'calendar.dayOfMonth')} value={day}
+			options={Array.from({ length: limit(year, month) }, (_, i) => ({ value: i + 1, label: dayName(calendar, i + 1) }))}
+			onChange={next => change(year, month, next)} />
 	</>;
 }
 
 export function calendarIntervalLabel(rule: CalendarInterval): string {
-	let date = rule.start;
-	if (date.endsWith('-eve') || date.endsWith('-qingming')) {
-		date = t('calendar.yearEvent', { year: date.slice(0, 4), event: t(date.endsWith('-eve') ? 'calendar.anchor.eve' : 'calendar.anchor.qingming') });
-	} else if (rule.calendar === 'lunar') {
-		const { year, month, day } = splitLunarDate(date);
-		date = t('calendar.lunarDate', { year, month: lunarMonthName(month), day: lunarDayName(day) });
+	const { calendar, repeat, start = '' } = rule;
+	const parts = start.split('-');
+	const year = repeat === 'once' ? parts.shift() : undefined;
+	const [m, d] = parts;
+	let pattern: string | undefined;
+	if (repeat === 'weekly') pattern = weekdayName(Number(start));
+	else if (repeat === 'monthly') pattern = calendar === 'lunar' && !rule.month ? t('calendar.lunarDayOnly', { day: dayName(calendar, Number(start)) }) : dayName(calendar, Number(start));
+	else if (repeat !== 'daily') {
+		if (m === 'qingming' || m === 'eve') {
+			const event = t(`calendar.anchor.${m}`);
+			pattern = year ? t('calendar.yearEvent', { year, event }) : event;
+		} else if (calendar === 'lunar') {
+			const values = { month: monthName(calendar, parseInt(m, 10) * (m.endsWith('L') ? -1 : 1)), day: dayName(calendar, Number(d)) };
+			pattern = year ? t('calendar.lunarDate', { ...values, year }) : t('calendar.lunarAnniversary', values);
+		} else {
+			pattern = year ? start : new Intl.DateTimeFormat(i18nSnapshot().locale, { month: 'long', day: 'numeric', timeZone: 'UTC' })
+				.format(Date.UTC(2000, Number(m) - 1, Number(d)));
+		}
 	}
-	const time = rule.startTime || rule.endTime ? t(rule.days > 1 ? 'calendar.timesAcrossDays' : 'calendar.times', {
+	const month = rule.month && monthName(calendar, rule.month);
+	const hours = rule.startTime || rule.endTime ? t(rule.days > 1 ? 'calendar.timesAcrossDays' : 'calendar.times', {
 		start: rule.startTime ?? '00:00', end: rule.endTime ?? '24:00'
 	}) : t('calendar.allDay');
-	return [date, rule.days > 1 && t('calendar.daySpan', { days: rule.days }), time,
-		rule.repeat !== 'once' && t(`calendar.repeat.${rule.repeat}`),
-		rule.count && t('calendar.totalCount', { count: rule.count })].filter(Boolean).join(' · ');
+	return [repeat !== 'once' && t(`calendar.repeat.${repeat}`), month && (calendar === 'lunar' ? t('calendar.lunarMonthOnly', { month }) : month),
+		pattern, rule.days > 1 && t('calendar.daySpan', { days: rule.days }), hours, rule.count && t('calendar.totalCount', { count: rule.count })]
+		.filter(Boolean).join(' · ');
 }
 
 export function CalendarIntervalEditor({ id, value, error, onChange }: {
 	id: string; value: CalendarInterval; error?: FieldError; onChange: (value: CalendarInterval) => void;
 }) {
-	const anchor: Anchor = value.start.endsWith('-qingming') ? 'qingming' : value.start.endsWith('-eve') ? 'eve' : value.calendar;
+	const { repeat, calendar, start = '' } = value;
+	const anniversary = repeat === 'once' || repeat === 'yearly';
+	const anchor: Anchor = /(^|-)qingming$/.test(start) ? 'qingming' : /(^|-)eve$/.test(start) ? 'eve' : calendar;
+	const special = anchor === 'qingming' || anchor === 'eve';
+	const wholeMonth = repeat === 'daily' && !!value.month && value.days === 1 && !value.startTime && !value.endTime;
 	const set = (fields: Partial<CalendarInterval>) => onChange({ ...value, ...fields });
-	function changeAnchor(next: Anchor) {
-		const date = calendarStartDate(value.calendar, value.start) ?? Temporal.Now.plainDateISO();
-		if (next === 'gregorian') return set({ calendar: next, start: date.toString() });
-		if (next === 'qingming') {
-			const year = Math.min(calendarYearLimits.max, Math.max(calendarYearLimits.min, date.year));
-			return set({ calendar: 'gregorian', start: `${year}-qingming` });
+	const today = Temporal.Now.plainDateISO();
+	function sampleDate() {
+		if (repeat === 'once') return calendarStartDate(calendar, start) ?? today;
+		if (repeat === 'yearly') {
+			for (let y = today.year; y <= Math.min(today.year + 200, 9999); y++) {
+				const date = calendarStartDate(calendar, start, y);
+				if (date) return date;
+			}
 		}
-		const first = calendarStartDate('lunar', `${calendarYearLimits.min}-01-01`)!;
-		const last = calendarStartDate('lunar', `${calendarYearLimits.max}-eve`)!;
-		const supportedDate = Temporal.PlainDate.compare(date, first) < 0 ? first :
-			Temporal.PlainDate.compare(date, last) > 0 ? last : date;
-		const lunar = toLunarDateText(supportedDate);
-		set({ calendar: 'lunar', start: next === 'eve' ? `${lunar.slice(0, 4)}-eve` : lunar });
+		return today;
+	}
+	function changePattern(next: Frequency, kind: Anchor = anchor) {
+		const date = sampleDate();
+		const nextRepeat = next === 'whole-month' ? 'daily' : next;
+		const nextCalendar = kind === 'lunar' || kind === 'eve' ? 'lunar' : 'gregorian';
+		const first = calendarStartDate('lunar', '01-01', calendarYearLimits.min)!;
+		const last = calendarStartDate('lunar', 'eve', calendarYearLimits.max)!;
+		const supported = Temporal.PlainDate.compare(date, first) < 0 ? first : Temporal.PlainDate.compare(date, last) > 0 ? last : date;
+		const text = nextCalendar === 'lunar' ? toLunarDateText(supported) : date.toString();
+		const [y, m, d] = text.split('-');
+		const year = kind === 'qingming' ? String(Math.min(calendarYearLimits.max, Math.max(calendarYearLimits.min, Number(y)))) : y;
+		const pattern = kind === 'qingming' || kind === 'eve' ? kind : `${m}-${d}`;
+		const nextStart = nextRepeat === 'once' ? `${year}-${pattern}` : nextRepeat === 'yearly' ? pattern
+			: nextRepeat === 'monthly' ? repeat === 'monthly' ? pad(Math.min(Number(start), nextCalendar === 'lunar' ? 30 : 31)) : d
+			: nextRepeat === 'weekly' ? repeat === 'weekly' ? start : String(date.dayOfWeek) : undefined;
+		const nextMonth = next === 'whole-month' ? value.month ?? parseInt(m, 10)
+			: nextRepeat === 'once' || nextRepeat === 'yearly' || wholeMonth && next === 'daily' ? undefined : value.month;
+		set({ repeat: nextRepeat, calendar: nextCalendar, start: nextStart, month: nextMonth,
+			...(next === 'whole-month' && { days: 1, startTime: undefined, endTime: undefined }),
+			...(nextRepeat === 'once' && { count: undefined, since: undefined }) });
 	}
 
 	return <fieldset className="calendar-interval-fields" id={id}>
 		<legend>{t('calendar.interval')}</legend>
-		<div className="calendar-select-field">
-			<label htmlFor={`${id}-anchor`}>{t('calendar.dateType')}</label>
-			<Select<Anchor> id={`${id}-anchor`} value={anchor} virtual={false}
-				options={anchors.map(value => ({ value, label: t(`calendar.anchor.${value}`) }))} onChange={changeAnchor} />
-		</div>
-		{anchor === 'gregorian' && <label htmlFor={`${id}-date`}>{t('calendar.startDate')}
+		<Choice<Frequency> id={`${id}-repeat`} label={t('calendar.frequency')} value={wholeMonth ? 'whole-month' : repeat}
+			options={[...calendarFrequencies.map(value => ({ value, label: t(`calendar.repeat.${value}`) })), { value: 'whole-month', label: t('calendar.wholeMonth') }]}
+			onChange={next => changePattern(next)} />
+		<Choice<Anchor> id={`${id}-anchor`} label={t('calendar.dateType')} value={anchor}
+			options={anchors.filter(v => anniversary || v === 'gregorian' || v === 'lunar').map(value => ({ value, label: t(`calendar.anchor.${value}`) }))}
+			onChange={next => changePattern(wholeMonth ? 'whole-month' : repeat, next)} />
+		{repeat === 'once' && anchor === 'gregorian' && <label htmlFor={`${id}-date`}>{t('calendar.startDate')}
 			<Input {...inputProps(`${id}-date`, error)} type="date" min="0001-01-01" max="9999-12-31" required
-				value={value.start} onChange={event => set({ start: event.target.value })} />
+				value={start} onChange={event => set({ start: event.target.value })} />
 		</label>}
-		{anchor === 'lunar' && <LunarDateFields id={id} start={value.start} error={error} onChange={start => set({ start })} />}
-		{(anchor === 'qingming' || anchor === 'eve') && <label htmlFor={`${id}-year`}>{t(anchor === 'eve' ? 'calendar.lunarYear' : 'calendar.startYear')}
+		{!special && (repeat === 'yearly' || repeat === 'once' && calendar === 'lunar') &&
+			<DateParts id={id} value={value} error={error} onChange={start => set({ start })} />}
+		{special && repeat === 'once' && <label htmlFor={`${id}-year`}>{t(anchor === 'eve' ? 'calendar.lunarYear' : 'calendar.startYear')}
 			<Input {...inputProps(`${id}-year`, error)} type="number" min={calendarYearLimits.min} max={calendarYearLimits.max} required
-				value={value.start.slice(0, -anchor.length - 1)} onChange={event => set({ start: `${event.target.value}-${anchor}` })} />
+				value={start.split('-')[0]} onChange={event => set({ start: `${event.target.value}-${anchor}` })} />
 		</label>}
+		{!anniversary && <Choice id={`${id}-filter-month`} value={value.month ?? 0} label={t('calendar.monthFilter')}
+			options={[{ value: 0, label: t('calendar.allMonths') }, ...monthNumbers.map(value => ({ value, label: monthName(calendar, value) }))]}
+			onChange={month => set({ month: month || undefined })} />}
+		{repeat === 'monthly' && <Choice id={`${id}-day`} value={start} label={t('calendar.dayOfMonth')}
+			options={Array.from({ length: calendar === 'lunar' ? 30 : 31 }, (_, i) => ({ value: pad(i + 1), label: dayName(calendar, i + 1) }))}
+			onChange={start => set({ start })} />}
+		{repeat === 'weekly' && <Choice id={`${id}-weekday`} value={start} label={t('calendar.weekday')}
+			options={Array.from({ length: 7 }, (_, i) => ({ value: String(i + 1), label: weekdayName(i + 1) }))} onChange={start => set({ start })} />}
 		<label htmlFor={`${id}-days`}>{t('calendar.days')}
 			<Input {...inputProps(`${id}-days`, error)} type="number" min={1} max={366} required value={value.days || ''}
 				onChange={event => set({ days: Number(event.target.value) })} />
@@ -134,15 +191,16 @@ export function CalendarIntervalEditor({ id, value, error, onChange }: {
 			<Input {...inputProps(`${id}-end-time`, error)} type="time" value={value.endTime ?? ''}
 				onChange={event => set({ endTime: event.target.value || undefined })} />
 		</label>
-		<div className="calendar-select-field">
-			<label htmlFor={`${id}-repeat`}>{t('calendar.frequency')}</label>
-			<Select<CalendarInterval['repeat']> id={`${id}-repeat`} value={value.repeat} virtual={false}
-				options={frequencies.map(value => ({ value, label: t(`calendar.repeat.${value}`) }))}
-				onChange={repeat => set({ repeat, count: repeat === 'once' ? undefined : value.count })} />
-		</div>
-		{value.repeat !== 'once' && <label htmlFor={`${id}-count`}>{t('calendar.count')}
+		{repeat !== 'once' && <label htmlFor={`${id}-count`}>{t('calendar.count')}
 			<Input {...inputProps(`${id}-count`, error)} type="number" min={1} max={9999} placeholder={t('calendar.unlimited')}
-				value={value.count ?? ''} onChange={event => set({ count: event.target.value ? Number(event.target.value) : undefined })} />
+				value={value.count ?? ''} onChange={event => {
+					const count = event.target.value ? Number(event.target.value) : undefined;
+					set({ count, since: value.since ?? (count ? today.toString() : undefined) });
+				}} />
+		</label>}
+		{repeat !== 'once' && (value.count !== undefined || value.since) && <label htmlFor={`${id}-since`}>{t('calendar.since')}
+			<Input {...inputProps(`${id}-since`, error)} type="date" min="0001-01-01" max="9999-12-31" required={value.count !== undefined}
+				value={value.since ?? ''} onChange={event => set({ since: event.target.value || undefined })} />
 		</label>}
 	</fieldset>;
 }

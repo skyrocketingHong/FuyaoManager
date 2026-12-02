@@ -1,173 +1,38 @@
-/* Snowfall geometry and timing from robot-platform/modules/decoration.snow/assets/snowfall.css. */
-@media (prefers-reduced-motion: no-preference) {
-	.snow-lane {
-		position: absolute;
-		inset-block-start: -2rem;
-		inset-inline-start: var(--lane);
-		--drift-time: 5s;
-	}
-
-	.snow-lane::before,
-	.snow-lane::after,
-	.snow-particle {
-		--fall-duration: var(--fall-time);
-		--fall-curve: cubic-bezier(0.36, 0.06, 0.7, 0.62);
-		--drift-duration: var(--drift-time);
-		--phase: var(--delay);
-		--flake-opacity: 0.9;
-		position: absolute;
-		inset-block-start: 0;
-		inset-inline-start: 0;
-		line-height: 1;
-		font-size: var(--size);
-		animation:
-			fuyao-snowfall var(--fall-duration) var(--fall-curve) var(--phase) infinite,
-			fuyao-snow-drift var(--drift-duration) ease-in-out var(--phase) infinite alternate;
-	}
-
-	.snow-lane::before,
-	.snow-lane::after { content: "\2744\FE0E"; }
-
-	.snow-lane::after,
-	.snow-particle + .snow-particle {
-		--fall-duration: calc(var(--fall-time) + 4s);
-		--fall-curve: cubic-bezier(0.23, 0.08, 0.6, 0.72);
-		--drift-duration: calc(var(--drift-time) + 2s);
-		--phase: calc(var(--delay) - 6s);
-		--flake-opacity: 0.66;
-		inset-inline-start: clamp(0.45rem, 1.9vw, 2.3rem);
-		font-size: calc(var(--size) * 0.93);
-		animation-direction: normal, alternate-reverse;
-	}
-
-	.platform-decoration[data-paused] .snow-particle,
-	.platform-decoration[data-paused] .snow-lane::before,
-	.platform-decoration[data-paused] .snow-lane::after { animation-play-state: paused; }
-
-	.snow-particle { display: none; }
-
-	@supports (clip-path: polygon(0 0, 100% 0, 0 100%)) {
-		.snow-lane::before,
-		.snow-lane::after { content: none; }
-
-		.snow-particle {
-			display: block;
-			inline-size: 1em;
-			block-size: 1em;
-			--trunk-edge: calc(46.5% - var(--snow-variation-4) * 2%);
-			--inner-start: calc(27% + var(--snow-variation-1) * 10%);
-			--inner-end: calc(var(--inner-start) + 21% + var(--snow-variation-3) * 7%);
-			--inner-tip: calc(23% - var(--snow-variation-4) * 9%);
-			--outer-start: calc(59% + var(--snow-variation-2) * 8%);
-			--outer-end: calc(var(--outer-start) + 14% + var(--snow-variation-3) * 8%);
-			--outer-tip: calc(30% - var(--snow-variation-1) * 9%);
-			--twig-start: calc((var(--inner-start) + var(--inner-end)) / 2);
-			--twig-corner: calc((var(--trunk-edge) + var(--inner-tip)) / 2);
-			--twig-end: calc(var(--twig-start) - 8% - var(--snow-variation-2) * 6%);
-			--twig-tip: calc(var(--twig-corner) - 11% - var(--snow-variation-4) * 6%);
-		}
-
-		.snow-arm {
-			position: absolute;
-			inset-block-start: 23%;
-			inset-inline-start: 50%;
-			inline-size: 50%;
-			block-size: 54%;
-			transform-origin: 0 50%;
-			transform: rotate(calc(var(--snow-arm) * 60deg));
-		}
-
-		/* Mirror one branched half-arm and rotate it around the flake's center. */
-		.snow-arm::before,
-		.snow-arm::after {
-			content: '';
-			position: absolute;
-			inset: 0;
-			background: currentColor;
-			clip-path: polygon(
-				0 51%, 0 var(--trunk-edge),
-				var(--inner-start) var(--trunk-edge),
-				var(--twig-start) var(--twig-corner),
-				var(--twig-end) var(--twig-tip),
-				calc(var(--twig-end) + 6%) calc(var(--twig-tip) + 1%),
-				calc(var(--twig-start) + 5%) calc(var(--twig-corner) - 3%),
-				var(--inner-end) var(--inner-tip),
-				calc(var(--inner-end) + 6%) calc(var(--inner-tip) + 2%),
-				calc(var(--inner-start) + 9%) var(--trunk-edge),
-				var(--outer-start) var(--trunk-edge),
-				var(--outer-end) var(--outer-tip),
-				calc(var(--outer-end) + 5%) calc(var(--outer-tip) + 2%),
-				calc(var(--outer-start) + 8%) var(--trunk-edge),
-				96% var(--trunk-edge), 100% 50%, 96% 51%
-			);
-		}
-
-		.snow-arm::after { transform: scaleY(-1); }
-	}
-
-	.snow-lane:nth-child(3n) { --drift-time: 6.5s; }
-	.snow-lane:nth-child(1) { --lane: 3%; --size: 1.14rem; --fall-time: 17s; --delay: -4s; }
-	.snow-lane:nth-child(2) { --lane: 11%; --size: 1.5rem; --fall-time: 23s; --delay: -13s; }
-	.snow-lane:nth-child(3) { --lane: 19%; --size: 1.02rem; --fall-time: 20s; --delay: -17s; }
-	.snow-lane:nth-child(4) { --lane: 27%; --size: 1.33rem; --fall-time: 18s; --delay: -8s; }
-	.snow-lane:nth-child(5) { --lane: 36%; --size: 1.13rem; --fall-time: 24s; --delay: -3s; }
-	.snow-lane:nth-child(6) { --lane: 44%; --size: 1.58rem; --fall-time: 22s; --delay: -20s; }
-	.snow-lane:nth-child(7) { --lane: 51%; --size: 1.23rem; --fall-time: 19s; --delay: -11s; }
-	.snow-lane:nth-child(8) { --lane: 60%; --size: 1.4rem; --fall-time: 25s; --delay: -7s; }
-	.snow-lane:nth-child(9) { --lane: 69%; --size: 0.99rem; --fall-time: 16s; --delay: -12s; }
-	.snow-lane:nth-child(10) { --lane: 78%; --size: 1.48rem; --fall-time: 21s; --delay: -2s; }
-	.snow-lane:nth-child(11) { --lane: 86%; --size: 1.17rem; --fall-time: 20s; --delay: -10s; }
-	.snow-lane:nth-child(12) { --lane: 93%; --size: 1.29rem; --fall-time: 24s; --delay: -17s; }
-
-	@media (width < 768px) {
-		.snow-lane:nth-child(even) { display: none; }
-	}
-
-	@keyframes fuyao-snowfall {
-		from { translate: 0 0; opacity: 0; }
-		12%, 88% { opacity: var(--flake-opacity); }
-		to { translate: 0 calc(100vh + 4rem); opacity: 0; }
-	}
-
-	@keyframes fuyao-snow-drift {
-		from { transform: translateX(-0.6rem) rotate(-13deg); }
-		to { transform: translateX(1rem) rotate(18deg); }
-	}
-}
-
-.snow-particle[data-crystal="1"] .snow-arm { block-size: 38%; inset-block-start: 31%; }
-.snow-particle[data-crystal="2"] .snow-arm { --trunk-edge: 40%; --outer-tip: 5%; }
-.snow-bank { position: absolute; inset: auto 0 0; display: flex; align-items: end; }
-.snow-bank i {
-	flex: 1; margin-inline: -1%; background: #b6cee0; border-radius: 60% 76% 0 0;
-	transition: height 450ms ease-in-out;
-}
-
 .platform-snowfield {
-	position: absolute;
-	inset: 0;
-	contain: strict;
-	color: var(--foreground);
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  contain: strict;
+  color: #6e93aa;
+  color: light-dark(#6e93aa, #dae9ef);
 }
 
-.snowbank-profile { display: none; }
-
-/* Leave the original crystal geometry and CSS fallbacks on the particles.
-   With Web Animations, each flake travels independently from its release point. */
-[data-snow-motion] .snow-lane { inset: 0; }
-[data-snow-motion] .snow-particle { inset-inline-start: 0; animation: none; }
-[data-snow-motion] .snow-bank { display: none; }
-[data-snow-motion] .snowbank-profile {
-	display: block;
-	position: absolute;
-	inset: auto 0 0;
-	width: 100%;
-	height: 20px;
-	fill: color-mix(in srgb, currentColor 40%, transparent);
-	stroke: currentColor;
-	stroke-width: 1;
+.platform-snow-crystal {
+  position: absolute;
+  inset: 0 auto auto 0;
+  transform: translateY(-48px);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.05;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-@media (prefers-reduced-motion: reduce) {
-	.platform-snowfield { display: none; }
+.platform-snowbank {
+  position: absolute;
+  inset: auto 0 0;
+  width: 100%;
+  height: 20px;
+  fill: #b6ccd9;
+  stroke: #d7e6eb;
+  stroke-width: 1.3;
+}
+
+.platform-snowfield[data-snow-fallback] .platform-snow-crystal {
+  animation: crystal-fallback-fall linear infinite;
+}
+
+@keyframes crystal-fallback-fall {
+  from { transform: translate3d(0, -48px, 0) rotate(-18deg); }
+  to { transform: translate3d(12px, 100vh, 0) rotate(18deg); }
 }

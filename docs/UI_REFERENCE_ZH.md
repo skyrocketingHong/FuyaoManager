@@ -18,7 +18,7 @@ FuyaoManager 的侧栏有 208px 展开和 52px 图标栏两档，按浏览器保
 
 每个路由槽位由 `PageBoundary` 包裹。页面渲染异常时在工作区内报错并提供重试，侧栏、操作栏和会话保持挂载；位置变化后清除错误状态。
 
-管理台随包提供十幅节日插画、互动飘雪和国家公祭日全屏灰度，共十五条节日预设。春节可叠加金柳烟花与朱绢宫灯，圣诞可叠加雪夜松舍与飘雪。排班表首行在最底层，同一效果只绘制一次，顶栏可一起暂停或恢复。雪花沿用三种晶型、六向镜像枝形和随机分枝，可在空白处拖动，落地后形成积雪。强制配色时停用装饰，减少动态时保留静态效果。
+管理台随包提供十幅节日插画、互动飘雪和国家公祭日全屏灰度，共十五条默认节日排班。另可为飘雪或雪夜松舍选择冬季，为烟花选择晚间（18:00 至 22:00）。春节可叠加金柳烟花与朱绢宫灯，圣诞可叠加雪夜松舍与飘雪。排班表首行在最底层，同一效果只绘制一次，顶栏可一起暂停或恢复。雪花采用机器人平台的六臂 SVG 随机枝形，粒径有大有小，可在空白处拖动，落地后形成积雪。强制配色时停用装饰，减少动态时保留静态效果。
 
 `lib/time/temporal.ts` 在应用启动前初始化 `globalThis.Temporal`。支持 Temporal 的浏览器使用原生实现，其余浏览器加载随应用交付的兼容库。日期校验、排序、UTC 时间戳、时区展示和排班均使用 Temporal。Day.js 用于适配 Ant Design 日期选择控件的值。已有日期偏好和自定义格式表达式仍可使用。
 
@@ -73,7 +73,7 @@ API 参考页使用折叠列表，展开的接口可通过 URL 分享。详情�
 | `libraries/ui/styles/panel.css` 与 `surface-geometry.css`（`d3e4e8ff`、`a99193ee`） | 共享列表外框、行分隔线及语义圆角 |
 | `modules/login/ui/src/LoginAurora.tsx`、`LoginSurface.tsx` 与 `login.css`（`b336dd75`） | 登录页、通行密钥绑定页及公网访问说明页复用 `deploy/fuyao-admin/static-page/aurora-*.js` 的绘制与播放逻辑。公网访问说明页作为独立站点出现在平台首页。站点所有者以平台管理员身份配置标题、提示语、内置模板、配色和背景，并通过站点的 Caddy 入口管理已登记的公网配置 |
 | `libraries/platform-ui/components/AppearanceProvider.tsx` 与 `libraries/platform-ui/lib/appearance.ts` | `lib/theme` 的浏览器级明暗模式、12 个强调色预设、自定义颜色和个人内容底色（`3ce49448`） |
-| `modules/decoration.festivals`、`modules/decoration.snow`、`libraries/core/calendarInterval.ts` 和 `libraries/ui/CalendarIntervalEditor.tsx`（`accea6b0`） | 节日插画、保留本仓随机枝形的飘雪、按序叠加和可复用区间编辑器。农历日期及节气由 tyme4ts 计算，[MIT 许可](../frontend/public/licenses/tyme4ts.txt)随控制台分发 |
+| `modules/decoration.festivals`、`modules/decoration.snow`、`libraries/core/calendarInterval.ts` 和 `libraries/ui/CalendarIntervalEditor.tsx`（`accea6b0`） | 节日插画、共享六臂随机枝形的飘雪、按序叠加和可复用区间编辑器。农历日期及节气由 tyme4ts 计算，[MIT 许可](../frontend/public/licenses/tyme4ts.txt)随控制台分发 |
 | `frontend/styles/shell.css` 的 `.workspace-surface`、`.workspace` 与 `scroll-edge-blur` | `styles/shell.css` 的到边滚动：桌面端滚动面上探至顶栏下方并延伸到窗口底边，列表随正文滚动、表头吸顶于模糊带下方（有列表标题时紧随标题），编辑器伸展页贴到窗口底边 |
 | `libraries/core/temporal.ts`（`165a6512`） | `lib/time/temporal.ts` 优先使用全局原生 Temporal，回退到同一兼容库。兼容库及 JSBI 许可在 `/licenses/` |
 | `frontend/components/platform/sidebar/kubai/line.js` 与 `line-motion.js` | `components/icons/kubai/` 的 Kubai Line 渲染器与动效引擎；`Icon` 挂载时把悬停与激活动效绑定到所在控件 |

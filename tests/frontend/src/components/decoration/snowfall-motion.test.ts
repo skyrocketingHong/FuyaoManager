@@ -1,18 +1,17 @@
 // @vitest-environment jsdom
 import { expect, it, vi } from 'vitest';
-import { startSnowfall } from '../../../../../frontend/src/components/decoration/snowfallMotion';
+import { makeCrystal, startSnowfall } from '../../../../../frontend/src/components/decoration/snowfallMotion';
 
 it('releases a dragged crystal from the pointer position and deposits snow beneath the landing', () => {
 	const field = document.createElement('div');
-	const flake = document.createElement('span');
-	flake.className = 'snow-particle';
+	const flake = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+	flake.setAttribute('class', 'platform-snow-crystal');
 	field.append(flake);
 	document.body.append(field);
 	const bank = document.createElementNS('http://www.w3.org/2000/svg', 'path');
 	const button = document.createElement('button');
 	document.body.append(button);
 	Object.defineProperties(field, { clientWidth: { value: 500 }, clientHeight: { value: 400 } });
-	Object.defineProperty(flake, 'offsetWidth', { value: 18 });
 	vi.spyOn(flake, 'getBoundingClientRect').mockReturnValue(DOMRect.fromRect({ x: 50, y: 40, width: 18, height: 18 }));
 
 	const animations: Array<{
@@ -33,7 +32,7 @@ it('releases a dragged crystal from the pointer position and deposits snow benea
 		target.dispatchEvent(new PointerEvent(type, { bubbles: true, isPrimary: true, pointerType: 'mouse',
 			pointerId: 1, button: 0, buttons: 1, clientX: 52, clientY: 44, ...options }));
 
-	const motion = startSnowfall(field, bank)!;
+	const motion = startSnowfall(field, bank, [makeCrystal()])!;
 	try {
 		point('pointerdown', button);
 		point('pointerdown', document.body, { pointerType: 'touch' });

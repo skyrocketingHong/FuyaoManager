@@ -107,18 +107,18 @@ it('adds a rule, renders random six-way snow and resumes the same particles with
 	await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
 	const overlay = container.querySelector('.platform-decoration')!;
-	const flakes = [...overlay.querySelectorAll<HTMLElement>('.snow-particle')];
+	const flakes = [...overlay.querySelectorAll<SVGSVGElement>('.platform-snow-crystal')];
 	expect(overlay.getAttribute('aria-hidden')).toBe('true');
 	expect(overlay.hasAttribute('inert')).toBe(true);
-	expect(flakes).toHaveLength(24);
+	expect(flakes).toHaveLength(Math.max(24, Math.min(80, Math.round(window.innerWidth / 24))));
 	expect(flakes.every((flake) => flake.children.length === 6)).toBe(true);
-	expect(new Set(flakes.map((flake) => flake.getAttribute('style'))).size).toBeGreaterThan(1);
+	expect(new Set(flakes.map((flake) => flake.firstElementChild?.getAttribute('d'))).size).toBeGreaterThan(1);
 	const savedRules = localStorage.getItem(decorationStorageKey);
 	fireEvent.click(screen.getByRole('button', { name: 'Pause Snowfall' }));
 	expect(overlay.hasAttribute('data-paused')).toBe(true);
 	fireEvent.click(screen.getByRole('button', { name: 'Resume Snowfall' }));
 	expect(overlay.hasAttribute('data-paused')).toBe(false);
-	expect(overlay.querySelector('.snow-particle')).toBe(flakes[0]);
+	expect(overlay.querySelector('.platform-snow-crystal')).toBe(flakes[0]);
 	expect(localStorage.getItem(decorationStorageKey)).toBe(savedRules);
 	fireEvent.click(screen.getByRole('switch', { name: 'Enable rule 1' }));
 	await waitFor(() => expect(container.querySelector('.platform-decoration')).toBeNull());
@@ -133,7 +133,7 @@ function setAlwaysEffects(...effects: string[]) {
 	updateDecorationRules(() => effects.map((effect, index) => ({ ...always, id: `rule-${index}`, effect })));
 }
 
-it('stacks the winter village with the original random snow crystals, preserving identity through reorder and pause', () => {
+it('stacks the winter village with the random six-arm snow crystals, preserving identity through reorder and pause', () => {
 	setLocale('en-US');
 	setAlwaysEffects('winter-village', 'snowfall', 'winter-village');
 	let step = 0;
@@ -142,24 +142,21 @@ it('stacks the winter village with the original random snow crystals, preserving
 	const layers = () => [...container.querySelectorAll<HTMLElement>('.platform-decoration')];
 	expect(layers().map(node => node.dataset.effect)).toEqual(['winter-village', 'snowfall']);
 	expect(layers()[0].querySelector('img')?.getAttribute('src')).toContain('winter-village.svg');
-	const flakes = [...layers()[1].querySelectorAll<HTMLElement>('.snow-particle')];
-	expect(flakes).toHaveLength(24);
-	expect(new Set(flakes.map(flake => flake.dataset.crystal))).toEqual(new Set(['0', '1', '2']));
-	for (let variation = 1; variation <= 4; variation++) {
-		const values = flakes.map(flake => flake.style.getPropertyValue(`--snow-variation-${variation}`));
-		expect(values.every(value => value !== '')).toBe(true);
-		expect(new Set(values).size).toBeGreaterThan(1);
-	}
-	expect([...flakes[0].children].map(arm => (arm as HTMLElement).style.getPropertyValue('--snow-arm'))).toEqual(['0', '1', '2', '3', '4', '5']);
+	const flakes = [...layers()[1].querySelectorAll<SVGSVGElement>('.platform-snow-crystal')];
+	expect(flakes).toHaveLength(Math.max(24, Math.min(80, Math.round(window.innerWidth / 24))));
+	expect(new Set(flakes.map(flake => flake.firstElementChild?.getAttribute('d'))).size).toBeGreaterThan(1);
+	expect(new Set(flakes.map(flake => flake.getAttribute('width'))).size).toBeGreaterThan(1);
+	expect([...flakes[0].children].map(arm => arm.getAttribute('transform')))
+		.toEqual([0, 60, 120, 180, 240, 300].map(angle => `rotate(${angle})`));
 	act(() => setAlwaysEffects('snowfall', 'winter-village'));
 	expect(layers().map(node => node.dataset.effect)).toEqual(['snowfall', 'winter-village']);
-	expect(layers()[0].querySelector('.snow-particle')).toBe(flakes[0]);
+	expect(layers()[0].querySelector('.platform-snow-crystal')).toBe(flakes[0]);
 	const persisted = localStorage.getItem(decorationStorageKey);
 	fireEvent.click(screen.getByRole('button', { name: 'Pause decorations' }));
 	expect(layers().every(node => node.hasAttribute('data-paused'))).toBe(true);
 	fireEvent.click(screen.getByRole('button', { name: 'Resume decorations' }));
 	expect(layers().every(node => !node.hasAttribute('data-paused'))).toBe(true);
-	expect(layers()[0].querySelector('.snow-particle')).toBe(flakes[0]);
+	expect(layers()[0].querySelector('.platform-snow-crystal')).toBe(flakes[0]);
 	expect(localStorage.getItem(decorationStorageKey)).toBe(persisted);
 	rerender(<Layers eligible={false} />);
 	expect(layers()).toEqual([]);
