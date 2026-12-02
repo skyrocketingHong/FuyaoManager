@@ -47,6 +47,7 @@ vi.mock('../../../../frontend/src/components/layout/SiteBoundary', () => ({ useC
 vi.mock('../../../../frontend/src/lib/api/content', async (original) => ({
 	...(await original<typeof service>()),
 	getPlatformContent: vi.fn(),
+	getPlatformAMap: vi.fn(),
 	getContentSources: vi.fn(),
 	putContentSources: vi.fn(),
 	getSiteOverview: vi.fn()
@@ -67,6 +68,11 @@ vi.mock('../../../../frontend/src/lib/api/management', async (original) => ({
 	getFootprints: vi.fn(),
 	putFootprints: vi.fn(),
 	getSiteConfig: vi.fn()
+}));
+
+vi.mock('../../../../frontend/src/components/AMapFrame', () => ({
+	default: ({ mapKey, title }: { mapKey: string; title: string }) =>
+		<iframe title={title} data-map-key={mapKey} />
 }));
 
 const independent: service.ContentSources = {
@@ -123,6 +129,7 @@ beforeEach(() => {
 		counts: { posts: 0, albums: 0, photos: 0, places: 0, friends: 0 },
 		amap: {}
 	});
+	vi.mocked(service.getPlatformAMap).mockResolvedValue({ data: { browserKey: 'console-key', serviceHost: '', amapSecurityCodeSet: true, digest: 'map' }, etag: '"map"' });
 	vi.mocked(service.getContentSources).mockResolvedValue({
 		data: { sources: { ...independent }, revision: 1 },
 		etag: '"sources-1"'
@@ -176,6 +183,40 @@ it.each([
 		expect(screen.queryByText('route-crash')).toBeNull();
 	}
 );
+
+it.each(['independent', 'platform'] as const)('uses the console map key when a site album reads %s content', async (source) => {
+	vi.mocked(service.getContentSources).mockResolvedValue({
+		data: { sources: { ...independent, albums: source }, revision: 2 }, etag: '"sources-2"'
+	});
+	vi.mocked(content.getAlbums).mockResolvedValue({
+		index: { schemaVersion: 1, years: [2026], totalPhotos: 1, devices: [] }, digest: '"albums"'
+	});
+	vi.mocked(content.getAlbumYear).mockResolvedValue({
+		year: { year: 2026, photos: [{ filename: 'lake', path: 'lake.jpg', title: 'Lake', gps: { latitude: 30, longitude: 120 } }] },
+		digest: '"year"'
+	});
+	mount(<ContentScopeProvider site={site()} resource="albums"><AlbumsPage /></ContentScopeProvider>, '/sites/site/albums');
+	expect((await screen.findByTitle('Photo locations')).getAttribute('data-map-key')).toBe('console-key');
+	expect(content.getAlbumYear).toHaveBeenCalledWith('site', '2026', expect.any(AbortSignal));
+	expect(service.getPlatformContent).not.toHaveBeenCalled();
+	expect(content.getSiteConfig).not.toHaveBeenCalled();
+	expect(Boolean(screen.queryByRole('button', { name: 'Upload photos' }))).toBe(source === 'independent');
+});
+
+it('keeps the independent place form editable and retries just the console map configuration', async () => {
+	vi.mocked(service.getPlatformAMap).mockRejectedValueOnce(new TypeError('offline'));
+	mount(<ContentScopeProvider site={site()} resource="footprints"><FootprintsPage /></ContentScopeProvider>, '/sites/site/footprints');
+	fireEvent.click(await screen.findByRole('button', { name: 'Add city' }));
+	const form = within(await screen.findByRole('dialog', { name: 'Add city' }));
+	expect(service.getPlatformAMap).not.toHaveBeenCalled();
+	fireEvent.change(form.getByRole('textbox', { name: /Chinese name/ }), { target: { value: '湖州' } });
+	fireEvent.click(form.getByRole('button', { name: 'Pick on map' }));
+	fireEvent.click(await form.findByRole('button', { name: 'Retry' }));
+	expect((await form.findByTitle('AMap picker (GCJ-02)')).getAttribute('data-map-key')).toBe('console-key');
+	expect(form.getByDisplayValue('湖州')).toBeTruthy();
+	expect(content.getSiteConfig).not.toHaveBeenCalled();
+	expect(content.getFootprints).toHaveBeenCalledExactlyOnceWith('site');
+});
 
 it('makes shared site content read-only and links to its platform editor', async () => {
 	vi.mocked(service.getContentSources).mockResolvedValue({

@@ -5,11 +5,11 @@ import { useAdminQuery } from '../lib/admin/requests';
 import { currentAuthGeneration } from '../lib/api/client';
 import {
 	getContentSources,
+	getPlatformAMap,
 	getPlatformContent,
 	platformContent,
 	type ContentResource,
-	type ContentTarget,
-	type PlatformContentMeta
+	type ContentTarget
 } from '../lib/api/content';
 import type { Site } from '../lib/api/management';
 import { t } from '../lib/i18n/index';
@@ -20,7 +20,7 @@ interface ContentScope {
 	target: ContentTarget | undefined;
 	key: string;
 	canEdit?: boolean;
-	amap?: PlatformContentMeta['amap'];
+	browserMapKey?: string;
 }
 const Context = createContext<ContentScope | null>(null);
 
@@ -37,10 +37,7 @@ export function ContentScopeProvider({
 		async (signal: AbortSignal) => {
 			if (!site) return { metadata: await getPlatformContent(signal), shared: false };
 			const { data } = await getContentSources(site.siteId, signal);
-			const shared = data.sources[resource] === 'platform';
-			const metadata =
-				shared && resource === 'footprints' ? await getPlatformContent(signal) : undefined;
-			return { shared, metadata };
+			return { shared: data.sources[resource] === 'platform', metadata: undefined };
 		},
 		[site?.siteId, site?.role, resource]
 	);
@@ -52,7 +49,7 @@ export function ContentScopeProvider({
 		(site ? site.role !== 'viewer' && !shared : query.data.metadata?.canEdit === true);
 	const key = `${currentAuthGeneration()}:${site?.siteId ?? 'platform'}:${resource}:${site?.role ?? ''}:${shared}:${canEdit}`;
 	return (
-		<Context.Provider key={key} value={{ target, key, canEdit, amap: query.data?.metadata?.amap }}>
+		<Context.Provider key={key} value={{ target, key, canEdit, browserMapKey: query.data?.metadata?.amap?.browserKey }}>
 			<div className="page-stack">
 				{query.error && (
 					<Alert
@@ -82,4 +79,21 @@ export function useContentScope(): ContentScope {
 	const context = useContext(Context);
 	const { siteId } = useParams<{ siteId: string }>();
 	return context ?? { target: siteId, key: siteId ?? 'unresolved' };
+}
+
+/** Console maps use the platform key paired with the console's AMap proxy in every content scope. */
+export function ContentMapKey({ children }: { children: (key: string) => ReactNode }) {
+	const key = useContentScope().browserMapKey;
+	if (key !== undefined) return children(key);
+	return <RequestedMapKey>{children}</RequestedMapKey>;
+}
+
+function RequestedMapKey({ children }: { children: (key: string) => ReactNode }) {
+	const query = useAdminQuery(getPlatformAMap);
+	if (query.error) {
+		return <Alert type="warning" showIcon title={t('footprints.mapUnavailable')}
+			description={t(query.error)} action={<RetryButton onClick={query.reload} />} />;
+	}
+	if (!query.data) return <PageLoading spec="section" />;
+	return children(query.data.data.browserKey);
 }

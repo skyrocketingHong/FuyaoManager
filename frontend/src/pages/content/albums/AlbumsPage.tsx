@@ -48,12 +48,11 @@ export default function AlbumsPage() {
 			key={`${scope.key}:${currentAuthGeneration()}`}
 			target={scope.target}
 			canEdit={scope.canEdit}
-			mapKey={scope.amap?.browserKey ?? ''}
 		/>
 	);
 }
 
-function AlbumWorkspace({ target, canEdit, mapKey }: { target?: ContentTarget; canEdit?: boolean; mapKey: string }) {
+function AlbumWorkspace({ target, canEdit }: { target?: ContentTarget; canEdit?: boolean }) {
 	const confirmDialog = useConfirmDialog();
 	const feedback = useFeedback();
 	const [params, setParams] = usePageQuery();
@@ -552,7 +551,7 @@ function AlbumWorkspace({ target, canEdit, mapKey }: { target?: ContentTarget; c
 					) : (
 						<>
 							{located > 0 && (
-								<AlbumMap photos={photos} mapKey={mapKey} onSelect={openPhoto} />
+								<AlbumMap photos={photos} onSelect={openPhoto} />
 							)}
 							<AlbumPhotos
 								target={target}

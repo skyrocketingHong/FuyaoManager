@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import { Button, Form, Input, InputNumber, Modal } from 'antd';
 import AMapFrame from '../../../components/AMapFrame';
+import { ContentMapKey } from '../../../components/ContentScopeProvider';
 import Icon from '../../../components/icons/Icon';
 import { t } from '../../../lib/i18n/index';
 import type { FootprintCity, FootprintPlace } from '../../../lib/api/management';
@@ -11,7 +12,6 @@ export default function FootprintEditorDialog({
 	open,
 	title,
 	record,
-	mapKey,
 	hasDuplicateId,
 	onApply,
 	onDirty,
@@ -21,7 +21,6 @@ export default function FootprintEditorDialog({
 	open: boolean;
 	title: string;
 	record: FootprintCity | FootprintPlace;
-	mapKey: string;
 	hasDuplicateId: (id: string) => boolean;
 	onApply: (fields: FootprintFields) => void;
 	onDirty: (dirty: boolean) => void;
@@ -81,21 +80,23 @@ export default function FootprintEditorDialog({
 				</Button>
 				{open && showMap && (
 					<section id={mapId} className="footprint-map" aria-label={t('footprints.pickerTitle')}>
-						<AMapFrame
-							mode="pick"
-							mapKey={mapKey}
-							title={t('footprints.pickerTitle')}
-							hint={t('footprints.picking')}
-							className="footprint-map-canvas"
-							getCenter={() => {
-								const { lng, lat } = form.getFieldValue('coordinates') ?? record.coordinates;
-								return [lng, lat];
-							}}
-							onPick={([lng, lat]) => {
-								form.setFieldValue('coordinates', { lng, lat });
-								onDirty(true);
-							}}
-						/>
+						<ContentMapKey>{(mapKey) => (
+							<AMapFrame
+								mode="pick"
+								mapKey={mapKey}
+								title={t('footprints.pickerTitle')}
+								hint={t('footprints.picking')}
+								className="footprint-map-canvas"
+								getCenter={() => {
+									const { lng, lat } = form.getFieldValue('coordinates') ?? record.coordinates;
+									return [lng, lat];
+								}}
+								onPick={([lng, lat]) => {
+									form.setFieldValue('coordinates', { lng, lat });
+									onDirty(true);
+								}}
+							/>
+						)}</ContentMapKey>
 					</section>
 				)}
 				<Form.Item name="description" label={t('footprints.description')} className="footprint-description">
