@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/content"
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/contentbind"
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/store"
@@ -527,5 +528,89 @@ func TestDatabaseBlogPreservesRootArticlePublicationPath(t *testing.T) {
 	parsed, err := content.ParsePost("root.md", data)
 	if err != nil || parsed.Category != "" || len(parsed.Categories) != 0 || !strings.Contains(parsed.Body, "root body") {
 		t.Fatalf("root post moved: %+v %v", parsed, err)
+	}
+}
+
+func TestTransferBlogRetainsIdentifiersRevisionsAndMedia(t *testing.T) {
+	w := newWorkspaceTestWorld(t)
+	ctx := t.Context()
+	site := w.createSite(t, "transfer-blog").Site.ID
+	platform := content.PlatformScopeID
+	for _, id := range []uuid.UUID{site, platform} {
+		if _, _, err := w.env.store.Blog.SavePostDirectory(id, "travel", "Travel", content.Digest(nil)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	create := func(scope uuid.UUID, slug string) content.Post {
+		p, err := w.env.store.Blog.CreatePost(scope, content.Post{Title: "Title", Slug: slug, Category: "travel", Categories: []string{"travel"}, Tags: []string{"travel"}, Date: "2026-01-01", Body: "Text"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	source := create(site, "one")
+	unique := create(site, "two")
+	dest := create(platform, "one")
+	// A previous revision of the identical source row must remain retrievable.
+	source.Body = "Previous revision"
+	var err error
+	source, err = w.env.store.Blog.SavePost(site, source, source.Digest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	transfer := func() error {
+		tx, err := w.env.pool.Begin(ctx)
+		if err != nil {
+			return err
+		}
+		defer tx.Rollback(ctx)
+		if err = store.TransferBlogToPlatform(ctx, tx, site); err != nil {
+			return err
+		}
+		return tx.Commit(ctx)
+	}
+	if err := transfer(); !errors.Is(err, content.ErrExists) || !strings.Contains(err.Error(), "one") {
+		t.Fatalf("expected named collision: %v", err)
+	}
+	source.Body = "Text"
+	source, err = w.env.store.Blog.SavePost(site, source, source.Digest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const media = "/wp-content/uploads/2026/01/image.jpg"
+	if err := w.env.store.PostMedia.Put(ctx, site, media, tinyJPEGBytes); err != nil {
+		t.Fatal(err)
+	}
+	sourceID := uuid.MustParse(source.ID)
+	revisions, err := w.env.store.Blog.ListPostRevisions(ctx, site, sourceID)
+	if err != nil || len(revisions) != 3 {
+		t.Fatalf("source history: %v %v", revisions, err)
+	}
+	if err := transfer(); err != nil {
+		t.Fatal(err)
+	}
+	if err := transfer(); err != nil {
+		t.Fatalf("rerun: %v", err)
+	}
+	for _, key := range []string{source.ID, "database:" + source.ID, "@one"} {
+		got, err := w.env.store.Blog.GetPost(platform, key)
+		if err != nil || got.ID != dest.ID {
+			t.Fatalf("alias %q: %+v %v", key, got, err)
+		}
+	}
+	got, err := w.env.store.Blog.GetPost(platform, "@two")
+	if err != nil || got.ID != unique.ID {
+		t.Fatalf("unique identity: %v %v", got, err)
+	}
+	if _, err := w.env.store.Blog.GetPost(site, unique.ID); !errors.Is(err, content.ErrNotFound) {
+		t.Fatal("source still owns moved article")
+	}
+	for _, rev := range revisions {
+		if _, err := w.env.store.Blog.GetPostRevision(ctx, platform, uuid.MustParse(dest.ID), rev.ID); err != nil {
+			t.Fatalf("lost history %s: %v", rev.ID, err)
+		}
+	}
+	if data, _, err := w.env.store.PostMedia.Get(ctx, platform, media); err != nil || len(data) == 0 {
+		t.Fatalf("transferred media: %v", err)
 	}
 }

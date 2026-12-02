@@ -163,14 +163,18 @@ func (s *BlogStore) ListPosts(scope uuid.UUID, query string, page, pageSize int,
 	return posts, total, nil
 }
 
-// resolveBlogPost accepts stable database IDs and legacy paths for old clients.
+const blogPostKeyPredicate = `scope_id=$1 AND (
+	id::text=$2 OR legacy_path=$2 OR (left($2,1)='@' AND slug=substr($2,2))
+	OR id IN (SELECT post_id FROM blog_post_aliases WHERE alias_id::text=$2 OR legacy_path=$2))`
+
+// resolveBlogPost accepts IDs, @slug handles and imported legacy paths.
 // ASVS 1.2.4/8.2.2: bind the identifier and scope as query parameters.
 func resolveBlogPost(ctx context.Context, tx pgx.Tx, scope uuid.UUID, key string) (uuid.UUID, []byte, []byte, string, error) {
 	var id uuid.UUID
 	var data, original []byte
 	var digest string
 	err := tx.QueryRow(ctx, `SELECT id,document,original,digest FROM blog_posts
-		WHERE scope_id=$1 AND (id::text=$2 OR legacy_path=$2) FOR UPDATE`, scope, key).Scan(&id, &data, &original, &digest)
+		WHERE `+blogPostKeyPredicate+` FOR UPDATE`, scope, key).Scan(&id, &data, &original, &digest)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return uuid.Nil, nil, nil, "", content.ErrNotFound
 	}
@@ -185,7 +189,7 @@ func (s *BlogStore) GetPost(scope uuid.UUID, key string) (content.Post, error) {
 	}
 	var data []byte
 	var digest string
-	err := s.pool.QueryRow(ctx, `SELECT document,digest FROM blog_posts WHERE scope_id=$1 AND (id::text=$2 OR legacy_path=$2)`, scope, key).Scan(&data, &digest)
+	err := s.pool.QueryRow(ctx, `SELECT document,digest FROM blog_posts WHERE `+blogPostKeyPredicate, scope, key).Scan(&data, &digest)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return content.Post{}, content.ErrNotFound
 	}
