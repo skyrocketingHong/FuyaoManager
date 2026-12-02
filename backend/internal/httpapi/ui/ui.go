@@ -14,7 +14,7 @@ import (
 // antd uses inline styles. The map frame loads its SDK under its own policy.
 const uiCSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
 
-// The SDK uses eval for renderer modules and a javascript: sizing probe.
+// The SDK uses eval for renderer modules.
 // Only the opaque frame gets those permissions. Service requests go through
 // amapproxy, while initialization and the standard basemap CDN are direct.
 const amapFrameCSP = "default-src 'none'; sandbox allow-scripts; frame-ancestors 'self'; base-uri 'none'; form-action 'none'; " +

@@ -1,14 +1,16 @@
 // Package amapproxy serves the AMap JS SDK's service-host path for the admin
 // console. With a service host configured, the SDK sends its REST, style
 // and vector requests to <origin>/_AMapService/... instead of AMap's hosts.
-// The proxy checks the console's referrer, forwards to fixed AMap upstreams
-// and adds the platform's write-only security code. The sandboxed map frame
-// uses a referrer check to read the proxy's responses from its opaque origin.
+// The proxy forwards to fixed AMap upstreams and adds the platform's write-only
+// security code. The console obtains a short-lived ticket for its opaque map
+// frame. Regular console requests retain the referrer check.
 package amapproxy
 
 import (
 	"bytes"
+	"crypto/rand"
 	"encoding/json"
+	"errors"
 	"io"
 	"mime"
 	"net/http"
@@ -41,8 +43,13 @@ type SecurityCode func() (string, error)
 // unproxied key would.
 func New(origin string, code SecurityCode, next http.Handler) http.Handler {
 	origin = strings.TrimSuffix(origin, "/")
+	var key frameTicketKey
+	rand.Read(key[:])
 	client := &http.Client{
-		Timeout:   20 * time.Second,
+		Timeout: 20 * time.Second,
+		CheckRedirect: func(*http.Request, []*http.Request) error {
+			return errors.New("map service redirected")
+		},
 		Transport: &http.Transport{MaxIdleConnsPerHost: 8, ResponseHeaderTimeout: 15 * time.Second},
 	}
 	proxy := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -50,14 +57,13 @@ func New(origin string, code SecurityCode, next http.Handler) http.Handler {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Add("Vary", "Origin, Referer")
 
-		// Only the console's own pages may use the proxy.
-		referer, _ := url.Parse(r.Referer())
-		if origin != "" && originOf(referer) != origin {
-			http.Error(w, "forbidden referer", http.StatusForbidden)
+		if r.URL.Path == PathPrefix+"frame-ticket" {
+			key.serveTicket(w, r, consoleOrigin(r, origin))
 			return
 		}
-		if isMapFrameRequest(r, referer, origin) {
-			w.Header().Set("Access-Control-Allow-Origin", "null")
+		path, ok := key.servicePath(w, r, origin)
+		if !ok {
+			return
 		}
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
 			w.Header().Set("Allow", "GET, HEAD")
@@ -66,13 +72,13 @@ func New(origin string, code SecurityCode, next http.Handler) http.Handler {
 		}
 		// The upstream rules match on the path that follows the prefix, which
 		// keeps its leading slash after the prefix is removed.
-		path := "/" + strings.TrimPrefix(r.URL.Path, PathPrefix)
-		upstream, ok := upstreamFor(path)
+		upstream, ok := upstreamFor((&url.URL{Path: path}).EscapedPath())
 		if !ok {
 			http.Error(w, "unknown map service path", http.StatusNotFound)
 			return
 		}
 		query := r.URL.Query()
+		query.Del("jscode")
 		var callback string
 		if callbacks, present := query["callback"]; path == telemetryPath && present {
 			if len(callbacks) != 1 || !telemetryCallback.MatchString(callbacks[0]) {
@@ -185,14 +191,6 @@ func isMapFrameRequest(r *http.Request, referer *url.URL, allowedOrigin string) 
 	origins := r.Header.Values("Origin")
 	if len(origins) != 1 || origins[0] != "null" || referer == nil || referer.EscapedPath() != FramePath {
 		return false
-	}
-	if allowedOrigin == "" {
-		// The loopback development proxy preserves the browser-facing Host.
-		scheme := "http"
-		if r.TLS != nil {
-			scheme = "https"
-		}
-		allowedOrigin = scheme + "://" + r.Host
 	}
 	return originOf(referer) == allowedOrigin
 }

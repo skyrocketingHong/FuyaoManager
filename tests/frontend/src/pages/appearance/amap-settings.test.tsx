@@ -89,6 +89,17 @@ it('sends the security code only when one was typed', async () => {
 	await waitFor(() => expect((screen.getByLabelText(/Security code/) as HTMLInputElement).value).toBe(''));
 });
 
+it('requests map access when an administrator opens the saved configuration preview', async () => {
+	const request = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ ticket: 'preview-ticket', expiresIn: 3600 }));
+	mount();
+	const preview = await screen.findByRole('button', { name: 'Test saved configuration' });
+	expect(request).not.toHaveBeenCalled();
+	fireEvent.click(preview);
+	const frame = await screen.findByTitle<HTMLIFrameElement>('Test map');
+	expect(frame.getAttribute('src')).toBe('/_amap/frame.html');
+	expect(request).toHaveBeenCalledExactlyOnceWith('/_AMapService/frame-ticket', expect.objectContaining({ method: 'POST' }));
+});
+
 it('keeps the form and offers a refresh when the keys changed on the server', async () => {
 	mount();
 	const browserKey = await screen.findByLabelText('AMap browser key');
