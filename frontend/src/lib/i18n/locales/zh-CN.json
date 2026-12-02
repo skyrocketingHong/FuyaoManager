@@ -725,6 +725,7 @@
 	"ai.draftPost": "AI 生成摘要与标签",
 	"ai.draftTitle": "AI 未能生成文章摘要",
 	"ai.failed": "模型未返回可用结果。",
+	"ai.responseInvalid": "模型服务返回的响应格式异常。请检查 API 格式和 Base URL。",
 	"appearance.mode": "界面模式",
 	"appearance.interface": "界面外观",
 	"appearance.light": "日间",

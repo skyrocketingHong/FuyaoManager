@@ -9567,7 +9567,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The model service refused the call (`ai_rejected`) or could not be reached (`ai_unavailable`). */
+            /** @description The model service refused the request (`ai_rejected`), was unavailable (`ai_unavailable`), returned an invalid API response (`ai_response_invalid`), or produced no usable draft (`ai_unusable`). */
             502: {
                 headers: {
                     [name: string]: unknown;
@@ -9624,7 +9624,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
-            /** @description The model service refused the call (`ai_rejected`) or could not be reached (`ai_unavailable`). */
+            /** @description The model service refused the request (`ai_rejected`), was unavailable (`ai_unavailable`), returned an invalid API response (`ai_response_invalid`), or produced no usable draft (`ai_unusable`). */
             502: {
                 headers: {
                     [name: string]: unknown;

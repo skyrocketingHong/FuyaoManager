@@ -64,6 +64,10 @@ type Request struct {
 // key or the full provider response to the browser.
 var ErrUnavailable = errors.New("the model service could not be reached")
 
+// ErrInvalidResponse reports a successful HTTP response that does not match
+// the configured model API format.
+var ErrInvalidResponse = errors.New("the model service returned an invalid response for the configured API format")
+
 // ErrRejected reports the provider refused the call (bad key, unknown model,
 // content refusal); Status is its HTTP status.
 type ErrRejected struct{ Status int }
@@ -82,13 +86,14 @@ func (c Config) Complete(ctx context.Context, r Request) (string, error) {
 		body     any
 		headers  = map[string]string{"Content-Type": "application/json", "Accept": "application/json"}
 	)
+	baseURL := strings.TrimSuffix(c.BaseURL, "/")
 	switch c.Format {
 	case FormatOpenAI:
-		endpoint = strings.TrimSuffix(c.BaseURL, "/") + "/chat/completions"
+		endpoint = baseURL + "/chat/completions"
 		body = openAIRequest(c.Model, r)
 		headers["Authorization"] = "Bearer " + c.APIKey
 	case FormatAnthropic:
-		endpoint = strings.TrimSuffix(c.BaseURL, "/") + "/messages"
+		endpoint = baseURL + "/messages"
 		body = anthropicRequest(c.Model, r)
 		headers["x-api-key"] = c.APIKey
 		headers["anthropic-version"] = "2023-06-01"
@@ -121,27 +126,37 @@ func (c Config) Complete(ctx context.Context, r Request) (string, error) {
 		_, _ = io.Copy(io.Discard, io.LimitReader(res.Body, 64<<10))
 		return "", &ErrRejected{Status: res.StatusCode}
 	}
-	var payload struct {
-		Choices []struct {
-			Message struct {
-				Content string `json:"content"`
-			} `json:"message"`
-		} `json:"choices"`
-		Content []struct {
-			Type string `json:"type"`
-			Text string `json:"text"`
-		} `json:"content"`
-	}
-	if err := json.NewDecoder(io.LimitReader(res.Body, 8<<20)).Decode(&payload); err != nil {
+	const maxResponseBytes = 8 << 20
+	response, err := io.ReadAll(io.LimitReader(res.Body, maxResponseBytes+1))
+	if err != nil {
 		return "", ErrUnavailable
+	}
+	if len(response) > maxResponseBytes {
+		return "", ErrInvalidResponse
 	}
 	switch c.Format {
 	case FormatOpenAI:
-		if len(payload.Choices) == 0 {
-			return "", ErrUnavailable
+		var payload struct {
+			Choices []struct {
+				Message *struct {
+					Content string `json:"content"`
+				} `json:"message"`
+			} `json:"choices"`
+		}
+		if json.Unmarshal(response, &payload) != nil || len(payload.Choices) == 0 || payload.Choices[0].Message == nil {
+			return "", ErrInvalidResponse
 		}
 		return strings.TrimSpace(payload.Choices[0].Message.Content), nil
 	case FormatAnthropic:
+		var payload struct {
+			Content []struct {
+				Type string `json:"type"`
+				Text string `json:"text"`
+			} `json:"content"`
+		}
+		if json.Unmarshal(response, &payload) != nil || payload.Content == nil {
+			return "", ErrInvalidResponse
+		}
 		var text strings.Builder
 		for _, part := range payload.Content {
 			if part.Type == "text" {

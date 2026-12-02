@@ -3,6 +3,8 @@ import type { MessageKey } from './index';
 import { ApiError } from '../api/client';
 
 const codeToKey: Record<string, MessageKey> = {
+	ai_response_invalid: 'ai.responseInvalid',
+	ai_unusable: 'ai.failed',
 	artifact_protected: 'artifacts.protected',
 	artifact_referenced: 'artifacts.referenced',
 	artifact_not_found: 'artifacts.notFound',

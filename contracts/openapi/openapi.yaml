@@ -5390,7 +5390,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
         '502':
-          description: The model service refused the call (`ai_rejected`) or could not be reached (`ai_unavailable`).
+          description: The model service refused the request (`ai_rejected`), was unavailable (`ai_unavailable`), returned an invalid API response (`ai_response_invalid`), or produced no usable draft (`ai_unusable`).
           content:
             application/problem+json:
               schema:
@@ -5444,7 +5444,7 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
         '502':
-          description: The model service refused the call (`ai_rejected`) or could not be reached (`ai_unavailable`).
+          description: The model service refused the request (`ai_rejected`), was unavailable (`ai_unavailable`), returned an invalid API response (`ai_response_invalid`), or produced no usable draft (`ai_unusable`).
           content:
             application/problem+json:
               schema:

@@ -17,6 +17,7 @@ vi.mock('../../../../../frontend/src/lib/api/content', async (original) => ({
 	...(await original<typeof content>()),
 	getPlatformAI: vi.fn(),
 	putPlatformAI: vi.fn(),
+	testPlatformAI: vi.fn(),
 	describePhoto: vi.fn(),
 	draftPost: vi.fn()
 }));
@@ -93,4 +94,15 @@ it('stays hidden for accounts without the platform administrator role', async ()
 	mount();
 	await waitFor(() => expect(content.getPlatformAI).not.toHaveBeenCalled());
 	expect(document.body.textContent).not.toContain('Model access');
+});
+
+it.each([
+	['ai_response_invalid', 'The model service returned an unexpected response. Check the API format and base URL.'],
+	['ai_unusable', 'The model returned no usable result.']
+])('shows the saved model test failure for %s', async (code, message) => {
+	vi.mocked(content.testPlatformAI).mockRejectedValue(new ApiError(502, code, '', null));
+	mount();
+	fireEvent.click(await screen.findByRole('button', { name: 'Test saved configuration' }));
+	await screen.findByText(message);
+	expect(content.testPlatformAI).toHaveBeenCalledWith('"sha256:a"');
 });

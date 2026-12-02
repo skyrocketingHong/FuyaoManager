@@ -99,6 +99,82 @@ func TestAnthropicRequestShapeAndReply(t *testing.T) {
 	}
 }
 
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestAnthropicMessagesEndpoints(t *testing.T) {
+	previous := http.DefaultTransport
+	t.Cleanup(func() { http.DefaultTransport = previous })
+	for _, tt := range []struct{ baseURL, endpoint string }{
+		{"https://open.bigmodel.cn/api/anthropic/", "https://open.bigmodel.cn/api/anthropic/messages"},
+		{"https://open.bigmodel.cn/api/anthropic/v1", "https://open.bigmodel.cn/api/anthropic/v1/messages"},
+		{"https://custom.example/api/anthropic", "https://custom.example/api/anthropic/messages"},
+		{"https://open.bigmodel.cn/custom", "https://open.bigmodel.cn/custom/messages"},
+	} {
+		t.Run(tt.baseURL, func(t *testing.T) {
+			count := 0
+			http.DefaultTransport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
+				count++
+				if r.URL.String() != tt.endpoint {
+					t.Errorf("endpoint = %q, want %q", r.URL, tt.endpoint)
+				}
+				return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"content":[{"type":"text","text":"OK"}]}`))}, nil
+			})
+			cfg := Config{Format: FormatAnthropic, BaseURL: tt.baseURL, Model: "example"}
+			if out, err := cfg.Complete(context.Background(), Request{Prompt: "Reply with OK."}); err != nil || out != "OK" || count != 1 {
+				t.Fatalf("out = %q, err = %v, calls = %d", out, err, count)
+			}
+		})
+	}
+}
+
+func TestCompletionResponseShape(t *testing.T) {
+	for _, tt := range []struct {
+		name   string
+		format Format
+		body   string
+		valid  bool
+	}{
+		{"anthropic provider error", FormatAnthropic, `{"success":false,"code":500,"msg":"404 NOT_FOUND"}`, false},
+		{"anthropic null content", FormatAnthropic, `{"content":null}`, false},
+		{"openai no choices", FormatOpenAI, `{"choices":[]}`, false},
+		{"openai missing message", FormatOpenAI, `{"choices":[{"finish_reason":"stop"}]}`, false},
+		{"invalid JSON", FormatAnthropic, `{"content":`, false},
+		{"anthropic empty content", FormatAnthropic, `{"content":[]}`, true},
+		{"anthropic thinking only", FormatAnthropic, `{"content":[{"type":"thinking","thinking":"example"}]}`, true},
+		{"openai empty text", FormatOpenAI, `{"choices":[{"message":{"content":null}}]}`, true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				_, _ = io.WriteString(w, tt.body)
+			}))
+			defer server.Close()
+			cfg := Config{Format: tt.format, BaseURL: server.URL, Model: "example"}
+			out, err := cfg.Complete(context.Background(), Request{Prompt: "Reply with OK."})
+			var wantErr error
+			if !tt.valid {
+				wantErr = ErrInvalidResponse
+			}
+			if !errors.Is(err, wantErr) || out != "" {
+				t.Errorf("out = %q, err = %v, want %v", out, err, wantErr)
+			}
+		})
+	}
+}
+
+func TestInterruptedResponseIsUnavailable(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Length", "100")
+		_, _ = io.WriteString(w, `{"content":`)
+	}))
+	defer server.Close()
+	cfg := Config{Format: FormatAnthropic, BaseURL: server.URL, Model: "example"}
+	if _, err := cfg.Complete(context.Background(), Request{Prompt: "Reply with OK."}); !errors.Is(err, ErrUnavailable) {
+		t.Fatalf("interrupted response: %v", err)
+	}
+}
+
 // TestProviderFailuresCarryNoSecrets checks that a refused or unreachable
 // provider yields a typed error that carries neither the key nor its body.
 func TestProviderFailuresCarryNoSecrets(t *testing.T) {

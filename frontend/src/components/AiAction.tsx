@@ -38,8 +38,9 @@ export default function AiAction({
 			// The caller applies the result inside run().
 			await run();
 		} catch (error) {
-			const key = error instanceof ApiError ? error.detail || apiErrorKey(error) : null;
-			setFailure(key ?? t('ai.failed'));
+			const key = apiErrorKey(error);
+			const detail = error instanceof ApiError ? error.detail : null;
+			setFailure(key ? t(key) : detail || t('ai.failed'));
 		} finally {
 			setBusy(false);
 		}

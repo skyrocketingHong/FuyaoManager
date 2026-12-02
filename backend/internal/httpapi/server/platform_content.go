@@ -220,17 +220,32 @@ func (a *API) handleTestPlatformAI(w http.ResponseWriter, r *http.Request, auth 
 	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 	defer cancel()
 	output, err := (aiproxy.Config{Format: aiproxy.Format(settings.Format), BaseURL: settings.BaseURL, Model: settings.Model, APIKey: settings.APIKey}).Complete(ctx, aiproxy.Request{Prompt: "Reply with OK.", MaxTokens: 32})
+	if err != nil {
+		if !writeAIProviderError(w, err) {
+			httprequest.WriteProblem(w, http.StatusBadGateway, "ai_unavailable", aiproxy.ErrUnavailable.Error())
+		}
+		return
+	}
+	if strings.TrimSpace(output) == "" {
+		httprequest.WriteProblem(w, http.StatusBadGateway, "ai_unusable", "The model returned an empty response.")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func writeAIProviderError(w http.ResponseWriter, err error) bool {
 	var rejected *aiproxy.ErrRejected
 	switch {
 	case errors.As(err, &rejected):
 		httprequest.WriteProblem(w, http.StatusBadGateway, "ai_rejected", rejected.Error())
-	case err != nil:
+	case errors.Is(err, aiproxy.ErrInvalidResponse):
+		httprequest.WriteProblem(w, http.StatusBadGateway, "ai_response_invalid", aiproxy.ErrInvalidResponse.Error())
+	case errors.Is(err, aiproxy.ErrUnavailable):
 		httprequest.WriteProblem(w, http.StatusBadGateway, "ai_unavailable", aiproxy.ErrUnavailable.Error())
-	case strings.TrimSpace(output) == "":
-		httprequest.WriteProblem(w, http.StatusBadGateway, "ai_unusable", "The model returned an empty response.")
 	default:
-		w.WriteHeader(http.StatusNoContent)
+		return false
 	}
+	return true
 }
 
 // draftPostRequest asks the model for a summary and tag suggestions for an
@@ -288,13 +303,7 @@ func (a *API) handleDraftPost(w http.ResponseWriter, r *http.Request, auth store
 		JSON:      true,
 	})
 	if err != nil {
-		var rejected *aiproxy.ErrRejected
-		switch {
-		case errors.As(err, &rejected):
-			httprequest.WriteProblem(w, http.StatusBadGateway, "ai_rejected", rejected.Error())
-		case errors.Is(err, aiproxy.ErrUnavailable):
-			httprequest.WriteProblem(w, http.StatusBadGateway, "ai_unavailable", err.Error())
-		default:
+		if !writeAIProviderError(w, err) {
 			httprequest.WriteProblem(w, http.StatusBadRequest, "ai_failed", "The model did not return a usable answer.")
 		}
 		return
@@ -428,13 +437,7 @@ func (a *API) handleDescribePhoto(w http.ResponseWriter, r *http.Request, auth s
 		JSON:      true,
 	})
 	if err != nil {
-		var rejected *aiproxy.ErrRejected
-		switch {
-		case errors.As(err, &rejected):
-			httprequest.WriteProblem(w, http.StatusBadGateway, "ai_rejected", rejected.Error())
-		case errors.Is(err, aiproxy.ErrUnavailable):
-			httprequest.WriteProblem(w, http.StatusBadGateway, "ai_unavailable", err.Error())
-		default:
+		if !writeAIProviderError(w, err) {
 			httprequest.WriteProblem(w, http.StatusBadRequest, "ai_failed", "The model did not return a usable answer.")
 		}
 		return

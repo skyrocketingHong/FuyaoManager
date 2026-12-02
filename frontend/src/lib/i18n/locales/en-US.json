@@ -725,6 +725,7 @@
 	"ai.draftPost": "Draft summary and tags",
 	"ai.draftTitle": "The model did not draft the article",
 	"ai.failed": "The model returned no usable result.",
+	"ai.responseInvalid": "The model service returned an unexpected response. Check the API format and base URL.",
 	"appearance.mode": "Color mode",
 	"appearance.interface": "Interface appearance",
 	"appearance.light": "Light",
