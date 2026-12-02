@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import AppearanceProvider from '../../../../../frontend/src/components/AppearanceProvider';
 import AppearancePage from '../../../../../frontend/src/pages/appearance/AppearancePage';
@@ -255,17 +255,19 @@ it('moves colors on middle-tone backgrounds toward the reachable contrast extrem
 });
 
 it('applies the real mode and palette controls to both antd and CSS and resets them', async () => {
-	render(
+	const { container } = render(
 		<MemoryRouter>
 			<AppearanceProvider>
 				<AppearancePage />
 			</AppearanceProvider>
 		</MemoryRouter>
 	);
-	fireEvent.click(screen.getByRole('radio', { name: 'Dark' }));
+	const controls = within(container.querySelector<HTMLElement>('.appearance-settings')!);
+	const header = within(container.querySelector<HTMLElement>('.appearance-page > .table-panel-header')!);
+	fireEvent.click(controls.getByRole('radio', { name: 'Dark' }));
 	await waitFor(() => expect(document.documentElement.classList.contains('dark')).toBe(true));
 	expect(document.documentElement.style.colorScheme).toBe('dark');
-	fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Accent color' }));
+	fireEvent.mouseDown(controls.getByRole('combobox', { name: 'Accent color' }));
 	fireEvent.click(await screen.findByText('Purple', { selector: '.ant-select-item-option-content span' }));
 	await waitFor(() => expect(themeSnapshot().accent).toBe('#722ed1'));
 	expect(document.documentElement.style.getPropertyValue('--accent')).toBe(
@@ -275,11 +277,11 @@ it('applies the real mode and palette controls to both antd and CSS and resets t
 		setAppearance({ accent: '#ffffff' });
 		setTimePreferences({ timezone: 'Asia/Shanghai' });
 	});
-	expect(screen.getByRole('button', { name: 'Custom color #FFFFFF' })).toBeDefined();
-	fireEvent.click(screen.getByRole('button', { name: 'Reset appearance and time' }));
+	expect(controls.getByRole('button', { name: 'Custom color #FFFFFF' })).toBeDefined();
+	fireEvent.click(header.getByRole('button', { name: 'Reset appearance and time' }));
 	await waitFor(() => expect(themeSnapshot()).toEqual({ ...defaultAppearance, dark: false }));
 	expect(timeSnapshot()).toEqual(defaultTimePreferences);
-	expect(screen.getByRole('button', { name: 'Reset appearance and time' }).getAttribute('aria-disabled')).toBe('true');
+	expect(header.getByRole('button', { name: 'Reset appearance and time' }).getAttribute('aria-disabled')).toBe('true');
 	expect(document.documentElement.classList.contains('dark')).toBe(false);
 	expect(document.documentElement.style.colorScheme).toBe('light');
 });

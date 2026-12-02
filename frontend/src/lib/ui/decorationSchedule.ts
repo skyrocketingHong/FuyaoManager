@@ -90,16 +90,26 @@ export function normalizeDecorationSchedule(value: unknown): DecorationSchedule 
 	}
 }
 
+// Read the lunar month directly from ICU. Some ICU versions return "Mo8"
+// to the Temporal polyfill's month parser for an ordinary (non-leap) month.
+const lunarDate = new Intl.DateTimeFormat('zh-CN', {
+	calendar: 'chinese', numberingSystem: 'latn', timeZone: 'UTC', month: 'long', day: 'numeric'
+});
+
+function isMidAutumn(date: TemporalTypes.PlainDate): boolean {
+	if (lunarDate.resolvedOptions().calendar !== 'chinese') return false;
+	const parts = lunarDate.formatToParts(date.toZonedDateTime('UTC').epochMilliseconds);
+	return parts.some(part => part.type === 'month' && part.value === '八月') &&
+		parts.some(part => part.type === 'day' && part.value === '15');
+}
+
 function matchesSchedule(schedule: DecorationSchedule, now: TemporalTypes.PlainDateTime): boolean {
 	switch (schedule.mode) {
 		case 'always':
 			return true;
 		case 'holiday': {
 			const holiday = decorationHolidays.find(({ id }) => id === schedule.holiday);
-			if (holiday?.id === 'mid-autumn') {
-				const lunar = now.toPlainDate().withCalendar('chinese');
-				return lunar.monthCode === 'M08' && lunar.day === holiday.day;
-			}
+			if (holiday?.id === 'mid-autumn') return isMidAutumn(now.toPlainDate());
 			return holiday?.month === now.month && holiday.day === now.day;
 		}
 		case 'period': {

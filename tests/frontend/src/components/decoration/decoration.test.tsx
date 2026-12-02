@@ -64,6 +64,8 @@ it('matches Mid-Autumn by the Chinese calendar and the memorial day on December 
 	expect(effectOn('2025-10-06T12:00')).toBe('mid-autumn');
 	expect(effectOn('2026-09-25T12:00')).toBe('mid-autumn');
 	expect(effectOn('2026-09-24T12:00')).toBeUndefined();
+	expect(effectOn('1995-10-09T12:00')).toBeUndefined(); // Leap eighth month
+	expect(effectOn('2026-12-02T12:00')).toBeUndefined();
 	expect(effectOn('2026-12-13T12:00')).toBe('memorial-day');
 });
 
