@@ -56,6 +56,17 @@ it('validates real calendar times and applies an annual holiday, winter, and a o
 	expect(match(custom, '2028-02-29T08:40')).toBeUndefined();
 });
 
+it('matches Mid-Autumn by the Chinese calendar and the memorial day on December 13', () => {
+	localStorage.clear();
+	const defaults = readDecorationRules(localStorage);
+	const effects = new Set(defaults.map(rule => rule.effect));
+	const effectOn = (date: string) => selectDecorationRule(defaults, effects, Temporal.PlainDateTime.from(date))?.effect;
+	expect(effectOn('2025-10-06T12:00')).toBe('mid-autumn');
+	expect(effectOn('2026-09-25T12:00')).toBe('mid-autumn');
+	expect(effectOn('2026-09-24T12:00')).toBeUndefined();
+	expect(effectOn('2026-12-13T12:00')).toBe('memorial-day');
+});
+
 it('persists a migrated single rule independently from appearance settings and respects explicit deletion', () => {
 	localStorage.setItem(appearanceStorageKey, JSON.stringify({ decoration: { effect: 'snowfall', schedule: { mode: 'always' } } }));
 	const stop = initDecorationPreferences();
@@ -78,6 +89,7 @@ function DisplaySettings() {
 
 it('adds a rule, renders random six-way snow and resumes the same particles without changing the schedule', async () => {
 	setLocale('en-US');
+	updateDecorationRules(() => []);
 	const router = createMemoryRouter([{ path: '/', element: <DisplaySettings /> }]);
 	const { container } = render(<ConfigProvider theme={{ token: { motion: false } }}>
 		<App><RouterProvider router={router} /></App>
@@ -99,9 +111,9 @@ it('adds a rule, renders random six-way snow and resumes the same particles with
 	expect(flakes.every((flake) => flake.children.length === 6)).toBe(true);
 	expect(new Set(flakes.map((flake) => flake.getAttribute('style'))).size).toBeGreaterThan(1);
 	const savedRules = localStorage.getItem(decorationStorageKey);
-	fireEvent.click(screen.getByRole('button', { name: 'Pause snow' }));
+	fireEvent.click(screen.getByRole('button', { name: 'Pause Snowfall' }));
 	expect(overlay.hasAttribute('data-paused')).toBe(true);
-	fireEvent.click(screen.getByRole('button', { name: 'Resume snow' }));
+	fireEvent.click(screen.getByRole('button', { name: 'Resume Snowfall' }));
 	expect(overlay.hasAttribute('data-paused')).toBe(false);
 	expect(overlay.querySelector('.snow-particle')).toBe(flakes[0]);
 	expect(localStorage.getItem(decorationStorageKey)).toBe(savedRules);

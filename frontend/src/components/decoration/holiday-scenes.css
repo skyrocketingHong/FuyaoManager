@@ -1,0 +1,57 @@
+/* Apply to the document so native dialogs and body portals share the same palette. */
+@media (forced-colors: none) {
+	:root:has(.platform-decoration[data-effect="memorial-day"]:not([data-paused])) {
+		filter: grayscale(1);
+	}
+}
+.holiday-fireworks i {
+	position: absolute;
+	top: 12%;
+	left: 12%;
+	width: 7rem;
+	aspect-ratio: 1;
+	border-radius: 50%;
+	background: repeating-conic-gradient(from 3deg, #e09b28 0 2deg, transparent 3deg 22.5deg);
+	mask: radial-gradient(closest-side, transparent 42%, black 60%, transparent);
+	animation: holiday-burst 4.2s ease-out infinite;
+}
+.holiday-fireworks i:nth-child(2) { left: auto; right: 4%; top: 19%; animation-delay: -1.4s; }
+.holiday-fireworks i:nth-child(3) { left: auto; right: 14%; top: 8%; animation-delay: -2.8s; width: 5rem; }
+@keyframes holiday-burst {
+	0%, 65%, 100% { scale: .15; opacity: 0; }
+	15% { opacity: 1; }
+	60% { scale: 1; opacity: 0; }
+}
+.holiday-pinwheels, .holiday-evergreens { position: absolute; bottom: 0; right: 2%; display: flex; align-items: end; gap: .75rem; }
+.holiday-pinwheels i { display: block; position: relative; height: 3.5rem; width: 2px; margin-inline: 1.2rem; background: #847042; }
+.holiday-pinwheels i::before {
+	content: ''; position: absolute; top: 0; left: 50%; translate: -50% -50%; width: 3rem; aspect-ratio: 1;
+	background: conic-gradient(#df9a43 25%, #578f7d 0 50%, #c67660 0 75%, #8aa4bf 0);
+	clip-path: polygon(50% 50%,0 0,50% 0,50% 50%,100% 0,100% 50%,50% 50%,100% 100%,50% 100%,50% 50%,0 100%,0 50%);
+	animation: holiday-spin 8s linear infinite;
+}
+.holiday-pinwheels i + i { height: 2.3rem; scale: .75; transform-origin: bottom; }
+@keyframes holiday-spin { to { rotate: 1turn; } }
+.holiday-moon {
+	position: absolute; top: 3.5rem; right: 3%; width: clamp(3rem, 6vw, 6rem); aspect-ratio: 1; border-radius: 50%;
+	background: radial-gradient(circle at 34% 38%, #d6b275 0 8%, transparent 9%), radial-gradient(circle at 61% 66%, #e2c488 0 13%, transparent 14%), #f9df9c;
+	box-shadow: 0 0 2rem #deba724d;
+}
+.holiday-lanterns i {
+	position: absolute; top: 2rem; right: 3%; width: 2.6rem; height: 2.9rem;
+	border-block: 4px solid #bc9148; border-radius: 42%;
+	background: repeating-linear-gradient(90deg,#b53b33 0 19%,#e18859 20% 22%);
+	transform-origin: 50% -2rem; animation: holiday-sway 4.5s ease-in-out infinite alternate;
+}
+.holiday-lanterns i::before, .holiday-lanterns i::after { content: ''; position: absolute; left: 50%; background: #ad8640; }
+.holiday-lanterns i::before { bottom: 100%; width: 1px; height: 4rem; }
+.holiday-lanterns i::after { top: 100%; width: 3px; height: 1.1rem; }
+.holiday-lanterns i + i { right: calc(3% + 3rem); top: 1.3rem; scale: .73; animation-delay: -2s; }
+@keyframes holiday-sway { from { rotate: -5deg; } to { rotate: 5deg; } }
+.holiday-evergreens i {
+	display: block; background: #467964; width: 2.8rem; height: 4.3rem;
+	clip-path: polygon(50% 0,77% 37%,65% 37%,89% 67%,76% 67%,100% 92%,56% 92%,56% 100%,44% 100%,44% 92%,0 92%,24% 67%,11% 67%,35% 37%,23% 37%);
+}
+.holiday-evergreens i:nth-child(2) { height: 5.7rem; width: 3.6rem; }
+.holiday-evergreens i:last-child { height: 3.4rem; width: 2.3rem; }
+.platform-decoration[data-paused] * { animation-play-state: paused; }

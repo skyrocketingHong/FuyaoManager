@@ -1,3 +1,4 @@
+import { i18nSnapshot } from '../i18n/index';
 import { api, type ApiResult } from './client';
 import type { components } from './schema';
 
@@ -78,11 +79,11 @@ export async function testPlatformAI(etag: string): Promise<void> {
 }
 /** Asks the configured model for a title, description and alt text; the key stays on the backend. */
 export async function describePhoto(year: string, filename: string): Promise<DescribePhotoResult> {
-	return (await api<DescribePhotoResult>('POST', '/api/v1/ai/describe-photo', { body: { year, filename } })).data;
+	return (await api<DescribePhotoResult>('POST', '/api/v1/ai/describe-photo', { body: { year, filename, language: i18nSnapshot().locale } })).data;
 }
 /** Asks the configured model for a summary and tags for an article. */
 export async function draftPost(title: string, body: string): Promise<DraftPostResult> {
-	return (await api<DraftPostResult>('POST', '/api/v1/ai/draft-post', { body: { title, body } })).data;
+	return (await api<DraftPostResult>('POST', '/api/v1/ai/draft-post', { body: { title, body, language: i18nSnapshot().locale } })).data;
 }
 export async function getSiteOverview(siteId: string, signal?: AbortSignal): Promise<SiteOverview> {
 	return (

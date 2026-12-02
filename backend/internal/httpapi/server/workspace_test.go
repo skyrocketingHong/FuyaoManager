@@ -112,6 +112,13 @@ func workspaceSources(t *testing.T, client *tclient, siteID uuid.UUID) (store.Co
 	}
 	return value, headers.Get("ETag")
 }
+func (w *workspaceTestWorld) useIndependentContent(t *testing.T, id uuid.UUID) {
+	t.Helper()
+	record, etag := workspaceSources(t, w.client, id)
+	record.Sources = store.IndependentSources()
+	workspaceRequest(t, w.client, "PUT", "/api/v1/sites/"+id.String()+"/content-sources", record, etag, 200)
+}
+
 func seedWorkspaceContent(t *testing.T, s *content.Store, id uuid.UUID, prefix string, posts, photos, friends int, years []int, places content.FootprintsDoc) {
 	t.Helper()
 	for i := 0; i < posts; i++ {
@@ -292,8 +299,8 @@ func TestWorkspaceContentSourcesRequireOwnerExactETagAndOneConcurrentWinner(t *t
 	site := w.createSite(t, "source-owner")
 	path := "/api/v1/sites/" + site.Site.ID.String() + "/content-sources"
 	initial, etag := workspaceSources(t, w.client, site.Site.ID)
-	if initial.Sources != store.IndependentSources() {
-		t.Fatal("new site did not start with independent sources")
+	if initial.Sources != store.PlatformSources() {
+		t.Fatal("new site did not start with platform sources")
 	}
 	for _, role := range []string{"editor", "viewer"} {
 		user, token, csrf := w.env.createUserSession("source-" + role)
@@ -317,9 +324,9 @@ func TestWorkspaceContentSourcesRequireOwnerExactETagAndOneConcurrentWinner(t *t
 	for _, category := range []string{"posts", "friends"} {
 		body := initial
 		if category == "posts" {
-			body.Sources.Posts = "platform"
+			body.Sources.Posts = "independent"
 		} else {
-			body.Sources.Friends = "platform"
+			body.Sources.Friends = "independent"
 		}
 		group.Go(func() {
 			<-start
@@ -423,7 +430,7 @@ func TestWorkspaceOverviewAggregatesResolvedSources(t *testing.T) {
 	seedWorkspaceContent(t, w.library, content.PlatformScopeID, "library", 2, 7, 4, []int{2024, 2026}, globalPlaces)
 	seedWorkspaceContent(t, w.local, site.Site.ID, "local", 1, 3, 1, []int{2025}, localPlaces)
 	record, etag := workspaceSources(t, w.client, site.Site.ID)
-	record.Sources.Posts, record.Sources.Footprints = "platform", "platform"
+	record.Sources.Albums, record.Sources.Friends = "independent", "independent"
 	base := "/api/v1/sites/" + site.Site.ID.String()
 	workspaceRequest(t, w.client, "PUT", base+"/content-sources", record, etag, 200)
 	_, raw := workspaceRequest(t, w.client, "GET", base+"/overview", nil, "", 200)
@@ -464,6 +471,7 @@ func TestWorkspaceAdoptedStaticCanSelectThemeWithoutChangingSourceIdentity(t *te
 	if before.Kind != "static" || before.ManagementMode != "platform" || !before.Workspace.ThemeSelectable || before.Workspace.ThemeEnabled || before.Workspace.Buildable || !before.Workspace.HasCaddy {
 		t.Fatalf("adopted static workspace: %+v", before)
 	}
+	w.useIndependentContent(t, id)
 	workspaceRequest(t, w.client, "POST", base+"/posts", postBody("tech", "pre-theme", "Before theme selection", false), "", 201)
 	registerFirstTheme(t, w.env)
 	version := themeVersionFromCatalog(t, w.env)

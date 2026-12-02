@@ -123,7 +123,7 @@ func (s *session) Activate(ctx context.Context, release model.Release) error {
 			return err
 		}
 	}
-	return s.apply(ctx, release, caddymanage.Request{Operation: "release", SiteKey: s.before.SourceKey, ExpectedDigest: s.before.Management.SourceDigest, SiteID: release.SiteID.String(), ReleaseID: release.ReleaseDir, ManifestDigest: manifest, MediaManifestDigest: media}, "activateManagedRelease")
+	return s.apply(ctx, release, caddymanage.Request{Operation: "release", OriginalDigest: release.OriginalDigest, SiteKey: s.before.SourceKey, ExpectedDigest: s.before.Management.SourceDigest, SiteID: release.SiteID.String(), ReleaseID: release.ReleaseDir, ManifestDigest: manifest, MediaManifestDigest: media}, "activateManagedRelease")
 }
 
 func (s *session) apply(ctx context.Context, release model.Release, request caddymanage.Request, operation string) error {

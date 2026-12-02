@@ -8,9 +8,9 @@ import { getAlbumThumbnailUrl } from '../../../lib/api/management';
 import { gcj02ToWgs84, wgs84ToGcj02, type GeoPoint } from '../../../lib/geo/coordinates';
 
 /** The derivative widths a photo's variants come in, by slot. */
-export type ThumbnailSize = 'row' | 'detail';
+export type ThumbnailSize = 'row' | 'detail' | 'fullscreen';
 
-const targetWidth: Record<ThumbnailSize, number> = { row: 120, detail: 960 };
+const targetWidth: Record<ThumbnailSize, number> = { row: 120, detail: 960, fullscreen: Infinity };
 
 /** The best variant for a slot: the smallest one at least that wide, else the largest. */
 export function pickVariant(photo: AlbumPhotoEntry, size: ThumbnailSize) {
@@ -104,7 +104,7 @@ export function cameraFacts(photo: AlbumPhotoEntry): { label: 'camera' | 'lens' 
 	return facts;
 }
 
-/** The photo's identity as the indexer stores it: the file name is its ID. */
+/** The media filename displayed alongside a user-editable title. */
 export function photoId(photo: AlbumPhotoEntry): string {
 	return photo.filename;
 }

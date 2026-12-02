@@ -32,7 +32,7 @@ export interface paths {
         get: operations["getPlatformUpdates"];
         put?: never;
         /**
-         * Check, configure or admit an asynchronous application update
+         * Check, configure or admit an asynchronous platform or Caddy update
          * @description Full platform administrator, Origin and CSRF are required. Check reads
          *     successful CI builds; deploy must name a checked commit and run ID.
          *     A successful response records admission, not completed deployment.
@@ -120,7 +120,7 @@ export interface paths {
         put?: never;
         /**
          * Synchronize the real Caddy inventory through a fixed read-only helper
-         * @description Imports the Manager public access page when its static entrance is recognized. Manager control-plane routes are excluded. Synchronization does not rewrite Caddyfile or grant root access.
+         * @description Imports the Manager public access page when its static entrance is recognized. Manager control-plane routes are excluded. Newly discovered sites enter the platform takeover queue. Synchronizing retries blocked sites owned by the administrator.
          */
         post: operations["syncCaddySites"];
         delete?: never;
@@ -143,6 +143,26 @@ export interface paths {
         get: operations["getCaddySite"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sites/{siteId}/caddy/takeover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Site UUID. */
+                siteId: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Retry the first platform takeover of an eligible blocked site */
+        post: operations["retryCaddyTakeover"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1164,7 +1184,7 @@ export interface paths {
         /**
          * Read one editable post
          * @description Returns one database post and its digest ETag. The parameter accepts
-         *     its stable ID or an imported legacy path with the slash URL-encoded.
+         *     its stable ID, an @slug handle, or an imported legacy path with the slash URL-encoded.
          */
         get: operations["getPost"];
         /**
@@ -2761,6 +2781,9 @@ export interface components {
             contentTarget?: components["schemas"]["ContentTarget"];
         };
         CaddySite: {
+            /** @enum {string} */
+            takeoverState?: "pending" | "blocked" | "complete";
+            takeoverReason?: string;
             appliedEntrance?: components["schemas"]["CaddyEntrance"];
             entranceOptions?: components["schemas"]["CaddyEntranceOptions"];
             entranceImportable?: boolean;
@@ -3288,6 +3311,11 @@ export interface components {
             total: number;
         };
         Friend: {
+            /**
+             * Format: uuid
+             * @description Platform-issued record identity. Echo when editing an existing record.
+             */
+            uuid?: string;
             name: string;
             url: string;
             description?: string;
@@ -3432,6 +3460,11 @@ export interface components {
             tasks: components["schemas"]["MediaTask"][];
         };
         AlbumPhotoEntry: {
+            /**
+             * Format: uuid
+             * @description Platform-issued record identity. Echo when editing an existing record.
+             */
+            uuid?: string;
             filename: string;
             path: string;
             date?: string;
@@ -3474,6 +3507,28 @@ export interface components {
             description?: string;
             alt?: string;
         };
+        AlbumYearEdit: {
+            title?: string;
+            /** @description Public filename of this year's cover photo. */
+            cover?: string;
+            photos: ({
+                /** Format: uuid */
+                uuid?: string;
+                /** @description Legacy media filename. */
+                filename?: string;
+                title?: string;
+                description?: string;
+                alt?: string;
+            } & ({
+                /** Format: uuid */
+                uuid: string;
+            } | {
+                filename: string;
+            }))[];
+        };
+        AlbumYearWrite: components["schemas"]["AlbumYearEdit"] | {
+            year: components["schemas"]["AlbumYearEdit"];
+        };
         AlbumYearEnvelope: {
             year: {
                 year: number;
@@ -3494,6 +3549,11 @@ export interface components {
             lat: number;
         };
         FootprintPlace: {
+            /**
+             * Format: uuid
+             * @description Platform-issued record identity. Echo when editing an existing record.
+             */
+            uuid?: string;
             id: string;
             name: components["schemas"]["FootprintName"];
             coordinates: components["schemas"]["FootprintCoordinates"];
@@ -3503,6 +3563,11 @@ export interface components {
             description?: string;
         };
         FootprintCity: {
+            /**
+             * Format: uuid
+             * @description Platform-issued record identity. Echo when editing an existing record.
+             */
+            uuid?: string;
             id: string;
             name: components["schemas"]["FootprintName"];
             coordinates: components["schemas"]["FootprintCoordinates"];
@@ -3847,7 +3912,7 @@ export interface components {
         DescribePhotoRequest: {
             year: string;
             filename: string;
-            /** @description The language to write in; defaults to English. */
+            /** @description Current console language, such as zh-CN or en-US. Older clients default to English. */
             language?: string;
         };
         DescribePhotoResult: {
@@ -3858,6 +3923,8 @@ export interface components {
         DraftPostRequest: {
             title?: string;
             body: string;
+            /** @description Current console language. Omit to use the article language. */
+            language?: string;
         };
         DraftPostResult: {
             description: string;
@@ -4336,6 +4403,22 @@ export interface operations {
                 };
             };
             404: components["responses"]["NotFound"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    retryCaddyTakeover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Site UUID. */
+                siteId: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["CaddyState"];
             default: components["responses"]["Problem"];
         };
     };
@@ -6354,7 +6437,7 @@ export interface operations {
             path: {
                 /** @description Site UUID. */
                 siteId: components["parameters"]["SiteId"];
-                /** @description Stable post ID, or an imported legacy path with slash encoded as %2F. */
+                /** @description Stable post ID, @slug handle, or an imported legacy path with slash encoded as %2F. */
                 postPath: string;
             };
             cookie?: never;
@@ -7156,7 +7239,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["AlbumYearEnvelope"];
+                "application/json": components["schemas"]["AlbumYearWrite"];
             };
         };
         responses: {
@@ -7219,6 +7302,7 @@ export interface operations {
                 /** @description Site UUID. */
                 siteId: components["parameters"]["SiteId"];
                 year: string;
+                /** @description Platform photo UUID or the original media filename. */
                 filename: string;
             };
             cookie?: never;
@@ -8489,7 +8573,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Stable post ID, or an imported legacy path with slash encoded as %2F. */
+                /** @description Stable post ID, @slug handle, or an imported legacy path with slash encoded as %2F. */
                 postPath: string;
             };
             cookie?: never;
@@ -9069,7 +9153,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["AlbumYearEnvelope"];
+                "application/json": components["schemas"]["AlbumYearWrite"];
             };
         };
         responses: {
@@ -9130,6 +9214,7 @@ export interface operations {
             };
             path: {
                 year: string;
+                /** @description Platform photo UUID or the original media filename. */
                 filename: string;
             };
             cookie?: never;
@@ -9772,7 +9857,7 @@ export interface operations {
             path: {
                 /** @description Site UUID. */
                 siteId: components["parameters"]["SiteId"];
-                /** @description The stable article ID or its legacy path. */
+                /** @description The stable article ID, @slug handle or its legacy path. */
                 postPath: string;
             };
             cookie?: never;
@@ -9803,7 +9888,7 @@ export interface operations {
             path: {
                 /** @description Site UUID. */
                 siteId: components["parameters"]["SiteId"];
-                /** @description The stable article ID or its legacy path. */
+                /** @description The stable article ID, @slug handle or its legacy path. */
                 postPath: string;
                 revisionId: string;
             };
@@ -9866,7 +9951,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The stable article ID or its legacy path. */
+                /** @description The stable article ID, @slug handle or its legacy path. */
                 postPath: string;
             };
             cookie?: never;
@@ -9895,7 +9980,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The stable article ID or its legacy path. */
+                /** @description The stable article ID, @slug handle or its legacy path. */
                 postPath: string;
                 revisionId: string;
             };

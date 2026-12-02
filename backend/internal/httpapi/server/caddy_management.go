@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -60,6 +61,10 @@ func (a *API) writeCaddyState(w http.ResponseWriter, r *http.Request, auth store
 	if err != nil {
 		a.caddyError(w, r, err)
 		return
+	}
+	if !a.cfg.CaddyManagementEnabled || a.cfg.CaddyControl == nil {
+		c.TakeoverState = ""
+		c.TakeoverReason = ""
 	}
 	state := caddyState{CaddySite: c, ManagementMode: "caddy", Management: m}
 	if m != nil {
@@ -251,26 +256,7 @@ func (a *API) mutateCaddy(w http.ResponseWriter, r *http.Request, auth store.Aut
 			}
 			status := "draft"
 			if operation == "convertCaddySite" {
-				if current != nil {
-					return nil, "", store.ErrConflict
-				}
-				request.Operation = "inspect"
-				observed, err := a.cfg.CaddyControl(r.Context(), request)
-				if err != nil {
-					return nil, "", err
-				}
-				if observed.RuntimeUncertain || observed.Drifted {
-					return nil, "", caddymanage.ErrConflict
-				}
-				request.ExpectedDigest = observed.SourceDigest
-				request.Operation = "adopt"
-				result, err := a.cfg.CaddyControl(r.Context(), request)
-				if err != nil {
-					return nil, "", err
-				}
-				settings, _ := json.Marshal(result.Settings)
-				revision := int64(1)
-				return &store.CaddyManagement{Revision: revision, AppliedRevision: &revision, SourceDigest: result.SourceDigest, Settings: settings, RootRevisionID: result.RootRevisionID}, "applied", nil
+				return a.adoptRegistered(r.Context(), c, current)
 			}
 			if current == nil {
 				return nil, "", store.ErrConflict
@@ -419,4 +405,27 @@ func recoverableCaddyApply(current *store.CaddyManagement, observed caddymanage.
 		}
 	}
 	return "", nil
+}
+
+func (a *API) adoptRegistered(ctx context.Context, c store.CaddySite, current *store.CaddyManagement) (*store.CaddyManagement, string, error) {
+	if current != nil {
+		return nil, "", store.ErrConflict
+	}
+	request := caddymanage.Request{Operation: "inspect", SiteKey: c.SourceKey}
+	observed, err := a.cfg.CaddyControl(ctx, request)
+	if err != nil {
+		return nil, "", err
+	}
+	if observed.RuntimeUncertain || observed.Drifted {
+		return nil, "", caddymanage.ErrConflict
+	}
+	request.ExpectedDigest = observed.SourceDigest
+	request.Operation = "adopt"
+	result, err := a.cfg.CaddyControl(ctx, request)
+	if err != nil {
+		return nil, "", err
+	}
+	settings, _ := json.Marshal(result.Settings)
+	revision := int64(1)
+	return &store.CaddyManagement{Revision: revision, AppliedRevision: &revision, SourceDigest: result.SourceDigest, Settings: settings, RootRevisionID: result.RootRevisionID}, "applied", nil
 }

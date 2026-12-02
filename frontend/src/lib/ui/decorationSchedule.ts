@@ -4,6 +4,8 @@ import { Temporal, type TemporalTypes } from '../time/temporal';
 export const decorationHolidays = [
 	{ id: 'new-year', month: 1, day: 1 },
 	{ id: 'labour-day', month: 5, day: 1 },
+	{ id: 'mid-autumn', month: 8, day: 15 },
+	{ id: 'memorial-day', month: 12, day: 13 },
 	{ id: 'national-day', month: 10, day: 1 },
 	{ id: 'christmas', month: 12, day: 25 }
 ] as const;
@@ -32,6 +34,11 @@ export type DecorationRule = {
 	schedule: DecorationSchedule;
 	dateRange?: DateRange;
 };
+
+export const holidayRules: readonly DecorationRule[] = decorationHolidays.map(({ id }) => ({
+	id: `holiday-${id}`, enabled: true, effect: id,
+	schedule: { mode: 'holiday', holiday: id }
+}));
 
 const clockTime = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 const calendarTime = /^(?!0000)\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
@@ -89,6 +96,10 @@ function matchesSchedule(schedule: DecorationSchedule, now: TemporalTypes.PlainD
 			return true;
 		case 'holiday': {
 			const holiday = decorationHolidays.find(({ id }) => id === schedule.holiday);
+			if (holiday?.id === 'mid-autumn') {
+				const lunar = now.toPlainDate().withCalendar('chinese');
+				return lunar.monthCode === 'M08' && lunar.day === holiday.day;
+			}
 			return holiday?.month === now.month && holiday.day === now.day;
 		}
 		case 'period': {

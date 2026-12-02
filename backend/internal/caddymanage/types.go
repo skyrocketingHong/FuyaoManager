@@ -45,6 +45,7 @@ type Capabilities struct {
 	SecurityHeaders bool `json:"securityHeaders"`
 }
 type Request struct {
+	OriginalDigest      string   `json:"originalDigest,omitempty"`
 	Operation           string   `json:"operation"`
 	SiteKey             string   `json:"siteKey"`
 	ExpectedDigest      string   `json:"expectedDigest,omitempty"`
@@ -57,6 +58,8 @@ type Request struct {
 	MediaManifestDigest string   `json:"mediaManifestDigest,omitempty"`
 }
 type Result struct {
+	OriginalRoot           string            `json:"originalRoot,omitempty"`
+	OriginalDigest         string            `json:"originalDigest,omitempty"`
 	PreviousRootRevisionID string            `json:"previousRootRevisionId,omitempty"`
 	AppliedValidationID    string            `json:"appliedValidationId,omitempty"`
 	RolledBackToID         string            `json:"rolledBackToId,omitempty"`
@@ -154,6 +157,15 @@ func DecodeRequest(reader io.Reader) (Request, error) {
 	}
 	if err := strictJSON(data, &value); err != nil {
 		return value, ErrInvalidRequest
+	}
+	if value.OriginalDigest != "" && (value.Operation != "release" || !digestPattern.MatchString(value.OriginalDigest)) {
+		return value, ErrInvalidRequest
+	}
+	if value.Operation == "original-snapshot" {
+		if !keyPattern.MatchString(value.SiteKey) || !canonicalUUID(value.SiteID) || !digestPattern.MatchString(value.ExpectedDigest) || value.Settings != (Settings{}) || value.ReleaseID != "" || value.ValidationID != "" || value.RevisionID != "" || value.ManifestDigest != "" || value.MediaManifestDigest != "" {
+			return value, ErrInvalidRequest
+		}
+		return value, nil
 	}
 	if oneOf(value.Operation, "entrance-candidate", "entrance-adopt") {
 		if !caddyconfig.ValidDiscoveryKey(value.SiteKey) || !canonicalUUID(value.SiteID) || value.Settings != (Settings{}) || value.ReleaseID != "" || value.ValidationID != "" || value.RevisionID != "" || value.ManifestDigest != "" || value.MediaManifestDigest != "" || (value.Operation == "entrance-candidate" && value.ExpectedDigest != "") || (value.Operation == "entrance-adopt" && !digestPattern.MatchString(value.ExpectedDigest)) {

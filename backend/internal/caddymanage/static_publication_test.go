@@ -197,3 +197,77 @@ func TestRealCaddyReadsUploadedWebsiteAndRollsBack(t *testing.T) {
 	read("/", "package")
 	t.Cleanup(func() { _ = publicationmedia.Remove(f.engine.stateRoot) })
 }
+
+func TestLiveOriginalTakeoverPreservesBytesAndRejectsChangedSource(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("requires non-root source UID")
+	}
+	base, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	releases, builds := filepath.Join(base, "releases"), filepath.Join(base, "builds")
+	f := startEntranceCaddy(t, func(c *entrancePolicy) {
+		c.AllowStaticPackage = true
+		c.ReleasesRoot = releases
+		c.BuildsRoot = builds
+		c.SourceUID = uint32(os.Geteuid())
+	})
+	site, id := uuid.NewString(), uuid.NewString()
+	key := ManagedSiteKey("static", site)
+	candidate := f.run(t, Request{Operation: "entrance-candidate", SiteKey: f.initialSite.ID, SiteID: site})
+	f.run(t, Request{Operation: "entrance-adopt", SiteKey: f.initialSite.ID, SiteID: site, ExpectedDigest: candidate.SourceDigest})
+	state := f.run(t, Request{Operation: "adopt", SiteKey: key, ExpectedDigest: candidate.SourceDigest})
+	online := f.run(t, Request{Operation: "original-snapshot", SiteKey: key, ExpectedDigest: state.SourceDigest, SiteID: site})
+	dest := filepath.Join(releases, site, id)
+	if err = os.MkdirAll(filepath.Dir(dest), 0755); err != nil {
+		t.Fatal(err)
+	}
+	snapshot, err := staticpackage.SnapshotOriginal(t.Context(), online.OriginalRoot, dest)
+	if err != nil || snapshot.TreeDigest != online.OriginalDigest {
+		t.Fatal(snapshot, err)
+	}
+	metadata, err := json.Marshal(staticpackage.Release{Contract: staticpackage.Contract, SchemaVersion: 1, SiteID: site, ReleaseID: id, Identity: snapshot, Reasons: []string{"manual"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(filepath.Join(dest, "release.json"), metadata, 0600); err != nil {
+		t.Fatal(err)
+	}
+	request := Request{Operation: "release", SiteKey: key, SiteID: site, ReleaseID: id, ExpectedDigest: state.SourceDigest, ManifestDigest: Digest(metadata), OriginalDigest: online.OriginalDigest}
+	index := filepath.Join(online.OriginalRoot, "index.html")
+	write := func(body string) {
+		t.Helper()
+		if err := os.WriteFile(index, []byte(body), 0640); err != nil {
+			t.Fatal(err)
+		}
+	}
+	read := func(want string) {
+		t.Helper()
+		req, err := http.NewRequestWithContext(f.ctx, "GET", fmt.Sprintf("http://127.0.0.1:%d/", f.port), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Host = "old.example.test"
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		body, err := io.ReadAll(res.Body)
+		if err != nil || res.StatusCode != 200 || string(body) != want {
+			t.Fatal(res.StatusCode, string(body), err)
+		}
+	}
+	write("changing source")
+	if _, err = f.engine.Run(f.ctx, request); err == nil {
+		t.Fatal("switched changed source")
+	}
+	read("changing source")
+	write("original website")
+	applied := f.run(t, request)
+	write("updated outside the platform")
+	read("original website")
+	f.run(t, Request{Operation: "release-original", SiteKey: key, SiteID: site, ReleaseID: id, ExpectedDigest: applied.SourceDigest})
+	read("updated outside the platform")
+}

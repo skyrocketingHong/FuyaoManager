@@ -34,6 +34,7 @@ func (a *API) routesSites() []RouteSpec {
 		{http.MethodPost, "/api/v1/admin/caddy/sync", "syncCaddySites", a.requireFullScope(a.withCSRF(a.adminRoute(a.handleSyncCaddy)))},
 		{http.MethodPost, "/api/v1/sites/{siteId}/caddy/probe", "probeCaddyEntrance", a.requireFullScope(a.withCSRF(a.adminRoute(a.handleCaddyProbe)))},
 		{http.MethodGet, "/api/v1/sites/{siteId}/caddy", "getCaddySite", a.requireFullScope(a.handleGetCaddySite)},
+		{http.MethodPost, "/api/v1/sites/{siteId}/caddy/takeover", "retryCaddyTakeover", a.requireFullScope(a.withCSRF(a.adminRoute(a.handleRetryCaddyTakeover)))},
 		{http.MethodPost, "/api/v1/sites/{siteId}/caddy/convert", "convertCaddySite", a.requireFullScope(a.withCSRF(a.adminRoute(a.handleCaddyConvert)))},
 		{http.MethodPut, "/api/v1/sites/{siteId}/caddy/draft", "saveCaddyDraft", a.requireFullScope(a.withCSRF(a.adminRoute(a.handleCaddyDraft)))},
 		{http.MethodPost, "/api/v1/sites/{siteId}/caddy/validate", "validateCaddyDraft", a.requireFullScope(a.withCSRF(a.adminRoute(a.handleCaddyValidate)))},

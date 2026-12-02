@@ -61,6 +61,7 @@ func postMediaUpload(t *testing.T, client *tclient, target, path string, data []
 func TestPostMediaAuthorizationAndLegacyPath(t *testing.T) {
 	w := newWorkspaceTestWorld(t)
 	site := w.createSite(t, "post-media")
+	w.useIndependentContent(t, site.Site.ID)
 	base := "/api/v1/sites/" + site.Site.ID.String() + "/posts/media"
 	legacy := "/wp-content/uploads/2020/06/image-1.jpg"
 	if got := postMediaUpload(t, w.client, base, legacy, tinyJPEGBytes); got != http.StatusCreated {

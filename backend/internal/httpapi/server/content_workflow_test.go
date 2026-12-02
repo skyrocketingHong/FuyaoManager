@@ -20,6 +20,7 @@ func TestContentWorkflowTracksActualReleaseAndRestoresThroughEditing(t *testing.
 	first := w.createSite(t, "workflow-first")
 	second := w.createSite(t, "workflow-second")
 	independent := w.createSite(t, "workflow-independent")
+	w.useIndependentContent(t, independent.Site.ID)
 	for _, site := range []store.SiteRecord{first, second} {
 		_, etag := workspaceSources(t, w.client, site.Site.ID)
 		sources := store.IndependentSources()

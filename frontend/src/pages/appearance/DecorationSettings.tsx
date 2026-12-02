@@ -9,7 +9,7 @@ import { ReorderFeedback, ReorderHandle } from '../../components/ReorderHandle';
 import { t } from '../../lib/i18n/index';
 import { useConfirmDialog } from '../../lib/ui/confirmation';
 import { decorationSnapshot, subscribeDecoration, updateDecorationRules } from '../../lib/ui/decorationPreferences';
-import type { DecorationRule } from '../../lib/ui/decorationSchedule';
+import { holidayRules, type DecorationRule } from '../../lib/ui/decorationSchedule';
 import { useReorder } from '../../lib/ui/useReorder';
 import { DecorationRuleForm, decorationScheduleLabel } from './DecorationRuleForm';
 import './decoration-settings.css';
@@ -45,6 +45,9 @@ export default function DecorationSettings() {
 			updateDecorationRules((current) => current.filter(({ id }) => id !== rule.id));
 		}
 	};
+	const missingHolidays = (current: readonly DecorationRule[]) => holidayRules.filter(preset => !current.some(rule =>
+		rule.id === preset.id || (rule.effect === preset.effect && rule.schedule.mode === 'holiday' &&
+			preset.schedule.mode === 'holiday' && rule.schedule.holiday === preset.schedule.holiday)));
 	const columns: TableProps<DecorationRule>['columns'] = [
 		{
 			title: <span className="sr-only">{t('decoration.reorder')}</span>, key: 'reorder', fixed: 'start', width: 48,
@@ -81,8 +84,11 @@ export default function DecorationSettings() {
 
 	return (
 		<TablePanel title={t('decoration.title')} contentRef={reorder.listRef}
-			actions={<Button ref={addButton} icon={<Icon name="plus" size={16} />}
-				onClick={() => setEditor({ open: true })}>{t('decoration.add')}</Button>}>
+			actions={<div className="control-group">
+				{missingHolidays(rules).length > 0 && <Button onClick={() => updateDecorationRules(current =>
+					[...current, ...missingHolidays(current)])}>{t('decoration.addHolidays')}</Button>}
+				<Button ref={addButton} icon={<Icon name="plus" size={16} />}
+				onClick={() => setEditor({ open: true })}>{t('decoration.add')}</Button></div>}>
 			<ReorderFeedback reorder={reorder} />
 			<DataTable className="decoration-rules" dataSource={rules} columns={columns} rowKey="id" pagination={false}
 				scroll={{ x: 'max-content' }} scrollLabel={t('decoration.title')}

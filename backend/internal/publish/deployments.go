@@ -70,7 +70,7 @@ func (m *Manager) deploymentStep(ctx context.Context, legacyEnabled bool) (bool,
 	status := "failed"
 	var rid *uuid.UUID
 	if managed || legacyEnabled {
-		release, publishErr := m.publish(ctx, site, id, actor, []string{"manual"}, true)
+		release, publishErr := m.publish(ctx, site, id, actor, []string{"manual"}, true, "")
 		if ctx.Err() != nil {
 			return true, ctx.Err()
 		}

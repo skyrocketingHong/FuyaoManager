@@ -40,6 +40,7 @@ const (
 
 // Config carries the HTTP-facing runtime configuration.
 type Config struct {
+	CaddyTakeoverContext   context.Context // Lifetime of the production adoption worker.
 	UpdaterSocket          string
 	PublicPage             *publicpage.Store
 	CaddyReadCmd           []string
@@ -196,6 +197,9 @@ func New(st *store.Store, wa *webauthnlib.WebAuthn, cfg Config, logger *slog.Log
 		api.origins[o] = struct{}{}
 	}
 
+	if cfg.CaddyTakeoverContext != nil && cfg.CaddyManagementEnabled && cfg.CaddyControl != nil {
+		go api.runCaddyTakeover(cfg.CaddyTakeoverContext)
+	}
 	mux := http.NewServeMux()
 	for _, route := range api.Routes() {
 		mux.HandleFunc(route.Method+" "+route.Pattern, api.auditRoute(route))

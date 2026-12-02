@@ -140,10 +140,19 @@ var ErrBuildAlreadyReleased = errors.New("build already backs an active release"
 // A failed attempt is recorded with its failure and leaves the previous
 // release live.
 func (m *Manager) Publish(ctx context.Context, siteID, buildID, userID uuid.UUID, reasons []string) (model.Release, error) {
-	return m.publish(ctx, siteID, buildID, userID, reasons, false)
+	return m.publish(ctx, siteID, buildID, userID, reasons, false, "")
 }
 
-func (m *Manager) publish(ctx context.Context, siteID, buildID, userID uuid.UUID, reasons []string, automatic bool) (model.Release, error) {
+// PublishOriginal activates an imported snapshot only while the original site
+// is still live and its serving bytes match the frozen build.
+func (m *Manager) PublishOriginal(ctx context.Context, site, build, actor uuid.UUID, digest string) (model.Release, error) {
+	if digest == "" {
+		return model.Release{}, ErrBuildNotPublishable
+	}
+	return m.publish(ctx, site, build, actor, []string{"manual"}, true, digest)
+}
+
+func (m *Manager) publish(ctx context.Context, siteID, buildID, userID uuid.UUID, reasons []string, automatic bool, originalDigest string) (model.Release, error) {
 
 	if len(reasons) == 0 {
 		reasons = []string{"manual"}
@@ -175,6 +184,7 @@ func (m *Manager) publish(ctx context.Context, siteID, buildID, userID uuid.UUID
 	}
 	releaseID := build.ID // one release per build; the dir name equals the id
 	release := model.Release{
+		OriginalDigest: originalDigest,
 		ID:             uuid.New(),
 		ArtifactKind:   build.ArtifactKind,
 		SiteID:         siteID,

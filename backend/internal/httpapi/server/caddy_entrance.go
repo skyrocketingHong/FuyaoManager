@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"github.com/google/uuid"
 	"net/http"
 	"strings"
@@ -53,23 +54,7 @@ func (a *API) handleAttachEntrance(w http.ResponseWriter, r *http.Request, auth 
 	a.attachEntrance(w, r, auth, id, body.Kind)
 }
 func (a *API) attachEntrance(w http.ResponseWriter, r *http.Request, auth store.AuthSession, id uuid.UUID, kind string) {
-	err := a.store.AttachCaddyEntrance(r.Context(), auth.User.ID, id, kind, func(key, existing string) (caddymanage.Result, error) {
-		digest := caddymanage.Digest(nil)
-		if existing != "" {
-			match := r.Header.Get("If-Match")
-			prefix := "\"entrance-" + id.String() + "-"
-			if !strings.HasPrefix(match, prefix) || !strings.HasSuffix(match, "\"") {
-				return caddymanage.Result{}, store.ErrPreconditionFailed
-			}
-			expected := strings.TrimSuffix(strings.TrimPrefix(match, prefix), "\"")
-			result, err := a.cfg.CaddyControl(r.Context(), caddymanage.Request{Operation: "entrance-adopt", SiteKey: existing, SiteID: id.String(), ExpectedDigest: expected})
-			if err != nil {
-				return caddymanage.Result{}, err
-			}
-			digest = result.SourceDigest
-		}
-		return a.cfg.CaddyControl(r.Context(), caddymanage.Request{Operation: "adopt", SiteKey: key, ExpectedDigest: digest})
-	})
+	err := a.adoptEntrance(r.Context(), auth.User.ID, id, kind, r.Header.Get("If-Match"))
 	if err != nil {
 		a.caddyError(w, r, err)
 		return
@@ -80,4 +65,24 @@ func (a *API) attachEntrance(w http.ResponseWriter, r *http.Request, auth store.
 		}
 	}
 	a.writeCaddyState(w, r, auth, id)
+}
+
+func (a *API) adoptEntrance(ctx context.Context, actor, id uuid.UUID, kind, match string) error {
+	return a.store.AttachCaddyEntrance(ctx, actor, id, kind, func(key, existing string) (caddymanage.Result, error) {
+		digest := caddymanage.Digest(nil)
+		if existing != "" {
+
+			prefix := "\"entrance-" + id.String() + "-"
+			if !strings.HasPrefix(match, prefix) || !strings.HasSuffix(match, "\"") {
+				return caddymanage.Result{}, store.ErrPreconditionFailed
+			}
+			expected := strings.TrimSuffix(strings.TrimPrefix(match, prefix), "\"")
+			result, err := a.cfg.CaddyControl(ctx, caddymanage.Request{Operation: "entrance-adopt", SiteKey: existing, SiteID: id.String(), ExpectedDigest: expected})
+			if err != nil {
+				return caddymanage.Result{}, err
+			}
+			digest = result.SourceDigest
+		}
+		return a.cfg.CaddyControl(ctx, caddymanage.Request{Operation: "adopt", SiteKey: key, ExpectedDigest: digest})
+	})
 }

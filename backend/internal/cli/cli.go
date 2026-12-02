@@ -286,6 +286,9 @@ func runServe(ctx context.Context) error {
 	if err := contentbind.InitializeDatabasePosts(ctx, pool, contentStore, platformContent, st.Blog, st.PostMedia); err != nil {
 		return fmt.Errorf("initialize database blog: %w", err)
 	}
+	if err := contentmigration.TransferPlatform(ctx, pool, contentStore, platformContent); err != nil {
+		return fmt.Errorf("initialize platform-managed content: %w", err)
+	}
 	boundContent := &contentbind.Store{Store: contentStore, Platform: platformContent, Resolve: st.GetContentSources}
 	scopeContent := func(id uuid.UUID) *content.Store {
 		if id == content.PlatformScopeID {
@@ -547,6 +550,7 @@ func runServe(ctx context.Context) error {
 		UpdaterSocket:          os.Getenv("FUYAO_ADMIN_UPDATER_SOCKET"),
 		PublicPage:             publicpage.New(cfg.PublicPageDir),
 		CaddyReadCmd:           caddyCommand,
+		CaddyTakeoverContext:   ctx,
 		CaddyControl:           control,
 		CaddyManagementEnabled: cfg.CaddyManagementEnabled,
 		ContentTargetsEnabled:  cfg.BuildMode == "production",

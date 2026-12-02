@@ -41,3 +41,19 @@ func (a *API) handleOpenAPI(w http.ResponseWriter, r *http.Request, _ store.Auth
 	w.WriteHeader(200)
 	_, _ = w.Write(a.cfg.OpenAPIJSON)
 }
+
+func (a *API) handleRetryCaddyTakeover(w http.ResponseWriter, r *http.Request, auth store.AuthSession) {
+	id, ok := parseSiteID(w, r)
+	if !ok || !a.entranceAvailable(w) {
+		return
+	}
+	var input struct{}
+	if !httprequest.DecodeJSON(w, r, &input, true) {
+		return
+	}
+	if err := a.store.RetryCaddyTakeover(r.Context(), id, auth.User.ID); err != nil {
+		a.caddyError(w, r, err)
+		return
+	}
+	a.writeCaddyState(w, r, auth, id)
+}

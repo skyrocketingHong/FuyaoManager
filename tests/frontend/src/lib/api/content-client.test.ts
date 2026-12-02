@@ -1,6 +1,7 @@
+import { setLocale } from '../../../../../frontend/src/lib/i18n/index';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { api } from '../../../../../frontend/src/lib/api/client';
-import { contentResourcePath, platformContent, putContentSources } from '../../../../../frontend/src/lib/api/content';
+import { contentResourcePath, platformContent, putContentSources, describePhoto, draftPost } from '../../../../../frontend/src/lib/api/content';
 import {
 	getFriends,
 	getPost,
@@ -105,4 +106,14 @@ it('keeps a source binding revision separate from content digests', async () => 
 		body,
 		etag: '"sources-3"'
 	});
+});
+
+it('sends the selected console language on every model request', async () => {
+	for (const language of ['zh-CN', 'en-US'] as const) {
+		setLocale(language);
+		await describePhoto('2025', 'photo');
+		expect(api).toHaveBeenLastCalledWith('POST', '/api/v1/ai/describe-photo', { body: { year: '2025', filename: 'photo', language } });
+		await draftPost('Title', 'Body');
+		expect(api).toHaveBeenLastCalledWith('POST', '/api/v1/ai/draft-post', { body: { title: 'Title', body: 'Body', language } });
+	}
 });

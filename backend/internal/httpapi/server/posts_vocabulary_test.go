@@ -9,6 +9,7 @@ import (
 func TestPostVocabularyPermissionsAndETag(t *testing.T) {
 	w := newWorkspaceTestWorld(t)
 	site := w.createSite(t, "vocabulary-site")
+	w.useIndependentContent(t, site.Site.ID)
 	base := "/api/v1/sites/" + site.Site.ID.String() + "/posts/vocabulary"
 	headers, raw := workspaceRequest(t, w.client, "GET", base, nil, "", 200)
 	var response struct {
@@ -44,6 +45,7 @@ func TestPostVocabularyPermissionsAndETag(t *testing.T) {
 func TestPostDirectoryPermissionsAndETag(t *testing.T) {
 	w := newWorkspaceTestWorld(t)
 	site := w.createSite(t, "directory-site")
+	w.useIndependentContent(t, site.Site.ID)
 	base := "/api/v1/sites/" + site.Site.ID.String() + "/posts/directories/notes"
 	headers, raw := workspaceRequest(t, w.client, "GET", base, nil, "", 200)
 	var directory struct {

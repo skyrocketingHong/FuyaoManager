@@ -115,7 +115,7 @@ paths:
         '503': { $ref: '#/components/responses/Problem' }
     post:
       operationId: managePlatformUpdates
-      summary: Check, configure or admit an asynchronous application update
+      summary: Check, configure or admit an asynchronous platform or Caddy update
       description: |
         Full platform administrator, Origin and CSRF are required. Check reads
         successful CI builds; deploy must name a checked commit and run ID.
@@ -265,7 +265,7 @@ paths:
       tags: [Administration]
       summary: Synchronize the real Caddy inventory through a fixed read-only helper
       x-required-platform-role: admin
-      description: Imports the Manager public access page when its static entrance is recognized. Manager control-plane routes are excluded. Synchronization does not rewrite Caddyfile or grant root access.
+      description: Imports the Manager public access page when its static entrance is recognized. Manager control-plane routes are excluded. Newly discovered sites enter the platform takeover queue. Synchronizing retries blocked sites owned by the administrator.
       security:
         - sessionCookie: []
           csrfHeader: []
@@ -295,6 +295,18 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/CaddySite' }
         '404': { $ref: '#/components/responses/NotFound' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/sites/{siteId}/caddy/takeover:
+    parameters:
+      - $ref: '#/components/parameters/SiteId'
+    post:
+      operationId: retryCaddyTakeover
+      tags: [Sites]
+      summary: Retry the first platform takeover of an eligible blocked site
+      x-required-platform-role: admin
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/CaddyState' }
         default: { $ref: '#/components/responses/Problem' }
   /api/v1/sites/{siteId}/caddy/convert:
     parameters:
@@ -2328,7 +2340,7 @@ paths:
       summary: Read one editable post
       description: |
         Returns one database post and its digest ETag. The parameter accepts
-        its stable ID or an imported legacy path with the slash URL-encoded.
+        its stable ID, an @slug handle, or an imported legacy path with the slash URL-encoded.
       security:
         - sessionCookie: []
       parameters:
@@ -2337,7 +2349,7 @@ paths:
           in: path
           required: true
           schema: { type: string }
-          description: 'Stable post ID, or an imported legacy path with slash encoded as %2F.'
+          description: 'Stable post ID, @slug handle, or an imported legacy path with slash encoded as %2F.'
       responses:
         '200':
           description: The post.
@@ -3082,7 +3094,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/AlbumYearEnvelope'
+              $ref: '#/components/schemas/AlbumYearWrite'
       responses:
         '200':
           description: The saved year document with its new digest.
@@ -3148,6 +3160,7 @@ paths:
           schema: { type: string, pattern: '^\d{4}$' }
         - name: filename
           in: path
+          description: Platform photo UUID or the original media filename.
           required: true
           schema: { type: string }
         - name: mode
@@ -4440,7 +4453,7 @@ paths:
           in: path
           required: true
           schema: { type: string }
-          description: 'Stable post ID, or an imported legacy path with slash encoded as %2F.'
+          description: 'Stable post ID, @slug handle, or an imported legacy path with slash encoded as %2F.'
       responses:
         '200':
           description: The post.
@@ -4990,7 +5003,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/AlbumYearEnvelope'
+              $ref: '#/components/schemas/AlbumYearWrite'
       responses:
         '200':
           description: The saved year document with its new digest.
@@ -5049,6 +5062,7 @@ paths:
           schema: { type: string, pattern: '^\d{4}$' }
         - name: filename
           in: path
+          description: Platform photo UUID or the original media filename.
           required: true
           schema: { type: string }
         - name: mode
@@ -5631,7 +5645,7 @@ paths:
           in: path
           required: true
           schema: { type: string }
-          description: The stable article ID or its legacy path.
+          description: The stable article ID, @slug handle or its legacy path.
       responses:
         '200':
           description: Revisions ordered newest first.
@@ -5664,7 +5678,7 @@ paths:
           in: path
           required: true
           schema: { type: string }
-          description: The stable article ID or its legacy path.
+          description: The stable article ID, @slug handle or its legacy path.
         - name: revisionId
           in: path
           required: true
@@ -5738,7 +5752,7 @@ paths:
           in: path
           required: true
           schema: { type: string }
-          description: The stable article ID or its legacy path.
+          description: The stable article ID, @slug handle or its legacy path.
       responses:
         '200':
           description: Revisions ordered newest first.
@@ -5770,7 +5784,7 @@ paths:
           in: path
           required: true
           schema: { type: string }
-          description: The stable article ID or its legacy path.
+          description: The stable article ID, @slug handle or its legacy path.
         - name: revisionId
           in: path
           required: true
@@ -6518,6 +6532,8 @@ components:
       required:
         [siteId, sourceKey, kind, definition, present, syncedAt, managementMode, capabilities]
       properties:
+        takeoverState: { type: string, enum: [pending, blocked, complete] }
+        takeoverReason: { type: string }
         appliedEntrance: { $ref: '#/components/schemas/CaddyEntrance' }
         entranceOptions: { $ref: '#/components/schemas/CaddyEntranceOptions' }
         entranceImportable: { type: boolean }
@@ -7377,6 +7393,10 @@ components:
       type: object
       required: [name, url]
       properties:
+        uuid:
+          type: string
+          format: uuid
+          description: Platform-issued record identity. Echo when editing an existing record.
         name:
           type: string
         url:
@@ -7622,6 +7642,10 @@ components:
       type: object
       required: [filename, path]
       properties:
+        uuid:
+          type: string
+          format: uuid
+          description: Platform-issued record identity. Echo when editing an existing record.
         filename: { type: string }
         path: { type: string }
         date: { type: string }
@@ -7662,6 +7686,42 @@ components:
         description: { type: string }
         alt: { type: string }
 
+    AlbumYearEdit:
+      type: object
+      required: [photos]
+      properties:
+        title: { type: string }
+        cover: { type: string, description: Public filename of this year's cover photo. }
+        photos:
+          type: array
+          items:
+            allOf:
+              - type: object
+                properties:
+                  uuid: { type: string, format: uuid }
+                  filename: { type: string, description: Legacy media filename. }
+                  title: { type: string }
+                  description: { type: string }
+                  alt: { type: string }
+              - anyOf:
+                  - type: object
+                    required: [uuid]
+                    properties:
+                      uuid: { type: string, format: uuid }
+                  - type: object
+                    required: [filename]
+                    properties:
+                      filename: { type: string }
+
+    AlbumYearWrite:
+      oneOf:
+        - $ref: '#/components/schemas/AlbumYearEdit'
+        - type: object
+          required: [year]
+          properties:
+            year:
+              $ref: '#/components/schemas/AlbumYearEdit'
+
     AlbumYearEnvelope:
       type: object
       required: [year, digest]
@@ -7701,6 +7761,10 @@ components:
       type: object
       required: [id, name, coordinates, type, visitDate]
       properties:
+        uuid:
+          type: string
+          format: uuid
+          description: Platform-issued record identity. Echo when editing an existing record.
         id: { type: string }
         name:
           $ref: '#/components/schemas/FootprintName'
@@ -7714,6 +7778,10 @@ components:
       type: object
       required: [id, name, coordinates, type, visitDate]
       properties:
+        uuid:
+          type: string
+          format: uuid
+          description: Platform-issued record identity. Echo when editing an existing record.
         id: { type: string }
         name:
           $ref: '#/components/schemas/FootprintName'
@@ -8366,7 +8434,7 @@ components:
         language:
           type: string
           maxLength: 40
-          description: The language to write in; defaults to English.
+          description: Current console language, such as zh-CN or en-US. Older clients default to English.
     DescribePhotoResult:
       type: object
       required: [title, description, alt]
@@ -8381,6 +8449,7 @@ components:
       properties:
         title: { type: string, maxLength: 500 }
         body: { type: string }
+        language: { type: string, maxLength: 40, description: Current console language. Omit to use the article language. }
     DraftPostResult:
       type: object
       required: [description, tags]

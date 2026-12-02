@@ -107,6 +107,11 @@ function CaddySiteEditor({ siteId }: { siteId: string }) {
 		blockedReason ??
 		(dirty ? t('caddy.saveBeforeAction') : !pending ? t('caddy.noPendingDraft') : undefined);
 	useUnsavedGuard(dirty || mutation.busy);
+	useEffect(() => {
+		if (config?.takeoverState !== 'pending' || dirty || busy || query.error) return;
+		const timer = window.setTimeout(query.reload, 3500);
+		return () => window.clearTimeout(timer);
+	}, [config?.takeoverState, dirty, busy, query.error, query.reload]);
 	function install(saved: CaddyEnvelope) {
 		if (saved.data.siteId !== siteId) throw new Error('Unexpected Caddy site response');
 		setView({ scope, response: saved });
@@ -341,7 +346,15 @@ function CaddySiteEditor({ siteId }: { siteId: string }) {
 			{config && (
 				<>
 					{!config.present && <Alert type="warning" showIcon title={t('caddy.missing')} />}
-					{unavailable && <Alert type="info" showIcon title={t(unavailable)} />}
+					{config.takeoverState === 'blocked' ? (
+						<Alert type="warning" showIcon title={t('caddy.takeoverBlocked')}
+							description={t(caddyReasonKey(config.takeoverReason))}
+							action={owner && etag && <RetryButton disabled={blocked || dirty} onClick={() =>
+								void mutation.run(() => changeCaddyConfig(siteId, 'takeover', etag), install)
+							} />}
+						/>
+					) : unavailable && <Alert type="info" showIcon title={t(unavailable)} />}
+					{config.takeoverState === 'pending' && <Alert type="info" showIcon title={t('caddy.takeoverPending')} />}
 					{dirty && managed && draft?.etag !== etag && (
 						<Alert type="warning" showIcon title={t('caddy.draftConflict')} />
 					)}

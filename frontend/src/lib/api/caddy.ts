@@ -50,7 +50,7 @@ export async function getCaddyConfig(siteId: string, signal?: AbortSignal): Prom
 }
 export async function changeCaddyConfig(
 	siteId: string,
-	action: 'draft' | 'convert' | 'validate' | 'deploy' | 'rollback',
+	action: 'draft' | 'convert' | 'takeover' | 'validate' | 'deploy' | 'rollback',
 	etag: string,
 	body: { settings?: CaddySettings; revision?: number } = {}
 ): Promise<CaddyEnvelope> {
@@ -67,6 +67,12 @@ export function caddyReasonKey(code: string | undefined): MessageKey {
 		(
 			{
 				operator_registration_required: 'caddy.operatorRegistration',
+				owner_required: 'caddy.ownerRequired',
+				provision_failed: 'caddy.takeoverProvision',
+				publication_unavailable: 'caddy.takeoverPublish',
+				original_unavailable: 'caddy.takeoverOriginal',
+				original_copy_failed: 'caddy.takeoverCopy',
+				original_publication_failed: 'caddy.takeoverActivation',
  caddy_rollback_pending_record:'caddy.rollbackRecordedOnRetry',
  caddy_deploy_pending_record:'caddy.deploymentRecordedOnRetry',
 				protected_control_plane: 'caddy.protectedControlPlane',

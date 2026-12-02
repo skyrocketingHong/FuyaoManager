@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"regexp"
 	"strings"
 	"time"
 
@@ -235,8 +236,9 @@ func (a *API) handleTestPlatformAI(w http.ResponseWriter, r *http.Request, auth 
 // draftPostRequest asks the model for a summary and tag suggestions for an
 // article body.
 type draftPostRequest struct {
-	Title string `json:"title"`
-	Body  string `json:"body"`
+	Title    string `json:"title"`
+	Body     string `json:"body"`
+	Language string `json:"language,omitempty"`
 }
 
 // draftPostResult is the model's draft for an article.
@@ -254,6 +256,10 @@ func (a *API) handleDraftPost(w http.ResponseWriter, r *http.Request, auth store
 	}
 	var body draftPostRequest
 	if !httprequest.DecodeJSON(w, r, &body, false) {
+		return
+	}
+	language, ok := draftLanguage(w, body.Language, "the article's own language")
+	if !ok {
 		return
 	}
 	if strings.TrimSpace(body.Body) == "" {
@@ -276,8 +282,8 @@ func (a *API) handleDraftPost(w http.ResponseWriter, r *http.Request, auth store
 		Format: aiproxy.Format(config.Services.AI.Format), BaseURL: config.Services.AI.BaseURL,
 		Model: config.Services.AI.Model, APIKey: config.Services.AI.APIKey,
 	}.Complete(ctx, aiproxy.Request{
-		System:    "You write concise, factual metadata for a blog. Use only what the article says.",
-		Prompt:    fmt.Sprintf("Summarize this article in one or two sentences and suggest up to six tags. Return a JSON object with exactly two fields: \"description\" (a string) and \"tags\" (an array of short strings, lowercase where the language allows). Write in the article's own language.\n\nArticle:\n%s", string(article)),
+		System:    "You write concise, factual metadata for a blog. Use only what the article says. Write all generated text in " + language + ".",
+		Prompt:    fmt.Sprintf("Summarize this article in one or two sentences and suggest up to six tags. Return a JSON object with exactly two fields: \"description\" (a string) and \"tags\" (an array of short strings, lowercase where the language allows). Keep established proper names when appropriate.\n\nArticle:\n%s", string(article)),
 		MaxTokens: 500,
 		JSON:      true,
 	})
@@ -357,6 +363,10 @@ func (a *API) handleDescribePhoto(w http.ResponseWriter, r *http.Request, auth s
 	if !httprequest.DecodeJSON(w, r, &body, false) {
 		return
 	}
+	language, ok := draftLanguage(w, body.Language, "English")
+	if !ok {
+		return
+	}
 	config, _, _, err := a.content.GetSiteConfig(target.ID)
 	if err != nil || config.Services.AI.Model == "" || config.Services.AI.BaseURL == "" {
 		httprequest.WriteProblem(w, http.StatusServiceUnavailable, "ai_unconfigured", "No model is configured for the platform. Set one in Platform settings.")
@@ -369,7 +379,7 @@ func (a *API) handleDescribePhoto(w http.ResponseWriter, r *http.Request, auth s
 	}
 	var photo *content.AlbumPhoto
 	for i := range year.Photos {
-		if year.Photos[i].Filename == body.Filename {
+		if year.Photos[i].MatchesKey(body.Filename) {
 			photo = &year.Photos[i]
 			break
 		}
@@ -383,10 +393,10 @@ func (a *API) handleDescribePhoto(w http.ResponseWriter, r *http.Request, auth s
 	var variant *content.AlbumVariant
 	for i := range photo.Variants {
 		v := &photo.Variants[i]
-		if v.Width <= 0 || (variant != nil && v.Width <= variant.Width) {
+		if v.Width <= 0 {
 			continue
 		}
-		if v.Width <= 960 || variant == nil {
+		if variant == nil || (v.Width <= 960 && (variant.Width > 960 || v.Width > variant.Width)) || (v.Width > 960 && v.Width < variant.Width) {
 			variant = v
 		}
 	}
@@ -402,10 +412,6 @@ func (a *API) handleDescribePhoto(w http.ResponseWriter, r *http.Request, auth s
 		return
 	}
 	image := &aiproxy.Image{Data: data, MediaType: mediaType}
-	language := body.Language
-	if language == "" {
-		language = "English"
-	}
 	prompt := describePhotoPrompt(photo, language)
 	ctx, cancel := context.WithTimeout(r.Context(), 150*time.Second)
 	defer cancel()
@@ -415,7 +421,7 @@ func (a *API) handleDescribePhoto(w http.ResponseWriter, r *http.Request, auth s
 		Model:   config.Services.AI.Model,
 		APIKey:  config.Services.AI.APIKey,
 	}.Complete(ctx, aiproxy.Request{
-		System:    "You write concise, factual metadata for a photo library. Describe only what is visible. Never guess names of people or places you cannot read.",
+		System:    "You write concise, factual metadata for a photo library. Describe only what is visible. Never guess names of people or places you cannot read. Write all generated text in " + language + ".",
 		Prompt:    prompt,
 		Images:    []aiproxy.Image{*image},
 		MaxTokens: 600,
@@ -441,12 +447,52 @@ func (a *API) handleDescribePhoto(w http.ResponseWriter, r *http.Request, auth s
 	httprequest.WriteJSON(w, http.StatusOK, result)
 }
 
+// Keep the default used by older consoles that omitted the language field.
+func draftLanguage(w http.ResponseWriter, value, fallback string) (string, bool) {
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case "":
+		return fallback, true
+	case "zh-cn", "zh", "zh-hans", "chinese", "simplified chinese", "简体中文", "中文":
+		return "Simplified Chinese (zh-CN)", true
+	case "en-us", "en", "english":
+		return "English (en-US)", true
+	}
+	if len([]rune(value)) <= 40 && languageName.MatchString(value) {
+		return value, true
+	}
+	httprequest.WriteProblem(w, http.StatusBadRequest, "validation_error", "Invalid output language.")
+	return "", false
+}
+
+var languageName = regexp.MustCompile(`^[\p{L}]+(?:[ -][\p{L}]+)*$`)
+
 // describePhotoPrompt names the task and the language, with the facts the
 // camera recorded so the model does not contradict them.
 func describePhotoPrompt(photo *content.AlbumPhoto, language string) string {
 	var facts []string
 	if photo.Make != "" || photo.Model != "" {
 		facts = append(facts, "camera: "+strings.TrimSpace(photo.Make+" "+photo.Model))
+	}
+	if photo.LensModel != "" {
+		facts = append(facts, "lens: "+photo.LensModel)
+	}
+	if photo.FocalLength != nil {
+		facts = append(facts, fmt.Sprintf("focal length: %g mm", *photo.FocalLength))
+	}
+	if photo.FocalLengthIn35mm > 0 {
+		facts = append(facts, fmt.Sprintf("35 mm equivalent: %d mm", photo.FocalLengthIn35mm))
+	}
+	if photo.Aperture != nil {
+		facts = append(facts, fmt.Sprintf("aperture: f/%g", *photo.Aperture))
+	}
+	if photo.ExposureTime != nil {
+		facts = append(facts, fmt.Sprintf("exposure: %g s", *photo.ExposureTime))
+	}
+	if photo.ExposureCompensation != nil {
+		facts = append(facts, fmt.Sprintf("exposure compensation: %g EV", *photo.ExposureCompensation))
+	}
+	if photo.ISO > 0 {
+		facts = append(facts, fmt.Sprintf("ISO: %d", photo.ISO))
 	}
 	if photo.Date != "" {
 		facts = append(facts, "taken: "+photo.Date)

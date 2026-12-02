@@ -61,6 +61,7 @@ func (dto taxonomyDTO) termCount(name string) (int, bool) {
 func TestPostsTaxonomyFollowsSourceBindingAndAccess(t *testing.T) {
 	w := newWorkspaceTestWorld(t)
 	site := w.createSite(t, "taxonomy-site")
+	w.useIndependentContent(t, site.Site.ID)
 	libraryPosts := filepath.Join(w.library.ContentRoot(content.PlatformScopeID), "posts")
 	workspaceWrite(t, filepath.Join(libraryPosts, "tech/one.md"), []byte("---\ntitle: one\nslug: one\ndate: 2026-01-02\ndraft: false\ncategories: [go]\ntags: [perf]\n---\nbody\n"))
 	workspaceWrite(t, filepath.Join(libraryPosts, "tech/two.md"), []byte("---\ntitle: two\nslug: two\ndate: 2026-01-02\ndraft: false\ncategories: [go, travel]\n---\nbody\n"))

@@ -4,7 +4,7 @@
  * The photo cell opens the photo; the leading handle and the row menu
  * change the order; cover, detach and delete sit in the row menu.
  */
-import { useEffect, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Button, Dropdown, type MenuProps } from 'antd';
 import DataTable, { compareTableValues } from '../../../components/DataTable';
 import { ReorderFeedback, ReorderHandle } from '../../../components/ReorderHandle';
@@ -15,7 +15,7 @@ import type { ContentTarget } from '../../../lib/api/content';
 import type { AlbumPhotoEntry } from '../../../lib/api/management';
 import { t } from '../../../lib/i18n/index';
 import { useReorder } from '../../../lib/ui/useReorder';
-import { AlbumThumbnail } from './AlbumThumbnail';
+import { AlbumLightbox, AlbumLightboxTrigger } from './AlbumLightbox';
 import { cameraFacts, formatPhotoCoordinates, photoId } from './albumPhoto';
 
 export type PhotoRemoval = 'detach' | 'delete';
@@ -51,13 +51,18 @@ export default function AlbumPhotos({
 	onRemove
 }: AlbumPhotosProps) {
 	const [openActions, setOpenActions] = useState<string>();
-	const [sorted, setSorted] = useState(false);
-	const canDrag = editable && !busy && !sorted && photos.length === order.length && order.length > 1;
+	const [sort, setSort] = useState<{
+		compare: (a: AlbumPhotoEntry, b: AlbumPhotoEntry) => number;
+		direction: number;
+	}>();
+	const viewerPhotos = useMemo(() => sort
+		? [...photos].sort((a, b) => sort.direction * sort.compare(a, b))
+		: photos, [photos, sort]);
+	const canDrag = editable && !busy && !sort && photos.length === order.length && order.length > 1;
 	const reorder = useReorder(canDrag, (from, to) => {
 		const item = order[from];
 		if (item) onMove(item.filename, to);
 	});
-	useEffect(() => setSorted(false), [order]);
 
 	const positions = new Map(order.map((photo, i) => [photo.filename, i]));
 	const name = (photo: AlbumPhotoEntry) => photo.title || photo.filename;
@@ -123,16 +128,21 @@ export default function AlbumPhotos({
 		);
 	}
 
-	return (
+	const table = (
 		<TablePanel contentRef={reorder.listRef}>
 			<DataTable<AlbumPhotoEntry>
 				scrollLabel={t('nav.albums')}
 				className="albums-table"
-				rowKey="filename"
+				rowKey={(photo) => photo.uuid ?? photo.filename}
 				dataSource={photos}
 				scroll={{ x: 920 }}
 				rowClassName={canDrag ? 'reorder-item' : undefined}
-				onChange={(_, __, sorter) => setSorted(Array.isArray(sorter) ? sorter.some((entry) => Boolean(entry.order)) : Boolean(sorter.order))}
+				onChange={(_, __, sorter) => {
+					const active = Array.isArray(sorter) ? sorter[0] : sorter;
+					const compare = active?.column?.sorter;
+					setSort(active?.order && typeof compare === 'function'
+						? { compare, direction: active.order === 'ascend' ? 1 : -1 } : undefined);
+				}}
 				pagination={false}
 				columns={[
 					...(editable && order.length > 1 ? [{
@@ -149,21 +159,23 @@ export default function AlbumPhotos({
 						title: t('albums.photoColumn'),
 						sorter: (a, b) => compareTableValues(name(a), name(b)),
 						render: (_, photo) => (
-							<button
-								type="button"
-								className="album-row-photo"
-								onClick={() => onOpen(photo)}
-								aria-label={t('albums.openPhoto', { photo: name(photo) })}
-							>
-								<AlbumThumbnail target={target} photo={photo} size="row" />
-								<span className="album-photo-label">
-									<span className="album-photo-title">{photo.title || photo.filename}</span>
-									<span className="album-photo-meta">
-										<span className="version-text">{photoId(photo)}</span>
-										{photo.filename === cover && <StatusTag kind="info">{t('albums.coverTag')}</StatusTag>}
+							<div className="album-row-photo">
+								<AlbumLightboxTrigger target={target} photo={photo} />
+								<button
+									type="button"
+									className="album-row-details"
+									onClick={() => onOpen(photo)}
+									aria-label={t('albums.openPhoto', { photo: name(photo) })}
+								>
+									<span className="album-photo-label">
+										<span className="album-photo-title">{photo.title || photo.filename}</span>
+										<span className="album-photo-meta">
+											<span className="version-text">{photoId(photo)}</span>
+											{photo.filename === cover && <StatusTag kind="info">{t('albums.coverTag')}</StatusTag>}
+										</span>
 									</span>
-								</span>
-							</button>
+								</button>
+							</div>
 						)
 					},
 					{
@@ -220,4 +232,5 @@ export default function AlbumPhotos({
 			{canDrag && <ReorderFeedback reorder={reorder} />}
 		</TablePanel>
 	);
+	return <AlbumLightbox photos={viewerPhotos} target={target}>{table}</AlbumLightbox>;
 }

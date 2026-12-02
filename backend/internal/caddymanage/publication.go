@@ -18,6 +18,7 @@ import (
 var publishMarkerPattern = regexp.MustCompile(`^__FUYAO_PUBLISH_[A-Z0-9_]+__$`)
 
 type publicationSeal struct {
+	TreeDigest                                             string `json:",omitempty"`
 	StaticSPAFallback                                      bool
 	SiteID, ReleaseID, ManifestDigest, MediaManifestDigest string
 	ArtifactKind                                           string
@@ -207,7 +208,7 @@ func (e *Engine) sealPublication(ctx context.Context, p policy, request Request)
 	destination := e.publicationRoot(p.SiteKey, request.ReleaseID)
 	var existing publicationSeal
 	if err := e.readRecord(filepath.Join(destination, "seal.json"), &existing); err == nil {
-		if existing.LayoutVersion != 1 || existing.SiteID != request.SiteID || existing.ReleaseID != request.ReleaseID || existing.ManifestDigest != request.ManifestDigest || existing.MediaManifestDigest != request.MediaManifestDigest || !existing.allowed(pub) {
+		if (request.OriginalDigest != "" && existing.TreeDigest != request.OriginalDigest) || existing.LayoutVersion != 1 || existing.SiteID != request.SiteID || existing.ReleaseID != request.ReleaseID || existing.ManifestDigest != request.ManifestDigest || existing.MediaManifestDigest != request.MediaManifestDigest || !existing.allowed(pub) {
 			return ErrConflict
 		}
 		return nil
@@ -238,12 +239,15 @@ func (e *Engine) sealPublication(ctx context.Context, p policy, request Request)
 		if !pub.AllowStaticPackage || request.MediaManifestDigest != "" || strictJSON(releaseData, &pkg) != nil || pkg.SiteID != request.SiteID {
 			return ErrUnsupported
 		}
+		if request.OriginalDigest != "" && (pkg.Identity.TreeDigest != request.OriginalDigest || pkg.SPAFallback) {
+			return ErrConflict
+		}
 		for _, slot := range pub.Paths {
 			if slot.MediaRelative != "" {
 				return ErrUnsupported
 			}
 		}
-	} else if release.Contract != "fuyao.theme.release/v1" || !oneOf(release.Theme.ID, pub.AllowedThemes...) {
+	} else if request.OriginalDigest != "" || release.Contract != "fuyao.theme.release/v1" || !oneOf(release.Theme.ID, pub.AllowedThemes...) {
 		return ErrUnsupported
 	}
 	parent := filepath.Dir(destination)
@@ -304,6 +308,7 @@ func (e *Engine) sealPublication(ctx context.Context, p policy, request Request)
 	}
 	seal := publicationSeal{SiteID: request.SiteID, ReleaseID: request.ReleaseID, ManifestDigest: request.ManifestDigest, MediaManifestDigest: request.MediaManifestDigest, ThemeID: release.Theme.ID, LayoutVersion: 1}
 	if isStatic {
+		seal.TreeDigest = pkg.Identity.TreeDigest
 		seal.ArtifactKind = staticpackage.Kind
 		seal.StaticSPAFallback = pkg.SPAFallback
 	}

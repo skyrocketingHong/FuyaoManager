@@ -40,6 +40,7 @@ type ReleaseRoutes struct {
 // digests identify the exact triple (content, site config, theme config) the
 // release was built from; rollback restores that triple without rebuilding.
 type Release struct {
+	OriginalDigest string `json:"-"` // Rechecked at first activation of an imported static tree.
 	ArtifactKind   string
 	ArtifactState  string
 	ID             uuid.UUID

@@ -2,12 +2,21 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/caddymanage"
+	"github.com/skyrocketingHong/FuyaoManager/backend/internal/staticpackage"
 	"os"
 	"time"
 )
 
 func main() {
+	if os.Geteuid() != 0 && len(os.Args) == 3 && os.Args[1] == "inspect-original" {
+		identity, err := staticpackage.SnapshotOriginal(context.Background(), os.Args[2], "")
+		if err != nil || json.NewEncoder(os.Stdout).Encode(identity) != nil {
+			os.Exit(1)
+		}
+		return
+	}
 	if os.Geteuid() != 0 || len(os.Args) != 1 {
 		_ = caddymanage.WriteResponse(os.Stdout, caddymanage.Result{}, caddymanage.ErrPermission)
 		os.Exit(1)

@@ -1,5 +1,6 @@
 import { appearanceStorageKey } from '../theme/index';
 import {
+	holidayRules,
 	normalizeDecorationDateRange,
 	normalizeDecorationSchedule,
 	type DecorationRule
@@ -35,7 +36,7 @@ export function readDecorationRules(storage: Pick<Storage, 'getItem'>): readonly
 		const appearance = JSON.parse(storage.getItem(appearanceStorageKey) ?? '{}');
 		if (Array.isArray(appearance?.decorationRules)) return normalizeDecorationRules(appearance.decorationRules);
 		const legacy = appearance?.decoration;
-		return legacy ? normalizeDecorationRules([{ ...legacy, id: 'legacy', enabled: true }]) : emptyRules;
+		return legacy ? normalizeDecorationRules([{ ...legacy, id: 'legacy', enabled: true }]) : holidayRules;
 	} catch {
 		return emptyRules;
 	}

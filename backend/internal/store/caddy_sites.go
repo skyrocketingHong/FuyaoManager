@@ -14,12 +14,15 @@ import (
 )
 
 type CaddySite struct {
-	SiteID     uuid.UUID       `json:"siteId"`
-	SourceKey  string          `json:"sourceKey"`
-	Kind       string          `json:"kind"`
-	Definition json.RawMessage `json:"definition"`
-	Present    bool            `json:"present"`
-	SyncedAt   time.Time       `json:"syncedAt"`
+	AcquiredEntrance bool            `json:"-"`
+	TakeoverState    string          `json:"takeoverState,omitempty"`
+	TakeoverReason   string          `json:"takeoverReason,omitempty"`
+	SiteID           uuid.UUID       `json:"siteId"`
+	SourceKey        string          `json:"sourceKey"`
+	Kind             string          `json:"kind"`
+	Definition       json.RawMessage `json:"definition"`
+	Present          bool            `json:"present"`
+	SyncedAt         time.Time       `json:"syncedAt"`
 }
 
 // PublicPageSiteKind is a platform content kind backed by one real Caddy route.
@@ -114,6 +117,13 @@ func (s *Store) SyncCaddySites(ctx context.Context, operator uuid.UUID, entries 
 		}
 		count++
 	}
+	// Explicit synchronization retries blocked sites owned by its administrator.
+	// Completed sites (including a later manual return to the original root)
+	// keep their receipt and are not republished.
+	if _, err = tx.Exec(ctx, `UPDATE caddy_sites c SET takeover_state='pending',takeover_reason='',takeover_build_id=NULL
+		FROM site_memberships m WHERE c.site_id=m.site_id AND m.user_id=$1 AND m.role='owner' AND c.present AND c.takeover_state='blocked'`, operator); err != nil {
+		return 0, err
+	}
 	if err = commitAudited(ctx, tx, operator, operator, "syncCaddySites"); err != nil {
 		return 0, err
 	}
@@ -121,8 +131,8 @@ func (s *Store) SyncCaddySites(ctx context.Context, operator uuid.UUID, entries 
 }
 func (s *Store) GetCaddySite(ctx context.Context, id, user uuid.UUID) (CaddySite, error) {
 	var item CaddySite
-	err := s.Pool.QueryRow(ctx, `SELECT c.site_id,c.source_key,c.kind,c.definition,c.present,c.synced_at
- FROM caddy_sites c JOIN site_memberships m ON m.site_id=c.site_id WHERE c.site_id=$1 AND m.user_id=$2`, id, user).Scan(&item.SiteID, &item.SourceKey, &item.Kind, &item.Definition, &item.Present, &item.SyncedAt)
+	err := s.Pool.QueryRow(ctx, `SELECT c.site_id,c.source_key,c.kind,c.definition,c.present,c.synced_at,c.takeover_state,c.takeover_reason,c.adopted_source_key IS NOT NULL
+ FROM caddy_sites c JOIN site_memberships m ON m.site_id=c.site_id WHERE c.site_id=$1 AND m.user_id=$2`, id, user).Scan(&item.SiteID, &item.SourceKey, &item.Kind, &item.Definition, &item.Present, &item.SyncedAt, &item.TakeoverState, &item.TakeoverReason, &item.AcquiredEntrance)
 	if errors.Is(err, pgx.ErrNoRows) {
 		err = ErrNotFound
 	}

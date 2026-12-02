@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"github.com/skyrocketingHong/FuyaoManager/backend/internal/staticpackage"
 	"io"
 	"net"
 	"net/http"
@@ -157,4 +158,27 @@ func (r *SystemRunner) Active(ctx context.Context) ([]byte, error) {
 		return nil, ErrUnavailable
 	}
 	return data, nil
+}
+
+// Hash as the Caddy account. Unreadable private files must never become public
+// just because the application account can copy their bytes.
+func (e *Engine) originalIdentity(ctx context.Context, root string) (string, error) {
+	if runner, ok := e.runner.(*SystemRunner); ok {
+		var out configOutput
+		cmd := exec.CommandContext(ctx, "/proc/self/exe", "inspect-original", root)
+		cmd.Dir = "/"
+		cmd.Env = []string{"PATH=/usr/bin:/bin", "LANG=C"}
+		cmd.SysProcAttr = &syscall.SysProcAttr{Credential: &syscall.Credential{Uid: runner.UID, Gid: uint32(runner.GID), Groups: []uint32{uint32(runner.GID)}}}
+		cmd.Stdout = &out
+		if cmd.Run() != nil {
+			return "", ErrPermission
+		}
+		var identity staticpackage.Identity
+		if json.Unmarshal(out.Bytes(), &identity) != nil || !digestPattern.MatchString(identity.TreeDigest) {
+			return "", ErrValidation
+		}
+		return identity.TreeDigest, nil
+	}
+	identity, err := staticpackage.SnapshotOriginal(ctx, root, "")
+	return identity.TreeDigest, err
 }

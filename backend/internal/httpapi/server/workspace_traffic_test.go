@@ -31,7 +31,9 @@ func TestWorkspaceTrafficOnlyFetchesBoundAuthorizedSiteAndDegradesIndependently(
 	t.Cleanup(upstream.Close)
 	world := newWorkspaceTestWorld(t)
 	bound := world.createSite(t, "traffic-bound")
+	world.useIndependentContent(t, bound.Site.ID)
 	other := world.createSite(t, "traffic-unbound")
+	world.useIndependentContent(t, other.Site.ID)
 	seedWorkspaceContent(t, world.local, bound.Site.ID, "bound", 2, 5, 2, []int{2024, 2026}, footprintsDoc())
 	seedWorkspaceContent(t, world.local, other.Site.ID, "unbound", 1, 3, 1, []int{2025}, footprintsDoc())
 

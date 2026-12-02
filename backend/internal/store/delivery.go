@@ -35,6 +35,14 @@ func lockBuildWriter(ctx context.Context, tx pgx.Tx, site, user uuid.UUID, deplo
 }
 
 func (s *BuildStore) RecordStaticPackage(ctx context.Context, site, user, id uuid.UUID, dir string, identity staticpackage.Identity, spaFallback bool) (model.Build, error) {
+	return s.recordStaticPackage(ctx, site, user, id, dir, identity, spaFallback, false)
+}
+
+func (s *BuildStore) RecordOriginalPackage(ctx context.Context, site, user, id uuid.UUID, dir string, identity staticpackage.Identity) (model.Build, error) {
+	return s.recordStaticPackage(ctx, site, user, id, dir, identity, false, true)
+}
+
+func (s *BuildStore) recordStaticPackage(ctx context.Context, site, user, id uuid.UUID, dir string, identity staticpackage.Identity, spaFallback, original bool) (model.Build, error) {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return model.Build{}, err
@@ -68,6 +76,16 @@ func (s *BuildStore) RecordStaticPackage(ctx context.Context, site, user, id uui
 	b, err := scanBuildRow(tx.QueryRow(ctx, `SELECT `+buildColumns+` FROM site_builds b WHERE id=$1`, id).Scan)
 	if err != nil {
 		return b, err
+	}
+	if original {
+		changed, err := tx.Exec(ctx, `UPDATE caddy_sites c SET takeover_build_id=$2 FROM sites s
+			WHERE s.id=c.site_id AND c.site_id=$1 AND c.takeover_state='pending' AND c.takeover_build_id IS NULL AND s.current_release_id IS NULL`, site, id)
+		if err != nil {
+			return b, err
+		}
+		if changed.RowsAffected() != 1 {
+			return b, ErrConflict
+		}
 	}
 	return b, tx.Commit(ctx)
 }

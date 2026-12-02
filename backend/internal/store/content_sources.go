@@ -20,6 +20,10 @@ type ContentSources struct {
 func IndependentSources() ContentSources {
 	return ContentSources{"independent", "independent", "independent", "independent"}
 }
+func PlatformSources() ContentSources {
+	return ContentSources{"platform", "platform", "platform", "platform"}
+}
+
 func (s ContentSources) Valid() bool {
 	for _, v := range []string{s.Posts, s.Albums, s.Footprints, s.Friends} {
 		if v != "platform" && v != "independent" {
@@ -59,7 +63,7 @@ type sourceReader interface {
 }
 
 func readContentSources(ctx context.Context, q sourceReader, id uuid.UUID) (ContentSourceRecord, error) {
-	result := ContentSourceRecord{Sources: IndependentSources()}
+	result := ContentSourceRecord{Sources: PlatformSources()}
 	var data []byte
 	err := q.QueryRow(ctx, `SELECT sources,revision FROM site_content_sources WHERE site_id=$1`, id).Scan(&data, &result.Revision)
 	if errors.Is(err, pgx.ErrNoRows) {

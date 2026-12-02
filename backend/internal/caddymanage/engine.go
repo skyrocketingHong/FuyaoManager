@@ -260,6 +260,38 @@ func (e *Engine) Run(ctx context.Context, request Request) (Result, error) {
 	if e.runner == nil {
 		return Result{}, ErrUnavailable
 	}
+	if request.Operation == "original-snapshot" || request.OriginalDigest != "" {
+		if state == nil || result.Drifted || state.ReleaseID != "" || !result.StaticPackageEnabled ||
+			p.Publication.SiteID != request.SiteID || p.Publication.ExistingRouting || !e.originalSiteReadable(ctx, p) {
+			return Result{}, ErrUnsupported
+		}
+		// File hiding and per-path authorization cannot be reproduced by the
+		// platform preview's plain file server. Keep such roots on their source.
+		tokens, err := sourceTokens(p.source)
+		if err != nil {
+			return Result{}, ErrValidation
+		}
+		for _, token := range tokens {
+			if token.text == "hide" || token.text == "basic_auth" || token.text == "forward_auth" {
+				return Result{}, ErrUnsupported
+			}
+		}
+		for _, slot := range p.Publication.Paths {
+			if slot.MediaRelative != "" {
+				return Result{}, ErrUnsupported
+			}
+		}
+		if err := e.checkActive(ctx, p); err != nil {
+			return Result{}, err
+		}
+		if request.Operation == "original-snapshot" {
+			identity, err := e.originalIdentity(ctx, p.StaticRoot)
+			if err != nil {
+				return Result{}, err
+			}
+			return Result{OriginalRoot: p.StaticRoot, OriginalDigest: identity}, nil
+		}
+	}
 	switch request.Operation {
 	case "adopt":
 		if state != nil && !result.Drifted {
@@ -338,6 +370,12 @@ func (e *Engine) Run(ctx context.Context, request Request) (Result, error) {
 		plan, err := e.validate(ctx, p, request.SiteKey, candidate, state.Settings)
 		if err != nil {
 			return Result{}, err
+		}
+		if request.OriginalDigest != "" {
+			digest, err := e.originalIdentity(ctx, p.StaticRoot)
+			if err != nil || digest != request.OriginalDigest {
+				return Result{}, ErrConflict
+			}
 		}
 		plan.ReleaseID = nextRelease
 		return e.apply(ctx, p, request.SiteKey, *state, plan, candidate)
