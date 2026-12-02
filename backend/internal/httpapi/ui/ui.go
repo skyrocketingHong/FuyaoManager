@@ -21,6 +21,8 @@ const amapFrameCSP = "default-src 'none'; sandbox allow-scripts; frame-ancestors
 	"script-src 'self' 'unsafe-inline' 'unsafe-eval' https://webapi.amap.com https://jsapi-service.amap.com; " +
 	"style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.amap.com https://*.autonavi.com; worker-src blob:; " +
 	"connect-src 'self' https://jsapi.amap.com/web/init https://jsapi.amap.com/web_map/get_tile https://o4.amap.com/style/ https://o4.amap.com/icon/ " +
+	"https://jsapi-data1.amap.com/tile/ https://jsapi-data2.amap.com/tile/ https://jsapi-data3.amap.com/tile/ " +
+	"https://jsapi-data4.amap.com/tile/ https://jsapi-data5.amap.com/tile/ " +
 	"https://o1.amap.com/combo https://o2.amap.com/combo https://o3.amap.com/combo https://o4.amap.com/combo https://o5.amap.com/combo https://o3.amap.com/tile/ " +
 	"https://glyph.amap.com https://glyph01.amap.com https://glyph02.amap.com https://glyph03.amap.com https://glyph04.amap.com " +
 	"https://sdf.amap.com/getsdfdata https://sdf01.amap.com/getsdfdata https://sdf02.amap.com/getsdfdata https://sdf03.amap.com/getsdfdata https://sdf04.amap.com/getsdfdata"

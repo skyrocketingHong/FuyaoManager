@@ -1,10 +1,12 @@
 package ui
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -45,6 +47,23 @@ func TestAMapPermissionsAreLimitedToTheSandboxedDocument(t *testing.T) {
 		frame.Header().Get("X-Content-Type-Options") != "nosniff" {
 		t.Fatalf("unexpected frame response: %d %v", frame.Code, frame.Header())
 	}
+	// get_tile resolves to signed PBF URLs on five data hosts.
+	_, connect, ok := strings.Cut(frameCSP, "connect-src ")
+	if !ok {
+		t.Fatal("missing connect-src")
+	}
+	connect, _, _ = strings.Cut(connect, ";")
+	sources := strings.Fields(connect)
+	for shard := 1; shard <= 5; shard++ {
+		host := fmt.Sprintf("https://jsapi-data%d.amap.com", shard)
+		if !slices.Contains(sources, host+"/tile/") || strings.Count(frameCSP, host) != 1 {
+			t.Errorf("expected only the map tile directory for shard %d", shard)
+		}
+	}
+	if slices.Contains(sources, "https://*.amap.com") {
+		t.Error("map data connections must be limited to their specific hosts")
+	}
+
 }
 
 func TestConsoleAssetsFallBackToThePreviousConsole(t *testing.T) {
