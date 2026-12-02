@@ -6295,8 +6295,8 @@ components:
         error: { type: string }
         component:
           type: string
-          enum: [frontend]
-          description: Present when the task switched the console assets alone; the service kept running.
+          enum: [frontend, caddy]
+          description: Component targeted independently of an application release.
     PlatformUpdateComponent:
       type: object
       required: [current, previous, managed]
@@ -6307,6 +6307,13 @@ components:
             - $ref: '#/components/schemas/PlatformUpdateVersion'
             - enum: [null]
         managed: { type: boolean }
+    PlatformCaddyUpdateState:
+      type: object
+      required: [current, latest, checkedAt]
+      properties:
+        current: { type: string }
+        latest: { type: string }
+        checkedAt: { type: string }
     PlatformUpdateStatus:
       type: object
       required:
@@ -6351,6 +6358,8 @@ components:
           oneOf:
             - $ref: '#/components/schemas/PlatformUpdateTask'
             - enum: [null]
+        caddy:
+          $ref: '#/components/schemas/PlatformCaddyUpdateState'
         frontend:
           oneOf:
             - $ref: '#/components/schemas/PlatformUpdateComponent'
@@ -6371,11 +6380,15 @@ components:
       properties:
         action:
           type: string
-          enum: [check, update, deploy, rollback, update-frontend, rollback-frontend, channel, auto, pin, token]
+          enum: [check, update, deploy, rollback, update-frontend, rollback-frontend, check-caddy, update-caddy, channel, auto, pin, token]
           description: |
             `update`/`rollback` switch the service with its console;
             `update-frontend`/`rollback-frontend` re-point the console assets
             alone (no restart) and need the console pointer of the installation.
+            `check-caddy` reads the enrolled executable and the official stable release.
+            `update-caddy` requires the checked currentVersion and target version.
+        currentVersion: { type: string, description: Observed Caddy version at confirmation. }
+        version: { type: string, description: Exact checked Caddy target version. }
         runId: { type: integer, format: int64, minimum: 1 }
         commit: { type: string, pattern: '^[a-f0-9]{40}$' }
         channel: { type: string, enum: [main, dev] }

@@ -2601,15 +2601,20 @@ export interface components {
             finishedAt?: string;
             error?: string;
             /**
-             * @description Present when the task switched the console assets alone; the service kept running.
+             * @description Component targeted independently of an application release.
              * @enum {string}
              */
-            component?: "frontend";
+            component?: "frontend" | "caddy";
         };
         PlatformUpdateComponent: {
             current: components["schemas"]["PlatformUpdateVersion"];
             previous: components["schemas"]["PlatformUpdateVersion"] | null;
             managed: boolean;
+        };
+        PlatformCaddyUpdateState: {
+            current: string;
+            latest: string;
+            checkedAt: string;
         };
         PlatformUpdateStatus: {
             enabled: boolean;
@@ -2626,6 +2631,7 @@ export interface components {
             previous: components["schemas"]["PlatformUpdateVersion"] | null;
             versions: components["schemas"]["PlatformUpdateVersion"][];
             task: components["schemas"]["PlatformUpdateTask"] | null;
+            caddy?: components["schemas"]["PlatformCaddyUpdateState"];
             /**
              * @description The console release behind the updater's console pointer
              *     (`ui/current`), absent or null while the installation has no
@@ -2641,9 +2647,15 @@ export interface components {
              * @description `update`/`rollback` switch the service with its console;
              *     `update-frontend`/`rollback-frontend` re-point the console assets
              *     alone (no restart) and need the console pointer of the installation.
+             *     `check-caddy` reads the enrolled executable and the official stable release.
+             *     `update-caddy` requires the checked currentVersion and target version.
              * @enum {string}
              */
-            action: "check" | "update" | "deploy" | "rollback" | "update-frontend" | "rollback-frontend" | "channel" | "auto" | "pin" | "token";
+            action: "check" | "update" | "deploy" | "rollback" | "update-frontend" | "rollback-frontend" | "check-caddy" | "update-caddy" | "channel" | "auto" | "pin" | "token";
+            /** @description Observed Caddy version at confirmation. */
+            currentVersion?: string;
+            /** @description Exact checked Caddy target version. */
+            version?: string;
             /** Format: int64 */
             runId?: number;
             commit?: string;
