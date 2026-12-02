@@ -1,26 +1,15 @@
-import Snowfall from './Snowfall';
 import './holiday-scenes.css';
 
-export function NewYear() {
-	return <div className="holiday-fireworks"><i /><i /><i /></div>;
-}
+// Original artwork from robot-platform/modules/decoration.festivals (accea6b0).
+const illustrations = import.meta.glob<string>('./scenes/*.svg', {
+	eager: true, query: '?url&no-inline', import: 'default'
+});
 
-export function LabourDay() {
-	return <div className="holiday-pinwheels"><i /><i /></div>;
-}
-
-export function MidAutumn() {
-	return <div className="holiday-moon" />;
-}
-
-export function NationalDay() {
-	return <div className="holiday-lanterns"><i /><i /></div>;
-}
-
-export function Christmas() {
-	return <><Snowfall /><div className="holiday-evergreens"><i /><i /><i /></div></>;
-}
-
-export function MemorialDay() {
-	return null;
+export function HolidayScene({ effect }: { effect: string }) {
+	const src = illustrations[`./scenes/${effect}.svg`];
+	if (!src) return null;
+	return <div className="holiday-scene">
+		<img src={src} alt="" draggable={false} />
+		{effect === 'fireworks' && <><i /><i /><i /></>}
+	</div>;
 }

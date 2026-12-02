@@ -1,25 +1,28 @@
 // Form and validation adapted from robot-platform/modules/frontend-appearance/ui/src/DecorationRuleForm.tsx.
 import { useId, useState, type FormEvent } from 'react';
 import { Input, Modal, Select } from 'antd';
-import { decorationEffects } from '../../components/decoration/PlatformDecoration';
+import { CalendarIntervalEditor, calendarIntervalLabel } from '../../components/CalendarIntervalEditor';
+import { calendarStartDate, newCalendarInterval } from '../../lib/time/calendarInterval';
+import type { DecorationEffect } from '../../lib/ui/decorationCatalog';
 import { useUnsavedGuard } from '../../lib/editing/useUnsavedGuard';
 import { t } from '../../lib/i18n/index';
 import { Temporal } from '../../lib/time/temporal';
 import {
 	decorationHolidays, decorationSeasons, normalizeDecorationDateRange, normalizeDecorationSchedule,
-	type DecorationRule, type DecorationSchedule
+	sameDecorationSchedule, type DecorationRule, type DecorationSchedule
 } from '../../lib/ui/decorationSchedule';
 import { discardDraftOptions, useConfirmDialog } from '../../lib/ui/confirmation';
 
 type Draft = Pick<DecorationRule, 'effect' | 'schedule' | 'dateRange'>;
 type Mode = DecorationSchedule['mode'];
-type Field = 'start' | 'end' | 'date-start' | 'date-end';
-const modes: readonly Mode[] = ['always', 'holiday', 'period', 'daily', 'custom'];
+type Field = 'start' | 'end' | 'date-start' | 'date-end' | `interval-${string}`;
+const modes: readonly Mode[] = ['always', 'calendar', 'period', 'daily', 'holiday', 'custom'];
 const ends = ['start', 'end'] as const;
 const noDates = { start: '', end: '' };
 
 function initialSchedule(mode: Mode): DecorationSchedule {
 	switch (mode) {
+		case 'calendar': return newCalendarInterval();
 		case 'always': return { mode };
 		case 'holiday': return { mode, holiday: 'new-year' };
 		case 'period': return { mode, period: 'spring' };
@@ -30,6 +33,7 @@ function initialSchedule(mode: Mode): DecorationSchedule {
 
 export function decorationScheduleLabel(schedule: DecorationSchedule): string {
 	switch (schedule.mode) {
+		case 'calendar': return calendarIntervalLabel(schedule);
 		case 'always': return t('decoration.schedule.always');
 		case 'holiday': return t(`decoration.holiday.${schedule.holiday}`);
 		case 'period': return t(`decoration.season.${schedule.period}`);
@@ -41,7 +45,8 @@ export function decorationScheduleLabel(schedule: DecorationSchedule): string {
 	}
 }
 
-export function DecorationRuleForm({ open, rule, onClose, onRemove, onSave }: {
+export function DecorationRuleForm({ open, rule, effects, onClose, onRemove, onSave }: {
+	effects: readonly DecorationEffect[];
 	open: boolean;
 	rule?: DecorationRule;
 	onClose: () => void;
@@ -51,12 +56,12 @@ export function DecorationRuleForm({ open, rule, onClose, onRemove, onSave }: {
 	const id = useId();
 	const confirm = useConfirmDialog();
 	const original = rule?.schedule ?? { mode: 'always' };
-	const initialEffect = rule?.effect ?? decorationEffects[0].id;
+	const initialEffect = rule?.effect ?? effects.find(item => item.id === 'snowfall')?.id ?? effects[0].id;
 	const [effect, setEffect] = useState(initialEffect);
 	const [schedule, setSchedule] = useState<DecorationSchedule>(original);
 	const [dates, setDates] = useState(rule?.dateRange ?? noDates);
 	const [error, setError] = useState<{ field: Field; message: string }>();
-	const dirty = effect !== initialEffect || JSON.stringify(schedule) !== JSON.stringify(original) ||
+	const dirty = effect !== initialEffect || !sameDecorationSchedule(schedule, original) ||
 		(dates.start !== (rule?.dateRange?.start ?? '') || dates.end !== (rule?.dateRange?.end ?? ''));
 	useUnsavedGuard(open && dirty);
 	const close = async () => {
@@ -70,11 +75,14 @@ export function DecorationRuleForm({ open, rule, onClose, onRemove, onSave }: {
 	});
 	const changeSchedule = (value: DecorationSchedule) => { setSchedule(value); setError(undefined); };
 	const timeFields = schedule.mode === 'daily' || schedule.mode === 'custom' ? schedule : null;
-	const effects: { value: string; label: string; disabled?: boolean }[] = decorationEffects.map(({ id, label }) => ({ value: id, label: t(label) }));
-	if (rule && !effects.some(({ value }) => value === rule.effect)) {
-		effects.push({ value: rule.effect, label: t('decoration.unavailableEffect', { effect: rule.effect }), disabled: true });
+	const effectOptions: { value: string; label: string; disabled?: boolean }[] = effects.map(({ id, label }) => ({ value: id, label: t(label) }));
+	if (rule && !effectOptions.some(({ value }) => value === rule.effect)) {
+		effectOptions.push({ value: rule.effect, label: t('decoration.unavailableEffect', { effect: rule.effect }), disabled: true });
 	}
 
+	const presets = effects.find(item => item.id === effect)?.presets ?? [];
+	const preset = presets.find(item => sameDecorationSchedule(item.schedule, schedule));
+	const hasDateRange = schedule.mode !== 'custom' && schedule.mode !== 'calendar';
 	const save = (event: FormEvent<HTMLFormElement>) => {
 		event.preventDefault();
 		const fail = (field: Field, message: string) => {
@@ -83,12 +91,21 @@ export function DecorationRuleForm({ open, rule, onClose, onRemove, onSave }: {
 		};
 		const validSchedule = normalizeDecorationSchedule(schedule);
 		if (!validSchedule) {
+			if (schedule.mode === 'calendar') {
+				const invalid = event.currentTarget.querySelector<HTMLInputElement>('.calendar-interval-fields input:invalid');
+				if (invalid) fail(invalid.id.slice(id.length + 1) as Field, t('calendar.invalidInterval'));
+				else if (!calendarStartDate(schedule.calendar, schedule.start)) {
+					fail(schedule.calendar === 'lunar' || schedule.start.endsWith('-qingming') ? 'interval-year' : 'interval-date',
+						t('calendar.invalidInterval'));
+				} else fail('interval-end-time', t('calendar.invalidHours'));
+				return;
+			}
 			fail(timeFields?.start ? 'end' : 'start', t(!timeFields?.start || !timeFields.end ? 'decoration.bothTimes' :
 				schedule.mode === 'daily' ? 'decoration.distinctTimes' : 'decoration.orderedTimes'));
 			return;
 		}
-		const dateRange = schedule.mode === 'custom' ? undefined : normalizeDecorationDateRange(dates);
-		if (schedule.mode !== 'custom' && (dates.start || dates.end) && !dateRange) {
+		const dateRange = hasDateRange ? normalizeDecorationDateRange(dates) : undefined;
+		if (hasDateRange && (dates.start || dates.end) && !dateRange) {
 			fail(dates.start ? 'date-end' : 'date-start', t(!dates.start || !dates.end ? 'decoration.bothDates' : 'decoration.orderedDates'));
 			return;
 		}
@@ -102,15 +119,26 @@ export function DecorationRuleForm({ open, rule, onClose, onRemove, onSave }: {
 			<form id={id} className="decoration-rule-form" onSubmit={save} noValidate>
 				<div className="decoration-rule-field">
 					<label htmlFor={fieldId('effect')}>{t('decoration.effect')}</label>
-					<Select id={fieldId('effect')} value={effect} options={effects} virtual={false} onChange={setEffect} />
+					<Select id={fieldId('effect')} value={effect} options={effectOptions} virtual={false} onChange={setEffect} />
 				</div>
 				<div className="decoration-rule-field">
 					<label htmlFor={fieldId('mode')}>{t('decoration.schedule')}</label>
-					<Select<Mode> id={fieldId('mode')} value={schedule.mode} virtual={false}
-						options={modes.map((value) => ({ value, label: t(`decoration.schedule.${value}`) }))}
-						onChange={(mode) => changeSchedule(mode === original.mode ? original : initialSchedule(mode))} />
+					<Select<string> id={fieldId('mode')} value={preset ? `preset:${preset.id}` : schedule.mode} virtual={false}
+						options={[...modes.map(value => ({ value, label: t(`decoration.schedule.${value}`) })),
+							...presets.map(item => ({ value: `preset:${item.id}`, label: t(item.label) }))]}
+						onChange={value => {
+							const selected = presets.find(item => `preset:${item.id}` === value);
+							const mode = modes.find(item => item === value);
+							if (selected) changeSchedule(selected.schedule);
+							else if (mode) {
+								const restore = mode === original.mode && !presets.some(item => sameDecorationSchedule(item.schedule, original));
+								changeSchedule(restore ? original : initialSchedule(mode));
+							}
+						}} />
 				</div>
 				<span className="subtle">{t('decoration.localClock')}</span>
+				{schedule.mode === 'calendar' && <CalendarIntervalEditor id={fieldId('interval')} value={schedule}
+					error={error && { input: fieldId(error.field), description: fieldId('error') }} onChange={changeSchedule} />}
 				{schedule.mode === 'holiday' && <div className="decoration-rule-field">
 					<label htmlFor={fieldId('holiday')}>{t('decoration.holiday')}</label>
 					<Select id={fieldId('holiday')} value={schedule.holiday} virtual={false}
@@ -132,7 +160,7 @@ export function DecorationRuleForm({ open, rule, onClose, onRemove, onSave }: {
 					</label>)}
 					{timeFields.mode === 'daily' && <span className="subtle">{t('decoration.overnightHint')}</span>}
 				</div>}
-				{schedule.mode !== 'custom' && <fieldset className="decoration-rule-fields">
+				{hasDateRange && <fieldset className="decoration-rule-fields">
 					<legend>{t('decoration.dateRange')}</legend>
 					{ends.map((field) => <label htmlFor={fieldId(`date-${field}`)} key={field}>
 						{t(`decoration.date.${field}`)}

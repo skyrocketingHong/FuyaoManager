@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 296 170">
+  <defs>
+    <linearGradient id="spark" x2="0" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#fff0ac"/><stop offset=".49" stop-color="#f3b75e"/><stop offset="1" stop-color="#bd5341"/>
+    </linearGradient>
+    <g id="willow" fill="none" stroke-linecap="round">
+      <path d="M0 -13Q-4 -45 -11 -51M0 -18Q3 -38 10 -43M1 -10Q10 -27 13 -27" stroke="url(#spark)" stroke-width="1.7"/>
+      <path d="M-11 -54l-2 -3m25 12 2 -2m-18 -3 -1 -3" stroke="#efc978" stroke-width="2"/>
+    </g>
+    <g id="burst">
+      <use href="#willow"/><use href="#willow" transform="rotate(45)"/><use href="#willow" transform="rotate(90)"/><use href="#willow" transform="rotate(135)"/>
+      <use href="#willow" transform="rotate(180)"/><use href="#willow" transform="rotate(225)"/><use href="#willow" transform="rotate(270)"/><use href="#willow" transform="rotate(315)"/>
+      <path d="M0 -8Q1 -1 6 0Q1 1 0 6Q-1 1 -7 0Q-1 -1 0 -8Z" fill="#e9a858"/>
+    </g>
+  </defs>
+  <use href="#burst" transform="translate(202 67) rotate(8)"/>
+  <use href="#burst" transform="translate(77 62) rotate(-15) scale(.57)"/>
+  <use href="#burst" transform="translate(267 118) rotate(23) scale(.38)"/>
+  <g fill="none" stroke-linecap="round">
+    <path d="M132 162Q182 143 196 99M138 164q30 -9 42 -28M41 119q22 -14 31 -33" stroke="#cc8052" stroke-width="1.4" stroke-dasharray="1 4 5 6"/>
+    <path d="M25 55l2 -3m96 -36 2 -3m137 42 3 -1m-24 91 2 3m-117 -37 -2 2" stroke="#d6a348" stroke-width="2"/>
+  </g>
+</svg>

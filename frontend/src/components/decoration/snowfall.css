@@ -1,25 +1,4 @@
 /* Snowfall geometry and timing from robot-platform/modules/decoration.snow/assets/snowfall.css. */
-.platform-decoration {
-	position: fixed;
-	z-index: 40;
-	inset: 0;
-	overflow: clip;
-	pointer-events: none;
-	color: var(--foreground);
-	opacity: 0.46;
-}
-
-.platform-decoration[data-paused] {
-	visibility: hidden;
-}
-
-@media (forced-colors: active) {
-	.platform-decoration { display: none; }
-}
-@media (prefers-reduced-motion: reduce) {
-	.platform-decoration:not([data-effect="memorial-day"], [data-effect="mid-autumn"]) { display: none; }
-}
-
 @media (prefers-reduced-motion: no-preference) {
 	.snow-lane {
 		position: absolute;
@@ -158,10 +137,37 @@
 
 .snow-particle[data-crystal="1"] .snow-arm { block-size: 38%; inset-block-start: 31%; }
 .snow-particle[data-crystal="2"] .snow-arm { --trunk-edge: 40%; --outer-tip: 5%; }
-.snow-particle[data-held] { animation-play-state: paused; }
-.snow-particle:not([data-held]) { transition: margin 450ms ease-out; }
 .snow-bank { position: absolute; inset: auto 0 0; display: flex; align-items: end; }
 .snow-bank i {
 	flex: 1; margin-inline: -1%; background: #b6cee0; border-radius: 60% 76% 0 0;
 	transition: height 450ms ease-in-out;
+}
+
+.platform-snowfield {
+	position: absolute;
+	inset: 0;
+	contain: strict;
+	color: var(--foreground);
+}
+
+.snowbank-profile { display: none; }
+
+/* Leave the original crystal geometry and CSS fallbacks on the particles.
+   With Web Animations, each flake travels independently from its release point. */
+[data-snow-motion] .snow-lane { inset: 0; }
+[data-snow-motion] .snow-particle { inset-inline-start: 0; animation: none; }
+[data-snow-motion] .snow-bank { display: none; }
+[data-snow-motion] .snowbank-profile {
+	display: block;
+	position: absolute;
+	inset: auto 0 0;
+	width: 100%;
+	height: 20px;
+	fill: color-mix(in srgb, currentColor 40%, transparent);
+	stroke: currentColor;
+	stroke-width: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.platform-snowfield { display: none; }
 }

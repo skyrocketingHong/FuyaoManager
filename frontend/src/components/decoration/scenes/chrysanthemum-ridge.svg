@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 292 165">
+  <defs>
+    <g id="petals" stroke="#bf864b" stroke-width=".7">
+      <path d="M0 0Q-10 -14 -7 -26Q-2 -27 1 -14L3 -5Q4 -21 11 -25Q16 -22 9 -10L4 -2Q13 -13 20 -12Q22 -8 14 -5z" fill="#e4b75f"/>
+    </g>
+    <g id="chrysanthemum">
+      <use href="#petals"/><use href="#petals" transform="rotate(90)"/><use href="#petals" transform="rotate(180)"/><use href="#petals" transform="rotate(270)"/>
+      <g transform="rotate(41) scale(.66)"><use href="#petals"/><use href="#petals" transform="rotate(90)"/><use href="#petals" transform="rotate(180)"/><use href="#petals" transform="rotate(270)"/></g>
+      <circle r="4.3" fill="#bd8547"/><path d="M-2 -1l1 1m2 -2 1 1m-2 2 1 1" stroke="#f5d58b" stroke-width="1.4"/>
+    </g>
+  </defs>
+  <path d="M15 127l45 -26 14 3 29 -34 16 3 26 -39 27 48 15 -10 30 34 30 -10 43 17v28z" fill="#adb9a8"/>
+  <path d="M21 141l65 -27 19 -22 14 4 23 -30 13 -10 -15 35 7 -3 -22 32 35 -23 22 5 27 -15 12 7 28 -9 37 29v34z" fill="#81978a"/>
+  <path d="M22 146l36 -10 15 -14 12 1 18 -13 -18 24 53 -15 38 -7 -13 10 46 -11 26 6 47 -7v37z" fill="#688272"/>
+  <path d="M63 139l19 -11 7 -9m34 -18 11 -14m56 22 13 -8" fill="none" stroke="#d1cbae" stroke-width="1.4" stroke-linecap="round"/>
+  <path d="M199 159q18 -22 32 -64 6 -23 6 -29m-20 69q15 -16 35 -21m-27 2q-12 -15 -16 -30" fill="none" stroke="#667755" stroke-width="2.1"/>
+  <path d="M218 132q-16 -2 -23 -21l9 3 -5 -8q16 4 19 26m9 -23q14 -17 26 -16l-4 6 9 -1 -8 8q-8 4 -23 3z" fill="#738757"/>
+  <use href="#chrysanthemum" transform="translate(237 69) rotate(9)"/>
+  <use href="#chrysanthemum" transform="translate(208 88) scale(.65)"/>
+  <use href="#chrysanthemum" transform="translate(254 112) rotate(23) scale(.57)"/>
+  <g fill="none" stroke="#8d8874" stroke-width="1.4" stroke-linecap="round"><path d="M57 45q4 -1 7 3 2 -5 7 -6m10 -3q4 0 6 3 2 -4 6 -5"/></g>
+</svg>

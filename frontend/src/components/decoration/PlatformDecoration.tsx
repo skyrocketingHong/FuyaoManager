@@ -1,27 +1,19 @@
-import { useCallback, useState, useSyncExternalStore } from 'react';
+import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
 import { Button, Tooltip } from 'antd';
 import { t } from '../../lib/i18n/index';
 import { Temporal } from '../../lib/time/temporal';
 import { decorationSnapshot, subscribeDecoration } from '../../lib/ui/decorationPreferences';
-import { selectDecorationRule } from '../../lib/ui/decorationSchedule';
+import { decorationEffects } from '../../lib/ui/decorationCatalog';
+import { useReducedMotion } from '../../lib/ui/useReducedMotion';
+import { selectDecorationRules } from '../../lib/ui/decorationSchedule';
 import Snowfall from './Snowfall';
-import { Christmas, LabourDay, MidAutumn, NationalDay, NewYear, MemorialDay } from './HolidayScenes';
+import { HolidayScene } from './HolidayScenes';
 import Icon from '../icons/Icon';
 
-export const decorationEffects = [
-	{ id: 'snowfall', label: 'decoration.snowfall', Component: Snowfall },
-	{ id: 'new-year', label: 'decoration.fireworks', Component: NewYear },
-	{ id: 'labour-day', label: 'decoration.pinwheels', Component: LabourDay },
-	{ id: 'mid-autumn', label: 'decoration.moon', Component: MidAutumn },
-	{ id: 'national-day', label: 'decoration.lanterns', Component: NationalDay },
-	{ id: 'christmas', label: 'decoration.evergreens', Component: Christmas },
-	{ id: 'memorial-day', label: 'decoration.monochrome', Component: MemorialDay }
-] as const;
 const availableEffects = new Set<string>(decorationEffects.map(({ id }) => id));
-const reducedMotion = '(prefers-reduced-motion: reduce)';
 const forcedColors = '(forced-colors: active)';
-const staticEffects = new Set(['memorial-day', 'mid-autumn']);
-const noEffect = () => undefined;
+const staticEffects = new Set([...availableEffects].filter(id => id !== 'snowfall'));
+const unavailable = () => '';
 const noSubscription = () => () => {};
 const isDocumentVisible = () => !document.hidden;
 const notVisible = () => false;
@@ -32,7 +24,6 @@ function observeVisibility(changed: () => void) {
 }
 
 function observeSchedule(checkTime: boolean, changed: () => void) {
-	const reduced = window.matchMedia(reducedMotion);
 	const forced = window.matchMedia(forcedColors);
 	let timer: number | undefined;
 	const update = () => {
@@ -42,13 +33,11 @@ function observeSchedule(checkTime: boolean, changed: () => void) {
 		}
 		changed();
 	};
-	reduced.addEventListener('change', update);
 	forced.addEventListener('change', update);
 	window.addEventListener('focus', update);
 	document.addEventListener('visibilitychange', update);
 	update();
 	return () => {
-		reduced.removeEventListener('change', update);
 		forced.removeEventListener('change', update);
 		window.removeEventListener('focus', update);
 		document.removeEventListener('visibilitychange', update);
@@ -64,26 +53,36 @@ export function usePlatformDecoration(eligible: boolean, sessionGeneration: numb
 	const checkTime = rules.some((rule) => rule.enabled && availableEffects.has(rule.effect) &&
 		(rule.schedule.mode !== 'always' || Boolean(rule.dateRange)));
 	const subscribe = useCallback((changed: () => void) => observeSchedule(checkTime, changed), [checkTime]);
-	const effectId = useSyncExternalStore(enabled ? subscribe : noSubscription, () =>
-		enabled && !window.matchMedia(forcedColors).matches
-			? selectDecorationRule(rules, window.matchMedia(reducedMotion).matches ? staticEffects : availableEffects)?.effect
-			: undefined, noEffect);
-	const [pause, setPause] = useState<{ generation: number; effect: string }>();
-	const effect = decorationEffects.find(({ id }) => id === effectId);
-	const paused = pause?.generation === sessionGeneration && pause.effect === effectId;
-	const activeLabel = t(paused ? 'decoration.resume' : 'decoration.pause', { effect: effect ? t(effect.label) : '' });
+	const reduced = useReducedMotion();
+	// A local minute also reflects a time-zone change when the window regains focus.
+	const minute = useSyncExternalStore(enabled ? subscribe : noSubscription, () => {
+		if (!enabled || window.matchMedia(forcedColors).matches) return '';
+		return checkTime ? Temporal.Now.plainDateTimeISO().toString({ smallestUnit: 'minute' }) : 'always';
+	}, unavailable);
+	const active = useMemo(() => {
+		if (!minute) return [];
+		const now = minute === 'always' ? undefined : Temporal.PlainDateTime.from(minute);
+		return selectDecorationRules(rules, reduced ? staticEffects : availableEffects, now).map(rule => rule.effect);
+	}, [minute, reduced, rules]);
+	const [pausedSession, setPausedSession] = useState<number>();
+	const paused = pausedSession === sessionGeneration;
+	const hidden = paused || !visible;
+	const single = active.length === 1 && decorationEffects.find(({ id }) => id === active[0]);
+	const label = single
+		? t(paused ? 'decoration.resume' : 'decoration.pause', { effect: t(single.label) })
+		: t(paused ? 'decoration.resumeAll' : 'decoration.pauseAll');
 	return {
-		control: effect && (
-			<Tooltip title={activeLabel} trigger={['hover', 'focus']}>
-				<Button type="text" className="topbar-icon" aria-label={activeLabel}
+		control: active.length > 0 && (
+			<Tooltip title={label} trigger={['hover', 'focus']}>
+				<Button type="text" className="topbar-icon" aria-label={label}
 					icon={<Icon name={paused ? 'play' : 'pause'} size={16} />}
-					onClick={() => setPause(paused ? undefined : { generation: sessionGeneration, effect: effect.id })} />
+					onClick={() => setPausedSession(paused ? undefined : sessionGeneration)} />
 			</Tooltip>
 		),
-		overlay: effect && (
-			<div className="platform-decoration" data-effect={effect.id} data-paused={paused || !visible || undefined} aria-hidden="true" inert>
-				<effect.Component key={effect.id} />
+		overlay: active.map(id => (
+			<div key={id} className="platform-decoration" data-effect={id} data-paused={hidden || undefined} aria-hidden="true" inert>
+				{id === 'snowfall' ? <Snowfall paused={hidden} /> : id !== 'memorial-day' && <HolidayScene effect={id} />}
 			</div>
-		)
+		))
 	};
 }

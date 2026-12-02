@@ -1,0 +1,22 @@
+.calendar-interval-fields {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+	align-items: start;
+	gap: var(--control-gap);
+	min-inline-size: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+.calendar-interval-fields legend {
+	margin-block-end: var(--space-2);
+	font-weight: 600;
+}
+
+.calendar-interval-fields > label,
+.calendar-select-field {
+	display: grid;
+	gap: var(--space-1);
+	min-inline-size: 0;
+}

@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { App, ConfigProvider } from 'antd';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { usePlatformDecoration } from '../../../../../frontend/src/components/decoration/PlatformDecoration';
 import DecorationSettings from '../../../../../frontend/src/pages/appearance/DecorationSettings';
 import { setLocale } from '../../../../../frontend/src/lib/i18n/index';
@@ -11,13 +11,14 @@ import { Temporal } from '../../../../../frontend/src/lib/time/temporal';
 import {
 	decorationSnapshot, decorationStorageKey, initDecorationPreferences, readDecorationRules, updateDecorationRules
 } from '../../../../../frontend/src/lib/ui/decorationPreferences';
-import { normalizeDecorationSchedule, selectDecorationRule, type DecorationRule } from '../../../../../frontend/src/lib/ui/decorationSchedule';
+import { normalizeDecorationSchedule, selectDecorationRules, type DecorationRule } from '../../../../../frontend/src/lib/ui/decorationSchedule';
 
 const snowfall = new Set(['snowfall']);
 const always: DecorationRule = { id: 'always', effect: 'snowfall', enabled: true, schedule: { mode: 'always' } };
 
 afterEach(() => {
 	cleanup();
+	vi.restoreAllMocks();
 	updateDecorationRules(() => []);
 	localStorage.removeItem(appearanceStorageKey);
 	localStorage.removeItem(decorationStorageKey);
@@ -33,7 +34,7 @@ it('uses the first available matching rule with an inclusive date restriction an
 		},
 		always
 	];
-	const match = (local: string) => selectDecorationRule(rules, snowfall, Temporal.PlainDateTime.from(local))?.id;
+	const match = (local: string) => selectDecorationRules(rules, snowfall, Temporal.PlainDateTime.from(local))[0]?.id;
 	expect(match('2026-12-31T22:00')).toBe('always');
 	expect(match('2027-01-01T21:59:59.999')).toBe('always');
 	expect(match('2027-01-01T22:00')).toBe('overnight');
@@ -44,7 +45,7 @@ it('uses the first available matching rule with an inclusive date restriction an
 
 it('validates real calendar times and applies an annual holiday, winter, and a one-time range', () => {
 	const match = (schedule: DecorationRule['schedule'], local: string) =>
-		selectDecorationRule([{ ...always, schedule }], snowfall, Temporal.PlainDateTime.from(local))?.id;
+		selectDecorationRules([{ ...always, schedule }], snowfall, Temporal.PlainDateTime.from(local))[0]?.id;
 	expect(match({ mode: 'holiday', holiday: 'christmas' }, '2031-12-25T18:35')).toBe('always');
 	expect(match({ mode: 'period', period: 'winter' }, '2031-02-28T18:35')).toBe('always');
 	expect(match({ mode: 'period', period: 'winter' }, '2031-03-01T00:00')).toBeUndefined();
@@ -60,13 +61,13 @@ it('matches Mid-Autumn by the Chinese calendar and the memorial day on December 
 	localStorage.clear();
 	const defaults = readDecorationRules(localStorage);
 	const effects = new Set(defaults.map(rule => rule.effect));
-	const effectOn = (date: string) => selectDecorationRule(defaults, effects, Temporal.PlainDateTime.from(date))?.effect;
-	expect(effectOn('2025-10-06T12:00')).toBe('mid-autumn');
-	expect(effectOn('2026-09-25T12:00')).toBe('mid-autumn');
-	expect(effectOn('2026-09-24T12:00')).toBeUndefined();
-	expect(effectOn('1995-10-09T12:00')).toBeUndefined(); // Leap eighth month
-	expect(effectOn('2026-12-02T12:00')).toBeUndefined();
-	expect(effectOn('2026-12-13T12:00')).toBe('memorial-day');
+	const effectOn = (date: string) => selectDecorationRules(defaults, effects, Temporal.PlainDateTime.from(date)).map(rule => rule.effect);
+	expect(effectOn('2025-10-06T12:00')).toContain('osmanthus-moon');
+	expect(effectOn('2026-09-25T12:00')).toContain('osmanthus-moon');
+	expect(effectOn('2026-09-24T12:00')).toEqual([]);
+	expect(effectOn('1995-10-09T12:00')).toEqual([]); // Leap eighth month
+	expect(effectOn('2026-12-02T12:00')).toEqual([]);
+	expect(effectOn('2026-12-13T12:00')).toContain('memorial-day');
 });
 
 it('persists a migrated single rule independently from appearance settings and respects explicit deletion', () => {
@@ -121,4 +122,62 @@ it('adds a rule, renders random six-way snow and resumes the same particles with
 	expect(localStorage.getItem(decorationStorageKey)).toBe(savedRules);
 	fireEvent.click(screen.getByRole('switch', { name: 'Enable rule 1' }));
 	await waitFor(() => expect(container.querySelector('.platform-decoration')).toBeNull());
+});
+
+function Layers({ eligible = true, generation = 1 }: { eligible?: boolean; generation?: number }) {
+	const decoration = usePlatformDecoration(eligible, generation);
+	return <>{decoration.control}{decoration.overlay}</>;
+}
+
+function setAlwaysEffects(...effects: string[]) {
+	updateDecorationRules(() => effects.map((effect, index) => ({ ...always, id: `rule-${index}`, effect })));
+}
+
+it('stacks the winter village with the original random snow crystals, preserving identity through reorder and pause', () => {
+	setLocale('en-US');
+	setAlwaysEffects('winter-village', 'snowfall', 'winter-village');
+	let step = 0;
+	vi.spyOn(Math, 'random').mockImplementation(() => (++step % 13) / 13);
+	const { container, rerender } = render(<Layers />);
+	const layers = () => [...container.querySelectorAll<HTMLElement>('.platform-decoration')];
+	expect(layers().map(node => node.dataset.effect)).toEqual(['winter-village', 'snowfall']);
+	expect(layers()[0].querySelector('img')?.getAttribute('src')).toContain('winter-village.svg');
+	const flakes = [...layers()[1].querySelectorAll<HTMLElement>('.snow-particle')];
+	expect(flakes).toHaveLength(24);
+	expect(new Set(flakes.map(flake => flake.dataset.crystal))).toEqual(new Set(['0', '1', '2']));
+	for (let variation = 1; variation <= 4; variation++) {
+		const values = flakes.map(flake => flake.style.getPropertyValue(`--snow-variation-${variation}`));
+		expect(values.every(value => value !== '')).toBe(true);
+		expect(new Set(values).size).toBeGreaterThan(1);
+	}
+	expect([...flakes[0].children].map(arm => (arm as HTMLElement).style.getPropertyValue('--snow-arm'))).toEqual(['0', '1', '2', '3', '4', '5']);
+	act(() => setAlwaysEffects('snowfall', 'winter-village'));
+	expect(layers().map(node => node.dataset.effect)).toEqual(['snowfall', 'winter-village']);
+	expect(layers()[0].querySelector('.snow-particle')).toBe(flakes[0]);
+	const persisted = localStorage.getItem(decorationStorageKey);
+	fireEvent.click(screen.getByRole('button', { name: 'Pause decorations' }));
+	expect(layers().every(node => node.hasAttribute('data-paused'))).toBe(true);
+	fireEvent.click(screen.getByRole('button', { name: 'Resume decorations' }));
+	expect(layers().every(node => !node.hasAttribute('data-paused'))).toBe(true);
+	expect(layers()[0].querySelector('.snow-particle')).toBe(flakes[0]);
+	expect(localStorage.getItem(decorationStorageKey)).toBe(persisted);
+	rerender(<Layers eligible={false} />);
+	expect(layers()).toEqual([]);
+	expect(screen.queryByRole('button')).toBeNull();
+});
+
+it('keeps illustrations and the memorial grayscale static under reduced motion, and suppresses every layer in forced colors', () => {
+	const original = window.matchMedia;
+	let forced = false;
+	vi.spyOn(window, 'matchMedia').mockImplementation(query => ({
+		...original(query), matches: query === '(prefers-reduced-motion: reduce)' || (forced && query === '(forced-colors: active)')
+	}));
+	setAlwaysEffects('snowfall', 'lantern-court', 'fireworks', 'memorial-day');
+	const { container } = render(<Layers />);
+	expect([...container.querySelectorAll<HTMLElement>('.platform-decoration')].map(node => node.dataset.effect))
+		.toEqual(['lantern-court', 'fireworks', 'memorial-day']);
+	expect(container.querySelectorAll('.holiday-scene img')).toHaveLength(2);
+	act(() => { forced = true; window.dispatchEvent(new Event('focus')); });
+	expect(container.querySelector('.platform-decoration')).toBeNull();
+	expect(screen.queryByRole('button')).toBeNull();
 });

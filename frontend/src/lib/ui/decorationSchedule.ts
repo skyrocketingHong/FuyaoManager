@@ -1,4 +1,5 @@
 // Scheduling from robot-platform/libraries/platform-ui/lib/presentation/decorationSchedule.ts (2206b14a).
+import { matchesCalendarInterval, normalizeCalendarInterval, toLunarDateText, type CalendarInterval } from '../time/calendarInterval';
 import { Temporal, type TemporalTypes } from '../time/temporal';
 
 export const decorationHolidays = [
@@ -21,6 +22,7 @@ type Holiday = (typeof decorationHolidays)[number]['id'];
 type Season = (typeof decorationSeasons)[number]['id'];
 export type DateRange = { start: string; end: string };
 export type DecorationSchedule =
+	| CalendarInterval
 	| { mode: 'always' }
 	| { mode: 'holiday'; holiday: Holiday }
 	| { mode: 'period'; period: Season }
@@ -34,11 +36,6 @@ export type DecorationRule = {
 	schedule: DecorationSchedule;
 	dateRange?: DateRange;
 };
-
-export const holidayRules: readonly DecorationRule[] = decorationHolidays.map(({ id }) => ({
-	id: `holiday-${id}`, enabled: true, effect: id,
-	schedule: { mode: 'holiday', holiday: id }
-}));
 
 const clockTime = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 const calendarTime = /^(?!0000)\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
@@ -60,6 +57,7 @@ export function normalizeDecorationSchedule(value: unknown): DecorationSchedule 
 	if (!value || typeof value !== 'object') return;
 	const { mode, holiday, period, start, end } = value as Record<string, unknown>;
 	switch (mode) {
+		case 'calendar': return normalizeCalendarInterval(value);
 		case 'always':
 			return { mode };
 		case 'holiday': {
@@ -90,26 +88,14 @@ export function normalizeDecorationSchedule(value: unknown): DecorationSchedule 
 	}
 }
 
-// Read the lunar month directly from ICU. Some ICU versions return "Mo8"
-// to the Temporal polyfill's month parser for an ordinary (non-leap) month.
-const lunarDate = new Intl.DateTimeFormat('zh-CN', {
-	calendar: 'chinese', numberingSystem: 'latn', timeZone: 'UTC', month: 'long', day: 'numeric'
-});
-
-function isMidAutumn(date: TemporalTypes.PlainDate): boolean {
-	if (lunarDate.resolvedOptions().calendar !== 'chinese') return false;
-	const parts = lunarDate.formatToParts(date.toZonedDateTime('UTC').epochMilliseconds);
-	return parts.some(part => part.type === 'month' && part.value === '八月') &&
-		parts.some(part => part.type === 'day' && part.value === '15');
-}
-
 function matchesSchedule(schedule: DecorationSchedule, now: TemporalTypes.PlainDateTime): boolean {
 	switch (schedule.mode) {
+		case 'calendar': return matchesCalendarInterval(schedule, now);
 		case 'always':
 			return true;
 		case 'holiday': {
 			const holiday = decorationHolidays.find(({ id }) => id === schedule.holiday);
-			if (holiday?.id === 'mid-autumn') return isMidAutumn(now.toPlainDate());
+			if (holiday?.id === 'mid-autumn') return toLunarDateText(now.toPlainDate()).endsWith('-08-15');
 			return holiday?.month === now.month && holiday.day === now.day;
 		}
 		case 'period': {
@@ -130,13 +116,27 @@ function matchesSchedule(schedule: DecorationSchedule, now: TemporalTypes.PlainD
 	}
 }
 
-export function selectDecorationRule(
+// All schedule fields are scalar. Optional inputs omitted from storage may be undefined in an editor draft.
+export function sameDecorationSchedule(a: DecorationSchedule, b: DecorationSchedule): boolean {
+	const left: Record<string, unknown> = a;
+	const right: Record<string, unknown> = b;
+	return Object.keys(left).every(key => left[key] === right[key]) &&
+		Object.keys(right).every(key => right[key] === left[key]);
+}
+
+export function selectDecorationRules(
 	rules: readonly DecorationRule[],
 	available: ReadonlySet<string>,
 	now = Temporal.Now.plainDateTimeISO()
-): DecorationRule | undefined {
+): DecorationRule[] {
 	const today = now.toPlainDate();
-	return rules.find(({ enabled, effect, dateRange, schedule }) => enabled && available.has(effect) &&
-		(!dateRange || (Temporal.PlainDate.compare(today, dateRange.start) >= 0 &&
-			Temporal.PlainDate.compare(today, dateRange.end) <= 0)) && matchesSchedule(schedule, now));
+	const selected = new Set<string>();
+	return rules.filter(({ enabled, effect, dateRange, schedule }) => {
+		if (!enabled || !available.has(effect) || selected.has(effect)) return false;
+		if (dateRange && (Temporal.PlainDate.compare(today, dateRange.start) < 0 ||
+			Temporal.PlainDate.compare(today, dateRange.end) > 0)) return false;
+		if (!matchesSchedule(schedule, now)) return false;
+		selected.add(effect);
+		return true;
+	});
 }

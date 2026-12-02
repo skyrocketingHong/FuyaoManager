@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { startSnowfall } from './snowfallMotion';
 import './snowfall.css';
 
 const arms = [0, 1, 2, 3, 4, 5] as const;
 
-export default function Snowfall() {
+export default function Snowfall({ paused }: { paused: boolean }) {
 	const field = useRef<HTMLDivElement>(null);
+	const bank = useRef<SVGPathElement>(null);
+	const motion = useRef<ReturnType<typeof startSnowfall>>(undefined);
 	const [depth, setDepth] = useState(() => Array<number>(12).fill(0));
 	const [lanes] = useState(() => Array.from({ length: 12 }, () =>
 		Array.from({ length: 2 }, () => ({
@@ -15,51 +18,14 @@ export default function Snowfall() {
 	));
 
 	useEffect(() => {
-		const root = field.current;
-		if (!root) return;
-		let drag: { flake: HTMLElement; id: number; x: number; y: number } | undefined;
-		const release = () => {
-			if (!drag) return;
-			delete drag.flake.dataset.held;
-			drag.flake.style.removeProperty('margin-left');
-			drag.flake.style.removeProperty('margin-top');
-			drag = undefined;
-		};
-		// Observe the underlying page. Decorative particles never capture a control's click or scroll.
-		const down = (event: PointerEvent) => {
-			if (event.pointerType !== 'mouse' || event.button !== 0 || root.closest('[data-paused]') ||
-				!(event.target instanceof Element) || event.target.closest('button,a,input,select,textarea,[role="button"],[contenteditable="true"]')) return;
-			for (const flake of root.querySelectorAll<HTMLElement>('.snow-particle')) {
-				const box = flake.getBoundingClientRect();
-				if (!box.width || event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) continue;
-				release();
-				drag = { flake, id: event.pointerId, x: event.clientX, y: event.clientY };
-				flake.dataset.held = 'true';
-				break;
-			}
-		};
-		const move = (event: PointerEvent) => {
-			if (drag?.id !== event.pointerId || !drag) return;
-			drag.flake.style.marginLeft = `${event.clientX - drag.x}px`;
-			drag.flake.style.marginTop = `${event.clientY - drag.y}px`;
-		};
-		const end = (event: PointerEvent) => { if (drag?.id === event.pointerId) release(); };
-		document.addEventListener('pointerdown', down, { passive: true });
-		document.addEventListener('pointermove', move, { passive: true });
-		document.addEventListener('pointerup', end);
-		document.addEventListener('pointercancel', end);
-		window.addEventListener('blur', release);
-		return () => {
-			document.removeEventListener('pointerdown', down);
-			document.removeEventListener('pointermove', move);
-			document.removeEventListener('pointerup', end);
-			document.removeEventListener('pointercancel', end);
-			window.removeEventListener('blur', release);
-			release();
-		};
+		if (!field.current || !bank.current) return;
+		motion.current = startSnowfall(field.current, bank.current);
+		return () => { motion.current?.stop(); motion.current = undefined; };
 	}, []);
 
-	return <div ref={field}>
+	useEffect(() => { motion.current?.setPaused(paused); }, [paused]);
+
+	return <div ref={field} className="platform-snowfield">
 		{lanes.map((particles, lane) => (
 			<span className="snow-lane" key={lane}>
 				{particles.map(({ style, crystal }, i) => (
@@ -74,5 +40,8 @@ export default function Snowfall() {
 			</span>
 		))}
 		<div className="snow-bank">{depth.map((n, i) => <i key={i} style={{ height: n * 1.4 }} />)}</div>
+		<svg className="snowbank-profile" viewBox="0 0 360 20" preserveAspectRatio="none">
+			<path ref={bank} d="M0 20H360Z" />
+		</svg>
 	</div>;
 }

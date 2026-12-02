@@ -7,6 +7,11 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the
 product uses the `Y.M.P` version scheme. API and theme-contract versions
 are maintained separately.
 
+## Unreleased
+
+- Display every matching decoration in table order, drawing each effect once. Fifteen presets cover Chinese statutory and traditional holidays, Christmas and National Memorial Day. Fireworks can appear with lanterns at Spring Festival, and the original randomized snowflakes can fall over a winter village at Christmas.
+- Use the same calendar interval for holiday presets and custom schedules. Choose Gregorian or lunar dates, leap months, Qingming or Lunar New Year’s Eve. Set the duration, first and last times, and a daily, weekly or annual occurrence limit. Existing schedules retain their order, times and enabled state.
+
 ## 0.17.3 - 2026-12-02
 
 - Album maps and the place picker use the saved platform map key and can load AMap’s signed basemap tiles. Maps render beneath the loading indicator and can be retried in place.
