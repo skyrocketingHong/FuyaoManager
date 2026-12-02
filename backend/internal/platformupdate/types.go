@@ -58,18 +58,20 @@ type Manifest struct {
 }
 
 type Action struct {
-	Action  string  `json:"action"`
-	RunID   int64   `json:"runId,omitempty"`
-	Commit  string  `json:"commit,omitempty"`
-	Channel string  `json:"channel,omitempty"`
-	On      *bool   `json:"on,omitempty"`
-	Token   *string `json:"token,omitempty"`
+	Action         string  `json:"action"`
+	CurrentVersion string  `json:"currentVersion,omitempty"`
+	Version        string  `json:"version,omitempty"`
+	RunID          int64   `json:"runId,omitempty"`
+	Commit         string  `json:"commit,omitempty"`
+	Channel        string  `json:"channel,omitempty"`
+	On             *bool   `json:"on,omitempty"`
+	Token          *string `json:"token,omitempty"`
 }
 
 type Task struct {
 	Version string `json:"version,omitempty"`
 	// Component names the part a task switches: empty for the service with
-	// its console, "frontend" for the console assets alone.
+	// its console, "frontend" for console assets and "caddy" for the web server.
 	Component  string `json:"component,omitempty"`
 	ID         string `json:"id"`
 	Status     string `json:"status"`
@@ -83,20 +85,21 @@ type Task struct {
 }
 
 type Status struct {
-	Enabled        bool      `json:"enabled"`
-	Repository     string    `json:"repository"`
-	Channel        string    `json:"channel"`
-	Auto           bool      `json:"auto"`
-	Pinned         bool      `json:"pinned"`
-	Checking       bool      `json:"checking"`
-	Updating       bool      `json:"updating"`
-	TokenSet       bool      `json:"tokenSet"`
-	ManagerVersion string    `json:"managerVersion,omitempty"`
-	ManagerCommit  string    `json:"managerCommit"`
-	Current        Version   `json:"current"`
-	Previous       *Version  `json:"previous"`
-	Versions       []Version `json:"versions"`
-	Task           *Task     `json:"task"`
+	Enabled        bool        `json:"enabled"`
+	Repository     string      `json:"repository"`
+	Channel        string      `json:"channel"`
+	Auto           bool        `json:"auto"`
+	Pinned         bool        `json:"pinned"`
+	Checking       bool        `json:"checking"`
+	Updating       bool        `json:"updating"`
+	TokenSet       bool        `json:"tokenSet"`
+	ManagerVersion string      `json:"managerVersion,omitempty"`
+	ManagerCommit  string      `json:"managerCommit"`
+	Current        Version     `json:"current"`
+	Previous       *Version    `json:"previous"`
+	Versions       []Version   `json:"versions"`
+	Task           *Task       `json:"task"`
+	Caddy          *CaddyState `json:"caddy,omitempty"`
 	// Frontend reports the console release behind the updater's own console
 	// pointer; nil means the installation has no pointer yet and the
 	// console still follows the service release.
@@ -116,17 +119,25 @@ type ComponentState struct {
 	Managed bool `json:"managed"`
 }
 
+type CaddyState struct {
+	Current   string `json:"current"`
+	Latest    string `json:"latest"`
+	CheckedAt string `json:"checkedAt"`
+}
+
 type diskState struct {
-	Channel       string   `json:"channel"`
-	Auto          bool     `json:"auto"`
-	Pinned        bool     `json:"pinned"`
-	Previous      string   `json:"previous"`
-	Task          *Task    `json:"task"`
-	TaskPrevious  string   `json:"taskPrevious"`
-	TaskCandidate string   `json:"taskCandidate"`
-	LastCheck     string   `json:"lastCheck"`
-	LastError     string   `json:"lastError"`
-	Logs          []string `json:"logs"`
+	Caddy         CaddyState `json:"caddy,omitempty"`
+	CaddyDigest   string     `json:"caddyDigest,omitempty"`
+	Channel       string     `json:"channel"`
+	Auto          bool       `json:"auto"`
+	Pinned        bool       `json:"pinned"`
+	Previous      string     `json:"previous"`
+	Task          *Task      `json:"task"`
+	TaskPrevious  string     `json:"taskPrevious"`
+	TaskCandidate string     `json:"taskCandidate"`
+	LastCheck     string     `json:"lastCheck"`
+	LastError     string     `json:"lastError"`
+	Logs          []string   `json:"logs"`
 	// Versions is the last catalog GitHub answered, kept across restarts so
 	// the console lists the available builds without a fresh check first.
 	Versions []Version `json:"versions,omitempty"`

@@ -19,6 +19,7 @@ import { useUnsavedGuard } from '../../lib/editing/useUnsavedGuard';
 import { timeText } from '../../lib/admin/presentation';
 import { currentAuthGeneration } from '../../lib/api/client';
 import type { UpdateAction, UpdateStatus, UpdateVersion } from '../../lib/api/updates';
+import CaddyUpdatePanel from './CaddyUpdatePanel';
 import './updates.css';
 
 const versionKey = (version: UpdateVersion) => `${version.runId}:${version.commit}`;
@@ -321,6 +322,7 @@ export default function UpdatesPage() {
 							]}
 						/>
 					</Panel>
+					<CaddyUpdatePanel manager={manager} disabled={disabled} />
 					<Panel title={t('updates.policy')}>
 						<div className="maintenance-controls">
 							<label>
@@ -369,6 +371,7 @@ export default function UpdatesPage() {
 							title={t('updates.task')}
 							tags={
 								<>
+									{data.task.component === 'caddy' && <StatusTag kind="neutral">Caddy</StatusTag>}
 									{data.task.component === 'frontend' && <StatusTag kind="neutral">{t('updates.console')}</StatusTag>}
 									<StatusTag kind={taskTones[data.task.status]}>{t(`updates.task.${data.task.status}` as MessageKey)}</StatusTag>
 								</>
@@ -475,7 +478,7 @@ export default function UpdatesPage() {
 									{
 										key: 'target',
 										label: t('updates.target'),
-										children: (
+										children: data.task.component === 'caddy' ? <VersionText>Caddy {data.task.version}</VersionText> : (
 											<VersionBadge
 												version={
 													data.task.version ||

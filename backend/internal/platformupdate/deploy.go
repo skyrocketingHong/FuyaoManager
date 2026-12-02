@@ -319,6 +319,10 @@ func (m *Manager) recover() error {
 	if task == nil || task.Status != "running" {
 		return nil
 	}
+	if task.Component == "caddy" {
+		m.recoverCaddy(task)
+		return nil
+	}
 	if task.Component == "frontend" {
 		// The console switch is one rename; it either happened or did not.
 		if current, ok := m.releaseOfConsoleLink(m.consoleCurrent()); ok && current != "" && current == task.Candidate {

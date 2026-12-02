@@ -91,16 +91,17 @@ export function useUpdateManager() {
 			setState({ generation, data, error: '', loading: false });
 			setNote({
 				type: 'success',
-				text: t(action.action === 'check' ? 'updates.checked' : 'updates.accepted')
+				text: t(action.action === 'check' || action.action === 'check-caddy' ? 'updates.checked' : 'updates.accepted')
 			});
 			return true;
 		} catch (cause) {
 			if (current()) {
 				const unknown =
-					action.action !== 'check' && (!(cause instanceof ApiError) || cause.status >= 500);
+					action.action !== 'check' && action.action !== 'check-caddy' && (!(cause instanceof ApiError) || cause.status >= 500);
 				// Every switching action is admitted as a task whose outcome the
 				// receipt decides; settings changes fail or succeed at once.
 				const hasTask =
+					action.action === 'update-caddy' ||
 					action.action === 'deploy' ||
 					action.action === 'rollback' ||
 					action.action === 'update-frontend' ||

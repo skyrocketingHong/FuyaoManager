@@ -84,10 +84,11 @@ type workflowRun struct {
 }
 
 type githubRelease struct {
-	Tag    string        `json:"tag_name"`
-	Name   string        `json:"name"`
-	Draft  bool          `json:"draft"`
-	Assets []githubAsset `json:"assets"`
+	Tag        string        `json:"tag_name"`
+	Name       string        `json:"name"`
+	Draft      bool          `json:"draft"`
+	Prerelease bool          `json:"prerelease"`
+	Assets     []githubAsset `json:"assets"`
 }
 
 type githubAsset struct {
@@ -164,39 +165,43 @@ func (g *githubClient) download(ctx context.Context, v Version, target string) e
 		if a.Name != archiveName {
 			continue
 		}
-		expectedURL := "https://github.com/" + g.repository + "/releases/download/" + releaseTag(v) + "/" + archiveName
-		if a.URL != expectedURL || a.Size < 1 || a.Size > 256<<20 || !strings.HasPrefix(a.Digest, "sha256:") || len(a.Digest) != 71 {
-			return errors.New("release asset metadata invalid")
-		}
-		r, err := http.NewRequestWithContext(ctx, "GET", a.URL, nil)
-		if err != nil {
-			return err
-		}
-		res, err := g.client.Do(r)
-		if err != nil {
-			return errors.New("release download failed")
-		}
-		defer res.Body.Close()
-		if res.StatusCode != 200 {
-			return fmt.Errorf("release download HTTP %d", res.StatusCode)
-		}
-		f, err := os.OpenFile(target, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
-		if err != nil {
-			return err
-		}
-		h := sha256.New()
-		n, err := io.Copy(io.MultiWriter(f, h), io.LimitReader(res.Body, a.Size+1))
-		closeErr := f.Close()
-		if err != nil {
-			return err
-		}
-		if closeErr != nil {
-			return closeErr
-		}
-		if n != a.Size || hex.EncodeToString(h.Sum(nil)) != strings.TrimPrefix(a.Digest, "sha256:") {
-			return errors.New("release SHA-256 mismatch")
-		}
-		return nil
+		return g.downloadAsset(ctx, releaseTag(v), archiveName, a, target)
 	}
 	return errors.New("release has no deployment archive")
+}
+
+func (g *githubClient) downloadAsset(ctx context.Context, tag, name string, a githubAsset, target string) error {
+	expectedURL := "https://github.com/" + g.repository + "/releases/download/" + tag + "/" + name
+	if a.URL != expectedURL || a.Size < 1 || a.Size > 256<<20 || !strings.HasPrefix(a.Digest, "sha256:") || len(a.Digest) != 71 {
+		return errors.New("release asset metadata invalid")
+	}
+	r, err := http.NewRequestWithContext(ctx, "GET", a.URL, nil)
+	if err != nil {
+		return err
+	}
+	res, err := g.client.Do(r)
+	if err != nil {
+		return errors.New("release download failed")
+	}
+	defer res.Body.Close()
+	if res.StatusCode != 200 {
+		return fmt.Errorf("release download HTTP %d", res.StatusCode)
+	}
+	f, err := os.OpenFile(target, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	if err != nil {
+		return err
+	}
+	h := sha256.New()
+	n, err := io.Copy(io.MultiWriter(f, h), io.LimitReader(res.Body, a.Size+1))
+	closeErr := f.Close()
+	if err != nil {
+		return err
+	}
+	if closeErr != nil {
+		return closeErr
+	}
+	if n != a.Size || hex.EncodeToString(h.Sum(nil)) != strings.TrimPrefix(a.Digest, "sha256:") {
+		return errors.New("release SHA-256 mismatch")
+	}
+	return nil
 }

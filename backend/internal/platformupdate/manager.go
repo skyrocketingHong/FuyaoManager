@@ -129,6 +129,10 @@ func (m *Manager) Info() Status {
 	if info, err := os.Stat(filepath.Join(m.cfg.Root, "update", "github-token")); err == nil {
 		s.TokenSet = info.Size() > 0
 	}
+	if m.caddyManaged() {
+		caddy := m.state.Caddy
+		s.Caddy = &caddy
+	}
 	s.Frontend = m.frontendStateLocked()
 	return s
 }
@@ -223,6 +227,9 @@ func (m *Manager) Check(ctx context.Context) error {
 }
 
 func (m *Manager) Action(ctx context.Context, action Action) error {
+	if action.Action == "check-caddy" {
+		return m.checkCaddy(ctx)
+	}
 	if action.Action == "check" {
 		return m.Check(ctx)
 	}
@@ -269,6 +276,14 @@ func (m *Manager) Action(ctx context.Context, action Action) error {
 		m.versions = []Version{}
 		m.state.Versions = nil
 		m.state.LastCheck = ""
+	case "update-caddy":
+		if err := m.admitCaddy(action); err != nil {
+			return err
+		}
+		unlock = false
+		digest := m.state.CaddyDigest
+		go func() { defer m.op.Unlock(); m.deployCaddy(action.CurrentVersion, action.Version, digest) }()
+		return nil
 	case actionUpdateFrontend, actionRollbackFrontend:
 		if m.state.Pinned {
 			return errors.New("version is pinned")

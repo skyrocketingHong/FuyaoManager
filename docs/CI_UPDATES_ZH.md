@@ -46,3 +46,11 @@ fuyao-manager-updater stage ARCHIVE NEW_RELEASE_DIR OWNER/REPO COMMIT RUN_ID ATT
 ## 前后端分离更新
 
 更新器以独立指针管理控制台：`/srv/fuyao-admin/ui/current` 指向某个 release 的 `frontend/dist`，`ui/previous` 保留上一份。服务的 `FUYAO_ADMIN_UI_DIR` 指向 `ui/current` 后，`update-frontend` 与 `rollback-frontend` 只原子改写指针，不执行命令、不重启服务；`update` 与 `rollback` 仍同时切换程序与控制台。状态中的 `frontend` 为 `null` 表示安装尚无指针（控制台随程序 release），此时需先完成一次完整更新并把 `FUYAO_ADMIN_UI_DIR` 改为 `ui/current`。控制台更新要求目标版本不低于当前控制台版本且提交不同；回滚要求上一份控制台 release 仍保留在 `releases/`。
+
+### 更新 Caddy 程序
+
+「平台更新」的 Caddy 区域可检查当前运行版本和 `caddyserver/caddy` 的 Linux 最新稳定版。管理员确认目标版本后将重启服务。平台的版本钉定同时阻止 Caddy 更新，自动更新开关只适用于 FuyaoManager。
+
+首次接入由运维人员执行。`/usr/bin/caddy` 应解析到普通可执行文件 `<更新器根目录>/caddy/caddy`。该文件及其父目录须由 root 持有，组和其他用户无写权限。如果 `/usr/bin/caddy` 属于发行版软件包，使用包管理器的 diversion 或 alternatives 机制保留原安装。先备份原程序，保留权限复制到受管路径，再将原执行路径指向受管文件。选择维护窗口重启 `caddy.service`，确认其 MainPID 使用受管程序。systemd 单元须授予服务绑定所配置端口的权限。沿用 `/etc/caddy/Caddyfile` 完整配置和 `/run/caddy/admin.sock` 私有管理套接字。
+
+点击「检查 Caddy 版本」，再点击「更新 Caddy」。更新器按已检查的 GitHub Release 核对压缩包 SHA-256。在 Caddy 配置部署共用锁内，更新器比对非标准模块，以服务账号校验并适配完整配置。旧程序保存在 `<更新器根目录>/caddy/caddy.previous`。原子替换并重启后，更新器检查运行中程序与生效配置。若自定义安装的模块或适配结果会变化，需由运维人员维护。重启失败时，在「活动」查看原任务的恢复结果。若需人工恢复，修复服务后点击「检查 Caddy 版本」，核验已恢复的目标版本或上一版。

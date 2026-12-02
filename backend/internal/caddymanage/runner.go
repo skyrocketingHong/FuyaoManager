@@ -49,27 +49,35 @@ func (b *configOutput) Write(data []byte) (int, error) {
 	return b.Buffer.Write(data)
 }
 
-// Caddyfile {$ENV} adaptation must use the running daemon's environment.
-// Secrets remain inside this root helper and its caddy-UID subprocesses;
-// request JSON and result metadata never carry environment values.
-func (r *SystemRunner) environment(ctx context.Context) ([]string, error) {
+func mainPID(ctx context.Context) (int, error) {
 	command := exec.CommandContext(ctx, "/usr/bin/systemctl", "show", "caddy.service", "--property=MainPID", "--value")
 	command.Env = []string{"PATH=/usr/bin:/bin", "LANG=C"}
 	command.WaitDelay = 2 * time.Second
 	data, err := command.Output()
 	if err != nil {
-		return nil, ErrUnavailable
+		return 0, ErrUnavailable
 	}
 	pid, err := strconv.Atoi(strings.TrimSpace(string(data)))
 	if err != nil || pid < 1 {
-		return nil, ErrUnavailable
+		return 0, ErrUnavailable
+	}
+	return pid, nil
+}
+
+// Caddyfile {$ENV} adaptation must use the running daemon's environment.
+// Secrets remain inside this root helper and its caddy-UID subprocesses;
+// request JSON and result metadata never carry environment values.
+func (r *SystemRunner) environment(ctx context.Context) ([]string, error) {
+	pid, err := mainPID(ctx)
+	if err != nil {
+		return nil, err
 	}
 	file, err := os.Open("/proc/" + strconv.Itoa(pid) + "/environ")
 	if err != nil {
 		return nil, ErrUnavailable
 	}
 	defer file.Close()
-	data, err = io.ReadAll(io.LimitReader(file, 1<<20))
+	data, err := io.ReadAll(io.LimitReader(file, 1<<20))
 	if err != nil || len(data) >= 1<<20 {
 		return nil, ErrUnavailable
 	}
@@ -85,13 +93,17 @@ func (r *SystemRunner) environment(ctx context.Context) ([]string, error) {
 	return append(env, "PATH=/usr/bin:/bin", "PWD=/etc/caddy"), nil
 }
 func (r *SystemRunner) command(ctx context.Context, args ...string) ([]byte, error) {
+	return r.binaryCommand(ctx, "/usr/bin/caddy", args...)
+}
+
+func (r *SystemRunner) binaryCommand(ctx context.Context, binary string, args ...string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	env, err := r.environment(ctx)
 	if err != nil {
 		return nil, err
 	}
-	command := exec.CommandContext(ctx, "/usr/bin/caddy", args...)
+	command := exec.CommandContext(ctx, binary, args...)
 	command.Env = env
 	command.Dir = "/etc/caddy"
 	command.WaitDelay = 2 * time.Second

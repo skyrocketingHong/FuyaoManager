@@ -278,3 +278,21 @@ it('rechecks the repository before clearing its configured token', async () => {
 	await screen.findByText('Repository settings changed. Review the current repository before clearing its token.');
 	expect(service.manageUpdates).not.toHaveBeenCalled();
 });
+
+it('confirms the checked Caddy versions before requesting a service restart', async () => {
+	const status = { ...initial(), caddy: { current: '2.9.1', latest: '2.10.0', checkedAt: '' } };
+	vi.mocked(service.readUpdates).mockResolvedValue(status);
+	vi.mocked(service.manageUpdates).mockResolvedValue(status);
+	mount();
+	await screen.findByText('2.10.0');
+	fireEvent.click(button('Check Caddy version'));
+	await screen.findByText('Update check completed.');
+	fireEvent.click(button('Update Caddy'));
+	const dialog = await screen.findByRole('dialog', { name: 'Update Caddy' });
+	expect(within(dialog).getByText(/from 2\.9\.1 to 2\.10\.0 and restart/)).toBeTruthy();
+	expect(service.manageUpdates).toHaveBeenCalledTimes(1);
+	fireEvent.click(within(dialog).getByRole('button', { name: 'Update Caddy' }));
+	await waitFor(() => expect(service.manageUpdates).toHaveBeenCalledWith({
+		action: 'update-caddy', currentVersion: '2.9.1', version: '2.10.0'
+	}));
+});
