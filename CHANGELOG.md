@@ -7,6 +7,10 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the
 product uses the `Y.M.P` version scheme. API and theme-contract versions
 are maintained separately.
 
+## 0.17.2 - 2026-12-02
+
+- On desktop, the content area keeps the same 12px gap below the top bar as below and beside the content. The top and bottom scroll-edge fades use the same depth, and pinned table headers move up with it.
+
 ## 0.17.1 - 2026-12-02
 
 - Build and release rows use a split delete button. The main button deletes the output directly, and the trailing menu deletes the records and files. Failed records and records without output keep a single named button. The close-preview action appears only while a preview can be closed.
