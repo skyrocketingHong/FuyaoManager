@@ -64,7 +64,7 @@ func TestOpaqueFrameUsesTicketWithoutReferer(t *testing.T) {
 		if req.Header.Get("Cookie") != "" || req.Header.Get("Origin") != "" || req.Header.Get("Referer") != "" {
 			t.Error("forwarded a browser credential or source header")
 		}
-		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Content-Type", "application/octet-stream")
 		io.WriteString(w, body)
 	}))
 	defer upstream.Close()
@@ -105,7 +105,7 @@ func TestOpaqueFrameUsesTicketWithoutReferer(t *testing.T) {
 			if rec.Code != tc.want || rec.Header().Get("Access-Control-Allow-Origin") != wantCORS || rec.Header().Get("Access-Control-Allow-Credentials") != "" {
 				t.Fatalf("status %d, ACAO %q", rec.Code, rec.Header().Get("Access-Control-Allow-Origin"))
 			}
-			if tc.want == 200 && (rec.Body.String() != body || !strings.HasPrefix(rec.Header().Get("Content-Type"), "application/javascript")) {
+			if tc.want == 200 && (rec.Body.String() != body || !strings.HasPrefix(rec.Header().Get("Content-Type"), "application/javascript") || rec.Header().Get("X-Content-Type-Options") != "nosniff") {
 				t.Error("JSONP validation or forwarding failed")
 			}
 		})

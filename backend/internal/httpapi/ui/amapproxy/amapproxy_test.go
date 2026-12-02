@@ -20,6 +20,7 @@ func TestProxyCorrectsTheMediaTypeOfAMapTelemetryJSONP(t *testing.T) {
 		name         string
 		target       string
 		upstreamBody string
+		upstreamType string
 		gzip         bool
 		wantStatus   int
 		wantType     string
@@ -32,6 +33,15 @@ func TestProxyCorrectsTheMediaTypeOfAMapTelemetryJSONP(t *testing.T) {
 		{
 			name: "gzip JSONP", target: telemetry, upstreamBody: jsonp + ";", gzip: true,
 			wantStatus: http.StatusOK, wantType: "application/javascript", wantBody: jsonp + ";",
+		},
+		{
+			name: "binary response without a callback envelope", target: telemetry,
+			upstreamType: "application/octet-stream", upstreamBody: "upstream unavailable",
+			wantStatus: http.StatusBadGateway, wantType: "text/plain", wantBody: badResponse,
+		},
+		{
+			name: "unrelated binary endpoint", target: "v3/vectormap/data", upstreamType: "application/octet-stream",
+			upstreamBody: "map data", wantStatus: http.StatusOK, wantType: "application/octet-stream", wantBody: "map data",
 		},
 		{
 			name: "ordinary JSON", target: "v3/log/init", upstreamBody: `{"status":"1"}`,
@@ -72,7 +82,11 @@ func TestProxyCorrectsTheMediaTypeOfAMapTelemetryJSONP(t *testing.T) {
 				if tc.wantStatus == http.StatusBadRequest {
 					t.Error("request with invalid callback reached AMap")
 				}
-				w.Header().Set("Content-Type", "application/json; charset=utf-8")
+				mediaType := tc.upstreamType
+				if mediaType == "" {
+					mediaType = "application/json; charset=utf-8"
+				}
+				w.Header().Set("Content-Type", mediaType)
 				if tc.gzip {
 					if r.Header.Get("Accept-Encoding") != "gzip" {
 						t.Errorf("Accept-Encoding = %q, want gzip via the transport", r.Header.Get("Accept-Encoding"))

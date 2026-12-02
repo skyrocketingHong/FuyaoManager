@@ -117,7 +117,7 @@ func New(origin string, code SecurityCode, next http.Handler) http.Handler {
 		defer res.Body.Close()
 		if callback != "" && r.Method == http.MethodGet && res.StatusCode == http.StatusOK {
 			mediaType, _, _ := mime.ParseMediaType(res.Header.Get("Content-Type"))
-			if mediaType == "application/json" {
+			if mediaType == "application/json" || mediaType == "application/octet-stream" {
 				serveTelemetryJSONP(w, res.Body, callback)
 				return
 			}
@@ -142,8 +142,8 @@ func New(origin string, code SecurityCode, next http.Handler) http.Handler {
 }
 
 func serveTelemetryJSONP(w http.ResponseWriter, source io.Reader, callback string) {
-	// AMap labels its telemetry JSONP application/json. Only serve it as
-	// same-origin JavaScript after checking the exact callback and JSON value.
+	// AMap may label this callback as JSON or binary data. Both go through
+	// the exact callback and JSON validation before being served as script.
 	const maxSize = 64 << 10
 	body, err := io.ReadAll(io.LimitReader(source, maxSize+1))
 	call := bytes.TrimSuffix(bytes.TrimSpace(body), []byte(";"))
