@@ -413,20 +413,17 @@ export default function BuildsPage() {
 												<Trans text={t('builds.preview')} />
 											</Button>
 										) : null}
-										{record.status === 'succeeded' && site && canEditSite(site) ? (
+										{record.status === 'succeeded' &&
+											site &&
+											canEditSite(site) &&
+											(record.previewActive ||
+												opening === record.id ||
+												previewWindows.current.has(`${siteId}/${record.id}`)) ? (
 											<Popconfirm
 												title={t('builds.previewCloseConfirm')}
 												onConfirm={() => void handleClosePreview(record.id)}
 											>
-												<Button
-													size="small"
-													loading={closing === record.id}
-													disabled={
-														!record.previewActive &&
-														opening !== record.id &&
-														!previewWindows.current.has(`${siteId}/${record.id}`)
-													}
-												>
+												<Button size="small" loading={closing === record.id}>
 													<Trans text={t('builds.previewClose')} />
 												</Button>
 											</Popconfirm>

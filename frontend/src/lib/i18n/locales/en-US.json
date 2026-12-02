@@ -1046,6 +1046,7 @@
 	"artifacts.releasesConsequences": "The files of the selected historical releases will be permanently deleted. Those releases will no longer be available for rollback.",
 	"artifacts.delete": "Delete output",
 	"artifacts.deleteRecords": "Delete records and files",
+	"artifacts.deleteOptions": "More deletion options",
 	"artifacts.confirmRecords": "Permanently delete {count} selected records and their files?",
 	"artifacts.removeBuildRecordsBody": "This permanently removes the build history, task workspaces and preview output.",
 	"artifacts.removeReleaseRecordsBody": "This permanently removes the release history and files owned by these releases. Rollback to the selected versions will no longer be available.",

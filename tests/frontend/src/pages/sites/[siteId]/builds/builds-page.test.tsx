@@ -256,13 +256,12 @@ describe('BuildsPage stale responses', () => {
 });
 
 describe('BuildsPage preview windows', () => {
-	it('does not close a preview that is neither running nor being opened', async () => {
+	it('offers no close action for a preview that is neither running nor being opened', async () => {
 		vi.mocked(getSite).mockResolvedValue(site(SITE_A, 'Site A'));
 		vi.mocked(listBuilds).mockResolvedValue([build(SITE_A, 'inactive')]);
 		mountAt(SITE_A);
-		const close = await waitFor(() => findButton(zh['builds.previewClose']));
-		expect(close.disabled).toBe(true);
-		fireEvent.click(close);
+		await waitFor(() => expect(findButton(zh['builds.preview'])).toBeDefined());
+		expect(matchingButtons(zh['builds.previewClose'])).toHaveLength(0);
 		expect(closePreviewLink).not.toHaveBeenCalled();
 	});
 	it('does not issue another link while the close request is pending', async () => {
@@ -480,10 +479,13 @@ describe('BuildsPage preview windows', () => {
 		await waitFor(() => expect(winA.close).toHaveBeenCalled());
 		expect(winB.close).not.toHaveBeenCalled();
 
-		// A failed close keeps b2's window untouched.
+		// A failed close keeps b2's window untouched. b1's close action left
+		// with its preview, so b2's is the only one left.
 		vi.mocked(closePreviewLink).mockRejectedValue(new ApiError(500, 'internal_error', '', null));
-		await confirmPopconfirm(zh['builds.previewClose'] as string, 1);
+		await waitFor(() => expect(matchingButtons(zh['builds.previewClose'] as string)).toHaveLength(1));
+		await confirmPopconfirm(zh['builds.previewClose'] as string, 0);
 		await waitFor(() => expect(screen.getByText(zh['error.generic'] as string)).toBeDefined());
+		expect(vi.mocked(closePreviewLink)).toHaveBeenNthCalledWith(2, SITE_A, 'b2-close-2');
 		expect(winB.close).not.toHaveBeenCalled();
 	}, 15000);
 });

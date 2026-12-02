@@ -72,17 +72,16 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 });
 
-it('preserves output-only requests and requires explicit confirmation to delete build records', async () => {
+it('deletes output from the main button and requires the menu plus confirmation to delete build records', async () => {
 	render(view([
 		{ id: 'completed', status: 'succeeded', artifactState: 'available' },
 		{ id: 'preview-open', status: 'succeeded', previewActive: true }
 	], 'builds'));
 	expect(row('preview-open').getByRole<HTMLInputElement>('checkbox', { name: 'Select record preview-open' }).disabled).toBe(true);
-	expect(row('preview-open').queryByRole('button', { name: 'Delete' })).toBeNull();
+	expect(row('preview-open').queryByRole('button', { name: 'Delete output' })).toBeNull();
+	expect(row('preview-open').queryByRole('button', { name: 'More deletion options' })).toBeNull();
 
-	const openDeletion = () => fireEvent.click(row('completed').getByRole('button', { name: 'Delete' }));
-	openDeletion();
-	fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete output' }));
+	fireEvent.click(row('completed').getByRole('button', { name: 'Delete output' }));
 	const output = await screen.findByRole('dialog', { name: 'Delete 1 static outputs?' });
 	expect(output.textContent).toContain('Build history and published websites are kept');
 	expect(fetchMock).not.toHaveBeenCalled();
@@ -91,7 +90,8 @@ it('preserves output-only requests and requires explicit confirmation to delete 
 	expectRequest(1, 'builds', { ids: ['completed'] });
 	await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
-	openDeletion();
+	// The trailing menu is the only entry to record deletion.
+	fireEvent.click(row('completed').getByRole('button', { name: 'More deletion options' }));
 	fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete records and files' }));
 	const records = await screen.findByRole('dialog', { name: 'Permanently delete 1 selected records and their files?' });
 	expect(records.textContent).toContain('build history, task workspaces and preview output');

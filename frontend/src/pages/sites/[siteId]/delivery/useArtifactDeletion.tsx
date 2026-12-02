@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Alert, Button, Dropdown, type TableProps } from 'antd';
+import { Alert, Button, Dropdown, Space, type TableProps } from 'antd';
 import { useConfirmDialog } from '../../../../lib/ui/confirmation';
 import { useFeedback } from '../../../../lib/ui/feedback';
 import Icon from '../../../../components/icons/Icon';
@@ -126,33 +126,43 @@ export function useArtifactDeletion<Row extends Artifact>(
 		: undefined;
 
 	function deletionAction(targets: string[], batch = false) {
-		const outputAllowed = targets.every(hasOutput);
 		const size = batch ? 'middle' : 'small';
-		const label = batch ? t('artifacts.deleteSelected', { count: targets.length }) : t('common.delete');
-		if (!outputAllowed) {
+		const label = batch ? t('artifacts.deleteSelected', { count: targets.length }) : undefined;
+		// Without output only the record deletion remains, named on the button.
+		if (!targets.every(hasOutput)) {
 			return (
 				<Button danger size={size} disabled={busy} onClick={() => confirm(targets, true)}>
-					{batch ? label : t('artifacts.deleteRecords')}
+					{label ?? t('artifacts.deleteRecords')}
 				</Button>
 			);
 		}
+		// Split button: the main button deletes output only; the trailing
+		// menu offers the record deletion.
 		const retry = targets.every((id) => records.get(id)?.artifactState === 'deleting');
 		return (
-			<Dropdown
-				trigger={['click']}
-				disabled={busy}
-				menu={{
-					items: [
-						{ key: 'output', label: t(retry ? 'artifacts.retry' : 'artifacts.delete') },
-						{ key: 'records', danger: true, label: t('artifacts.deleteRecords') }
-					],
-					onClick: ({ key }) => confirm(targets, key === 'records')
-				}}
-			>
-				<Button danger size={size} disabled={busy} aria-haspopup="menu">
-					{label}<Icon name="chevronRight" size={14} className="dropdown-caret" />
+			<Space.Compact>
+				<Button danger size={size} disabled={busy} onClick={() => confirm(targets, false)}>
+					{label ?? t(retry ? 'artifacts.retry' : 'artifacts.delete')}
 				</Button>
-			</Dropdown>
+				<Dropdown
+					trigger={['click']}
+					placement="bottomRight"
+					disabled={busy}
+					menu={{
+						items: [{ key: 'records', danger: true, label: t('artifacts.deleteRecords') }],
+						onClick: () => confirm(targets, true)
+					}}
+				>
+					<Button
+						danger
+						size={size}
+						disabled={busy}
+						aria-haspopup="menu"
+						aria-label={t('artifacts.deleteOptions')}
+						icon={<Icon name="ellipsis" size={16} />}
+					/>
+				</Dropdown>
+			</Space.Compact>
 		);
 	}
 

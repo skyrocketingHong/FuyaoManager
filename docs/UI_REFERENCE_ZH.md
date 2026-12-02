@@ -28,11 +28,12 @@ API 参考页使用折叠列表，展开的接口可通过 URL 分享。详情�
 
 应用在入口用 `StyleProvider layer` 管理 CSS 级联，通过 `AppearanceProvider` 把同一套配色送入 `ConfigProvider` 和 CSS 变量，Ant Design `App` 提供当前主题下的反馈与确认。Ant Design 基础圆角为 4、8、12px，共享表面轮廓为 6、12、20px。普通文字、主操作填充、选中态和焦点分别使用各自的语义色，状态色独立于强调色。操作栏内容溢出时提供具名的可聚焦滚动区，减少透明度及强制配色使用实色表面。
 
-按钮组使用 `--control-gap`（8px），只读标签组使用 `--tag-gap`（4px），紧凑面板标题区换行时行距为 4px。相册与装饰排班表格的拖柄固定在起始列。
+按钮组使用 `--control-gap`（8px），只读标签组使用 `--tag-gap`（4px），紧凑面板标题区换行时行距为 4px。相册与装饰排班表格的拖柄固定在起始列。行内动作只在当前记录的状态下可用时渲染；可用但被阻断的按钮经 `ActionButton` 的 `disabledReason` 说明原因。
 
 | 场景 | 调用方式 |
 | --- | --- |
 | 页头筛选、页签和操作 | 始终调用 `usePageHeader({ leading, content, actions }, enabled)`。页签使用 `PageTabs` 和 `usePageQuery`。若单独挂载页面，可依 Hook 的返回值渲染本地操作栏 |
+| 行内或页头的分裂按钮 | 主 `Button` 直接执行默认动作。`Space.Compact` 内在其后放 `Dropdown placement="bottomRight"`，包裹带 `aria-label` 和 `aria-haspopup="menu"` 的 `ellipsis` 图标 `Button`，整组作为一个条目参与间距。不使用已弃用的 `Dropdown.Button`，也不用 CSS 旋转图标充当下拉指示 |
 | 信息区、表单和加载 | `Panel` 提供标题、状态、操作和区块加载。字段采用 Ant Design `Form.Item`、`Input` 或 `Select`。页面首载使用 `PageLoading`，刷新同一授权范围和查询时保留已加载的数据与当前选择 |
 | 比较同一组字段 | `TablePanel` 管理标题、操作和外框，`DataTable` 管理表头与列。以稳定业务 ID 作 `rowKey`，排序在服务端分页前完成。上下层记录共用列时用树形 `children`（友链分组、城市与地点），分组行只作汇总。分批列表点击按钮加载下一批。加载按钮、指示器和最终总数共用 40px 页脚 |
 | 浏览和编辑一维条目 | 社交链接采用 Ant Design `Listy`，以稳定的草稿行键保持输入和焦点。记录比较用 `DataTable` |

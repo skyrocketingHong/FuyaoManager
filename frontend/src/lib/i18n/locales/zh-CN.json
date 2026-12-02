@@ -1046,6 +1046,7 @@
 	"artifacts.releasesConsequences": "所选历史版本的静态文件将永久删除，无法再回滚到这些版本。",
 	"artifacts.delete": "删除产物",
 	"artifacts.deleteRecords": "删除记录和文件",
+	"artifacts.deleteOptions": "更多删除选项",
 	"artifacts.confirmRecords": "永久删除所选的 {count} 条记录及文件？",
 	"artifacts.removeBuildRecordsBody": "将删除构建历史、任务工作目录和预览产物。此操作无法撤销。",
 	"artifacts.removeReleaseRecordsBody": "将删除部署历史及其独有的发布文件。删除后无法回滚到所选版本，此操作无法撤销。",
