@@ -57,8 +57,7 @@ type PlaceNode = {
 };
 type FootprintNode = CityNode | PlaceNode;
 
-const cityKey = (index: number) => `city:${index}`;
-const placeKey = (cityIndex: number, placeIndex: number) => `place:${cityIndex}:${placeIndex}`;
+const cityKey = (entry: Entry) => `city:${entry.uuid ?? entry.id}`;
 
 function entryName(entry: Entry) {
 	return (i18nSnapshot().locale === 'zh-CN' ? entry.name.zh : entry.name.en) || entry.name.zh || entry.name.en || entry.id;
@@ -71,12 +70,12 @@ function entryDate(entry: Entry) {
 function toTree(cities: FootprintCity[]): CityNode[] {
 	return cities.map((entry, cityIndex): CityNode => ({
 		kind: 'city',
-		key: cityKey(cityIndex),
+		key: cityKey(entry),
 		entry,
 		cityIndex,
 		children: (entry.places ?? []).map((place, placeIndex): PlaceNode => ({
 			kind: 'place',
-			key: placeKey(cityIndex, placeIndex),
+			key: `place:${place.uuid ?? place.id}`,
 			entry: place,
 			cityIndex,
 			placeIndex
@@ -166,7 +165,7 @@ export default function FootprintsPage() {
 	useEffect(() => {
 		if (!openedOnce.current && cities.length) {
 			openedOnce.current = true;
-			setExpandedKeys(cities.map((_, index) => cityKey(index)));
+			setExpandedKeys(cities.map(cityKey));
 		}
 	}, [cities]);
 
@@ -212,7 +211,10 @@ export default function FootprintsPage() {
 	}
 
 	function newId(kind: Entry['type']) {
-		return kind + '-' + crypto.randomUUID().slice(0, 12);
+		const used = new Set(cities.flatMap((city) => [city.id, ...(city.places ?? []).map((place) => place.id)]));
+		let number = 1;
+		while (used.has(`${kind}-${number}`)) number++;
+		return `${kind}-${number}`;
 	}
 
 	function addCity() {
@@ -266,7 +268,8 @@ export default function FootprintsPage() {
 			}) };
 		});
 		// The edited row must be on screen: open its city when it was collapsed.
-		setExpandedKeys((keys) => (keys.includes(cityKey(cityIndex)) ? keys : [...keys, cityKey(cityIndex)]));
+		const parent = record.type === 'city' ? { ...record, ...fields } : cities[cityIndex];
+		if (parent) setExpandedKeys((keys) => keys.includes(cityKey(parent)) ? keys : [...keys, cityKey(parent)]);
 		setEditDirty(false);
 		setEditOpen(false);
 	}

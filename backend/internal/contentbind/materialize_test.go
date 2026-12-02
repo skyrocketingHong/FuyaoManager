@@ -249,3 +249,31 @@ func TestMaterializeRejectsInvalidSelectionMissingLibraryAndExistingTarget(t *te
 		})
 	}
 }
+
+func TestMaterializeStripsIdentitiesWithoutChangingPublicationDigest(t *testing.T) {
+	site := uuid.New()
+	local := bindingFixture(t, site, "local", 0)
+	doc, etag, err := local.GetFriends(site)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := local.SaveFriends(site, doc, etag); err != nil {
+		t.Fatal(err)
+	}
+	root, _, _, err := Materialize(local, nil, site, store.IndependentSources(), filepath.Join(t.TempDir(), "build"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw := fixtureBytes(t, filepath.Join(root, "data/friends.yaml"))
+	if strings.Contains(raw, doc.Online[0].UUID) || !strings.Contains(raw, doc.Online[0].Name) {
+		t.Fatal("invalid public friend document")
+	}
+	current, err := content.CollectionDigest(local.ContentRoot(site), "friends")
+	if err != nil {
+		t.Fatal(err)
+	}
+	published, err := content.CollectionDigest(root, "friends")
+	if err != nil || current != published {
+		t.Fatalf("frozen content is reported as changed: %s %s %v", current, published, err)
+	}
+}

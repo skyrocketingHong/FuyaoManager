@@ -1,4 +1,5 @@
 import ContentImpactAction from '../ContentImpactAction';
+import { postRouteKey } from './postRoute';
 import PostRevisionHistoryAction from './PostRevisionHistoryAction';
 import {
 	lazy,
@@ -153,7 +154,7 @@ export default function PostEditorPage({ mode }: { mode: 'new' | 'edit' }) {
 	const editorEpoch = useRef(0);
 	const taxonomyEpoch = useRef(0);
 	const taxonomyController = useRef<AbortController | null>(null);
-	const createdPath = useRef<string | null>(null);
+	const canonicalPath = useRef<string | null>(null);
 	const updateBody = useCallback((body: string) => {
 		form.setFieldsValue({ body });
 		setDraft(form.getFieldsValue(true) as PostForm);
@@ -232,11 +233,12 @@ export default function PostEditorPage({ mode }: { mode: 'new' | 'edit' }) {
 		setTitleInvalid(false);
 		touched.current = new Set();
 		setErrorKey(null);
-		createdPath.current = null;
+		canonicalPath.current = null;
 		form.resetFields();
 		const apply = (post: Post | null, values: PostForm, etag: string) => {
 			if (epoch !== editorEpoch.current) return;
 			setEditing(post);
+			if (post?.id && postPath === post.id) canonicalPath.current = postRouteKey(post);
 			setBaseline(values);
 			setDraft(values);
 			setDigest(etag);
@@ -260,12 +262,12 @@ export default function PostEditorPage({ mode }: { mode: 'new' | 'edit' }) {
 	}, [scope.key, postPath, mode, reload]);
 
 	useEffect(() => {
-		if (!dirty && !saving && createdPath.current && mode === 'new') {
-			const path = createdPath.current;
-			createdPath.current = null;
+		if (!dirty && !saving && canonicalPath.current && canonicalPath.current !== postPath) {
+			const path = canonicalPath.current;
+			canonicalPath.current = null;
 			navigate(`${basePath}/${encodeURIComponent(path)}/edit`, { replace: true });
 		}
-	}, [dirty, saving, mode, basePath, navigate, editing]);
+	}, [dirty, saving, postPath, basePath, navigate, editing]);
 
 	async function save(values: PostForm) {
 		if (!target || !editable || saving || (restoredRevision && (!taxonomy || taxonomyLoading || taxonomyError))) return;
@@ -297,7 +299,7 @@ export default function PostEditorPage({ mode }: { mode: 'new' | 'edit' }) {
 			setDraft(next);
 			touched.current = new Set(newerFields);
 			if (newerFields.length) feedback.info(t('posts.newerEditsKept'));
-			if (!editing) createdPath.current = saved.path;
+			canonicalPath.current = postRouteKey(saved);
 			feedback.success(t('posts.saved'));
 			if (epoch === editorEpoch.current) loadTaxonomy();
 		} catch (err) {

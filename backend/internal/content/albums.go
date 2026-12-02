@@ -42,6 +42,7 @@ type AlbumCoordinates struct {
 // album indexer reads from the original with exifr; each is absent when the
 // photo carries no such tag.
 type AlbumPhoto struct {
+	UUID        string          `json:"uuid,omitempty"`
 	Filename    string          `json:"filename"`
 	Path        string          `json:"path"`
 	Date        string          `json:"date,omitempty"`
@@ -69,6 +70,11 @@ type AlbumPhoto struct {
 	WhiteBalance         int             `json:"whiteBalance,omitempty"`
 	Altitude             *float64        `json:"altitude,omitempty"`
 	Extra                json.RawMessage `json:"-"`
+}
+
+// MatchesKey accepts a platform UUID and the original filename used by older clients.
+func (p AlbumPhoto) MatchesKey(key string) bool {
+	return key != "" && (p.UUID == key || p.Filename == key)
 }
 
 // Coordinates returns the photo's recorded position, or false when the
@@ -147,6 +153,9 @@ func (s *Store) GetAlbumYear(siteID uuid.UUID, year string) (AlbumYear, string, 
 	var doc AlbumYear
 	if err := json.Unmarshal(data, &doc); err != nil {
 		return AlbumYear{}, "", fmt.Errorf("year metadata is not valid JSON: %w", err)
+	}
+	if err := s.assignPhotoIdentities(siteID, doc.Photos); err != nil {
+		return AlbumYear{}, "", err
 	}
 	doc.raw = data
 	return doc, digest, nil
@@ -385,7 +394,7 @@ func (s *Store) DeleteAlbumPhoto(siteID uuid.UUID, year, filename string, releas
 		}
 		var target *AlbumPhoto
 		for i := range doc.Photos {
-			if doc.Photos[i].Filename == filename {
+			if doc.Photos[i].MatchesKey(filename) {
 				target = &doc.Photos[i]
 				break
 			}
@@ -409,7 +418,7 @@ func (s *Store) DeleteAlbumPhoto(siteID uuid.UUID, year, filename string, releas
 		_, _, err = s.saveAlbumYearLocked(siteID, year, digest, func(edit *AlbumYear) error {
 			kept := edit.Photos[:0]
 			for _, photo := range edit.Photos {
-				if photo.Filename != filename {
+				if !photo.MatchesKey(filename) {
 					kept = append(kept, photo)
 				}
 			}
@@ -493,7 +502,7 @@ func (s *Store) DetachAlbumPhoto(siteID uuid.UUID, year, filename string, expect
 		}
 		found := false
 		for _, photo := range doc.Photos {
-			if photo.Filename == filename {
+			if photo.MatchesKey(filename) {
 				found = true
 				break
 			}
@@ -504,7 +513,7 @@ func (s *Store) DetachAlbumPhoto(siteID uuid.UUID, year, filename string, expect
 		_, _, err = s.saveAlbumYearLocked(siteID, year, digest, func(edit *AlbumYear) error {
 			kept := edit.Photos[:0]
 			for _, photo := range edit.Photos {
-				if photo.Filename != filename {
+				if !photo.MatchesKey(filename) {
 					kept = append(kept, photo)
 				}
 			}

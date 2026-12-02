@@ -296,7 +296,8 @@ function AlbumWorkspace({ target, canEdit, mapKey }: { target?: ContentTarget; c
 			const data = await putAlbumYear(
 				target,
 				year,
-				local.photos.map(({ filename, title, description, alt }) => ({
+				local.photos.map(({ uuid, filename, title, description, alt }) => ({
+					...(uuid && { uuid }),
 					filename,
 					title: title ?? '',
 					description: description ?? '',
@@ -346,7 +347,7 @@ function AlbumWorkspace({ target, canEdit, mapKey }: { target?: ContentTarget; c
 			onOk: () =>
 				runWrite('remove', async () => {
 					if (!mounted.current || currentYear.current !== year) return;
-					await deleteAlbumPhoto(target, year, photo.filename, saved.digest, mode);
+					await deleteAlbumPhoto(target, year, photo.uuid ?? photo.filename, saved.digest, mode);
 					if (!mounted.current || currentYear.current !== year) return;
 					index.reload();
 					await loadYear(year);

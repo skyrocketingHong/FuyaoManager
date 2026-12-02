@@ -42,7 +42,7 @@ func (place *FootprintPlace) UnmarshalYAML(node *yaml.Node) error {
 	return nil
 }
 
-func marshalFootprints(doc *FootprintsDoc, existing []byte) ([]byte, error) {
+func marshalFootprints(doc *FootprintsDoc, existing []byte, aliases map[string]string) ([]byte, error) {
 	if len(existing) == 0 {
 		return yaml.Marshal(doc)
 	}
@@ -70,7 +70,7 @@ func marshalFootprints(doc *FootprintsDoc, existing []byte) ([]byte, error) {
 	if len(old.Content) != 1 || len(fresh.Content) != 1 {
 		return nil, ErrInvalidPath
 	}
-	mergeFootprintStruct(old.Content[0], fresh.Content[0], reflect.ValueOf(prior), reflect.ValueOf(*doc))
+	mergeFootprintStruct(old.Content[0], fresh.Content[0], reflect.ValueOf(prior), reflect.ValueOf(*doc), aliases)
 	return yaml.Marshal(&fresh)
 }
 
@@ -94,7 +94,7 @@ func setYAMLField(mapping *yaml.Node, key, value *yaml.Node) {
 	}
 	mapping.Content = append(mapping.Content, key, value)
 }
-func mergeFootprintStruct(old, fresh *yaml.Node, before, after reflect.Value) {
+func mergeFootprintStruct(old, fresh *yaml.Node, before, after reflect.Value, aliases map[string]string) {
 	if old == nil || fresh == nil || old.Kind != yaml.MappingNode || fresh.Kind != yaml.MappingNode || before.Kind() != reflect.Struct || after.Kind() != reflect.Struct {
 		return
 	}
@@ -123,15 +123,15 @@ func mergeFootprintStruct(old, fresh *yaml.Node, before, after reflect.Value) {
 			continue
 		}
 		if before.Field(field).Kind() == reflect.Struct {
-			mergeFootprintStruct(value, updated, before.Field(field), after.Field(field))
+			mergeFootprintStruct(value, updated, before.Field(field), after.Field(field), aliases)
 		}
 		if key.Value == "cities" || key.Value == "places" {
-			mergeFootprintSequence(value, updated, before.Field(field), after.Field(field))
+			mergeFootprintSequence(value, updated, before.Field(field), after.Field(field), aliases)
 		}
 		updated.Anchor = value.Anchor
 	}
 }
-func mergeFootprintSequence(old, fresh *yaml.Node, before, after reflect.Value) {
+func mergeFootprintSequence(old, fresh *yaml.Node, before, after reflect.Value, aliases map[string]string) {
 	if old.Kind != yaml.SequenceNode || fresh.Kind != yaml.SequenceNode || before.Kind() != reflect.Slice || after.Kind() != reflect.Slice {
 		return
 	}
@@ -151,9 +151,9 @@ func mergeFootprintSequence(old, fresh *yaml.Node, before, after reflect.Value) 
 			return
 		}
 		entry := after.Index(i)
-		id := entry.FieldByName("ID").String()
+		id := aliases[entry.FieldByName("ID").String()]
 		if prior, ok := baseline[id]; ok {
-			mergeFootprintStruct(original[id], node, prior, entry)
+			mergeFootprintStruct(original[id], node, prior, entry, aliases)
 		}
 	}
 }

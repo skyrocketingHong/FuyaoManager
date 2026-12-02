@@ -1,6 +1,7 @@
 package contentbind
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"errors"
 	"fmt"
@@ -78,6 +79,25 @@ func materialize(local, platform *content.Store, id uuid.UUID, sources store.Con
 				}
 			}
 			if err := copyTree(filepath.Join(platform.ContentRoot(content.PlatformScopeID), path), filepath.Join(contentRoot, path), true, excludePlatform); err != nil && !errors.Is(err, os.ErrNotExist) {
+				return fail(err)
+			}
+		}
+	}
+	for _, kind := range []string{"friends", "footprints"} {
+		name := filepath.Join(contentRoot, "data", kind+".yaml")
+		data, err := os.ReadFile(name)
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return fail(err)
+		}
+		public, err := content.PublicRecordYAML(kind, data)
+		if err != nil {
+			return fail(err)
+		}
+		if !bytes.Equal(public, data) {
+			if err := os.WriteFile(name, public, 0640); err != nil {
 				return fail(err)
 			}
 		}

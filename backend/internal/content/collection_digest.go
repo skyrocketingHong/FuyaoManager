@@ -51,6 +51,19 @@ func CollectionDigest(root, resource string) (string, error) {
 			if !entry.Type().IsRegular() {
 				return ErrInvalidPath
 			}
+			if resource != "albums" {
+				data, err := fs.ReadFile(fileSystem, name)
+				if err != nil {
+					return err
+				}
+				public, err := PublicRecordYAML(resource, data)
+				if err != nil {
+					return err
+				}
+				sum := sha256.Sum256(public)
+				files[name] = hex.EncodeToString(sum[:])
+				return nil
+			}
 			file, err := fileSystem.Open(name)
 			if err != nil {
 				return err

@@ -135,7 +135,7 @@ export default function AlbumDialogs({
 							title={t('ai.describeTitle')}
 							disabled={busy}
 							run={async () => {
-								const draft = await describePhoto(String(album.year), photo.filename);
+								const draft = await describePhoto(String(album.year), photo.uuid ?? photo.filename);
 								onChange({
 									...dialog,
 									values: {

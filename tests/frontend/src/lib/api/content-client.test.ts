@@ -73,18 +73,20 @@ it('uses the platform prefix for list, encoded post details, media tasks and con
 	);
 	await getPost(platformContent, 'tech/hello.md');
 	expect(api).toHaveBeenLastCalledWith('GET', '/api/v1/content/posts/tech%2Fhello.md');
-	await getFriends(platformContent);
+	const loaded = await getFriends(platformContent);
+	expect(loaded.digest).toBe('"content"');
 	expect(api).toHaveBeenLastCalledWith('GET', '/api/v1/content/friends');
-	await putFriends(platformContent, { online: [], offline: [] }, '"friends"');
+	const saved = await putFriends(platformContent, { online: [], offline: [] }, loaded.digest);
+	expect(saved.digest).toBe('"content"');
 	expect(api).toHaveBeenLastCalledWith('PUT', '/api/v1/content/friends', {
 		body: { friends: { online: [], offline: [] } },
-		etag: '"friends"'
+		etag: '"content"'
 	});
 	await processAlbums(platformContent);
 	expect(api).toHaveBeenLastCalledWith('POST', '/api/v1/content/albums/process', { body: {} });
 	await putAlbumYear(platformContent, '2026', [], '"album"');
 	expect(api).toHaveBeenLastCalledWith('PUT', '/api/v1/content/albums/2026', {
-		body: { year: { title: '', cover: '', photos: [] } },
+		body: { title: '', cover: '', photos: [] },
 		etag: '"album"'
 	});
 });

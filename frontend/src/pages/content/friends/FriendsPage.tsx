@@ -88,7 +88,7 @@ function FriendsTable({
 	const reorder = useReorder(editable && !busy, (from, to, group) => onMove(group as Group, from, to));
 	const tree = useMemo(() => toTree(rows), [rows]);
 	const nodeKey = (node: FriendNode) =>
-		node.kind === 'group' ? groupRowKey(node.group) : `friend:${rowKeys.get(node.value)!}`;
+		node.kind === 'group' ? groupRowKey(node.group) : `friend:${node.value.uuid ?? rowKeys.get(node.value)!}`;
 	const nodeName = (node: FriendRow) =>
 		node.value.name.trim() || t('friends.reorderUnnamed', { position: node.index + 1 });
 	// Only data columns follow the leading handle; a group row spans them all.
@@ -221,8 +221,7 @@ export default function FriendsPage() {
 	const epoch = useRef(0);
 	const rowKeys = useMemo(() => new WeakMap<Friend, number>(), [editor]);
 	const nextRowKey = useRef(0);
-	// Identity belongs to the editor, so editable fields and duplicate links can
-	// retain their DOM nodes without adding identifiers to the saved document.
+	// New rows keep a local DOM key until their first save assigns a UUID.
 	const identifyRow = useCallback(
 		(row: Friend, previous?: Friend) => {
 			rowKeys.set(row, (previous && rowKeys.get(previous)) ?? ++nextRowKey.current);

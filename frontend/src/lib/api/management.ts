@@ -3,7 +3,7 @@
  * the management contract used by the admin console lives here; components
  * never call fetch directly.
  */
-import { api, setCsrfToken } from './client';
+import { api, setCsrfToken, type ApiResult } from './client';
 import type { components } from './schema';
 import { contentResourcePath, type ContentTarget } from './content';
 
@@ -490,10 +490,16 @@ export async function deletePost(
 	);
 }
 
+/** Editable documents carry a JSON checksum and a quoted HTTP precondition. */
+function editableDocument<T extends { digest: string }>({ data, etag }: ApiResult<T>): T {
+	if (!etag) throw new Error('Missing content ETag');
+	return { ...data, digest: etag };
+}
+
 export async function getFriends(
 	siteId: ContentTarget
 ): Promise<{ friends: FriendsEnvelope['friends']; digest: string }> {
-	const { data } = await api<FriendsEnvelope>('GET', contentResourcePath(siteId, 'friends'));
+	const data = editableDocument(await api<FriendsEnvelope>('GET', contentResourcePath(siteId, 'friends')));
 	return { friends: data.friends, digest: data.digest };
 }
 
@@ -502,20 +508,20 @@ export async function putFriends(
 	friends: FriendsEnvelope['friends'],
 	digest: string
 ): Promise<FriendsEnvelope> {
-	const { data } = await api<FriendsEnvelope>('PUT', contentResourcePath(siteId, 'friends'), {
+	const data = editableDocument(await api<FriendsEnvelope>('PUT', contentResourcePath(siteId, 'friends'), {
 		body: { friends },
 		etag: digest
-	});
+	}));
 	return data;
 }
 
 export async function getSocialLinks(
 	siteId: string
 ): Promise<{ links: SocialLink[]; digest: string }> {
-	const { data } = await api<SocialLinksEnvelope>(
+	const data = editableDocument(await api<SocialLinksEnvelope>(
 		'GET',
 		`/api/v1/sites/${siteId}/content/social-links`
-	);
+	));
 	return { links: data.links, digest: data.digest };
 }
 
@@ -524,11 +530,11 @@ export async function putSocialLinks(
 	links: SocialLink[],
 	digest: string
 ): Promise<SocialLinksEnvelope> {
-	const { data } = await api<SocialLinksEnvelope>(
+	const data = editableDocument(await api<SocialLinksEnvelope>(
 		'PUT',
 		`/api/v1/sites/${siteId}/content/social-links`,
 		{ body: { links }, etag: digest }
-	);
+	));
 	return data;
 }
 
@@ -538,7 +544,7 @@ export async function getSiteConfig(siteId: string): Promise<{
 	effectiveOrigin: string;
 	digest: string;
 }> {
-	const { data } = await api<SiteConfigEnvelope>('GET', `/api/v1/sites/${siteId}/site-config`);
+	const data = editableDocument(await api<SiteConfigEnvelope>('GET', `/api/v1/sites/${siteId}/site-config`));
 	return {
 		config: data.config,
 		amapSecurityCodeSet: data.amapSecurityCodeSet ?? false,
@@ -561,10 +567,10 @@ export async function putSiteConfig(
 	if (securityCode !== undefined) {
 		body.secrets = { amap: { securityCode } };
 	}
-	const { data } = await api<SiteConfigEnvelope>('PUT', `/api/v1/sites/${siteId}/site-config`, {
+	const data = editableDocument(await api<SiteConfigEnvelope>('PUT', `/api/v1/sites/${siteId}/site-config`, {
 		body: body as never,
 		etag: digest
-	});
+	}));
 	return data;
 }
 
@@ -592,27 +598,27 @@ export async function getAlbumYear(
 	year: string,
 	signal?: AbortSignal
 ): Promise<{ year: AlbumYear; digest: string }> {
-	const { data } = await api<{ year: AlbumYear; digest: string }>(
+	const data = editableDocument(await api<{ year: AlbumYear; digest: string }>(
 		'GET',
 		`${contentResourcePath(siteId, 'albums')}/${encodeURIComponent(year)}`,
 		{ signal }
-	);
+	));
 	return data;
 }
 
 export async function putAlbumYear(
 	siteId: ContentTarget,
 	year: string,
-	photos: Array<{ filename: string; title?: string; description?: string; alt?: string }>,
+	photos: components['schemas']['AlbumYearEdit']['photos'],
 	digest: string,
 	title = '',
 	cover = ''
 ): Promise<{ year: AlbumYear; digest: string }> {
-	const { data } = await api<{ year: AlbumYear; digest: string }>(
+	const data = editableDocument(await api<{ year: AlbumYear; digest: string }>(
 		'PUT',
 		`${contentResourcePath(siteId, 'albums')}/${encodeURIComponent(year)}`,
-		{ body: { year: { title, cover, photos } } as never, etag: digest }
-	);
+		{ body: { title, cover, photos }, etag: digest }
+	));
 	return data;
 }
 
@@ -672,10 +678,10 @@ export async function deleteAlbumPhoto(
 export async function getFootprints(
 	siteId: ContentTarget
 ): Promise<{ footprints: FootprintsDoc; digest: string }> {
-	const { data } = await api<{ footprints: FootprintsDoc; digest: string }>(
+	const data = editableDocument(await api<{ footprints: FootprintsDoc; digest: string }>(
 		'GET',
 		contentResourcePath(siteId, 'footprints')
-	);
+	));
 	return data;
 }
 
@@ -684,11 +690,11 @@ export async function putFootprints(
 	footprints: FootprintsDoc,
 	digest: string
 ): Promise<{ footprints: FootprintsDoc; digest: string }> {
-	const { data } = await api<{ footprints: FootprintsDoc; digest: string }>(
+	const data = editableDocument(await api<{ footprints: FootprintsDoc; digest: string }>(
 		'PUT',
 		contentResourcePath(siteId, 'footprints'),
 		{ body: { footprints }, etag: digest }
-	);
+	));
 	return data;
 }
 

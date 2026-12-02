@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"slices"
 	"strings"
 
 	"github.com/google/uuid"
@@ -13,16 +14,19 @@ import (
 // Friend mirrors the theme's friends.yaml entry exactly (name, url,
 // description, avatar), grouped by online/offline status.
 type Friend struct {
-	Name        string `json:"name" yaml:"name"`
-	URL         string `json:"url" yaml:"url"`
-	Description string `json:"description,omitempty" yaml:"description,omitempty"`
-	Avatar      string `json:"avatar,omitempty" yaml:"avatar,omitempty"`
+	Extra       map[string]any `json:"-" yaml:",inline"`
+	UUID        string         `json:"uuid,omitempty" yaml:"_fuyaoUuid,omitempty"`
+	Name        string         `json:"name" yaml:"name"`
+	URL         string         `json:"url" yaml:"url"`
+	Description string         `json:"description,omitempty" yaml:"description,omitempty"`
+	Avatar      string         `json:"avatar,omitempty" yaml:"avatar,omitempty"`
 }
 
 // FriendsDoc is the whole friends.yaml document.
 type FriendsDoc struct {
-	Online  []Friend `json:"online" yaml:"online"`
-	Offline []Friend `json:"offline" yaml:"offline"`
+	Extra   map[string]any `json:"-" yaml:",inline"`
+	Online  []Friend       `json:"online" yaml:"online"`
+	Offline []Friend       `json:"offline" yaml:"offline"`
 }
 
 // Validate enforces required fields and http(s) URLs on every entry.
@@ -80,6 +84,9 @@ func (s *Store) GetFriends(siteID uuid.UUID) (FriendsDoc, string, error) {
 	if doc.Offline == nil {
 		doc.Offline = []Friend{}
 	}
+	if err := loadIdentities(siteID, "friends", friendIdentities(&doc)); err != nil {
+		return FriendsDoc{}, "", err
+	}
 	return doc, digest, nil
 }
 
@@ -90,23 +97,37 @@ func (s *Store) SaveFriends(siteID uuid.UUID, doc FriendsDoc, expectedDigest str
 	if err := doc.Validate(); err != nil {
 		return FriendsDoc{}, "", err
 	}
+	doc.Online, doc.Offline = slices.Clone(doc.Online), slices.Clone(doc.Offline)
 	var saved FriendsDoc
 	var digest string
 	err := s.withFileLock(siteID, "data", "data/friends.yaml", func() error {
-		_, currentDigest, err := s.ReadFile(siteID, RootContent, "data/friends.yaml")
-		if errors.Is(err, ErrNotFound) {
-			currentDigest = Digest(nil)
-		} else if err != nil {
+		prior, currentDigest, err := s.GetFriends(siteID)
+		if err != nil {
 			return err
 		}
 		if expectedDigest != "" && currentDigest != expectedDigest {
 			return ErrConflict
 		}
+		if _, err := reconcileIdentities("friends", friendIdentities(&prior), friendIdentities(&doc)); err != nil {
+			return err
+		}
+		doc.Extra = prior.Extra
+		extras := make(map[string]map[string]any)
+		for _, group := range [][]Friend{prior.Online, prior.Offline} {
+			for _, row := range group {
+				extras[row.UUID] = row.Extra
+			}
+		}
+		for _, group := range [][]Friend{doc.Online, doc.Offline} {
+			for i := range group {
+				group[i].Extra = extras[group[i].UUID]
+			}
+		}
 		var buf strings.Builder
 		buf.WriteString("# 友链数据，按状态分组\n")
 		enc := yaml.NewEncoder(&buf)
 		enc.SetIndent(2)
-		if err := enc.Encode(map[string]any{"online": doc.Online, "offline": doc.Offline}); err != nil {
+		if err := enc.Encode(doc); err != nil {
 			return err
 		}
 		if err := enc.Close(); err != nil {

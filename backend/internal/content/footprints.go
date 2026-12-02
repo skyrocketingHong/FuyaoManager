@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/google/uuid"
@@ -26,6 +27,7 @@ type FootprintCoordinates struct {
 
 // FootprintPlace is one spot inside a city.
 type FootprintPlace struct {
+	UUID        string               `json:"uuid,omitempty" yaml:"_fuyaoUuid,omitempty"`
 	ID          string               `json:"id" yaml:"id"`
 	Name        FootprintName        `json:"name" yaml:"name"`
 	Coordinates FootprintCoordinates `json:"coordinates" yaml:"coordinates"`
@@ -36,6 +38,7 @@ type FootprintPlace struct {
 
 // FootprintCity is one visited city with its places.
 type FootprintCity struct {
+	UUID        string               `json:"uuid,omitempty" yaml:"_fuyaoUuid,omitempty"`
 	ID          string               `json:"id" yaml:"id"`
 	Name        FootprintName        `json:"name" yaml:"name"`
 	Coordinates FootprintCoordinates `json:"coordinates" yaml:"coordinates"`
@@ -120,6 +123,9 @@ func (s *Store) GetFootprints(siteID uuid.UUID) (FootprintsDoc, string, error) {
 	if doc.Cities == nil {
 		doc.Cities = []FootprintCity{}
 	}
+	if err := loadIdentities(siteID, "footprints", footprintIdentities(&doc)); err != nil {
+		return FootprintsDoc{}, "", err
+	}
 	return doc, digest, nil
 }
 
@@ -129,6 +135,10 @@ func (s *Store) GetFootprints(siteID uuid.UUID) (FootprintsDoc, string, error) {
 func (s *Store) SaveFootprints(siteID uuid.UUID, doc FootprintsDoc, expectedDigest string) (FootprintsDoc, string, error) {
 	if err := doc.Validate(); err != nil {
 		return FootprintsDoc{}, "", err
+	}
+	doc.Cities = slices.Clone(doc.Cities)
+	for i := range doc.Cities {
+		doc.Cities[i].Places = slices.Clone(doc.Cities[i].Places)
 	}
 	var saved FootprintsDoc
 	var digest string
@@ -142,7 +152,26 @@ func (s *Store) SaveFootprints(siteID uuid.UUID, doc FootprintsDoc, expectedDige
 		if expectedDigest != "" && currentDigest != expectedDigest {
 			return ErrConflict
 		}
-		out, err := marshalFootprints(&doc, existing)
+		var prior FootprintsDoc
+		if err := yaml.Unmarshal(existing, &prior); err != nil {
+			return err
+		}
+		previous := footprintIdentities(&prior)
+		if err := loadIdentities(siteID, "footprints", previous); err != nil {
+			return err
+		}
+		entries := footprintIdentities(&doc)
+		aliases, err := reconcileIdentities("footprints", previous, entries)
+		if err != nil {
+			return err
+		}
+		// Legacy records whose public key is unchanged need no extra bytes.
+		for _, row := range entries {
+			if *row.id == recordUUID(siteID, "footprints", row.key) {
+				*row.id = ""
+			}
+		}
+		out, err := marshalFootprints(&doc, existing, aliases)
 		if err != nil {
 			return err
 		}

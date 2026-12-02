@@ -266,9 +266,13 @@ func TestAlbumUploadProcessEditDelete(t *testing.T) {
 		t.Fatalf("photo path %q != uploaded %q", photo.Path, accepted.Path)
 	}
 
-	// Edit: title/alt plus unchanged order; digest round-trips.
+	photoID, err := uuid.Parse(photo.UUID)
+	if err != nil || photoID == uuid.Nil {
+		t.Fatal("album response missing platform photo UUID")
+	}
+	// Edit through the platform identity, independent of the public filename.
 	editBody := map[string]any{"photos": []map[string]any{{
-		"filename": photo.Filename, "title": "测试照片", "description": "一张测试图", "alt": "alt text",
+		"uuid": photo.UUID, "title": "测试照片", "description": "一张测试图", "alt": "alt text",
 	}}}
 	status, _, raw = c.do("PUT", "/api/v1/sites/"+siteID+"/albums/"+year, editBody,
 		map[string]string{"If-Match": `"` + yearEnv.Digest + `"`})
@@ -314,7 +318,7 @@ func TestAlbumUploadProcessEditDelete(t *testing.T) {
 	}
 
 	// Without references the photo, thumbnails, and entry disappear.
-	if err := contentStore.DeleteAlbumPhoto(site.Site.ID, year, photo.Filename, nil, yearEnv.Digest); err != nil {
+	if err := contentStore.DeleteAlbumPhoto(site.Site.ID, year, photo.UUID, nil, yearEnv.Digest); err != nil {
 		t.Fatalf("unreferenced delete: %v", err)
 	}
 	contentRoot := filepath.Join(env.provisionRoot, site.Site.ID.String(), "content")

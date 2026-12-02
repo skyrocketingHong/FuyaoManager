@@ -77,6 +77,7 @@ type yearEditBody struct {
 	Title  string `json:"title"`
 	Cover  string `json:"cover"`
 	Photos []struct {
+		UUID        string `json:"uuid"`
 		Filename    string `json:"filename"`
 		Title       string `json:"title"`
 		Description string `json:"description"`
@@ -95,8 +96,23 @@ func (a *API) handlePutAlbumYear(w http.ResponseWriter, r *http.Request, auth st
 	if !ok {
 		return
 	}
-	var body yearEditBody
-	if !httprequest.DecodeJSON(w, r, &body, false) {
+	var request struct {
+		yearEditBody
+		Year *yearEditBody `json:"year"`
+	}
+	if !httprequest.DecodeJSON(w, r, &request, false) {
+		return
+	}
+	body := request.yearEditBody
+	if request.Year != nil {
+		if body.Photos != nil || body.Title != "" || body.Cover != "" {
+			httprequest.WriteProblem(w, http.StatusBadRequest, "validation_error", "Submit one album year.")
+			return
+		}
+		body = *request.Year
+	}
+	if body.Photos == nil {
+		httprequest.WriteProblem(w, http.StatusBadRequest, "validation_error", "The complete photo list is required.")
 		return
 	}
 	expected, err := requireDigestIfMatch(w, r)
@@ -105,7 +121,7 @@ func (a *API) handlePutAlbumYear(w http.ResponseWriter, r *http.Request, auth st
 	}
 	saved, digest, err := a.content.SaveAlbumYear(rec.ID, r.PathValue("year"), expected, func(doc *content.AlbumYear) error {
 		if len(body.Photos) != len(doc.Photos) {
-			return errors.New("the photo list changed after it was read; fetch again and retry")
+			return content.ErrConflict
 		}
 		// Year-level managed fields. The cover must name an existing photo
 		// of this year (or be empty to fall back to the first thumbnail).
@@ -118,39 +134,31 @@ func (a *API) handlePutAlbumYear(w http.ResponseWriter, r *http.Request, auth st
 				}
 			}
 			if !found {
-				return errors.New("cover must be an existing photo filename of this year")
+				return &content.FieldError{Field: "cover", Message: "choose an existing photo of this year"}
 			}
 		}
 		doc.Title = body.Title
 		doc.Cover = body.Cover
-		edits := make(map[string]struct {
-			title, description, alt string
-		}, len(body.Photos))
-		for _, edit := range body.Photos {
-			if _, dup := edits[edit.Filename]; dup {
-				return errors.New("duplicate photo " + edit.Filename + " in the submitted order")
-			}
-			edits[edit.Filename] = struct {
-				title, description, alt string
-			}{edit.Title, edit.Description, edit.Alt}
-		}
-		byFilename := make(map[string]content.AlbumPhoto, len(doc.Photos))
+		byUUID := make(map[string]content.AlbumPhoto, len(doc.Photos))
+		byName := make(map[string]content.AlbumPhoto, len(doc.Photos))
 		for _, photo := range doc.Photos {
-			if _, ok := edits[photo.Filename]; !ok {
-				return errors.New("unknown photo " + photo.Filename)
-			}
-			byFilename[photo.Filename] = photo
+			byUUID[photo.UUID] = photo
+			byName[photo.Filename] = photo
 		}
-		if len(byFilename) != len(edits) {
-			return errors.New("the submitted photo set does not match the stored photos")
-		}
-		// Emit in the submitted order, carrying the importer-owned identity
-		// fields from the stored entry and the editable fields from the edit.
 		next := make([]content.AlbumPhoto, 0, len(body.Photos))
 		for _, edit := range body.Photos {
-			photo := byFilename[edit.Filename]
-			// The stored entry is the base, so every importer-owned field (EXIF
-			// included) is carried; only the managed fields come from the edit.
+			photo, ok := byName[edit.Filename]
+			if edit.UUID != "" {
+				photo, ok = byUUID[edit.UUID]
+				if edit.Filename != "" && edit.Filename != photo.Filename {
+					ok = false
+				}
+			}
+			if !ok {
+				return &content.FieldError{Field: "photos", Message: "unknown, repeated or mismatched photo"}
+			}
+			delete(byUUID, photo.UUID)
+			delete(byName, photo.Filename)
 			photo.Title, photo.Description, photo.Alt = edit.Title, edit.Description, edit.Alt
 			next = append(next, photo)
 		}

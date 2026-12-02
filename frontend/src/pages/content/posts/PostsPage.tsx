@@ -30,6 +30,8 @@ import { t } from '../../../lib/i18n/index';
 import { selectedTableSort, sortColumn } from '../../../lib/table-sort';
 import { RetryButton } from '../../../components/ActionButton';
 
+import { postRouteKey } from './postRoute';
+
 const postsOf = (result: PostList) => result.posts;
 const postKey = (post: Post) => post.path;
 
@@ -256,7 +258,7 @@ function PostListWorkspace({ scope }: { scope: ReturnType<typeof useContentScope
 								<div className="control-group">
 									<Button
 										size="small"
-										onClick={() => navigate(`${basePath}/${encodeURIComponent(post.path)}/edit`)}
+										onClick={() => navigate(`${basePath}/${encodeURIComponent(postRouteKey(post))}/edit`)}
 									>
 										{t('posts.edit')}
 									</Button>
