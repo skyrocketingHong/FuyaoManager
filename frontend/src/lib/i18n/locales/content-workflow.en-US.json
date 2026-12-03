@@ -7,7 +7,7 @@
 	"workflow.changed": "Changes to deploy",
 	"workflow.unknown": "Live content unverified",
 	"workflow.buildPreview": "Build and preview",
-	"workflow.deployments": "Deploy and roll back",
+	"workflow.deployContent": "Deploy this content",
 	"workflow.liveRelease": "Live release",
 	"workflow.history": "Revision history",
 	"workflow.missingCategories": "Replace these removed or ambiguous categories with a current category: {names}.",

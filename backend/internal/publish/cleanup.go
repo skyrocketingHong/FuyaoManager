@@ -152,10 +152,17 @@ func (c *ArtifactCleaner) buildArtifact(ctx context.Context, tx pgx.Tx, siteID, 
 	var target artifactTarget
 	var status string
 	var path *string
-	err := tx.QueryRow(ctx, `SELECT artifact_state,status,artifact_path
-		FROM site_builds WHERE site_id=$1 AND id=$2 FOR UPDATE`, siteID, id).Scan(&target.state, &status, &path)
-	if err != nil || target.state == "deleted" && !deleteRecords {
+	var deploymentPending bool
+	err := tx.QueryRow(ctx, `SELECT artifact_state,status,artifact_path,COALESCE(deployment_status IN ('waiting','publishing'),false)
+		FROM site_builds WHERE site_id=$1 AND id=$2 FOR UPDATE`, siteID, id).Scan(&target.state, &status, &path, &deploymentPending)
+	if err != nil {
 		return target, err
+	}
+	if deploymentPending {
+		return artifactTarget{}, ErrArtifactProtected
+	}
+	if target.state == "deleted" && !deleteRecords {
+		return target, nil
 	}
 	if status != model.BuildStatusSucceeded && (!deleteRecords || status != model.BuildStatusFailed) {
 		return artifactTarget{}, ErrArtifactProtected

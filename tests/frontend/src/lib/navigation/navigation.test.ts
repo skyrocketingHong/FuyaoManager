@@ -62,6 +62,7 @@ describe('navigation metadata', () => {
 			}
 		};
 		expect(allowSitePage(website, 'site.theme')).toBe(true);
+		expect(allowSitePage(website, 'site.releases')).toBe(true);
 		expect(allowSitePage(website, 'site.sources')).toBe(true);
 		expect(allowSitePage(website, 'site.posts')).toBe(true);
 		expect(allowSitePage(website, 'site.theme-config')).toBe(false);
@@ -108,10 +109,10 @@ describe('navigation metadata', () => {
 		for (const id of ['site.posts', 'site.friends', 'site.albums', 'site.footprints']) {
 			expect(groupOf(id), id).toBe('content');
 		}
-		for (const id of ['site.caddy', 'site.settings', 'site.config', 'site.theme']) {
+		for (const id of ['site.caddy', 'site.settings', 'site.config']) {
 			expect(groupOf(id), id).toBe('settings');
 		}
-		for (const id of ['site.builds', 'site.releases']) {
+		for (const id of ['site.theme', 'site.theme-config', 'site.builds', 'site.releases']) {
 			expect(groupOf(id), id).toBe('delivery');
 		}
 	});
@@ -120,6 +121,9 @@ describe('navigation metadata', () => {
 		expect(selectedPath('/sites/abc/albums')).toBe('/sites/abc/albums');
 		expect(selectedPath('/sites/abc')).toBe('/sites/abc');
 		expect(selectedPath('/themes')).toBe('/themes');
+		for (const route of ['theme', 'theme-config', 'builds']) {
+			expect(selectedPath(`/sites/abc/${route}`)).toBe('/sites/abc/releases');
+		}
 		expect(selectedPath('/nowhere')).toBeNull();
 		expect(selectedPath('/content/posts/new')).toBe('/content/posts');
 		expect(selectedPath('/content/posts/tech%2Fhello.md/edit')).toBe('/content/posts');

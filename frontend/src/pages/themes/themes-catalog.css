@@ -1,3 +1,7 @@
+#theme-sources {
+	scroll-margin-block-start: var(--scroll-edge-depth);
+}
+
 .theme-catalog-detail {
 	max-inline-size: 100ch;
 }

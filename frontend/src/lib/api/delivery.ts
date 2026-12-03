@@ -9,6 +9,10 @@ export function artifactLabel(artifact: Pick<BuildTask, 'artifactKind' | 'theme'
 		: t('delivery.staticPackage');
 }
 
+export function deploymentPending(build: Pick<BuildTask, 'deploymentStatus'>): boolean {
+	return build.deploymentStatus === 'waiting' || build.deploymentStatus === 'publishing';
+}
+
 export async function uploadStaticPackage(siteId: string, file: File, spaFallback = false) {
 	const body = new FormData();
 	body.set('file', file);

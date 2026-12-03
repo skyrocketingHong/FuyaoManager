@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import type { ComponentType, ReactNode } from 'react';
-import { Link, Navigate, Route, Routes, useLocation, useParams, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { useSyncExternalStore } from 'react';
 import { Card, Result, Spin } from 'antd';
 import AppShell from './components/layout/AppShell';
@@ -12,7 +12,7 @@ import { initLocale, t } from './lib/i18n/index';
 import { initTheme } from './lib/theme/index';
 import { initDecorationPreferences } from './lib/ui/decorationPreferences';
 import { navItems } from './lib/navigation/index';
-import { authDestination, queryChoice, requestedWorkspace, tabDestination } from './lib/navigation/query';
+import { authDestination, requestedWorkspace, tabDestination } from './lib/navigation/query';
 import { useDocumentTitle } from './lib/title/index';
 import { loadSession, sessionSnapshot, subscribeSession } from './lib/session/index';
 import { initTimePreferences, subscribeTime, timeSnapshot } from './lib/time/index';
@@ -31,7 +31,6 @@ import PublicPageSettings from './pages/sites/[siteId]/public-page/PublicPageSet
 import { ContentScopeProvider } from './components/ContentScopeProvider';
 import type { ContentResource } from './lib/api/content';
 import SettingsPage from './pages/sites/[siteId]/settings/SettingsPage';
-import ThemePage from './pages/sites/[siteId]/theme/ThemePage';
 import PostEditorPage from './pages/content/posts/PostEditorPage';
 import PostWorkspace from './pages/content/posts/PostWorkspace';
 import { LegacyPostSectionRedirect, LegacyPostVocabularyRedirect } from './pages/content/posts/PostWorkspaceTabs';
@@ -39,21 +38,14 @@ import FriendsPage from './pages/content/friends/FriendsPage';
 import SiteConfigPage from './pages/sites/[siteId]/config/SiteConfigPage';
 import AlbumsPage from './pages/content/albums/AlbumsPage';
 import FootprintsPage from './pages/content/footprints/FootprintsPage';
-import BuildsPage from './pages/sites/[siteId]/builds/BuildsPage';
-import ReleasesPage from './pages/sites/[siteId]/releases/ReleasesPage';
+import SiteDeploymentPage from './pages/sites/[siteId]/releases/SiteDeploymentPage';
 import { RetryButton } from './components/ActionButton';
 import PageBoundary from './components/PageBoundary';
 
-function ThemeWorkspace() {
-	const [params] = useSearchParams();
-	const view = queryChoice(params, 'tab', ['selection', 'configuration'], 'selection');
-	return <ThemePage key={view} view={view} />;
-}
-
-function LegacyThemeConfiguration() {
-	const { siteId } = useParams();
+function LegacyDeploymentRedirect({ tab }: { tab: 'theme' | 'builds' }) {
+	const { siteId = '' } = useParams();
 	const { search, hash } = useLocation();
-	return <Navigate to={{ ...tabDestination(`/sites/${encodeURIComponent(siteId ?? '')}/theme`, search, 'configuration'), hash }} replace />;
+	return <Navigate to={{ ...tabDestination(`/sites/${encodeURIComponent(siteId)}/releases`, search, tab), hash }} replace />;
 }
 
 /** Page components keyed by navigation item id; the route table consumes
@@ -70,7 +62,7 @@ const pageByNavId: Record<string, ComponentType> = {
 	'content.footprints': FootprintsPage,
 	'content.friends': FriendsPage,
 	'site.sources': ContentSourcesPage,
-	'site.theme-config': LegacyThemeConfiguration,
+	'site.theme-config': () => <LegacyDeploymentRedirect tab="theme" />,
 	api: ApiPage,
 	'site.caddy': CaddySitePage,
 	sites: SitesPage,
@@ -89,9 +81,9 @@ const pageByNavId: Record<string, ComponentType> = {
 	'site.friends': FriendsPage,
 	'site.albums': AlbumsPage,
 	'site.footprints': FootprintsPage,
-	'site.theme': ThemeWorkspace,
-	'site.builds': BuildsPage,
-	'site.releases': ReleasesPage,
+	'site.theme': () => <LegacyDeploymentRedirect tab="theme" />,
+	'site.builds': () => <LegacyDeploymentRedirect tab="builds" />,
+	'site.releases': SiteDeploymentPage,
 	account: AccountSettingsPage,
 	appearance: AppearancePage,
 	users: UsersPage,

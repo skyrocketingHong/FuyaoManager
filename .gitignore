@@ -163,6 +163,9 @@ content-private/
 build-inputs/
 release-staging/
 releases/
+# 站点部署页及测试是源码。
+!/frontend/src/pages/sites/*/releases/
+!/tests/frontend/src/pages/sites/*/releases/
 static/data/**
 static/posts/**
 static/albums/**

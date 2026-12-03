@@ -117,9 +117,9 @@ vi.mock('../../../frontend/src/pages/content/posts/PostsPage', () => ({ default:
 vi.mock('../../../frontend/src/pages/content/friends/FriendsPage', () => ({ default: () => <div>page-friends</div> }));
 vi.mock('../../../frontend/src/pages/content/albums/AlbumsPage', () => ({ default: () => <div>page-albums</div> }));
 vi.mock('../../../frontend/src/pages/content/footprints/FootprintsPage', () => ({ default: () => <div>page-footprints</div> }));
-vi.mock('../../../frontend/src/pages/sites/[siteId]/theme/ThemePage', () => ({ default: () => <div>page-theme</div> }));
-vi.mock('../../../frontend/src/pages/sites/[siteId]/builds/BuildsPage', () => ({ default: () => <div>page-builds</div> }));
-vi.mock('../../../frontend/src/pages/sites/[siteId]/releases/ReleasesPage', () => ({ default: () => <div>page-releases</div> }));
+vi.mock('../../../frontend/src/pages/sites/[siteId]/releases/SiteDeploymentPage', () => ({
+	default: () => <div>page-releases</div>
+}));
 
 import App from '../../../frontend/src/App';
 import { setLocale } from '../../../frontend/src/lib/i18n/index';
@@ -428,8 +428,6 @@ describe('deep links and menu selection', () => {
 		['/sites/abc/footprints', 'page-footprints', 'nav.footprints'],
 		['/sites/abc/settings', 'page-settings', 'nav.settings'],
 		['/sites/abc/config', 'page-config', 'nav.config'],
-		['/sites/abc/theme', 'page-theme', 'nav.theme'],
-		['/sites/abc/builds', 'page-builds', 'nav.builds'],
 		['/sites/abc/releases', 'page-releases', 'nav.releases']
 	])('deep link %s renders its page with menu selection', async (path, marker, titleKey) => {
 		renderAt(path);
@@ -438,6 +436,23 @@ describe('deep links and menu selection', () => {
 			const selected = document.querySelector('.sidebar-nav [aria-current="page"]');
 			expect(selected?.textContent).toContain(zh[titleKey as keyof typeof zh]);
 		});
+	});
+
+	it.each([
+		['/theme?candidate=installed&version=27.2.4#options', 'candidate=installed&version=27.2.4&tab=theme', '#options'],
+		['/theme?tab=configuration', 'tab=theme', ''],
+		['/theme-config', 'tab=theme', ''],
+		['/builds?buildId=build-one', 'buildId=build-one&tab=builds', '']
+	])('keeps deployment links from %s working', async (oldPath, query, hash) => {
+		const { router } = renderAt(`/sites/abc${oldPath}`);
+		expect(await screen.findByText('page-releases')).toBeDefined();
+		expect(router.state.location).toMatchObject({
+			pathname: '/sites/abc/releases',
+			search: `?${query}`,
+			hash
+		});
+		expect(document.querySelectorAll('.sidebar-nav a[href="/sites/abc/releases"]')).toHaveLength(1);
+		expect(document.querySelector('.sidebar-nav a[aria-current="page"]')?.getAttribute('href')).toBe('/sites/abc/releases');
 	});
 
 	it.each([
@@ -552,13 +567,13 @@ describe('sidebar shell', () => {
 	});
 
 	it('keeps the site menu free of platform entries and puts overview in the actions', async () => {
-		renderAt('/sites/abc/builds');
-		await waitFor(() => expect(screen.getByText('page-builds')).toBeDefined());
+		renderAt('/sites/abc/releases?tab=builds');
+		await waitFor(() => expect(screen.getByText('page-releases')).toBeDefined());
 		expect(screen.getByText(zh['nav.group.content'])).toBeDefined();
 		expect(screen.queryByText(zh['nav.sites'])).toBeNull();
 		expect(screen.queryByText(zh['nav.themesCatalog'])).toBeNull();
 		expect(document.querySelector('.sidebar-nav [aria-current="page"]')?.textContent).toContain(
-			zh['nav.builds']
+			zh['nav.releases']
 		);
 		const overview = screen.getByText(zh['nav.overview']).closest('a');
 		expect(overview?.getAttribute('aria-current')).toBeNull();
@@ -621,12 +636,13 @@ describe('site kind workspaces', () => {
 		mockSiteListState = { status: 'ready', sites: [site], errorKey: null };
 		getSite.mockResolvedValue(site);
 		renderAt('/sites/abc/theme');
-		expect(await screen.findByText('page-theme')).toBeDefined();
+		expect(await screen.findByText('page-releases')).toBeDefined();
 		const menu = document.querySelector('.app-sider nav')!;
-		expect(menu.textContent).toContain(zh['nav.themeSelection']);
+		expect(menu.textContent).toContain(zh['nav.releases']);
 		expect(menu.textContent).toContain(zh['nav.contentSources']);
 		expect(menu.textContent).toContain(zh['nav.caddy']);
 		expect(menu.textContent).not.toContain(zh['nav.themeConfiguration']);
+		expect(menu.textContent).not.toContain(zh['nav.themeSelection']);
 		expect(menu.textContent).not.toContain(zh['nav.builds']);
 	});
 	it('uses declared theme workspace capabilities while retaining the static source identity', async () => {
@@ -645,11 +661,11 @@ describe('site kind workspaces', () => {
 		mockSiteListState = { status: 'ready', sites: [site], errorKey: null };
 		getSite.mockResolvedValue(site);
 		renderAt('/sites/abc/builds');
-		expect(await screen.findByText('page-builds')).toBeDefined();
+		expect(await screen.findByText('page-releases')).toBeDefined();
 		const menu = document.querySelector('.app-sider nav')!;
-		expect(menu.textContent).toContain(zh['nav.themeSelection']);
+		expect(menu.textContent).not.toContain(zh['nav.themeSelection']);
 		expect(menu.textContent).not.toContain(zh['nav.themeConfiguration']);
-		expect(menu.textContent).toContain(zh['nav.builds']);
+		expect(menu.textContent).not.toContain(zh['nav.builds']);
 		expect(menu.textContent).toContain(zh['nav.releases']);
 		expect(menu.textContent).toContain(zh['nav.caddy']);
 		expect(screen.queryByText(zh['caddy.unsupportedPage'])).toBeNull();
@@ -698,7 +714,7 @@ describe('site kind workspaces', () => {
 			expect(menu.textContent).toContain(zh['nav.caddy']);
 			expect(screen.getByText(zh['caddy.operatorRegistration'])).toBeDefined();
 			expect(screen.queryByText('page-config')).toBeNull();
-			expect(screen.queryByText('page-theme')).toBeNull();
+			expect(screen.queryByText('page-releases')).toBeNull();
 			if (kind === 'redirect')
 				expect(
 					screen.getByRole('link', { name: zh['caddy.openTarget'] }).getAttribute('href')

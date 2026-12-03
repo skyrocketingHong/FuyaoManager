@@ -20,18 +20,21 @@ export function siteWorkspace(site: Site): SiteWorkspace {
 export function allowSitePage(site: Site | null | undefined, page: string): boolean {
 	if (!site) return false;
 	const workspace = siteWorkspace(site);
+	const theme = workspace.themeSelectable || workspace.themeEnabled;
+	const staticPackages = !!workspace.staticPackageUpload || !!workspace.staticPackageHistory;
+	const builds = workspace.buildable || staticPackages;
 	if (page === 'site.overview') return true;
 	if (page === 'site.public-page') return workspace.publicPage === true;
 	if (page === 'site.caddy') return workspace.hasCaddy;
-	if (page === 'site.theme') return workspace.themeSelectable || workspace.themeEnabled;
+	if (page === 'site.theme') return theme;
 	if (page === 'site.theme-config' || page === 'site.config' || page === 'site.settings')
 		return workspace.themeEnabled;
-	if (page === 'site.builds') return workspace.buildable || !!workspace.staticPackageUpload || !!workspace.staticPackageHistory;
-	if (page === 'site.releases') return workspace.themeEnabled || !!workspace.staticPackageUpload || !!workspace.staticPackageHistory;
+	if (page === 'site.builds') return builds;
+	if (page === 'site.releases') return theme || builds || !!workspace.originalSiteRestorable;
 	if (
 		page === 'site.sources' ||
 		['site.posts', 'site.albums', 'site.footprints', 'site.friends'].includes(page)
 	)
-		return workspace.themeSelectable || workspace.themeEnabled;
+		return theme;
 	return false;
 }

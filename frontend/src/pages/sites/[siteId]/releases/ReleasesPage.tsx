@@ -1,6 +1,5 @@
 import StaticSiteActions from '../delivery/StaticSiteActions';
-import DeployThemeButton from '../delivery/DeployThemeButton';
-import { artifactLabel } from '../../../../lib/api/delivery';
+import { artifactLabel, deploymentPending } from '../../../../lib/api/delivery';
 import { parseContentTarget } from '../../../../lib/api/content-workflow';
 import { useArtifactFilter } from '../delivery/useArtifactFilter';
 import { ArtifactStatus, useArtifactDeletion } from '../delivery/useArtifactDeletion';
@@ -85,10 +84,6 @@ function releaseFailureDetail(failure: NonNullable<Release['failure']>): string 
 	return [releaseStageLabel(failure.stage), ...missing].join(', ');
 }
 
-function deploymentPending(build: BuildTask) {
-	return build.deploymentStatus === 'waiting' || build.deploymentStatus === 'publishing';
-}
-
 export default function ReleasesPage() {
 	const { siteId } = useParams<{ siteId: string }>();
 	const navigate = useNavigate();
@@ -100,8 +95,8 @@ export default function ReleasesPage() {
 	const candidate = queryValue(params, 'build');
 	const target = parseContentTarget(params);
 	const focus = params.get('releaseId');
-	const taskId = params.get('task');
-	const [jobs, setJobs] = useState<BuildTask[]>([]);
+	const deploymentPath = `/sites/${encodeURIComponent(siteId ?? '')}/releases`;
+	const [deploymentInProgress, setDeploymentInProgress] = useState(false);
 	const [errorKey, setErrorKey] = useState<MessageKey | null>(null);
 	const [publishing, setPublishing] = useState(false);
 	const [rollingBack, setRollingBack] = useState(false);
@@ -147,7 +142,7 @@ export default function ReleasesPage() {
 			});
 			if (my !== epoch.current || myGen !== generation.current) return;
 			setReleases(releaseList);
-			setJobs(buildList.filter((build) => !!build.deploymentStatus));
+			setDeploymentInProgress(buildList.some(deploymentPending));
 			setSucceeded(
 				buildList.filter(
 					(b) => b.status === 'succeeded' && !deploymentPending(b) && (b.artifactState ?? 'available') === 'available'
@@ -161,6 +156,7 @@ export default function ReleasesPage() {
 				setReleases(null);
 				setSucceeded([]);
 				setCurrent(undefined);
+				setDeploymentInProgress(false);
 			}
 			const key = apiErrorKey(err);
 			if (key === 'error.unauthenticated') {
@@ -181,7 +177,7 @@ export default function ReleasesPage() {
 		setSite(null);
 		setCurrent(undefined);
 		setReleases(null);
-		setJobs([]);
+		setDeploymentInProgress(false);
 		setSucceeded([]);
 		setErrorKey(null);
 		setEdge({ kind: 'loading' });
@@ -216,14 +212,14 @@ export default function ReleasesPage() {
 	}, [siteId, activeReleaseId, navigate]);
 
 	useEffect(() => {
-		if (!jobs.some(deploymentPending)) return;
+		if (!deploymentInProgress) return;
 		const timer = window.setInterval(() => void refresh(), 3000);
 		return () => window.clearInterval(timer);
-	}, [jobs, refresh]);
+	}, [deploymentInProgress, refresh]);
 
 	useEffect(() => {
 		void refresh();
-	}, [refresh, taskId]);
+	}, [refresh]);
 
 	async function handlePublish() {
 		// Act on the effective candidate: the user's explicit selection when
@@ -315,12 +311,13 @@ export default function ReleasesPage() {
 			.filter((r) => r.status !== 'failed' && r.artifactState !== 'deleted')
 			.map((r) => r.buildId)
 	);
-	const candidateOptions = succeeded.map((build) => ({
-		value: build.id,
-		label: releasedBuildIds.has(build.id)
-			? `${build.id.slice(0, 8)} · ${t('releases.candidatePublished')}`
-			: build.id.slice(0, 8)
-	}));
+	const candidateOptions = succeeded.map((build) => {
+		const label = `${artifactLabel(build)} · ${build.id.slice(0, 8)}`;
+		return {
+			value: build.id,
+			label: releasedBuildIds.has(build.id) ? `${label} · ${t('releases.candidatePublished')}` : label
+		};
+	});
 	// Default the candidate to the newest succeeded build that has not been
 	// released yet, without silently publishing anything.
 	const effectiveCandidate = params.has('build')
@@ -366,6 +363,7 @@ export default function ReleasesPage() {
 	);
 	const headerActions = (
 		<div className="control-group">
+			{focus && <Button onClick={() => setParams({ tab: 'releases', releaseId: null, filter: null })}>{t('delivery.allReleases')}</Button>}
 			{deletion.actions}
 			{siteId && workspace && (workspace.staticPackageUpload || workspace.originalSiteRestorable) && (
 				<StaticSiteActions
@@ -378,9 +376,6 @@ export default function ReleasesPage() {
 						void refresh();
 					}}
 				/>
-			)}
-			{siteId && workspace?.buildable && trusted && (
-				<DeployThemeButton key={siteId} siteId={siteId} contentTarget={target} />
 			)}
 			{!isolated && current && current.originUrl ? (
 				<Button href={current.originUrl} target="_blank">
@@ -412,23 +407,8 @@ export default function ReleasesPage() {
 		<div className="page-stack page-stack--fill">
 			{deletion.error}
 			{target === null && <Alert type="error" title={t('delivery.invalidTarget')} />}
-			{jobs.filter((job) => taskId ? job.id === taskId : deploymentPending(job)).map((job) => {
-				const status = job.deploymentStatus;
-				if (!status) return null;
-				const failed = status === 'failed' || status === 'interrupted';
-				return (
-					<Alert
-						key={job.id}
-						type={failed ? 'error' : status === 'live' ? 'success' : 'info'}
-						title={`${t('delivery.task')} · ${artifactLabel(job)} · ${t(`delivery.${status}`)}`}
-						action={
-							<Link to={`/sites/${siteId}/builds?buildId=${job.id}`}>{t('delivery.openBuild')}</Link>
-						}
-					/>
-				);
-			})}
 			{candidate && succeeded.some((build) => build.id === candidate && build.artifactKind === 'static_package') && (
-				<Link to={`/sites/${siteId}/builds?buildId=${candidate}`}>{t('builds.preview')}</Link>
+				<Link to={`${deploymentPath}?${new URLSearchParams({ tab: 'builds', buildId: candidate })}`}>{t('builds.preview')}</Link>
 			)}
 			{!headerActive ? (
 				<div className="panel-actions">{headerActions}</div>
@@ -477,7 +457,9 @@ export default function ReleasesPage() {
 							{headerContent}
 						</Space>
 					) : null}
-					<TablePanel
+					{focus && !releases.some((row) => row.id === focus) ? (
+						<Alert type="info" showIcon title={t('error.releaseNotFound')} />
+					) : <TablePanel
 						className="fill-height"
 						title={t('releases.title')}
 						actions={!headerActive ? tabs : undefined}
@@ -494,9 +476,10 @@ export default function ReleasesPage() {
 									title: t('releases.buildColumn'),
 									dataIndex: 'buildId',
 									render: (_, record) => (
-										<Typography.Text className="version-text" title={record.buildId}>
+										<Link className="version-text" title={record.buildId}
+											to={`${deploymentPath}?${new URLSearchParams({ tab: 'builds', buildId: record.buildId })}`}>
 											{record.buildId.slice(0, 8)}
-										</Typography.Text>
+										</Link>
 									)
 								},
 								{
@@ -532,7 +515,7 @@ export default function ReleasesPage() {
 											{deletion.rowAction(record)}
 											{record.failure ? (
 												<Typography.Text type="danger">
-													{releaseStageLabel(record.failure.stage)}
+													{releaseFailureDetail(record.failure)}
 												</Typography.Text>
 											) : null}
 											{editable &&
@@ -551,7 +534,7 @@ export default function ReleasesPage() {
 								}
 							]}
 						/>
-					</TablePanel>
+					</TablePanel>}
 				</>
 			)}
 		</div>

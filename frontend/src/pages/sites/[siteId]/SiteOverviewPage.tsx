@@ -180,14 +180,8 @@ export default function SiteOverviewPage() {
 							) : (
 								t('themes.unselected')
 							)}
-							{allowSitePage(site, 'site.theme') && (
-								<Link to={`/sites/${siteId}/theme`}>{t('nav.themeSelection')}</Link>
-							)}
 							{allowSitePage(site, 'site.sources') && (
 								<Link to={`/sites/${siteId}/content-sources`}>{t('nav.contentSources')}</Link>
-							)}
-							{allowSitePage(site, 'site.builds') && (
-								<Link to={`/sites/${siteId}/builds`}>{t('nav.builds')}</Link>
 							)}
 							{allowSitePage(site, 'site.releases') && (
 								<Link to={`/sites/${siteId}/releases`}>{t('nav.releases')}</Link>

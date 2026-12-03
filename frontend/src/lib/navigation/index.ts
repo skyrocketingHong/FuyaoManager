@@ -251,17 +251,19 @@ export const navItems: readonly NavItem[] = [
 		id: 'site.theme',
 		path: '/sites/:siteId/theme',
 		scope: 'site',
-		group: 'settings',
-		titleKey: 'nav.themeSelection'
+		group: 'delivery',
+		titleKey: 'nav.themeSelection',
+		menu: false,
+		parentId: 'site.releases'
 	},
 	{
 		id: 'site.theme-config',
 		path: '/sites/:siteId/theme-config',
 		scope: 'site',
-		group: 'settings',
+		group: 'delivery',
 		titleKey: 'nav.themeConfiguration',
 		menu: false,
-		parentId: 'site.theme'
+		parentId: 'site.releases'
 	},
 	{
 		id: 'site.sources',
@@ -275,7 +277,9 @@ export const navItems: readonly NavItem[] = [
 		path: '/sites/:siteId/builds',
 		scope: 'site',
 		group: 'delivery',
-		titleKey: 'nav.builds'
+		titleKey: 'nav.builds',
+		menu: false,
+		parentId: 'site.releases'
 	},
 	{
 		id: 'site.releases',

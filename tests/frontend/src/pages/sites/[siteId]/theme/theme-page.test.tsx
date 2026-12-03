@@ -1,12 +1,14 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { App as AntApp, ConfigProvider } from 'antd';
-import ThemePage from '../../../../../../../frontend/src/pages/sites/[siteId]/theme/ThemePage';
+import SiteDeploymentPage from '../../../../../../../frontend/src/pages/sites/[siteId]/releases/SiteDeploymentPage';
+import SiteBoundary from '../../../../../../../frontend/src/components/layout/SiteBoundary';
 import { PageHeaderProvider, usePageHeaderContent } from '../../../../../../../frontend/src/components/PageHeader';
 import { setLocale } from '../../../../../../../frontend/src/lib/i18n/index';
 import { ApiError } from '../../../../../../../frontend/src/lib/api/client';
+import { deployTheme } from '../../../../../../../frontend/src/lib/api/delivery';
 import * as service from '../../../../../../../frontend/src/lib/api/management';
 import { loadSiteList } from '../../../../../../../frontend/src/lib/sites/site-list';
 import en from '../../../../../../../frontend/src/lib/i18n/locales/en-US.json';
@@ -17,10 +19,15 @@ vi.mock('../../../../../../../frontend/src/lib/api/management', async (original)
 	listThemes: vi.fn(),
 	getSiteTheme: vi.fn(),
 	putSiteTheme: vi.fn(),
-	createBuild: vi.fn()
+	createBuild: vi.fn(),
+	listBuilds: vi.fn()
 }));
 vi.mock('../../../../../../../frontend/src/lib/sites/site-list', () => ({
 	loadSiteList: vi.fn().mockResolvedValue(undefined)
+}));
+vi.mock('../../../../../../../frontend/src/lib/api/delivery', async (original) => ({
+	...(await original<typeof import('../../../../../../../frontend/src/lib/api/delivery')>()),
+	deployTheme: vi.fn()
 }));
 const theme: service.Theme = {
 	id: 'theme-row',
@@ -39,7 +46,18 @@ const theme: service.Theme = {
 	registeredAt: '2026-01-01T00:00:00Z',
 	updatedAt: '2026-01-01T00:00:00Z'
 };
-const site = { siteId: 'site', role: 'owner', kind: 'static' } as service.Site;
+const site = {
+	siteId: 'site', role: 'owner', kind: 'static',
+	workspace: { themeSelectable: true, themeEnabled: true, buildable: true, deployable: false, hasCaddy: true }
+} as service.Site;
+const task = (id: string, status: service.BuildTask['status']): service.BuildTask => ({
+	id, status, siteId: site.siteId, requestedBy: 'owner',
+	theme: { themeId: 'theme', version: '1.0.0', manifestDigest: 'digest' },
+	themeConfig: {},
+	siteSettings: { site: { name: 'Site', description: '', defaultLocale: 'en-US' } },
+	siteSettingsRevision: 2, themeSelectionRevision: 1, previewActive: false,
+	createdAt: '2026-01-01T00:00:00Z'
+});
 function selection(
 	selected: boolean,
 	config: Record<string, unknown> = {}
@@ -57,22 +75,25 @@ function Header() {
 	const header = usePageHeaderContent();
 	return (
 		<div>
+			{header?.leading}
 			{header?.content}
 			{header?.actions}
 		</div>
 	);
 }
-function mount(view: 'selection' | 'configuration', search = '') {
+function mount(search = '?tab=theme') {
 	const router = createMemoryRouter(
 		[
 			{
-				path: '/sites/:siteId/*',
+				path: '/sites/:siteId/releases',
 				element: (
 					<ConfigProvider theme={{ token: { motion: false } }}>
 						<AntApp>
-							<PageHeaderProvider scope={view}>
+							<PageHeaderProvider scope="deployment">
 								<Header />
-								<ThemePage view={view} />
+								<SiteBoundary>
+									<SiteDeploymentPage />
+								</SiteBoundary>
 							</PageHeaderProvider>
 						</AntApp>
 					</ConfigProvider>
@@ -80,7 +101,7 @@ function mount(view: 'selection' | 'configuration', search = '') {
 				errorElement: <div>route-crash</div>
 			}
 		],
-		{ initialEntries: [`/sites/site/${view === 'selection' ? 'theme' : 'theme-config'}${search}`] }
+		{ initialEntries: [`/sites/site/releases${search}`] }
 	);
 	render(<RouterProvider router={router} />);
 	return router;
@@ -92,6 +113,7 @@ beforeEach(() => {
 	setLocale('en-US');
 	vi.mocked(service.getSite).mockResolvedValue(site);
 	vi.mocked(service.listThemes).mockResolvedValue([theme]);
+	vi.mocked(service.listBuilds).mockResolvedValue([]);
 });
 afterEach(() => {
 	cleanup();
@@ -101,7 +123,7 @@ afterEach(() => {
 it('retries an unsuccessful selection read without claiming that the site has no theme', async () => {
 	vi.mocked(service.getSiteTheme).mockResolvedValue({ selection: selection(true), etag: '"theme-1"' })
 		.mockRejectedValueOnce(new TypeError('offline'));
-	mount('selection');
+	mount();
 	const retry = await screen.findByRole('button', { name: 'Retry' });
 	expect(screen.queryByText(en['themes.unselected'])).toBeNull();
 	expect(screen.queryByRole('radio', { name: /Test theme/ })).toBeNull();
@@ -109,28 +131,36 @@ it('retries an unsuccessful selection read without claiming that the site has no
 	expect(await screen.findByRole('radio', { name: /Test theme/ })).toBeDefined();
 });
 
-it('selects a theme without presenting its parameter editor and refreshes workspace capabilities', async () => {
+it('refreshes site capabilities after saving the theme and its parameters together', async () => {
+	vi.mocked(service.getSite).mockResolvedValue({ ...site, workspace: {
+		themeSelectable: true, themeEnabled: false, deployable: false, buildable: false, hasCaddy: true
+	} });
 	vi.mocked(service.getSiteTheme).mockResolvedValue({
 		selection: selection(false),
 		etag: '"theme-0"'
 	});
-	vi.mocked(service.putSiteTheme).mockResolvedValue({
-		selection: selection(true),
-		etag: '"theme-1"'
+	vi.mocked(service.putSiteTheme).mockImplementationOnce(async () => {
+		vi.mocked(service.getSite).mockResolvedValue(site);
+		return { selection: selection(true, { heading: 'New theme' }), etag: '"theme-1"' };
 	});
-	mount('selection');
-	fireEvent.click(await screen.findByRole('radio', { name: /Test theme/ }));
+	const router = mount('');
+	const themeOption = await screen.findByRole('radio', { name: /Test theme/ });
 	expect(screen.queryByRole('textbox', { name: 'Heading' })).toBeNull();
-	expect(screen.queryByRole('textbox', { name: 'Theme config JSON' })).toBeNull();
+	expect(screen.queryByRole('radio', { name: en['nav.builds'] })).toBeNull();
+	fireEvent.click(themeOption);
+	fireEvent.change(screen.getByRole('textbox', { name: 'Heading' }), { target: { value: 'New theme' } });
 	fireEvent.click(screen.getByRole('button', { name: 'Save selection' }));
 	await waitFor(() =>
 		expect(service.putSiteTheme).toHaveBeenCalledExactlyOnceWith(
 			'site',
-			{ themeId: 'theme', version: '1.0.0', themeConfig: {} },
+			{ themeId: 'theme', version: '1.0.0', themeConfig: { heading: 'New theme' } },
 			'"theme-0"'
 		)
 	);
 	await waitFor(() => expect(loadSiteList).toHaveBeenCalledWith(true));
+	expect(await screen.findByRole('radio', { name: en['nav.builds'] })).toBeTruthy();
+	expect((screen.getByRole('radio', { name: en['nav.theme'] }) as HTMLInputElement).checked).toBe(true);
+	expect(router.state.location.search).toBe('');
 	expect(screen.queryByText('route-crash')).toBeNull();
 });
 
@@ -143,12 +173,12 @@ it('edits schema parameters without changing the selected theme or dropping unde
 		selection: selection(true, { heading: 'Updated', extra: 7 }),
 		etag: '"theme-2"'
 	});
-	mount('configuration');
+	mount();
 	fireEvent.change(await screen.findByRole('textbox', { name: 'Heading' }), {
 		target: { value: 'Updated' }
 	});
-	expect(screen.queryByRole('radio', { name: /Test theme/ })).toBeNull();
-	fireEvent.click(screen.getByRole('button', { name: 'Save configuration' }));
+	expect((screen.getByRole('radio', { name: /Test theme/ }) as HTMLInputElement).checked).toBe(true);
+	fireEvent.click(screen.getByRole('button', { name: 'Save selection' }));
 	await waitFor(() =>
 		expect(service.putSiteTheme).toHaveBeenCalledExactlyOnceWith(
 			'site',
@@ -167,7 +197,7 @@ it('loads the exact catalog candidate into the unsaved selection and writes only
 	} });
 	vi.mocked(service.getSiteTheme).mockResolvedValue({ selection: selection(false), etag: '"theme-0"' });
 	vi.mocked(service.putSiteTheme).mockResolvedValue({ selection: selection(true), etag: '"theme-1"' });
-	const router = mount('selection', '?candidate=theme-row&version=1.0.0');
+	const router = mount('?tab=theme&candidate=theme-row&version=1.0.0');
 	const radio = await screen.findByRole('radio', { name: /Test theme/ });
 	expect((radio as HTMLInputElement).checked).toBe(true);
 	expect(screen.getByText('Unsaved')).toBeTruthy();
@@ -177,14 +207,14 @@ it('loads the exact catalog candidate into the unsaved selection and writes only
 	await waitFor(() => expect(service.putSiteTheme).toHaveBeenCalledExactlyOnceWith(
 		'site', { themeId: 'theme', version: '1.0.0', themeConfig: {} }, '"theme-0"'
 	));
-	await waitFor(() => expect(router.state.location.search).toBe(''));
+	await waitFor(() => expect(router.state.location.search).toBe('?tab=theme'));
 });
 it('rejects a stale candidate version without selecting an equivalent row', async () => {
 	vi.mocked(service.getSite).mockResolvedValue({ ...site, workspace: {
 		themeSelectable: true, themeEnabled: true, deployable: false, buildable: false, hasCaddy: true
 	} });
 	vi.mocked(service.getSiteTheme).mockResolvedValue({ selection: selection(false), etag: '"theme-0"' });
-	mount('selection', '?candidate=theme-row&version=1.1.0');
+	mount('?tab=theme&candidate=theme-row&version=1.1.0');
 	await screen.findByText('This theme version is no longer available. Choose another version.');
 	expect((screen.getByRole('radio', { name: /Test theme/ }) as HTMLInputElement).checked).toBe(false);
 	expect(service.putSiteTheme).not.toHaveBeenCalled();
@@ -196,18 +226,101 @@ it('reloads the saved selection after a preview conflict and opens the new build
 		.mockResolvedValue({ selection: { ...selection(true), revision: 2 }, etag: '"theme-2"' });
 	vi.mocked(service.createBuild)
 		.mockRejectedValueOnce(new ApiError(412, 'precondition_failed', '', null))
-		.mockResolvedValue({ id: 'confirmed-build' } as service.BuildTask);
-	const router = mount('selection');
+		.mockResolvedValue(task('confirmed-build', 'succeeded'));
+	vi.mocked(service.listBuilds).mockResolvedValue([task('confirmed-build', 'succeeded')]);
+	const router = mount();
 	fireEvent.click(await screen.findByRole('button', { name: 'Build preview' }));
 	const sync = await screen.findByRole('button', { name: en['settings.conflictAction'] });
-	expect((screen.getByRole('button', { name: 'Build preview' }) as HTMLButtonElement).disabled).toBe(true);
+	await waitFor(() => expect((screen.getByRole('button', { name: 'Build preview' }) as HTMLButtonElement).disabled).toBe(true));
 	fireEvent.click(sync);
 	await waitFor(() => expect((screen.getByRole('button', { name: 'Build preview' }) as HTMLButtonElement).disabled).toBe(false));
 	fireEvent.click(screen.getByRole('button', { name: 'Build preview' }));
-	await waitFor(() => {
-		expect(router.state.location.pathname).toBe('/sites/site/builds');
-		expect(router.state.location.search).toBe('?buildId=confirmed-build');
-	});
+	expect(await screen.findByText('confirme')).toBeTruthy();
+	expect(router.state.location.pathname).toBe('/sites/site/releases');
+	expect(router.state.location.search).toBe('?tab=builds&buildId=confirmed-build');
 	expect(service.createBuild).toHaveBeenNthCalledWith(1, 'site', undefined, 1);
 	expect(service.createBuild).toHaveBeenNthCalledWith(2, 'site', undefined, 2);
+});
+
+it('opens a legacy deployment receipt with its failure details and links to the matching build', async () => {
+	const failed: service.BuildTask = {
+		...task('b41d8400-4353-4769-95f6-14cf87d61dd1', 'failed'),
+		deploymentStatus: 'failed',
+		failure: { stage: 'build', message: 'Build command exited.', exitCode: 1 }
+	};
+	vi.mocked(service.listBuilds).mockResolvedValue([failed, { ...failed, id: 'other-task' }]);
+	const router = mount(`?task=${failed.id}`);
+	expect(await screen.findByText(en['delivery.failed'])).toBeTruthy();
+	expect(screen.getByText(/Exit code 1/)).toBeTruthy();
+	expect(screen.getByText('Build command exited.')).toBeTruthy();
+	expect(screen.queryByText('other-ta')).toBeNull();
+	fireEvent.click(screen.getByRole('link', { name: en['delivery.openBuild'] }));
+	expect(await screen.findByText(en['builds.status.failed'])).toBeTruthy();
+	expect(router.state.location.search).toBe(`?tab=builds&buildId=${failed.id}`);
+});
+
+it('deploys the confirmed candidate with its saved revision and opens its deployment receipt', async () => {
+	const newTheme = { ...theme, id: 'theme-row-next', version: '1.1.0' };
+	const selected = selection(true, { heading: 'Published heading' });
+	const next = { ...selected, theme: { ...selected.theme!, version: newTheme.version }, revision: 2 };
+	const deployed: service.BuildTask = {
+		...task('published-build', 'succeeded'),
+		theme: next.theme,
+		deploymentStatus: 'live',
+		deploymentReleaseId: 'published-release'
+	};
+	vi.mocked(service.getSite).mockResolvedValue({ ...site, workspace: { ...site.workspace!, deployable: true } });
+	vi.mocked(service.listThemes).mockResolvedValue([theme, newTheme]);
+	vi.mocked(service.getSiteTheme).mockResolvedValue({ selection: selected, etag: '"theme-1"' });
+	vi.mocked(service.putSiteTheme).mockResolvedValue({ selection: next, etag: '"theme-2"' });
+	vi.mocked(service.listBuilds).mockResolvedValue([deployed]);
+	vi.mocked(deployTheme).mockResolvedValue(deployed);
+	const router = mount('?tab=theme&candidate=theme-row-next&version=1.1.0');
+	const deploy = await screen.findByRole('button', { name: en['delivery.saveAndDeploy'] });
+	fireEvent.click(deploy);
+	const dialog = await screen.findByRole('dialog');
+	expect(within(dialog).getByText('theme @ 1.1.0')).toBeTruthy();
+	expect(service.putSiteTheme).not.toHaveBeenCalled();
+	fireEvent.click(within(dialog).getByRole('button', { name: en['delivery.saveAndDeploy'] }));
+	expect(await screen.findByText(en['delivery.live'])).toBeTruthy();
+	expect(service.putSiteTheme).toHaveBeenCalledExactlyOnceWith(site.siteId, {
+		themeId: 'theme', version: '1.1.0', themeConfig: { heading: 'Published heading' }
+	}, '"theme-1"');
+	expect(deployTheme).toHaveBeenCalledExactlyOnceWith(site.siteId, {
+		themeId: 'theme', themeVersion: '1.1.0', themeSelectionRevision: 2
+	}, undefined);
+	expect(router.state.location.search).toBe('?tab=tasks&task=published-build');
+	expect(screen.getByRole('link', { name: en['delivery.openRelease'] }).getAttribute('href')).toBe(
+		'/sites/site/releases?tab=releases&releaseId=published-release'
+	);
+});
+
+it('preserves a theme draft when the user cancels switching deployment tabs', async () => {
+	vi.mocked(service.getSiteTheme).mockResolvedValue({ selection: selection(true), etag: '"theme-1"' });
+	const router = mount();
+	fireEvent.change(await screen.findByRole('textbox', { name: 'Heading' }), { target: { value: 'Unsaved heading' } });
+	fireEvent.click(screen.getByRole('radio', { name: en['nav.builds'] }));
+	const dialog = await screen.findByRole('dialog');
+	fireEvent.click(within(dialog).getByRole('button', { name: en['draft.leaveCancel'] }));
+	await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+	expect(router.state.location.search).toBe('?tab=theme');
+	expect((screen.getByRole('textbox', { name: 'Heading' }) as HTMLInputElement).value).toBe('Unsaved heading');
+	expect(service.putSiteTheme).not.toHaveBeenCalled();
+});
+
+it('does not return to the theme tab after a pending save completes on another tab', async () => {
+	vi.mocked(service.getSiteTheme).mockResolvedValue({ selection: selection(false), etag: '"theme-0"' });
+	let finishSave!: (result: Awaited<ReturnType<typeof service.putSiteTheme>>) => void;
+	vi.mocked(service.putSiteTheme).mockReturnValueOnce(new Promise((resolve) => { finishSave = resolve; }));
+	const router = mount('?tab=theme&candidate=theme-row&version=1.0.0');
+	fireEvent.click(await screen.findByRole('button', { name: 'Save selection' }));
+	await waitFor(() => expect(service.putSiteTheme).toHaveBeenCalledOnce());
+	fireEvent.click(screen.getByRole('radio', { name: en['nav.builds'] }));
+	const dialog = await screen.findByRole('dialog');
+	fireEvent.click(within(dialog).getByRole('button', { name: en['draft.leaveConfirm'] }));
+	expect(await screen.findByText(en['builds.empty'])).toBeTruthy();
+	await act(async () => finishSave({ selection: selection(true), etag: '"theme-1"' }));
+	expect(router.state.location.search).toBe('?tab=builds');
+	expect(screen.getByText(en['builds.empty'])).toBeTruthy();
+	expect(loadSiteList).not.toHaveBeenCalled();
 });

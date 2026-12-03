@@ -5,6 +5,8 @@ import { useFeedback } from '../../../../lib/ui/feedback';
 import Icon from '../../../../components/icons/Icon';
 import StatusTag from '../../../../components/StatusTag';
 import { deleteArtifacts, type ArtifactKind, type ArtifactState } from '../../../../lib/api/artifacts';
+import { deploymentPending } from '../../../../lib/api/delivery';
+import type { BuildTask } from '../../../../lib/api/management';
 import { t, type MessageKey } from '../../../../lib/i18n/index';
 import { currentAuthGeneration } from '../../../../lib/api/client';
 import { apiErrorKey } from '../../../../lib/i18n/errors';
@@ -15,6 +17,7 @@ type Artifact = {
 	status: string;
 	artifactState?: ArtifactState;
 	previewActive?: boolean;
+	deploymentStatus?: BuildTask['deploymentStatus'];
 };
 
 export function ArtifactStatus({ state }: { state: ArtifactState | undefined }) {
@@ -55,6 +58,7 @@ export function useArtifactDeletion<Row extends Artifact>(
 	const canDeleteRecord = (row: Row) =>
 		allowed &&
 		!row.previewActive &&
+		!deploymentPending(row) &&
 		(kind === 'builds'
 			? row.status === 'succeeded' || row.status === 'failed'
 			: row.status === 'superseded' || row.status === 'failed');

@@ -1,7 +1,6 @@
 import DeployThemeButton from '../delivery/DeployThemeButton';
-import { useEffect, useMemo } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
-import { useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
 	Alert,
 	Button,
@@ -19,8 +18,10 @@ import { RetryButton } from '../../../../components/ActionButton';
 import PageLoading from '../../../../components/PageLoading';
 import StatusTag from '../../../../components/StatusTag';
 import { Panel } from '../../../../components/Panel';
-import { PageTabs, usePageHeader } from '../../../../components/PageHeader';
+import { usePageHeader } from '../../../../components/PageHeader';
+import { useRefreshCurrentSite } from '../../../../components/layout/SiteBoundary';
 import { useAdminMutation } from '../../../../lib/admin/requests';
+import { parseContentTarget } from '../../../../lib/api/content-workflow';
 import { createBuild } from '../../../../lib/api/management';
 import { loadSiteList } from '../../../../lib/sites/site-list';
 import { ThemeSelection } from '../../../../lib/themes/theme-selection';
@@ -29,14 +30,13 @@ import { configTextFromFields, fieldsFromSchema } from '../../../../lib/themes/s
 import { usePageQuery } from '../../../../lib/navigation/query';
 import { t } from '../../../../lib/i18n/index';
 
-export default function ThemePage({
-	view = 'all'
-}: {
-	view?: 'all' | 'selection' | 'configuration';
-}) {
+export default function ThemePage() {
 	const { siteId } = useParams<{ siteId: string }>();
 	const navigate = useNavigate();
+	const refreshSite = useRefreshCurrentSite();
 	const [query, setQuery] = usePageQuery();
+	const target = parseContentTarget(query);
+	const lifetime = useRef(0);
 	const candidateId = query.get('candidate');
 	const candidateVersion = query.get('version');
 	const candidate = useMemo(() => candidateId === null && candidateVersion === null ? undefined : {
@@ -56,12 +56,13 @@ export default function ThemePage({
 	useEffect(() => {
 		void store.load(siteId ?? '', candidate);
 	}, [store, siteId, candidate]);
+	useLayoutEffect(() => () => { lifetime.current++; }, [store, candidate]);
 
 	const state = useSyncExternalStore(store.subscribe, store.getSnapshot);
 	const phase = state.phase;
 	const editable = store.editable();
 	const preview = useAdminMutation();
-	useUnsavedGuard(editable && store.dirty());
+	useUnsavedGuard(editable && store.dirty(), () => !store.dirty());
 
 	// Visual fields for the selected theme's declared config schema. The
 	// JSON view and the form edit the same store state (configText).
@@ -81,45 +82,53 @@ export default function ThemePage({
 		});
 		if (next !== null) store.setConfig(next);
 	}
+	async function saveSelection(clearCandidate = false) {
+		const scope = lifetime.current;
+		await store.save();
+		if (scope !== lifetime.current || store.getSnapshot().phase.kind !== 'saved') return false;
+		refreshSite?.();
+		void loadSiteList(true);
+		if (clearCandidate && candidate && !store.dirty()) setQuery({ tab: 'theme', candidate: null, version: null }, true);
+		return true;
+	}
+	const saveBlocked = !editable || phase.kind === 'loading' || (phase.kind === 'conflict' && !phase.synced);
 	const actions = (
 		<div className="control-group">
+		<Link to="/themes">{t('nav.themesCatalog')}</Link>
 		<Button
 			type="primary"
 			loading={phase.kind === 'saving'}
-			disabled={!editable || state.selected === null || !store.dirty() || preview.busy}
-			onClick={() =>
-				void store.save().then(() => {
-					if (store.getSnapshot().phase.kind === 'saved') {
-						void loadSiteList(true);
-						if (candidate && !store.dirty()) setQuery({ candidate: null, version: null }, true);
-					}
-				})
-			}
+			disabled={saveBlocked || state.selected === null || !store.dirty() || preview.busy}
+			onClick={() => void saveSelection(true)}
 		>
-			{t(view === 'configuration' ? 'themes.saveConfig' : 'themes.save')}
+			{t('themes.save')}
 		</Button>
 		{siteId && editable && selectedTheme && (
 			<Button
 				loading={preview.busy}
-				disabled={phase.kind === 'saving' || (phase.kind === 'conflict' && !phase.synced) || preview.error === 'error.conflict'}
+				disabled={saveBlocked || target === null || phase.kind === 'saving' || preview.error === 'error.conflict'}
 				onClick={() => void preview.run(async () => {
-					if (store.dirty()) await store.save();
+					if (target === null) return null;
+					if (store.dirty() && !(await saveSelection())) return null;
 					const saved = store.getSnapshot();
 					if (store.dirty() || saved.savedSelected !== state.selected || !saved.revision) return null;
-					const build = await createBuild(siteId, undefined, saved.revision);
-					await loadSiteList(true);
-					return build;
+					return createBuild(siteId, target, saved.revision);
 				}, (build) => {
-					if (build) navigate(`/sites/${siteId}/builds?buildId=${encodeURIComponent(build.id)}`);
+					if (build) setQuery({ tab: 'builds', buildId: build.id, candidate: null, version: null, filter: null });
 				})}
 			>
 				{t(store.dirty() ? 'delivery.saveAndPreview' : 'delivery.buildPreview')}
 			</Button>
 		)}
-		{siteId && state.site?.workspace?.deployable && selectedTheme && editable && <DeployThemeButton key={siteId} siteId={siteId} draft={{
+		{siteId && state.site?.workspace?.deployable && selectedTheme && editable && target === undefined && <DeployThemeButton
+			key={siteId}
+			siteId={siteId}
+			saveFirst={store.dirty()}
+			disabled={saveBlocked || phase.kind === 'saving' || preview.busy}
+			draft={{
 			label: `${selectedTheme.themeId} @ ${selectedTheme.version}`,
 			save: async () => {
-				if (store.dirty()) await store.save();
+				if (store.dirty() && !(await saveSelection())) return null;
 				const saved = store.getSnapshot();
 				if (store.dirty() || !saved.revision || saved.savedSelected !== state.selected) return null;
 				return { themeId: selectedTheme.themeId, themeVersion: selectedTheme.version, themeSelectionRevision: saved.revision };
@@ -127,26 +136,11 @@ export default function ThemePage({
 		}} />}
 		</div>
 	);
-	const content =
-		view === 'all' ? undefined : (
-			<PageTabs
-				value={view}
-				options={[
-					{ value: 'selection', label: t('nav.themeSelection') },
-					{
-						value: 'configuration',
-						label: t('nav.themeConfiguration'),
-						disabled: !state.hasSelection
-					}
-				]}
-				onChange={(value) => setQuery({ tab: value === 'selection' ? null : value })}
-				ariaLabel={t('nav.theme')}
-			/>
-		);
-	const header = usePageHeader({ content, actions });
+	const header = usePageHeader({ actions });
 
 	return (
 		<div className="page-stack">
+			{target === null && <Alert type="error" showIcon title={t('delivery.invalidTarget')} />}
 			{preview.error && <Alert
 				type="error"
 				showIcon
@@ -155,19 +149,7 @@ export default function ThemePage({
 					<Button onClick={() => void store.syncAfterConflict(siteId).then(preview.clearError)}>{t('settings.conflictAction')}</Button>
 				) : undefined}
 			/>}
-			<Panel
-				title={
-					<Trans
-						text={t(
-							view === 'selection'
-								? 'nav.themeSelection'
-								: view === 'configuration'
-									? 'nav.themeConfiguration'
-									: 'themes.title'
-						)}
-					/>
-				}
-			>
+			<Panel>
 				{phase.kind === 'loading' ? (
 					<PageLoading spec="section" label={t('common.loading')} />
 				) : state.site === null && phase.kind === 'error' ? (
@@ -221,7 +203,7 @@ export default function ThemePage({
 									)}
 								</span>
 							</Form.Item>
-							{view !== 'configuration' && (
+							{state.themes.length ? (
 								<Form.Item label={t('themes.select')} htmlFor="theme-select">
 									<Radio.Group
 										id="theme-select"
@@ -248,8 +230,8 @@ export default function ThemePage({
 										</Space>
 									</Radio.Group>
 								</Form.Item>
-							)}
-							{(view !== 'selection' || (candidate && selectedTheme && state.selected !== state.savedSelected && selectedTheme.configSchema)) && (
+							) : <Typography.Text type="secondary">{t('themes.emptyCatalog')}</Typography.Text>}
+							{selectedTheme && (
 								<>
 									{schemaFields.length > 0 ? (
 										schemaFields.map((field) => (

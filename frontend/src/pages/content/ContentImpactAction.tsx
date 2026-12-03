@@ -8,6 +8,7 @@ import { useAdminQuery } from '../../lib/admin/requests';
 import { contentTargetSearch, getContentImpact } from '../../lib/api/content-workflow';
 import type { ContentResource, ContentTarget } from '../../lib/api/content';
 import { t } from '../../lib/i18n/index';
+import { tabDestination } from '../../lib/navigation/query';
 
 interface Props {
 	target: ContentTarget;
@@ -29,6 +30,7 @@ function ImpactList({ target, resource, postId, pendingChanges }: Props) {
 			{query.data.map((site) => {
 				const guard = !pendingChanges && contentTargetSearch(site, resource, postId);
 				const base = `/sites/${encodeURIComponent(site.siteId)}`;
+				const deployment = `${base}/releases`;
 				return (
 					<section key={site.siteId} className="page-stack" aria-label={site.name}>
 						<div className="control-group">
@@ -39,8 +41,8 @@ function ImpactList({ target, resource, postId, pendingChanges }: Props) {
 						</div>
 						{site.releaseId && <p>{t('workflow.liveRelease')} <code>{site.releaseId}</code></p>}
 						<div className="control-group">
-							{guard && site.canPreview && <Link to={`${base}/builds${guard}`}>{t('workflow.buildPreview')}</Link>}
-							{guard && site.canDeploy && <Link to={`${base}/releases${guard}`}>{t('workflow.deployments')}</Link>}
+							{guard && site.canPreview && <Link to={tabDestination(deployment, guard, 'builds')}>{t('workflow.buildPreview')}</Link>}
+							{guard && site.canDeploy && <Link to={tabDestination(deployment, guard, 'tasks')}>{t('workflow.deployContent')}</Link>}
 						</div>
 					</section>
 				);

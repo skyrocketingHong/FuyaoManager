@@ -5,7 +5,7 @@
  * (the API answers 404 for both), and transient load failure (with retry).
  * It never bounces back to the list and never substitutes another site.
  */
-import { createContext, useCallback, useContext, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useMemo, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Alert, Button, Result, Spin } from 'antd';
 import { useAdminQuery } from '../../lib/admin/requests';
@@ -14,20 +14,24 @@ import { getSite, type Site } from '../../lib/api/management';
 import { t } from '../../lib/i18n/index';
 import { RetryButton } from '../ActionButton';
 
-const SiteContext = createContext<Site | null>(null);
+const SiteContext = createContext<{ site: Site; reload: () => void } | null>(null);
 
 /** The loaded site of the current `/sites/:siteId/*` scope (null outside). */
 export function useCurrentSite(): Site | null {
-	return useContext(SiteContext);
+	return useContext(SiteContext)?.site ?? null;
+}
+
+export function useRefreshCurrentSite(): (() => void) | undefined {
+	return useContext(SiteContext)?.reload;
 }
 
 export default function SiteBoundary({ children }: { children: ReactNode }) {
 	const { siteId = '' } = useParams<{ siteId: string }>();
 	const load = useCallback((signal: AbortSignal) => getSite(siteId, signal), [siteId]);
-	const query = useAdminQuery(load, { retainOnError: true });
-	const site = query.data;
+	const { data: site, error, loading, reload } = useAdminQuery(load, { retainOnError: true });
+	const context = useMemo(() => (site ? { site, reload } : null), [site, reload]);
 
-	if (!site && query.loading) {
+	if (!site && loading) {
 		return (
 			<div className="boundary-loading" role="status">
 				<Spin size="large" />
@@ -36,7 +40,7 @@ export default function SiteBoundary({ children }: { children: ReactNode }) {
 	}
 
 	if (!site) {
-		const unavailable = query.error === 'error.notFound' || query.error === 'error.forbidden';
+		const unavailable = error === 'error.notFound' || error === 'error.forbidden';
 		return (
 			<Result
 				status={unavailable ? '404' : 'warning'}
@@ -45,7 +49,7 @@ export default function SiteBoundary({ children }: { children: ReactNode }) {
 				extra={
 					<>
 						{!unavailable ? (
-							<RetryButton type="primary" onClick={query.reload} />
+							<RetryButton type="primary" onClick={reload} />
 						) : null}
 						<Link to="/sites">
 							<Button>{t('site.boundary.backToSites')}</Button>
@@ -57,10 +61,10 @@ export default function SiteBoundary({ children }: { children: ReactNode }) {
 	}
 
 	return (
-		<SiteContext.Provider value={site} key={`${currentAuthGeneration()}:${siteId}:${site.role}`}>
-			{query.error && (
-				<Alert type="warning" showIcon title={t(query.error)}
-					description={t('common.staleData')} action={<RetryButton onClick={query.reload} />} />
+		<SiteContext.Provider value={context} key={`${currentAuthGeneration()}:${siteId}:${site.role}`}>
+			{error && (
+				<Alert type="warning" showIcon title={t(error)}
+					description={t('common.staleData')} action={<RetryButton onClick={reload} />} />
 			)}
 			{children}
 		</SiteContext.Provider>

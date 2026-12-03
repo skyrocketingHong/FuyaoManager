@@ -105,9 +105,9 @@ vi.mock('../../../frontend/src/pages/content/posts/PostsPage', () => ({ default:
 vi.mock('../../../frontend/src/pages/content/friends/FriendsPage', () => ({ default: () => <div>page-friends</div> }));
 vi.mock('../../../frontend/src/pages/content/albums/AlbumsPage', () => ({ default: () => <div>page-albums</div> }));
 vi.mock('../../../frontend/src/pages/content/footprints/FootprintsPage', () => ({ default: () => <div>page-footprints</div> }));
-vi.mock('../../../frontend/src/pages/sites/[siteId]/theme/ThemePage', () => ({ default: () => <div>page-theme</div> }));
-vi.mock('../../../frontend/src/pages/sites/[siteId]/builds/BuildsPage', () => ({ default: () => <div>page-builds</div> }));
-vi.mock('../../../frontend/src/pages/sites/[siteId]/releases/ReleasesPage', () => ({ default: () => <div>page-releases</div> }));
+vi.mock('../../../frontend/src/pages/sites/[siteId]/releases/SiteDeploymentPage', () => ({
+	default: () => <div>page-releases</div>
+}));
 
 import App from '../../../frontend/src/App';
 import { setLocale } from '../../../frontend/src/lib/i18n/index';

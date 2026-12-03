@@ -93,9 +93,8 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
-	vi.clearAllMocks();
-	listThemeCatalog.mockReset();
-	deleteThemeVersion.mockReset();
+	vi.resetAllMocks();
+	readThemeSources.mockResolvedValue([]);
 	localStorage.clear();
 	setLocale('zh-CN');
 	mockSession = { ...initialSession, user: { ...initialSession.user } };
@@ -135,14 +134,15 @@ describe('ThemesCatalogPage', () => {
 		expect(screen.queryByRole('button', { name: zh['themes.registerHintShort'] })).toBeNull();
 	});
 
-	it('puts the administrator registration help in the page actions without a table heading', async () => {
+	it('puts registration help in the page actions and renders both lifecycle sections for administrators', async () => {
 		mockSession.user.platformRole = 'admin';
 		listThemeCatalog.mockResolvedValue({ themes: [] });
-		const { container } = mountPage('', true);
+		mountPage('', true);
 		await screen.findByText(zh['themes.emptyCatalog']);
 		const actions = within(screen.getByTestId('theme-header-actions'));
 		const help = actions.getByRole('button', { name: zh['themes.registerHintShort'] });
-		expect(container.querySelector('.table-panel-content > .panel-heading')).toBeNull();
+		expect(screen.getByRole('heading', { name: zh['themes.registeredVersions'] })).toBeDefined();
+		expect(screen.getByRole('heading', { name: zh['themeSources.tab'] })).toBeDefined();
 		fireEvent.click(help);
 		expect((await screen.findByRole('tooltip')).textContent).toContain(zh['themes.registerHint']);
 	});
@@ -208,24 +208,29 @@ describe('ThemesCatalogPage', () => {
 		fireEvent.click(getVisibleButton(row, 'Choose a site'));
 		const link = await screen.findByRole('link', { name: 'North' });
 		const href = new URL((link as HTMLAnchorElement).href);
-		expect(href.pathname).toBe('/sites/north/theme');
+		expect(href.pathname).toBe('/sites/north/releases');
+		expect(href.searchParams.get('tab')).toBe('theme');
 		expect(href.searchParams.get('candidate')).toBe(theme.id);
 		expect(href.searchParams.get('version')).toBe(theme.version);
 		for (const name of ['Read only', 'Proxy', 'Unknown']) expect(screen.queryByRole('link', { name })).toBeNull();
 	});
-	it('offers the version actually installed, even before a source is checked again', async () => {
+	it('clears the catalog filter and focuses the actual installed row from the sources section', async () => {
 		mockSession.user.platformRole = 'admin';
 		setLocale('en-US');
 		listThemeCatalog.mockResolvedValue({ themes: [theme] });
 		readThemeSources.mockResolvedValue([{ id: theme.themeId, branch: 'main', path: 'site', url: 'https://github.com/example/theme',
 			task: { state: 'installed', version: theme.version, commit: 'a'.repeat(40) } }]);
 		listSites.mockResolvedValue([{ siteId: 'north', name: 'North', role: 'owner', workspace: { themeSelectable: true } }]);
-		mountPage('?tab=github');
-		fireEvent.click(await screen.findByRole('button', { name: 'Choose a site' }));
+		mountPage('?tab=github&q=unrelated');
+		fireEvent.click(await screen.findByRole('button', { name: en['themes.locateInstalled'] }));
+		const row = (await screen.findByText(theme.name)).closest('tr')!;
+		const choose = getVisibleButton(row, en['themes.chooseSite']);
+		await waitFor(() => expect(document.activeElement).toBe(choose));
+		fireEvent.click(choose);
 		const link = await screen.findByRole('link', { name: 'North' });
 		expect(new URL((link as HTMLAnchorElement).href).searchParams.get('candidate')).toBe(theme.id);
 		expect(installThemeSource).not.toHaveBeenCalled();
-	});
+	}, 15_000);
 
 	it('confirms the exact version and refreshes the catalog after deletion', async () => {
 		mockSession.user.platformRole = 'admin';
@@ -254,6 +259,8 @@ describe('ThemesCatalogPage', () => {
 		fireEvent.click(getVisibleButton(row, deleteName));
 		fireEvent.click(getVisibleButton(await screen.findByRole('dialog', { name: `${deleteName}?` }), 'Delete'));
 		expect(await screen.findByText('The platform media configuration, a site, build, active media task, or another theme registration still uses this version.')).toBeDefined();
+		expect(screen.getByText(en['themes.inUseCleanup'], { exact: false })).toBeDefined();
+		expect(screen.getByRole('link', { name: en['nav.sites'] }).getAttribute('href')).toBe('/sites');
 		expect(screen.getByText(theme.name)).toBeDefined();
 	});
 
@@ -310,21 +317,35 @@ async function loadThemeRow() {
 	return (await screen.findByText(theme.name)).closest('tr')!;
 }
 
-it('checks and installs the exact GitHub candidate from a direct link', async () => {
+it('checks and installs the exact GitHub candidate and allows reinstall after removal', async () => {
 	mockSession.user.platformRole = 'admin';
 	setLocale('en-US');
 	const source = { id: 'fuyao-homepage', url: 'https://github.com/skyrocketingHong/FuyaoHomepage', branch: 'main', path: 'site' };
 	const commit = 'c'.repeat(40);
-	listThemeCatalog.mockResolvedValue({ themes: [] });
-	readThemeSources.mockResolvedValueOnce([source]).mockResolvedValue([{ ...source, task: { commit, version: '27.2.1', state: 'installed' } }]);
+	const installed = { ...theme, version: '27.2.1' };
+	listThemeCatalog.mockResolvedValueOnce({ themes: [] }).mockResolvedValue({ themes: [installed] });
+	readThemeSources.mockResolvedValueOnce([source]).mockResolvedValue([{ ...source, task: { commit, version: installed.version, state: 'installed' } }]);
 	checkThemeSource.mockResolvedValue({ commit, version: '27.2.1', manifestDigest: 'd'.repeat(64), state: 'available' });
 	installThemeSource.mockResolvedValue({ commit, version: '27.2.1', state: 'installing' });
-	mountPage('?tab=github');
+	mountPage();
 	fireEvent.click(await screen.findByRole('button', { name: 'Check updates' }));
 	fireEvent.click(await screen.findByRole('button', { name: 'Download and install' }));
 	const dialog = await screen.findByRole('dialog', { name: 'Install theme 27.2.1?' });
 	expect(installThemeSource).not.toHaveBeenCalled();
 	fireEvent.click(within(dialog).getByRole('button', { name: 'Download and install' }));
 	expect(await screen.findByText('Installed')).toBeDefined();
+	await screen.findByRole('button', { name: en['themes.locateInstalled'] });
 	expect(installThemeSource).toHaveBeenCalledExactlyOnceWith(source.id, commit);
-});
+
+	const installedDeleteName = `Delete theme version ${installed.name} ${installed.version}`;
+	const row = (await screen.findByText(installed.name)).closest('tr')!;
+	listThemeCatalog.mockResolvedValue({ themes: [] });
+	deleteThemeVersion.mockResolvedValue(undefined);
+	fireEvent.click(getVisibleButton(row, installedDeleteName));
+	fireEvent.click(getVisibleButton(await screen.findByRole('dialog', { name: `${installedDeleteName}?` }), 'Delete'));
+	await screen.findByText(en['themes.emptyCatalog']);
+	expect(screen.queryByRole('button', { name: en['themes.locateInstalled'] })).toBeNull();
+	fireEvent.click(await screen.findByRole('button', { name: en['themeSources.check'] }));
+	await screen.findByRole('button', { name: en['themeSources.install'] });
+	expect(deleteThemeVersion).toHaveBeenCalledExactlyOnceWith(installed.id);
+}, 15_000);

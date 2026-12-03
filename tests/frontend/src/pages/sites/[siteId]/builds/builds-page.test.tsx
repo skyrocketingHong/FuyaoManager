@@ -627,3 +627,19 @@ it('pins a guarded rebuild to its returned ID and preserves the selected content
 	expect(params.get('digest')).toBe(digest);
 	expect(createBuild).toHaveBeenCalledWith(SITE_A,{resource:'friends',scope:'platform',digest});
 });
+
+it('offers manual publication only after an automatic deployment stops using the build', async () => {
+	const ready = build(SITE_A, 'pending-build');
+	vi.mocked(getSite).mockResolvedValue({
+		...site(SITE_A, 'Site A'),
+		workspace: { themeSelectable: true, themeEnabled: true, buildable: true, deployable: true, hasCaddy: false }
+	});
+	vi.mocked(listBuilds)
+		.mockResolvedValueOnce([{ ...ready, deploymentStatus: 'publishing' }])
+		.mockResolvedValue([{ ...ready, deploymentStatus: 'failed' }]);
+	mountAt(SITE_A);
+	await screen.findByRole('link', { name: new RegExp(zh['delivery.publishing']) });
+	expect(screen.queryByRole('link', { name: zh['releases.publish'] })).toBeNull();
+	const publish = await screen.findByRole('link', { name: zh['releases.publish'] }, { timeout: 7000 });
+	expect(publish.getAttribute('href')).toBe(`/sites/${SITE_A}/releases?tab=releases&build=${ready.id}`);
+}, 15000);

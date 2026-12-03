@@ -7,7 +7,7 @@
 	"workflow.changed": "有待部署变更",
 	"workflow.unknown": "线上内容待核对",
 	"workflow.buildPreview": "构建与预览",
-	"workflow.deployments": "部署与回退",
+	"workflow.deployContent": "部署当前内容",
 	"workflow.liveRelease": "线上发布",
 	"workflow.history": "修订历史",
 	"workflow.missingCategories": "请在分类中替换已移除或有歧义的分类：{names}。",

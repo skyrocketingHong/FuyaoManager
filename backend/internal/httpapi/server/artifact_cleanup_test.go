@@ -75,6 +75,27 @@ func TestStaticArtifactDeletionProtectsLivePreviewAndRelease(t *testing.T) {
 		return data
 	}
 	expect(editorClient, buildCleanup, body(a), http.StatusForbidden)
+	deploying := makeBuild("deploying")
+	for _, status := range []string{"waiting", "publishing"} {
+		if _, err := env.pool.Exec(ctx, `UPDATE site_builds SET deployment_status=$2 WHERE id=$1`, deploying, status); err != nil {
+			t.Fatal(err)
+		}
+		for _, request := range []any{body(deploying), history(deploying)} {
+			if data := expect(client, buildCleanup, request, http.StatusConflict); !strings.Contains(string(data), `"artifact_protected"`) {
+				t.Fatalf("active deployment in state %s was not protected: %s", status, data)
+			}
+		}
+		if task, err := env.store.Builds.Get(ctx, deploying); err != nil || task.ArtifactState != "available" || task.DeploymentStatus != status {
+			t.Fatalf("blocked cleanup changed deployment in state %s: %+v %v", status, task, err)
+		}
+		if _, err := os.Stat(filepath.Join(buildsRoot, deploying.String(), "artifacts", "index.html")); err != nil {
+			t.Fatalf("blocked cleanup removed active deployment artifacts: %v", err)
+		}
+	}
+	if _, err := env.pool.Exec(ctx, `UPDATE site_builds SET deployment_status='failed' WHERE id=$1`, deploying); err != nil {
+		t.Fatal(err)
+	}
+	expect(client, buildCleanup, history(deploying), http.StatusNoContent)
 	expect(client, releaseCleanup, body(old.ID, live.ID), http.StatusConflict)
 	expect(client, releaseCleanup, history(live.ID), http.StatusConflict)
 	if state, err := env.store.Releases.GetForUser(ctx, old.ID, site.ID, owner.ID); err != nil || state.ArtifactState != "available" {

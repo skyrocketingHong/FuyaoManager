@@ -3,7 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { App as AntApp, ConfigProvider } from 'antd';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
-import BuildsPage from '../../../../../frontend/src/pages/sites/[siteId]/builds/BuildsPage';
+import SiteBoundary from '../../../../../frontend/src/components/layout/SiteBoundary';
+import SiteDeploymentPage from '../../../../../frontend/src/pages/sites/[siteId]/releases/SiteDeploymentPage';
 import ContentImpactAction from '../../../../../frontend/src/pages/content/ContentImpactAction';
 import * as workflow from '../../../../../frontend/src/lib/api/content-workflow';
 import { platformContent } from '../../../../../frontend/src/lib/api/content';
@@ -39,19 +40,20 @@ describe('content impact', () => {
 		vi.stubGlobal('fetch', fetch);
 		render(<MemoryRouter><ConfigProvider theme={{ token: { motion: false } }}><AntApp><Routes>
 			<Route path="/" element={<ContentImpactAction target={platformContent} resource="posts" postId={postId} />} />
-			<Route path="/sites/:siteId/builds" element={<BuildsPage />} />
+			<Route path="/sites/:siteId/releases" element={<SiteBoundary><SiteDeploymentPage /></SiteBoundary>} />
 		</Routes></AntApp></ConfigProvider></MemoryRouter>);
 		expect(workflow.getContentImpact).not.toHaveBeenCalled();
 		fireEvent.click(screen.getByRole('button', { name: 'Affected sites' }));
 		const north = await screen.findByRole('region', { name: 'North' });
 		expect(within(north).getByText('Changes to deploy')).toBeTruthy();
-		for (const [label, path] of [['Build and preview', 'builds'], ['Deploy and roll back', 'releases']]) {
+		for (const [label, tab] of [['Build and preview', 'builds'], ['Deploy this content', 'tasks']]) {
 			const link = within(north).getByRole('link', { name: label }) as HTMLAnchorElement;
 			const href = new URL(link.href);
-			expect(href.pathname).toBe('/sites/north/' + path);
+			expect(href.pathname).toBe('/sites/north/releases');
+			expect(href.searchParams.get('tab')).toBe(tab);
 			expect(workflow.parseContentTarget(href.searchParams)).toEqual({ resource: 'posts', scope: 'platform', digest, postId });
 		}
-		expect(within(screen.getByRole('region', { name: 'South' })).queryByRole('link', { name: 'Deploy and roll back' })).toBeNull();
+		expect(within(screen.getByRole('region', { name: 'South' })).queryByRole('link', { name: 'Deploy this content' })).toBeNull();
 		const south = screen.getByRole('region', { name: 'South' });
 		expect(within(south).getByText('Live content unverified')).toBeTruthy();
 		expect(within(south).getByText('older-release')).toBeTruthy();
@@ -79,7 +81,7 @@ describe('content impact', () => {
 		const north = await screen.findByRole('region', { name: 'North' });
 		expect(within(north).getByRole('link', { name: 'North' })).toBeTruthy();
 		expect(within(north).queryByRole('link', { name: 'Build and preview' })).toBeNull();
-		expect(within(north).queryByRole('link', { name: 'Deploy and roll back' })).toBeNull();
+		expect(within(north).queryByRole('link', { name: 'Deploy this content' })).toBeNull();
 		expect(screen.getByText('Save the current changes before previewing or deploying them.')).toBeTruthy();
 	});
 

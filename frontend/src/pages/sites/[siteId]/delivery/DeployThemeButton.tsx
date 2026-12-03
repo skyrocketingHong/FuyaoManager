@@ -11,16 +11,19 @@ import { apiErrorKey } from '../../../../lib/i18n/errors';
 
 interface Props {
 	siteId: string;
+	disabled?: boolean;
+	saveFirst?: boolean;
 	contentTarget?: ContentTargetGuard | null;
 	draft?: { label: string; save: () => Promise<ThemeDeploymentSelection | null> };
 }
 
-export default function DeployThemeButton({ siteId, contentTarget, draft }: Props) {
+export default function DeployThemeButton({ siteId, contentTarget, draft, disabled, saveFirst }: Props) {
 	const [busy, setBusy] = useState(false);
 	const generation = useRef(0);
 	const feedback = useFeedback();
 	const confirm = useConfirmDialog(siteId);
 	const navigate = useNavigate();
+	const label = t(saveFirst ? 'delivery.saveAndDeploy' : 'delivery.deployTheme');
 	useEffect(
 		() => () => {
 			generation.current++;
@@ -29,7 +32,7 @@ export default function DeployThemeButton({ siteId, contentTarget, draft }: Prop
 	);
 
 	async function submit() {
-		if (busy || contentTarget === null) return;
+		if (busy || disabled || contentTarget === null) return;
 		const token = generation.current;
 		setBusy(true);
 		try {
@@ -53,14 +56,14 @@ export default function DeployThemeButton({ siteId, contentTarget, draft }: Prop
 			}
 			if (
 				!(await confirm({
-					title: t('delivery.deployTheme'),
+					title: label,
 					content: (
 						<>
 							{candidate.label}
 							<p>{t('delivery.deployConfirm')}</p>
 						</>
 					),
-					okText: t('delivery.deployTheme'),
+					okText: label,
 					cancelText: t('common.cancel')
 				}))
 			)
@@ -69,7 +72,7 @@ export default function DeployThemeButton({ siteId, contentTarget, draft }: Prop
 			const selection = await candidate.save();
 			if (!selection || generation.current !== token) return;
 			const build = await deployTheme(siteId, selection, contentTarget);
-			if (generation.current === token) navigate(`/sites/${siteId}/releases?task=${build.id}`);
+			if (generation.current === token) navigate(`/sites/${encodeURIComponent(siteId)}/releases?${new URLSearchParams({ tab: 'tasks', task: build.id })}`);
 		} catch (error) {
 			if (generation.current === token) feedback.error(t(apiErrorKey(error) ?? 'error.generic'));
 		} finally {
@@ -78,8 +81,8 @@ export default function DeployThemeButton({ siteId, contentTarget, draft }: Prop
 	}
 
 	return (
-		<Button loading={busy} disabled={contentTarget === null} onClick={() => void submit()}>
-			{t('delivery.deployTheme')}
+		<Button loading={busy} disabled={disabled || contentTarget === null} onClick={() => void submit()}>
+			{label}
 		</Button>
 	);
 }

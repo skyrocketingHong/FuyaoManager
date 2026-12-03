@@ -3,7 +3,7 @@ import { Alert, Button, Empty, Space } from 'antd';
 import { useConfirmDialog } from '../../lib/ui/confirmation';
 import DataTable from '../../components/DataTable';
 import { TablePanel } from '../../components/Panel';
-import StatusTag from '../../components/StatusTag';
+import StatusTag, { type StatusKind } from '../../components/StatusTag';
 import VersionBadge from '../../components/VersionBadge';
 import VersionText from '../../components/VersionText';
 import { RefreshButton, RetryButton } from '../../components/ActionButton';
@@ -15,16 +15,31 @@ import {
 	installThemeSource,
 	readThemeSources,
 	type ThemeCandidate,
+	type ThemeInstall,
 	type ThemeSource
 } from '../../lib/api/themeSources';
 import type { Theme } from '../../lib/api/management';
 import { t, type MessageKey } from '../../lib/i18n/index';
 import { apiErrorKey } from '../../lib/i18n/errors';
 
-export default function ThemeSourcesTable({ onInstalled, themes, onChooseSite }: {
+type ThemeSourceRow = ThemeSource & {
+	latest?: ThemeCandidate | ThemeInstall;
+	installable?: ThemeCandidate;
+	registered?: Theme;
+};
+
+const statusKinds: Record<NonNullable<ThemeSourceRow['latest']>['state'], StatusKind> = {
+	available: 'neutral',
+	conflict: 'warning',
+	installing: 'info',
+	installed: 'success',
+	failed: 'danger'
+};
+
+export default function ThemeSourcesTable({ onInstalled, themes, onLocateInstalled }: {
 	onInstalled: () => void;
-	themes: Theme[];
-	onChooseSite: (theme: Theme) => void;
+	themes?: Theme[];
+	onLocateInstalled: (theme: Theme) => void;
 }) {
 	const confirmDialog = useConfirmDialog();
 	const query = useAdminQuery(readThemeSources, { retainOnError: true });
@@ -38,6 +53,20 @@ export default function ThemeSourcesTable({ onInstalled, themes, onChooseSite }:
 		.map(({ task }) => (task?.state === 'installed' ? task.commit : ''))
 		.join('/');
 	const installing = query.data?.some(({ task }) => task?.state === 'installing') ?? false;
+	const rows: ThemeSourceRow[] = (query.data ?? []).map((source) => {
+		const findVersion = (version: string) => themes?.find((theme) => theme.themeId === source.id && theme.version === version);
+		const checked = inspection[source.id];
+		const candidate = checked?.state === 'installed' && themes && !findVersion(checked.version) ? undefined : checked;
+		const task = source.task?.state === 'installed' && themes && !findVersion(source.task.version) ? undefined : source.task;
+		const latest = task && (task.state === 'installing' || !candidate ||
+			(candidate.state === 'available' && task.commit === candidate.commit)) ? task : candidate;
+		return {
+			...source,
+			latest,
+			installable: candidate?.state === 'available' && latest?.state !== 'installed' && latest?.state !== 'installing' ? candidate : undefined,
+			registered: latest?.state === 'installed' ? findVersion(latest.version) : undefined
+		};
+	});
 
 	useEffect(() => {
 		mounted.current = true;
@@ -66,7 +95,10 @@ export default function ThemeSourcesTable({ onInstalled, themes, onChooseSite }:
 				if (current()) query.reload();
 			} else {
 				const latest = await checkThemeSource(id);
-				if (current()) setInspection((previous) => ({ ...previous, [id]: latest }));
+				if (current()) {
+					setInspection((previous) => ({ ...previous, [id]: latest }));
+					if (latest.state === 'installed') onInstalled();
+				}
 			}
 		} catch (cause) {
 			if (!current()) return;
@@ -103,18 +135,17 @@ export default function ThemeSourcesTable({ onInstalled, themes, onChooseSite }:
 					action={query.error && <RetryButton onClick={query.reload} />}
 				/>
 			)}
-			{query.loading && !query.data && <PageLoading />}
+			{query.loading && !query.data && <PageLoading spec="section" />}
 			{query.data && <TablePanel
-				className="fill-height"
 				title={t('themeSources.tab')}
 				actions={<RefreshButton onClick={query.reload} loading={query.loading} disabled={Boolean(pending)} />}
 			>
-				<DataTable<ThemeSource>
+				<DataTable<ThemeSourceRow>
 					className="repository-table"
-					scroll={{ x: 650 }}
+					scroll={{ x: 720 }}
 					styles={{ content: { overflowY: 'auto' } }}
 					rowKey="id"
-					dataSource={query.data ?? []}
+					dataSource={rows}
 					pagination={false}
 					scrollLabel={t('themeSources.tab')}
 					locale={{
@@ -139,74 +170,27 @@ export default function ThemeSourcesTable({ onInstalled, themes, onChooseSite }:
 						},
 						{
 							title: t('themeSources.version'),
-							render: (_, source) => {
-								const version = inspection[source.id] ?? source.task;
-								return version ? (
-									<VersionBadge
-										version={version.version}
-										details={<VersionText>{version.commit}</VersionText>}
-									/>
-								) : (
-									'—'
-								);
-							}
+							render: (_, { latest }) => latest ? (
+								<VersionBadge version={latest.version} details={<VersionText>{latest.commit}</VersionText>} />
+							) : '—'
 						},
 						{
 							title: t('admin.status'),
-							render: (_, source) => {
-								const checked = inspection[source.id];
-								const task = source.task;
-								if (
-									task &&
-									(!checked || task.commit === checked.commit || task.state === 'installing')
-								) {
-									return (
-										<Space orientation="vertical" size={2}>
-											<StatusTag
-												kind={
-													task.state === 'failed'
-														? 'danger'
-														: task.state === 'installing'
-															? 'info'
-															: 'success'
-												}
-											>
-												{t(`themeSources.${task.state}`)}
-											</StatusTag>
-											{task.error && (
-												<span className="subtle">
-													{t(
-														apiErrorKey(new ApiError(0, task.error, '', null)) ??
-															'themeSources.installFailed'
-													)}
-												</span>
-											)}
-										</Space>
-									);
-								}
-								return checked ? (
-									<StatusTag kind={checked.state === 'conflict' ? 'warning' : 'neutral'}>
-										{t(`themeSources.${checked.state}`)}
-									</StatusTag>
-								) : (
-									'—'
-								);
-							}
+							render: (_, { latest }) => latest ? (
+								<Space orientation="vertical" size={2}>
+									<StatusTag kind={statusKinds[latest.state]}>{t(`themeSources.${latest.state}`)}</StatusTag>
+									{'error' in latest && latest.error && (
+										<span className="subtle">
+											{t(apiErrorKey(new ApiError(0, latest.error, '', null)) ?? 'themeSources.installFailed')}
+										</span>
+									)}
+								</Space>
+							) : '—'
 						},
 						{
 							title: t('admin.actions'),
 							render: (_, source) => {
-								const checked = inspection[source.id];
-								const installedVersion = checked
-									? (checked.state === 'installed' || (source.task?.state === 'installed' && source.task.commit === checked.commit)
-										? checked.version : undefined)
-									: source.task?.state === 'installed' ? source.task.version : undefined;
-								const installedTheme = installedVersion && themes.find(
-									(theme) => theme.themeId === source.id && theme.version === installedVersion
-								);
-								const ready =
-									checked?.state === 'available' &&
-									!(source.task?.state === 'installed' && source.task.commit === checked.commit);
+								const { registered, installable } = source;
 								return (
 									<div className="control-group">
 										<Button
@@ -217,18 +201,18 @@ export default function ThemeSourcesTable({ onInstalled, themes, onChooseSite }:
 										>
 											{t('themeSources.check')}
 										</Button>
-										{installedTheme && (
-											<Button size="small" disabled={Boolean(query.error)} onClick={() => onChooseSite(installedTheme)}>
-												{t('themes.chooseSite')}
+										{registered && (
+											<Button size="small" onClick={() => onLocateInstalled(registered)}>
+												{t('themes.locateInstalled')}
 											</Button>
 										)}
-										{ready && (
+										{installable && (
 											<Button
 												size="small"
 												type="primary"
 												disabled={installing || Boolean(pending) || query.loading || Boolean(query.error)}
 												loading={pending?.id === source.id && pending.kind === 'install'}
-												onClick={() => confirm(source, checked)}
+												onClick={() => confirm(source, installable)}
 											>
 												{t('themeSources.install')}
 											</Button>
