@@ -113,11 +113,11 @@ it('imports every missing preset once and keeps edited, disabled and reordered e
 	fireEvent.click(button);
 	expect(decorationSnapshot()).toEqual([customWinter, limited, edited, holidayRules[0],
 		...allPresetRules.filter(rule => ![winter.id, edited.id, holidayRules[0].id].includes(rule.id))]);
-	expect(decorationSnapshot()).toHaveLength(44);
+	expect(decorationSnapshot()).toHaveLength(allPresetRules.length + 1);
 	expect(button.hasAttribute('disabled')).toBe(true);
 	expect(screen.queryByText('Layer order')).toBeNull();
 	fireEvent.click(button);
-	expect(decorationSnapshot()).toHaveLength(44);
+	expect(decorationSnapshot()).toHaveLength(allPresetRules.length + 1);
 	expect(readDecorationRules(localStorage)).toEqual(decorationSnapshot());
 });
 

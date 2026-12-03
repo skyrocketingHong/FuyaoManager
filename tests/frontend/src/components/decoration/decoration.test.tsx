@@ -64,8 +64,8 @@ it('matches Mid-Autumn by the Chinese calendar and the memorial day on December 
 	const effectOn = (date: string) => selectDecorationRules(defaults, effects, Temporal.PlainDateTime.from(date)).map(rule => rule.effect);
 	expect(effectOn('2025-10-06T12:00')).toContain('osmanthus-moon');
 	expect(effectOn('2026-09-25T12:00')).toContain('osmanthus-moon');
-	expect(effectOn('2026-09-24T12:00')).toEqual([]);
-	expect(effectOn('1995-10-09T12:00')).toEqual(['solar-hanlu']); // Leap eighth month, without Mid-Autumn
+	expect(effectOn('2026-09-24T12:00')).toEqual(['autumn-leaves']);
+	expect(effectOn('1995-10-09T12:00')).toEqual(['solar-hanlu', 'autumn-leaves']); // Leap eighth month, without Mid-Autumn
 	expect(effectOn('2026-12-02T12:00')).toEqual([]);
 	expect(effectOn('2026-12-13T12:00')).toContain('memorial-day');
 });
@@ -132,6 +132,17 @@ function Layers({ eligible = true, generation = 1 }: { eligible?: boolean; gener
 function setAlwaysEffects(...effects: string[]) {
 	updateDecorationRules(() => effects.map((effect, index) => ({ ...always, id: `rule-${index}`, effect })));
 }
+
+it('mounts the two blossom species, maple and osmanthus, and the stationary summer pond', () => {
+	setAlwaysEffects('spring-blossoms', 'summer-pond', 'autumn-leaves');
+	const { container } = render(<Layers />);
+	const petals = container.querySelectorAll('.spring-blossoms .season-particle');
+	const leaves = container.querySelectorAll('.autumn-leaves .season-particle');
+	expect(petals).toHaveLength(32);
+	expect(leaves).toHaveLength(28);
+	expect(container.querySelector('.pond-left .pond-frog')?.getAttribute('src')).toContain('viewBox(6000,0,1200,150)');
+	expect(container.querySelector('.pond-bank .season-particle')).toBeNull();
+});
 
 it('stacks the winter village with the random six-arm snow crystals, preserving identity through reorder and pause', () => {
 	setLocale('en-US');

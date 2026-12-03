@@ -2,7 +2,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { calendarStartDate } from '../../../../../frontend/src/lib/time/calendarInterval';
 import { Temporal } from '../../../../../frontend/src/lib/time/temporal';
-import { decorationEffects, holidayRules } from '../../../../../frontend/src/lib/ui/decorationCatalog';
+import { allPresetRules, decorationEffects, holidayRules } from '../../../../../frontend/src/lib/ui/decorationCatalog';
 import {
 	decorationSnapshot, decorationStorageKey, initDecorationPreferences, readDecorationRules, updateDecorationRules
 } from '../../../../../frontend/src/lib/ui/decorationPreferences';
@@ -18,18 +18,38 @@ const previousDefaults = ['new-year', 'labour-day', 'mid-autumn', 'memorial-day'
 
 afterEach(() => localStorage.clear());
 
-it('loads 40 provider presets, sharing effects across holidays and stacking overlapping dates in list order', () => {
-	expect(holidayRules).toHaveLength(40);
+it('loads 43 default provider presets, sharing effects across holidays and stacking overlapping dates in list order', () => {
+	expect(decorationEffects).toHaveLength(40);
+	expect(allPresetRules).toHaveLength(46);
+	expect(holidayRules).toHaveLength(43);
 	for (const [time, expected] of [
 		['2026-01-01', ['fireworks']], ['2026-02-16', ['fireworks']], ['2026-02-17', ['fireworks', 'lantern-court']],
-		['2026-03-03', ['lantern-court']], ['2026-04-05', ['willow-rain', 'solar-qingming']], ['2026-05-02', ['harbour-shift']],
-		['2026-06-19', ['dragon-regatta']], ['2026-08-19', ['magpie-bridge']], ['2026-09-25', ['osmanthus-moon']],
-		['2026-10-18', ['chrysanthemum-ridge']], ['2026-12-13', ['memorial-day']], ['2026-12-25', ['winter-village', 'santa-flight', 'snowfall']],
-		['2020-10-01', ['osmanthus-moon', 'vermilion-tower']]
+		['2026-03-03', ['lantern-court', 'spring-blossoms']], ['2026-04-05', ['willow-rain', 'solar-qingming', 'spring-blossoms']], ['2026-05-02', ['harbour-shift', 'spring-blossoms']],
+		['2026-06-19', ['dragon-regatta', 'summer-pond']], ['2026-08-19', ['magpie-bridge', 'summer-pond']], ['2026-09-25', ['osmanthus-moon', 'autumn-leaves']],
+		['2026-10-18', ['chrysanthemum-ridge', 'autumn-leaves']], ['2026-12-13', ['memorial-day']], ['2026-12-25', ['winter-village', 'santa-flight', 'snowfall']],
+		['2020-10-01', ['osmanthus-moon', 'vermilion-tower', 'autumn-leaves']]
 	] as const) expect(activeOn(holidayRules, time + 'T12:00')).toEqual(expected);
 
 	const july = { id: 'july', effect: 'fireworks', enabled: true, schedule: { mode: 'always' } } as const;
 	expect(activeOn([july, ...holidayRules].reverse(), '2026-02-17T12:00')).toEqual(['lantern-court', 'fireworks']);
+});
+
+it('appends new seasonal defaults after a saved layout without changing its rows', () => {
+  const seasons = ['spring-blossoms', 'summer-pond', 'autumn-leaves'];
+  expect(decorationEffects.slice(-4).map(item => item.id)).toEqual(['snowfall', ...seasons]);
+  const existing = { id: 'manual', enabled: false, effect: 'snowfall', schedule: { mode: 'always' } } as const;
+  const oldDefaults = holidayRules.filter(rule => !seasons.includes(rule.effect)).map(rule => rule.id);
+  const chosen = oldDefaults.find(id => id === 'preset:snowfall:christmas')!;
+  localStorage.setItem(decorationStorageKey, JSON.stringify({ order: [existing.id, chosen], rules: [existing],
+    hidden: oldDefaults.filter(id => id !== chosen), disabled: [chosen] }));
+  const loaded = readDecorationRules(localStorage);
+  expect(loaded[0]).toEqual(existing);
+  expect(loaded[1]).toMatchObject({id: chosen, enabled: false});
+  expect(loaded.slice(2).map(rule => rule.effect)).toEqual(seasons);
+  for (const [date, effects] of [
+    ['2026-02-28', []], ['2026-03-01', [seasons[0]]], ['2026-06-01', [seasons[1]]],
+    ['2026-09-01', [seasons[2]]], ['2026-12-01', []]
+  ] as const) expect(activeOn(loaded, date + 'T00:00')).toEqual(effects);
 });
 
 it('applies each general holiday for one day using the same calendar as its decoration preset', () => {
@@ -71,7 +91,7 @@ it('migrates dated v2 recurrences while distinguishing a stock holiday from a cu
 it('extends an untouched v1 schedule, retaining the relative order of existing holiday rows', () => {
 	localStorage.setItem(v1, JSON.stringify([...previousDefaults].reverse()));
 	const migrated = readDecorationRules(localStorage);
-	expect(migrated).toHaveLength(40);
+	expect(migrated).toHaveLength(43);
 	expect(migrated.slice(0, 3).map(rule => rule.effect)).toEqual(['winter-village', 'snowfall', 'vermilion-tower']);
 	expect(activeOn(migrated, '2026-12-25T12:00')).toEqual(['winter-village', 'snowfall', 'santa-flight']);
 });
@@ -145,8 +165,8 @@ it.each([false, true])('retains v1 choices through a build missing festivals (sn
 		const stopStock = reduced.initDecorationPreferences();
 		try {
 			const restored = readDecorationRules(localStorage);
-			expect(restored).toHaveLength(40);
-			expect(activeOn(restored, '2026-05-02T12:00')).toEqual(['harbour-shift']);
+			expect(restored).toHaveLength(43);
+			expect(activeOn(restored, '2026-05-02T12:00')).toEqual(['harbour-shift', 'spring-blossoms']);
 		} finally { stopStock(); }
 	} finally {
 		vi.doUnmock('../../../../../frontend/src/lib/ui/decorationPacks/festivals');

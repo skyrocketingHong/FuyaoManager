@@ -7,6 +7,12 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the
 product uses the `Y.M.P` version scheme. API and theme-contract versions
 are maintained separately.
 
+## 0.20.0 - 2026-12-03
+
+- Cherry and peach blossoms drift across the screen from March through May. A lotus pond appears along the bottom edge from June through August. Maple leaves and osmanthus flowers fall from September through November.
+- A breeze stirs the lotus leaves and flowers, a frog jumps, dragonflies fly over the pond, and ripples spread across the water.
+- The decoration catalog now offers 40 effects and 46 presets. New schedules enable 43 rules. The three seasonal rules follow the existing calendar months, and the winter snowfall preset remains optional.
+
 ## 0.19.1 - 2026-12-03
 
 - The 24 solar terms have new seasonal illustrations with separately animated details. Nine festival scenes now have their own movements, including a spreading boat wake, a swinging lantern and rising chimney smoke.

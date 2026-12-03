@@ -1,6 +1,8 @@
 import './holiday-scenes.css';
 import './season-motion.css';
 import './solar-motion.css';
+import { SeasonalScene } from './SeasonalSceneLayer';
+import { isSeasonalEffect } from './seasonalScene';
 
 // Original artwork from robot-platform/modules/decoration.festivals (accea6b0).
 const illustrations = import.meta.glob<string>('./scenes/*.svg', {
@@ -10,6 +12,7 @@ const illustrations = import.meta.glob<string>('./scenes/*.svg', {
 export function HolidayScene({ effect }: { effect: string }) {
 	const src = illustrations[`./scenes/${effect}.svg`];
 	if (!src) return null;
+	if (isSeasonalEffect(effect)) return <SeasonalScene effect={effect} src={src} />;
 	if (effect === 'santa-flight') return <div className="santa-flight"><img src={src} alt="" draggable={false} /></div>;
 	if (effect.startsWith('solar-')) return <div className="solar-term-scene">
 		<img className="term-still" src={src} alt="" draggable={false} />

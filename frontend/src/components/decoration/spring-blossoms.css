@@ -1,0 +1,42 @@
+/* The complete first tile is also the fallback art on earlier robot hosts. */
+body[data-decoration-parts] > .decoration-illustration { position: absolute; top: 12%; right: 7%; width: 26px; height: auto; }
+.spring-blossoms { display: none; position: absolute; inset: 0; overflow: clip; pointer-events: none; }
+.spring-blossoms .season-particle { position: absolute; top: -48px; aspect-ratio: 1; }
+.spring-blossoms :is(.season-sway, .season-face) { display: block; width: 100%; height: 100%; }
+.spring-blossoms .season-face { background: var(--season-face) center / contain no-repeat; transform-origin: 55% 62%; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .spring-blossoms { display: block; }
+  .spring-blossoms .season-particle { animation: blossom-descent 21s linear infinite; }
+  .spring-blossoms .season-sway { animation: blossom-breeze 7s ease-in-out infinite; }
+  .spring-blossoms .season-face { animation: blossom-turn 6s ease-in-out infinite; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .spring-blossoms .season-floret .season-face { animation-name: blossom-rock; }
+}
+@keyframes blossom-rock {
+  0%, 100% { transform: rotate(var(--season-tilt)) scaleX(.98); }
+  36% { transform: rotate(calc(var(--season-tilt) - 24deg)) scaleX(.84); }
+  72% { transform: rotate(calc(var(--season-tilt) + 15deg)) scaleX(.90); }
+}
+@media (max-width: 767px) {
+  .spring-blossoms .season-particle:nth-child(even) { display: none; }
+}
+:where([data-paused], html[data-motion-paused="true"]) .spring-blossoms :is(.season-particle,.season-sway,.season-face) {
+  animation-play-state: paused;
+}
+@keyframes blossom-descent {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(var(--season-travel), calc(100vh + 96px), 0); }
+}
+@keyframes blossom-breeze {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(-7deg); }
+  31% { transform: translate3d(var(--season-sway), -6px, 0) rotate(10deg); }
+  68% { transform: translate3d(calc(var(--season-sway) * -.48), 3px, 0) rotate(-12deg); }
+}
+@keyframes blossom-turn {
+  0%, 100% { transform: rotate(var(--season-tilt)) scaleX(.94); }
+  27% { transform: rotate(calc(var(--season-tilt) + 31deg)) scaleX(.74); }
+  49% { transform: rotate(calc(var(--season-tilt) + 48deg)) scaleX(.29); }
+  73% { transform: rotate(calc(var(--season-tilt) + 18deg)) scaleX(.85); }
+}

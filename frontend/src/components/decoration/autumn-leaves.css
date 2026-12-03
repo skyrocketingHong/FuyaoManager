@@ -1,0 +1,43 @@
+body[data-decoration-parts] > .decoration-illustration { position: absolute; top: 14%; left: 8%; width: 34px; height: auto; }
+.autumn-leaves { display: none; position: absolute; inset: 0; overflow: clip; pointer-events: none; }
+.autumn-leaves .season-particle { position: absolute; top: -56px; aspect-ratio: 1; }
+.autumn-leaves :is(.season-sway, .season-face) { display: block; width: 100%; height: 100%; }
+.autumn-leaves .season-face { background: var(--season-face) center / contain no-repeat; transform-origin: 49% 57%; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .autumn-leaves { display: block; }
+  .autumn-leaves .season-particle { animation: autumn-descent 20s linear infinite; }
+  .autumn-leaves .season-sway { animation: autumn-eddy 8s ease-in-out infinite; }
+  .autumn-leaves .season-face { animation: autumn-bank 7s ease-in-out infinite; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .autumn-leaves .season-floret .season-face { animation-name: osmanthus-turn; }
+}
+@keyframes osmanthus-turn {
+  0%, 100% { transform: rotate(var(--season-tilt)) scaleX(.85); }
+  44% { transform: rotate(calc(var(--season-tilt) - 36deg)) scaleX(.96); }
+  72% { transform: rotate(calc(var(--season-tilt) - 14deg)) scaleX(.64); }
+}
+@media (max-width: 767px) {
+  .autumn-leaves .season-particle:nth-child(even) { display: none; }
+}
+:where([data-paused], html[data-motion-paused="true"]) .autumn-leaves :is(.season-particle,.season-sway,.season-face) {
+  animation-play-state: paused;
+}
+@keyframes autumn-descent {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(var(--season-travel), calc(100vh + 112px), 0); }
+}
+@keyframes autumn-eddy {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(-13deg); }
+  25% { transform: translate3d(var(--season-sway), -7px, 0) rotate(15deg); }
+  44% { transform: translate3d(calc(var(--season-sway) * .72), -1px, 0) rotate(23deg); }
+  72% { transform: translate3d(calc(var(--season-sway) * -.78), 6px, 0) rotate(-20deg); }
+}
+@keyframes autumn-bank {
+  0% { transform: rotate(var(--season-tilt)) scaleX(.88); }
+  26% { transform: rotate(calc(var(--season-tilt) + 74deg)) scaleX(.47); }
+  53% { transform: rotate(calc(var(--season-tilt) + 153deg)) scaleX(-.91); }
+  74% { transform: rotate(calc(var(--season-tilt) + 247deg)) scaleX(-.37); }
+  100% { transform: rotate(calc(var(--season-tilt) + 360deg)) scaleX(.88); }
+}

@@ -13,7 +13,7 @@ import Icon from '../icons/Icon';
 
 const availableEffects = new Set<string>(decorationEffects.map(({ id }) => id));
 const forcedColors = '(forced-colors: active)';
-const staticEffects = new Set([...availableEffects].filter(id => id !== 'snowfall' && id !== 'santa-flight'));
+const staticEffects = new Set([...availableEffects].filter(id => id !== 'snowfall' && id !== 'santa-flight' && id !== 'spring-blossoms' && id !== 'autumn-leaves'));
 const unavailable = () => '';
 const noSubscription = () => () => {};
 const isDocumentVisible = () => !document.hidden;
