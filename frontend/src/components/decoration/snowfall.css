@@ -22,10 +22,34 @@
   position: absolute;
   inset: auto 0 0;
   width: 100%;
-  height: 20px;
-  fill: #b6ccd9;
-  stroke: #d7e6eb;
-  stroke-width: 1.3;
+  height: 28px;
+  --snow-crest: #f7fcff;
+  --snow-powder: #e5f0f5;
+  --snow-shade: #9db8c9;
+}
+
+.platform-snowbank .snowbank-crest { stop-color: var(--snow-crest); }
+.platform-snowbank .snowbank-powder { stop-color: var(--snow-powder); }
+.platform-snowbank .snowbank-shade { stop-color: var(--snow-shade); }
+.platform-snowbank .snowbank-back {
+  stroke: var(--snow-crest);
+  stroke-width: .85;
+  filter: drop-shadow(0 -.6px .7px #a3c4d483);
+}
+.platform-snowbank .snowbank-fold {
+  fill: var(--snow-shade);
+  opacity: .35;
+  stroke: var(--snow-powder);
+  stroke-width: .8;
+}
+.platform-snowbank .snowbank-front {
+  fill: var(--snow-powder);
+  stroke: var(--snow-crest);
+  stroke-width: .85;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .platform-snowbank-ridge { transition: d 440ms ease-out; }
 }
 
 .platform-snowfield[data-snow-fallback] .platform-snow-crystal {
@@ -33,6 +57,7 @@
 }
 
 @keyframes crystal-fallback-fall {
-  from { transform: translate3d(0, -48px, 0) rotate(-18deg); }
-  to { transform: translate3d(12px, 100vh, 0) rotate(18deg); }
+  from { transform: translate3d(0, -48px, 0) rotate(-18deg); opacity: 1; }
+  96% { transform: translate3d(11px, calc(100vh - 90% - var(--snow-depth, 0px)), 0) rotate(17deg); opacity: 1; }
+  to { transform: translate3d(12px, calc(100vh - 60% - var(--snow-depth, 0px)), 0) rotate(18deg) scale(.72); opacity: 0; }
 }

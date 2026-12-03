@@ -1,25 +1,25 @@
 // The bundled effects supply their own holiday occurrences, as in robot-platform accea6b0.
 import type { MessageKey } from '../i18n/index';
-import { decorationHolidays, type DecorationRule, type DecorationSchedule } from './decorationSchedule';
+import { decorationHolidays, type SolarTermId, type DecorationRule, type DecorationSchedule } from './decorationSchedule';
 
 type KeySuffix<Key extends string, Prefix extends string> = Key extends `${Prefix}${infer Tail}` ? Tail : never;
-export type DecorationEffectId = KeySuffix<MessageKey, 'decoration.effect.'>;
+type FestivalEffectId = KeySuffix<MessageKey, 'decoration.effect.'>;
+export type DecorationEffectId = FestivalEffectId | `solar-${SolarTermId}`;
 type HolidayKey = (typeof decorationHolidays)[number]['id'] | 'national-memorial';
 
 type AnnualPreset = readonly [holiday: HolidayKey, days?: number];
 export type DecorationPreset = { id: string; label: MessageKey; schedule: DecorationSchedule; default?: false };
-export type DecorationPack = readonly {
-	id: DecorationEffectId;
+export type DecorationPack = readonly ({
 	presets: readonly (AnnualPreset | DecorationPreset)[];
-}[];
+} & ({ id: FestivalEffectId; label?: never } | { id: `solar-${SolarTermId}`; label: MessageKey }))[];
 
-export type DecorationEffect = { id: DecorationEffectId; label: `decoration.effect.${DecorationEffectId}`; presets: readonly DecorationPreset[] };
+export type DecorationEffect = { id: DecorationEffectId; label: MessageKey; presets: readonly DecorationPreset[] };
 
 const packs = import.meta.glob<DecorationPack>('./decorationPacks/*.ts', { eager: true, import: 'default' });
 
 export const decorationEffects: readonly DecorationEffect[] = Object.keys(packs).sort().flatMap(path =>
-	packs[path].map(({ id, presets }): DecorationEffect => ({
-		id, label: `decoration.effect.${id}`,
+	packs[path].map(({ id, label, presets }): DecorationEffect => ({
+		id, label: label ?? `decoration.effect.${id as FestivalEffectId}`,
 		presets: presets.map((preset): DecorationPreset => {
 			if ('schedule' in preset) return preset;
 			const [holiday, days = 1] = preset;

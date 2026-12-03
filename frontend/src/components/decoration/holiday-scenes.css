@@ -8,8 +8,7 @@
 }
 
 .platform-decoration[data-paused] { visibility: hidden; }
-.platform-decoration[data-paused] .holiday-scene,
-.platform-decoration[data-paused] .holiday-scene i { animation-play-state: paused; }
+
 
 @media (forced-colors: active) {
 	.platform-decoration { display: none; }
@@ -25,40 +24,142 @@
 
 /* Scene framing from robot-platform/modules/decoration.festivals/assets. */
 [data-effect="chrysanthemum-ridge"] .holiday-scene { bottom: 0; right: 0; width: clamp(154px, 22vw, 294px); }
-[data-effect="dragon-regatta"] .holiday-scene { bottom: 0; right: 1.5%; width: clamp(152px, 21vw, 281px); }
+[data-effect="dragon-regatta"] .holiday-scene { bottom: 0; right: 0; width: clamp(152px, 21vw, 281px); }
 [data-effect="fireworks"] .holiday-scene { top: 4.2rem; right: 1.5%; width: clamp(142px, 22vw, 306px); }
-[data-effect="harbour-shift"] .holiday-scene { bottom: 0; right: 1%; width: clamp(157px, 21vw, 282px); }
-[data-effect="lantern-court"] .holiday-scene { top: 0; left: 1%; width: clamp(105px, 16vw, 213px); }
-[data-effect="magpie-bridge"] .holiday-scene { top: 3.7rem; right: 1.5%; width: clamp(132px, 19vw, 259px); }
+[data-effect="harbour-shift"] .holiday-scene { bottom: 0; right: 0; width: clamp(157px, 21vw, 282px); }
+[data-effect="lantern-court"] .holiday-scene { top: 0; left: 0; width: clamp(105px, 16vw, 213px); }
+[data-effect="magpie-bridge"] .holiday-scene { top: 3.7rem; right: 0; width: clamp(132px, 19vw, 259px); }
 [data-effect="osmanthus-moon"] .holiday-scene { top: 0; right: 0; width: clamp(130px, 16vw, 230px); }
-[data-effect="vermilion-tower"] .holiday-scene { bottom: 0; left: 1.5%; width: clamp(154px, 20vw, 280px); }
+[data-effect="vermilion-tower"] .holiday-scene { bottom: 0; left: 0; width: clamp(154px, 20vw, 280px); }
 [data-effect="willow-rain"] .holiday-scene { top: 0; right: 0; width: clamp(125px, 17vw, 243px); }
-[data-effect="winter-village"] .holiday-scene { bottom: 0; right: 1%; width: clamp(145px, 19vw, 271px); }
+[data-effect="winter-village"] .holiday-scene { bottom: 0; right: 0; width: clamp(145px, 19vw, 271px); }
+
+.holiday-scene .holiday-detail { display: none; }
+
+/* Distant geese above the mountain pass. */
+[data-effect="chrysanthemum-ridge"] .holiday-scene {
+  --detail-window: 15.75% 15.76%, 34.25% 15.76%, 34.25% 31.52%, 15.75% 31.52%, 15.75% 15.76%;
+  --detail-origin: 25% 25.45%;
+  --detail-from: translate(-1.2%, 1.1%) rotate(-1deg);
+  --detail-to: translate(2.4%, -2.1%) rotate(1deg);
+  --detail-faint: 1;
+  --detail-bright: 1;
+  --detail-cycle: 9s;
+}
+
+/* The small wake behind the stern. */
+[data-effect="dragon-regatta"] .holiday-scene {
+  --detail-window: 1.66% 72.54%, 20.53% 72.54%, 20.53% 90.85%, 1.66% 90.85%, 1.66% 72.54%;
+  --detail-origin: 12.91% 80.99%;
+  --detail-from: translate(-1.1%, .4%) scaleX(.94);
+  --detail-to: translate(1.4%, -.6%) scaleX(1.04);
+  --detail-faint: 0.55;
+  --detail-bright: 1;
+  --detail-cycle: 3.8s;
+}
+
+/* Crane hook suspended from the boom. */
+[data-effect="harbour-shift"] .holiday-scene {
+  --detail-window: 46% 22.15%, 50.33% 22.15%, 50.33% 41.14%, 46% 41.14%, 46% 22.15%;
+  --detail-origin: 48.33% 22.15%;
+  --detail-from: rotate(-4deg);
+  --detail-to: rotate(5deg);
+  --detail-faint: 1;
+  --detail-bright: 1;
+  --detail-cycle: 5.8s;
+}
+
+/* The large silk lantern pivots beneath its cord. */
+[data-effect="lantern-court"] .holiday-scene {
+  --detail-window: 7.14% 18.33%, 48.81% 18.33%, 48.81% 87.78%, 7.14% 87.78%, 7.14% 18.33%;
+  --detail-origin: 26.19% 18.89%;
+  --detail-from: rotate(-3deg);
+  --detail-to: rotate(3deg);
+  --detail-faint: 1;
+  --detail-bright: 1;
+  --detail-cycle: 5.5s;
+}
+
+/* Two stars in the space above the bridge. */
+[data-effect="magpie-bridge"] .holiday-scene {
+  --detail-window: 41.01% 12.99%, 58.99% 12.99%, 58.99% 36.36%, 41.01% 36.36%, 41.01% 12.99%;
+  --detail-origin: 49.64% 27.27%;
+  --detail-from: scale(.86);
+  --detail-to: scale(1.11);
+  --detail-faint: 0.4;
+  --detail-bright: 1;
+  --detail-cycle: 4.5s;
+}
+
+/* Loose osmanthus blossoms below the flowering bough. */
+[data-effect="osmanthus-moon"] .holiday-scene {
+  --detail-window: 81.54% 43.09%, 93.85% 43.09%, 93.85% 60.77%, 81.54% 60.77%, 81.54% 43.09%;
+  --detail-origin: 87.31% 51.38%;
+  --detail-from: translate(.5%, -1.4%) rotate(-9deg);
+  --detail-to: translate(-1.6%, 2.5%) rotate(11deg);
+  --detail-faint: 0.64;
+  --detail-bright: 1;
+  --detail-cycle: 6.8s;
+}
+
+/* The western cloud moves past the gate while the roofs stay still. */
+[data-effect="vermilion-tower"] .holiday-scene {
+  --detail-window: 1.95% 21.19%, 28.25% 21.19%, 28.25% 38.41%, 1.95% 38.41%, 1.95% 21.19%;
+  --detail-origin: 14.61% 32.45%;
+  --detail-from: translate(-.7%, .4%);
+  --detail-to: translate(2.5%, -.8%);
+  --detail-faint: 0.75;
+  --detail-bright: 1;
+  --detail-cycle: 10s;
+}
+
+/* A swallow glides beneath the willow fronds. */
+[data-effect="willow-rain"] .holiday-scene {
+  --detail-window: 0.77% 44.94%, 21.54% 44.94%, 21.54% 76.97%, 0.77% 76.97%, 0.77% 44.94%;
+  --detail-origin: 11.15% 60.67%;
+  --detail-from: translate(-.8%, 1.5%) rotate(-2deg);
+  --detail-to: translate(1.7%, -2.3%) rotate(3deg);
+  --detail-faint: 1;
+  --detail-bright: 1;
+  --detail-cycle: 5.8s;
+}
+
+/* Smoke rises from the cottage chimney. */
+[data-effect="winter-village"] .holiday-scene {
+  --detail-window: 53.95% 12.2%, 62.2% 12.2%, 62.2% 34.76%, 53.95% 34.76%, 53.95% 12.2%;
+  --detail-origin: 58.76% 33.54%;
+  --detail-from: translate(-.2%, .3%) scale(.94);
+  --detail-to: translate(1.4%, -2.8%) scale(1.06);
+  --detail-faint: 0.91;
+  --detail-bright: 0.47;
+  --detail-cycle: 6.3s;
+}
 
 @media (prefers-reduced-motion: no-preference) {
-	[data-effect="lantern-court"] .holiday-scene {
-		transform-origin: 46% 0;
-		animation: holiday-hanging-silk 8s ease-in-out infinite alternate;
-	}
-	@keyframes holiday-hanging-silk { from { transform: rotate(-1.4deg); } to { transform: rotate(1.4deg); } }
-
-	/* Align the sparks with the three burst centers in the 296 × 170 artwork. */
-	[data-effect="fireworks"] .holiday-scene i {
-		position: absolute;
-		left: 68.2%;
-		top: 39.4%;
-		width: 34%;
-		aspect-ratio: 1;
-		translate: -50% -50%;
-		background: repeating-conic-gradient(from 13deg, #f8c978 0deg 2deg, transparent 2deg 23deg);
-		mask: radial-gradient(closest-side, transparent 77%, black 85%, transparent 98%);
-		animation: holiday-spark-bloom 7.4s ease-out infinite;
-	}
-	[data-effect="fireworks"] .holiday-scene i:nth-of-type(2) { left: 26%; top: 36.5%; width: 20.5%; animation-delay: -2.3s; }
-	[data-effect="fireworks"] .holiday-scene i:nth-of-type(3) { left: 90.2%; top: 69.4%; width: 14%; animation-delay: -4.8s; }
-	@keyframes holiday-spark-bloom {
-		0%, 55%, 100% { opacity: 0; transform: scale(.45); }
-		66% { opacity: .8; }
-		93% { opacity: 0; transform: scale(1.22); }
-	}
+  .holiday-scene:has(.holiday-detail) > img:first-child {
+    clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, var(--detail-window), 0 0);
+  }
+  :is(
+    [data-effect="chrysanthemum-ridge"],
+    [data-effect="dragon-regatta"],
+    [data-effect="harbour-shift"],
+    [data-effect="lantern-court"],
+    [data-effect="magpie-bridge"],
+    [data-effect="osmanthus-moon"],
+    [data-effect="vermilion-tower"],
+    [data-effect="willow-rain"],
+    [data-effect="winter-village"]
+  ) .holiday-scene .holiday-detail {
+    position: absolute;
+    inset: 0;
+    display: block;
+    clip-path: polygon(var(--detail-window));
+    transform-origin: var(--detail-origin);
+    animation: holiday-scene-detail var(--detail-cycle) ease-in-out infinite alternate;
+  }
+  @keyframes holiday-scene-detail {
+    from { transform: var(--detail-from); opacity: var(--detail-faint); }
+    to { transform: var(--detail-to); opacity: var(--detail-bright); }
+  }
 }
+.platform-decoration[data-paused] .holiday-scene .holiday-detail { animation-play-state: paused; }

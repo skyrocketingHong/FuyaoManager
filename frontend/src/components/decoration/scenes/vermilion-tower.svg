@@ -3,10 +3,14 @@
     <linearGradient id="wall" x2="0" y2="1"><stop stop-color="#c67857"/><stop offset="1" stop-color="#aa5249"/></linearGradient>
     <g id="columns" stroke="#9d5547" stroke-width="3.2"><path d="M0 0v13m14 -13v13m14 -13v13m14 -13v13m14 -13v13m14 -13v13m14 -13v13"/></g>
     <path id="cloud" d="M0 0q11 -5 23 -3 -4 -7 2 -10 6 -3 10 3 2 -9 11 -8 8 1 9 8 9 -3 16 2 5 -1 11 1" fill="none" stroke="#cc9b69" stroke-width="1.4" stroke-linecap="round"/>
+    <linearGradient id="ground-haze" gradientUnits="userSpaceOnUse" x1="0" y1="118" x2="0" y2="139"><stop stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></linearGradient>
+    <mask id="ground-edge" maskUnits="userSpaceOnUse" x="0" y="0" width="308" height="151"><rect width="308" height="151" fill="url(#ground-haze)"/></mask>
   </defs>
   <circle cx="112" cy="39" r="16" fill="#dbab75"/>
   <use href="#cloud" transform="translate(15 56) scale(.85)"/><use href="#cloud" transform="translate(223 52) scale(.83)"/>
-  <path d="M4 128q40 -17 78 -17 35 -3 70 -16 30 11 63 11 45 0 88 17v14H4z" fill="#ac9d85"/>
+  <g mask="url(#ground-edge)">
+    <path d="M4 128q40 -17 78 -17 35 -3 70 -16 30 11 63 11 45 0 88 17v14H4z" fill="#ac9d85"/>
+  </g>
   <path d="M45 111h210l11 24H33z" fill="url(#wall)" stroke="#97604e" stroke-width="1.1"/>
   <path d="M42 111h215v4H42z" fill="#dcad80"/>
   <g fill="#825449"><path d="M87 135v-7q5 -8 10 0v7zm26 0v-8q5 -9 10 0v8zm30 0v-11q8 -13 16 0v11zm36 0v-8q5 -9 10 0v8zm26 0v-7q5 -8 10 0v7z"/></g>

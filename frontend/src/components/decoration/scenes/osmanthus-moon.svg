@@ -18,5 +18,6 @@
     <path d="M64 138q-8 -10 -15 -5 -5 7 4 13 7 3 13 -1" fill="#f1e8d5"/>
   </g>
   <circle cx="113" cy="87" r="1.9" fill="#554d48"/><path d="M119 91l5 1m-7 3 11 2" fill="none" stroke="#b79e81"/>
+  <g><use href="#flower" transform="translate(231 83) rotate(24) scale(.46)"/><use href="#flower" transform="translate(224 98) rotate(-17) scale(.31)"/></g>
   <path d="M139 136q18 -6 32 -5 -11 -5 -3 -9 4 -3 9 1 1 -7 10 -6 9 1 8 8 11 -3 22 1" fill="none" stroke="#c6a271" stroke-width="1.6" stroke-linecap="round"/>
 </svg>

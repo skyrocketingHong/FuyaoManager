@@ -7,6 +7,12 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the
 product uses the `Y.M.P` version scheme. API and theme-contract versions
 are maintained separately.
 
+## 0.19.0 - 2026-12-03
+
+- Schedule a distinct illustration for each of the 24 Chinese solar terms. Each rule matches the local calendar day of its term. Santa’s sleigh joins the Christmas schedule alongside the winter village and snowfall. The console now has 37 effects and 43 presets, including 40 default rules.
+- Festival illustrations fit more closely around their artwork. Small details such as the dragon boat’s wake and the harbour crane’s hook move independently. Fireworks use a locally implemented, silent Canvas animation with rising shells, particle bursts and fading trails. [Firework Simulator visual reference](https://github.com/NianBroken/Firework_Simulator)
+- Snowflakes settle into the snow, shrink and fade. Each landing adds to the surrounding drifts, with a shared surface for the three layers of snow.
+
 ## 0.18.0 - 2026-12-02
 
 - Display every matching decoration in table order, drawing each effect once. Fifteen presets cover Chinese statutory and traditional holidays, Christmas and National Memorial Day. Fireworks can appear with lanterns at Spring Festival, and the robot platform’s denser, mixed-size snowflakes can fall over a winter village at Christmas.

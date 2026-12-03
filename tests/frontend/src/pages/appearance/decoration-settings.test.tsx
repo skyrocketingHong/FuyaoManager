@@ -57,6 +57,17 @@ it('offers effect-specific winter above general rules and preserves the existing
 	expect(screen.queryByText('Layer order')).toBeNull();
 });
 
+it('chooses a solar term from the general rules and stores its ID', async () => {
+	mount(decorationEffects.filter(effect => effect.id === 'snowfall'));
+	fireEvent.click(screen.getByRole('button', { name: 'Add rule' }));
+	const dialog = await screen.findByRole('dialog', { name: 'Add rule' });
+	await choose(dialog, 'Schedule', 'Annual solar term');
+	await choose(dialog, 'Solar term', 'Winter Solstice');
+	fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+	await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+	expect(readDecorationRules(localStorage)[0].schedule).toEqual({ mode: 'solar-term', term: 'dongzhi' });
+});
+
 it('uses the same layer handle for position selection and dragging, suppressing the click after a drop', async () => {
 	const initial = [holidayRules[0], holidayRules[4]];
 	updateDecorationRules(() => initial);
@@ -102,11 +113,11 @@ it('imports every missing preset once and keeps edited, disabled and reordered e
 	fireEvent.click(button);
 	expect(decorationSnapshot()).toEqual([customWinter, limited, edited, holidayRules[0],
 		...allPresetRules.filter(rule => ![winter.id, edited.id, holidayRules[0].id].includes(rule.id))]);
-	expect(decorationSnapshot()).toHaveLength(19);
+	expect(decorationSnapshot()).toHaveLength(44);
 	expect(button.hasAttribute('disabled')).toBe(true);
 	expect(screen.queryByText('Layer order')).toBeNull();
 	fireEvent.click(button);
-	expect(decorationSnapshot()).toHaveLength(19);
+	expect(decorationSnapshot()).toHaveLength(44);
 	expect(readDecorationRules(localStorage)).toEqual(decorationSnapshot());
 });
 

@@ -8,7 +8,7 @@ import { useUnsavedGuard } from '../../lib/editing/useUnsavedGuard';
 import { t } from '../../lib/i18n/index';
 import { Temporal } from '../../lib/time/temporal';
 import {
-	decorationHolidays, decorationSeasons, normalizeDecorationDateRange, normalizeDecorationSchedule,
+	decorationHolidays, decorationSeasons, decorationSolarTerms, normalizeDecorationDateRange, normalizeDecorationSchedule,
 	sameDecorationSchedule, type DecorationRule, type DecorationSchedule
 } from '../../lib/ui/decorationSchedule';
 import { discardDraftOptions, useConfirmDialog } from '../../lib/ui/confirmation';
@@ -16,7 +16,7 @@ import { discardDraftOptions, useConfirmDialog } from '../../lib/ui/confirmation
 type Draft = Pick<DecorationRule, 'effect' | 'schedule' | 'dateRange'>;
 type Mode = DecorationSchedule['mode'];
 type Field = 'start' | 'end' | 'date-start' | 'date-end' | `interval-${string}`;
-const modes: readonly Mode[] = ['always', 'calendar', 'holiday', 'period', 'daily', 'custom'];
+const modes: readonly Mode[] = ['always', 'calendar', 'holiday', 'solar-term', 'period', 'daily', 'custom'];
 const ends = ['start', 'end'] as const;
 const noDates = { start: '', end: '' };
 
@@ -25,6 +25,7 @@ function initialSchedule(mode: Mode): DecorationSchedule {
 		case 'calendar': return newCalendarInterval();
 		case 'always': return { mode };
 		case 'holiday': return { mode, holiday: 'new-year' };
+		case 'solar-term': return { mode, term: 'lichun' };
 		case 'period': return { mode, period: 'spring' };
 		case 'daily':
 		case 'custom': return { mode, ...noDates };
@@ -36,6 +37,7 @@ export function decorationScheduleLabel(schedule: DecorationSchedule): string {
 		case 'calendar': return calendarIntervalLabel(schedule);
 		case 'always': return t('decoration.schedule.always');
 		case 'holiday': return t(`decoration.holiday.${schedule.holiday}`);
+		case 'solar-term': return t(`decoration.solarTerm.${schedule.term}`);
 		case 'period': return t(`decoration.season.${schedule.period}`);
 		case 'daily': return t(Temporal.PlainTime.compare(schedule.end, schedule.start) < 0
 			? 'decoration.overnightHours' : 'decoration.hours', schedule);
@@ -149,6 +151,12 @@ export function DecorationRuleForm({ open, rule, effects, onClose, onRemove, onS
 					<Select id={fieldId('holiday')} value={schedule.holiday} virtual={false}
 						options={decorationHolidays.map(({ id: value }) => ({ value, label: t(`decoration.holiday.${value}`) }))}
 						onChange={(holiday) => changeSchedule({ mode: 'holiday', holiday })} />
+				</div>}
+				{schedule.mode === 'solar-term' && <div className="decoration-rule-field">
+					<label htmlFor={fieldId('term')}>{t('decoration.solarTerm')}</label>
+					<Select id={fieldId('term')} value={schedule.term} virtual={false}
+						options={decorationSolarTerms.map(({ id: value }) => ({ value, label: t(`decoration.solarTerm.${value}`) }))}
+						onChange={term => changeSchedule({ mode: 'solar-term', term })} />
 				</div>}
 				{schedule.mode === 'period' && <div className="decoration-rule-field">
 					<label htmlFor={fieldId('period')}>{t('decoration.season')}</label>

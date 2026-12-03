@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { expect, it, vi } from 'vitest';
-import { makeCrystal, startSnowfall } from '../../../../../frontend/src/components/decoration/snowfallMotion';
+import { makeCrystal, snowbankHeight, startSnowfall } from '../../../../../frontend/src/components/decoration/snowfallMotion';
 
 it('releases a dragged crystal from the pointer position and deposits snow beneath the landing', () => {
 	const field = document.createElement('div');
@@ -51,8 +51,18 @@ it('releases a dragged crystal from the pointer position and deposits snow benea
 		expect(animations[1].frames[0].transform).toContain('translate3d(220px,100px,0)');
 		animations[1].onfinish!();
 		const points = Array.from(bank.getAttribute('d')!.matchAll(/Q([\d.]+) ([\d.]+)/g), ([, x, y]) => [Number(x), Number(y)]);
-		expect(points.some(([x, y]) => x > 135 && x < 200 && y < 20)).toBe(true);
-		expect(points.every(([x, y]) => (x > 110 && x < 215) || y === 20)).toBe(true);
+		expect(points.some(([x, y]) => x > 135 && x < 200 && y < snowbankHeight)).toBe(true);
+		expect(points.every(([x, y]) => (x > 110 && x < 215) || y === snowbankHeight)).toBe(true);
+		const settling = animations[2];
+		expect(settling.frames[0].transform).toBe(animations[1].frames.at(-1)?.transform);
+		expect(settling.frames.map(frame => frame.opacity)).toEqual([1, .70, 0]);
+		motion.setPaused(true);
+		expect(settling.pause).toHaveBeenCalledOnce();
+		motion.setPaused(false);
+		point('pointerdown', document.body);
+		expect(settling.cancel).not.toHaveBeenCalled();
+		settling.onfinish!();
+		expect(animations).toHaveLength(4);
 	} finally {
 		motion.stop();
 		if (native) Object.defineProperty(Element.prototype, 'animate', native);
@@ -63,5 +73,31 @@ it('releases a dragged crystal from the pointer position and deposits snow benea
 		button.remove();
 	}
 	expect(animations[2].cancel).toHaveBeenCalled();
-	expect(animations[2].onfinish).toBeNull();
+	expect(animations[3].onfinish).toBeNull();
+	expect(animations[3].cancel).toHaveBeenCalled();
+});
+
+it('accumulates CSS-only snow at each lane and pauses that surface with the layer', () => {
+	const field = document.createElement('div');
+	Object.defineProperties(field, { clientWidth: { value: 500 }, clientHeight: { value: 400 } });
+	const flake = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+	const bank = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+	flake.setAttribute('class', 'platform-snow-crystal');
+	field.append(flake, bank);
+	const motion = startSnowfall(field, bank, [makeCrystal()])!;
+	try {
+		expect(field.hasAttribute('data-snow-fallback')).toBe(true);
+		const empty = bank.getAttribute('d');
+		const land = () => flake.dispatchEvent(new Event('animationiteration', { bubbles: true }));
+		land();
+		const first = bank.getAttribute('d');
+		expect(first).not.toBe(empty);
+		motion.setPaused(true);
+		land();
+		expect(bank.getAttribute('d')).toBe(first);
+		motion.setPaused(false);
+		land();
+		expect(bank.getAttribute('d')).not.toBe(first);
+	} finally { motion.stop(); }
+	expect(field.hasAttribute('data-snow-fallback')).toBe(false);
 });

@@ -6,7 +6,7 @@ import { decorationEffects, holidayRules } from '../../../../../frontend/src/lib
 import {
 	decorationSnapshot, decorationStorageKey, initDecorationPreferences, readDecorationRules, updateDecorationRules
 } from '../../../../../frontend/src/lib/ui/decorationPreferences';
-import { decorationHolidays, selectDecorationRules, type DecorationRule } from '../../../../../frontend/src/lib/ui/decorationSchedule';
+import { decorationHolidays, decorationSolarTerms, normalizeDecorationSchedule, selectDecorationRules, type DecorationRule } from '../../../../../frontend/src/lib/ui/decorationSchedule';
 
 const v1 = 'fuyao-manager-decoration:v1';
 const effects = new Set<string>(decorationEffects.map(effect => effect.id));
@@ -18,13 +18,13 @@ const previousDefaults = ['new-year', 'labour-day', 'mid-autumn', 'memorial-day'
 
 afterEach(() => localStorage.clear());
 
-it('loads 15 provider presets, sharing effects across holidays and stacking overlapping dates in list order', () => {
-	expect(holidayRules).toHaveLength(15);
+it('loads 40 provider presets, sharing effects across holidays and stacking overlapping dates in list order', () => {
+	expect(holidayRules).toHaveLength(40);
 	for (const [time, expected] of [
 		['2026-01-01', ['fireworks']], ['2026-02-16', ['fireworks']], ['2026-02-17', ['fireworks', 'lantern-court']],
-		['2026-03-03', ['lantern-court']], ['2026-04-05', ['willow-rain']], ['2026-05-02', ['harbour-shift']],
+		['2026-03-03', ['lantern-court']], ['2026-04-05', ['willow-rain', 'solar-qingming']], ['2026-05-02', ['harbour-shift']],
 		['2026-06-19', ['dragon-regatta']], ['2026-08-19', ['magpie-bridge']], ['2026-09-25', ['osmanthus-moon']],
-		['2026-10-18', ['chrysanthemum-ridge']], ['2026-12-13', ['memorial-day']], ['2026-12-25', ['winter-village', 'snowfall']],
+		['2026-10-18', ['chrysanthemum-ridge']], ['2026-12-13', ['memorial-day']], ['2026-12-25', ['winter-village', 'santa-flight', 'snowfall']],
 		['2020-10-01', ['osmanthus-moon', 'vermilion-tower']]
 	] as const) expect(activeOn(holidayRules, time + 'T12:00')).toEqual(expected);
 
@@ -71,9 +71,9 @@ it('migrates dated v2 recurrences while distinguishing a stock holiday from a cu
 it('extends an untouched v1 schedule, retaining the relative order of existing holiday rows', () => {
 	localStorage.setItem(v1, JSON.stringify([...previousDefaults].reverse()));
 	const migrated = readDecorationRules(localStorage);
-	expect(migrated).toHaveLength(15);
+	expect(migrated).toHaveLength(40);
 	expect(migrated.slice(0, 3).map(rule => rule.effect)).toEqual(['winter-village', 'snowfall', 'vermilion-tower']);
-	expect(activeOn(migrated, '2026-12-25T12:00')).toEqual(['winter-village', 'snowfall']);
+	expect(activeOn(migrated, '2026-12-25T12:00')).toEqual(['winter-village', 'snowfall', 'santa-flight']);
 });
 
 it('preserves a custom Christmas range and duplicates its original snow only on that range', () => {
@@ -145,7 +145,7 @@ it.each([false, true])('retains v1 choices through a build missing festivals (sn
 		const stopStock = reduced.initDecorationPreferences();
 		try {
 			const restored = readDecorationRules(localStorage);
-			expect(restored).toHaveLength(15);
+			expect(restored).toHaveLength(40);
 			expect(activeOn(restored, '2026-05-02T12:00')).toEqual(['harbour-shift']);
 		} finally { stopStock(); }
 	} finally {
@@ -153,4 +153,21 @@ it.each([false, true])('retains v1 choices through a build missing festivals (sn
 		vi.doUnmock('../../../../../frontend/src/lib/ui/decorationPacks/snow');
 		vi.resetModules();
 	}
+});
+
+it('saves a solar-term ID and matches its actual civil day as it changes between years', () => {
+	expect(new Set(decorationSolarTerms.map(term => term.id)).size).toBe(24);
+	const rule: DecorationRule = { id: 'custom-lichun', effect: 'fireworks', enabled: true,
+		schedule: { mode: 'solar-term', term: 'lichun' } };
+	expect(normalizeDecorationSchedule({mode:'solar-term',term:'unknown'})).toBeUndefined();
+	expect(normalizeDecorationSchedule({mode:'solar-term',term:'lichun',start:'02-04'})).toBeUndefined();
+	const stop = initDecorationPreferences();
+	try {
+		updateDecorationRules(() => [rule]);
+		const saved = readDecorationRules(localStorage);
+		expect(saved).toContainEqual(rule);
+		for (const [day, active] of [['2025-02-03',true], ['2025-02-04',false], ['2026-02-03',false], ['2026-02-04',true]] as const) {
+			expect(activeOn([rule], day + 'T23:59')).toEqual(active ? ['fireworks'] : []);
+		}
+	} finally { stop(); }
 });

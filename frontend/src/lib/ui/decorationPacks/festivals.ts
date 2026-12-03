@@ -1,5 +1,6 @@
 // Occurrences from robot-platform/modules/decoration.festivals/assets/decorations.json (accea6b0).
 import type { DecorationPack } from '../decorationCatalog';
+import { decorationSolarTerms } from '../decorationSchedule';
 
 export default [
 	{ id: 'fireworks', presets: [
@@ -23,5 +24,11 @@ export default [
 		['christmas'],
 		{ id: 'winter', label: 'decoration.preset.winter', schedule: { mode: 'period', period: 'winter' }, default: false }
 	] },
-	{ id: 'memorial-day', presets: [['national-memorial']] }
+	{ id: 'memorial-day', presets: [['national-memorial']] },
+	{ id: 'santa-flight', presets: [['christmas']] },
+	...decorationSolarTerms.map(({ id }) => ({
+		id: `solar-${id}` as const,
+		label: `decoration.solarTerm.${id}` as const,
+		presets: [{ id, label: `decoration.solarTerm.${id}` as const, schedule: { mode: 'solar-term' as const, term: id } }]
+	}))
 ] as const satisfies DecorationPack;

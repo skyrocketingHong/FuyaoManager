@@ -1,5 +1,6 @@
 const radians = Math.PI / 180;
-const bankSegments = 36;
+const bankSegments = 48;
+export const snowbankHeight = 28;
 const interactive = [
   "button", "a", "input", "textarea", "select", "label", "summary", "iframe", "canvas", "video",
   "[tabindex]:not([tabindex='-1'])", "[draggable=true]", "[contenteditable]:not([contenteditable=false])",
@@ -30,13 +31,14 @@ export function makeSnowfield(width: number) {
 }
 
 function snowbankPath(levels: readonly number[]) {
-  const point = (i: number) => [i * 360 / (levels.length - 1), 20 - levels[i]];
-  let path = "M0 20";
-  for (let i = 0; i < levels.length - 1; i++) {
-    const [x, y] = point(i), [nextX, nextY] = point(i + 1);
-    path += ` Q${x} ${y} ${(x + nextX) / 2} ${(y + nextY) / 2}`;
+  const end = levels.length - 1;
+  const step = 360 / end;
+  let path = `M0 ${snowbankHeight} V${snowbankHeight - levels[0]}`;
+  for (let i = 0; i < end; i++) {
+    const y = snowbankHeight - levels[i], nextY = snowbankHeight - levels[i + 1];
+    path += ` Q${(i * step).toFixed(2)} ${y.toFixed(2)} ${((i + .5) * step).toFixed(2)} ${((y + nextY) / 2).toFixed(2)}`;
   }
-  return `${path} T360 ${point(levels.length - 1)[1]} V20 Z`;
+  return `${path} T360 ${(snowbankHeight - levels[end]).toFixed(2)} V${snowbankHeight} Z`;
 }
 
 export function startSnowfall(
@@ -46,53 +48,107 @@ export function startSnowfall(
   const view = doc.defaultView;
   if (!view) return;
   const particles = Array.from(layer.querySelectorAll<SVGSVGElement>(".platform-snow-crystal"));
+  const levels = Array<number>(bankSegments).fill(0);
+  ridge.setAttribute("d", snowbankPath(levels));
+  const phase = random(0, Math.PI * 2);
+  const capacities = levels.map((_, i) => {
+    const location = i / (bankSegments - 1) * Math.PI * 2;
+    return 19 + 4 * Math.sin(location + phase) + 3 * Math.cos(location * 3 - phase);
+  });
+  let paused = false;
+  const bankIndex = (x: number) =>
+    Math.max(0, Math.min(bankSegments - 1, Math.round(x / Math.max(1, layer.clientWidth) * (bankSegments - 1))));
+  const deposit = (index: number, diameter: number) => {
+    for (let i = Math.max(0, index - 2); i <= Math.min(levels.length - 1, index + 2); i++) {
+      const weight = [1, .52, .15][Math.abs(i - index)];
+      levels[i] += (.5 + diameter / 32) * weight * (1 - levels[i] / capacities[i]);
+    }
+    ridge.setAttribute("d", snowbankPath(levels));
+  };
+  const syncBank = () => {
+    for (const transition of ridge.getAnimations?.() ?? []) {
+      if (paused || doc.hidden) transition.pause(); else transition.play();
+    }
+  };
   if (typeof view.Element.prototype.animate !== "function") {
     layer.dataset.snowFallback = "";
+    const onLanded = (event: AnimationEvent) => {
+      if (paused || doc.hidden) return;
+      const index = particles.indexOf(event.target as SVGSVGElement);
+      if (index >= 0) {
+        const lane = parseFloat(particles[index].style.left) / 100 * layer.clientWidth;
+        const landing = bankIndex(lane + 12 + crystals[index].diameter / 2);
+        deposit(landing, crystals[index].diameter);
+        particles[index].style.setProperty("--snow-depth", `${levels[landing]}px`);
+      }
+    };
+    const sync = () => {
+      syncBank();
+      for (const flake of particles) flake.style.animationPlayState = paused || doc.hidden ? "paused" : "running";
+    };
     particles.forEach((flake, index) => {
       flake.style.left = `${random(0, 98)}%`;
       const duration = Math.max(1, layer.clientHeight / crystals[index].speed);
       flake.style.animationDuration = `${duration}s`;
       flake.style.animationDelay = `${-random(0, duration)}s`;
     });
-    return { stop() { delete layer.dataset.snowFallback; }, setPaused(value: boolean) {
-      for (const flake of particles) flake.style.animationPlayState = value ? "paused" : "running";
-    } };
+    sync();
+    layer.addEventListener("animationiteration", onLanded);
+    doc.addEventListener("visibilitychange", sync);
+    return { stop() {
+      delete layer.dataset.snowFallback;
+      layer.removeEventListener("animationiteration", onLanded);
+      doc.removeEventListener("visibilitychange", sync);
+    }, setPaused(value: boolean) { paused = value; sync(); } };
   }
   const animations = new Map<SVGSVGElement, Animation>();
-  const levels = Array<number>(bankSegments).fill(0);
-  let paused = false;
+  const settling = new Set<SVGSVGElement>();
   let drag: { index: number; pointerId: number; offsetX: number; offsetY: number; angle: number; x: number; y: number } | undefined;
 
-  const bankIndex = (x: number) =>
-    Math.max(0, Math.min(bankSegments - 1, Math.round(x / Math.max(1, layer.clientWidth) * (bankSegments - 1))));
-  const deposit = (index: number) => {
-    for (let i = Math.max(0, index - 1); i <= Math.min(levels.length - 1, index + 1); i++) {
-      levels[i] = Math.min(17, levels[i] + (index === i ? 1.05 : .28));
-    }
-    ridge.setAttribute("d", snowbankPath(levels));
-  };
+  function animate(flake: SVGSVGElement, frames: Keyframe[], duration: number, finished: () => void) {
+    const previous = animations.get(flake);
+    if (previous) { previous.onfinish = null; previous.cancel(); }
+    const animation = flake.animate(frames, { duration, fill: "forwards" });
+    animations.set(flake, animation);
+    if (paused || doc.hidden) animation.pause();
+    animation.onfinish = finished;
+  }
 
   const fall = (index: number, x: number, y: number, angle = random(-30, 30)) => {
     const flake = particles[index];
     const { diameter, speed } = crystals[index];
     const drift = random(-16, 16);
     const landing = bankIndex(x + drift + diameter / 2);
-    const floor = layer.clientHeight - levels[landing] - diameter;
-    const travel = Math.max(1, floor - y);
+    // The SVG arms reach about 90% of the box height. Place those tips on the ridge.
+    const floor = layer.clientHeight - levels[landing] - .9 * diameter;
+    const travel = Math.max(0, floor - y);
     const tilt = random(-36, 36);
     const keys = Array.from({ length: 5 }, (_, i) => {
       const progress = i / 4;
       const nextX = x + drift * progress + Math.sin(progress * 2 * Math.PI) * 7;
       return { transform: `translate3d(${nextX}px,${y + travel * progress}px,0) rotate(${angle + tilt * progress}deg)` };
     });
-    const animation = flake.animate(keys, { duration: Math.max(50, 1000 * travel / speed), fill: "forwards" });
-    animations.set(flake, animation);
-    if (paused || doc.hidden) animation.pause();
-    animation.onfinish = () => {
-      deposit(landing);
-      animation.cancel();
-      fall(index, random(0, Math.max(1, layer.clientWidth - diameter)), -diameter);
-    };
+    animate(flake, keys, Math.max(50, 1000 * travel / speed), () => {
+      const endX = x + drift, endY = y + travel, rotation = angle + tilt;
+      const contact = bankIndex(endX + diameter / 2);
+      // A resized viewport may put the surface below the original landing point.
+      if (endY + 1 < layer.clientHeight - levels[contact] - .9 * diameter) {
+        fall(index, endX, endY, rotation);
+        return;
+      }
+      settling.add(flake);
+      deposit(contact, diameter);
+      const settle = (fraction: number, scale: number) =>
+        `translate3d(${endX + drift * .08 * fraction}px,${endY + diameter * .30 * fraction}px,0) rotate(${rotation + tilt * .12 * fraction}deg) scale(${scale})`;
+      animate(flake, [
+        { transform: keys[4].transform, opacity: 1, easing: "ease-out" },
+        { offset: .42, transform: settle(.7, .90), opacity: .70, easing: "ease-in-out" },
+        { transform: settle(1, .72), opacity: 0 },
+      ], 460 + diameter * 5, () => {
+        settling.delete(flake);
+        fall(index, random(0, Math.max(1, layer.clientWidth - diameter)), -diameter);
+      });
+    });
   };
   particles.forEach((_, index) => fall(index, random(0, Math.max(0, layer.clientWidth - crystals[index].diameter)), random(-crystals[index].diameter, layer.clientHeight * .88)));
 
@@ -108,6 +164,7 @@ export function startSnowfall(
       !(event.target instanceof view.Element) || event.target.closest(interactive)) return;
     for (let index = particles.length - 1; index >= 0; index--) {
       const flake = particles[index];
+      if (settling.has(flake)) continue;
       const box = flake.getBoundingClientRect();
       if (box.width === 0 || event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) continue;
       const transform = new view.DOMMatrixReadOnly(view.getComputedStyle(flake).transform);
@@ -133,6 +190,7 @@ export function startSnowfall(
   };
   const end = (event: PointerEvent) => { if (event.pointerId === drag?.pointerId) release(); };
   const syncVisibility = () => {
+    syncBank();
     if (paused || doc.hidden) release();
     for (const animation of animations.values()) {
       if (paused || doc.hidden) animation.pause();

@@ -65,7 +65,7 @@ it('matches Mid-Autumn by the Chinese calendar and the memorial day on December 
 	expect(effectOn('2025-10-06T12:00')).toContain('osmanthus-moon');
 	expect(effectOn('2026-09-25T12:00')).toContain('osmanthus-moon');
 	expect(effectOn('2026-09-24T12:00')).toEqual([]);
-	expect(effectOn('1995-10-09T12:00')).toEqual([]); // Leap eighth month
+	expect(effectOn('1995-10-09T12:00')).toEqual(['solar-hanlu']); // Leap eighth month, without Mid-Autumn
 	expect(effectOn('2026-12-02T12:00')).toEqual([]);
 	expect(effectOn('2026-12-13T12:00')).toContain('memorial-day');
 });
@@ -173,7 +173,7 @@ it('keeps illustrations and the memorial grayscale static under reduced motion, 
 	const { container } = render(<Layers />);
 	expect([...container.querySelectorAll<HTMLElement>('.platform-decoration')].map(node => node.dataset.effect))
 		.toEqual(['lantern-court', 'fireworks', 'memorial-day']);
-	expect(container.querySelectorAll('.holiday-scene img')).toHaveLength(2);
+	expect(container.querySelectorAll('.holiday-scene img:not([hidden])')).toHaveLength(2);
 	act(() => { forced = true; window.dispatchEvent(new Event('focus')); });
 	expect(container.querySelector('.platform-decoration')).toBeNull();
 	expect(screen.queryByRole('button')).toBeNull();

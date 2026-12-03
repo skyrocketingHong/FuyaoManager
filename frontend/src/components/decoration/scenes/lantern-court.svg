@@ -12,8 +12,9 @@
       <path d="M0 87q-5 3 -5 14l-2 13 7 -2 5 3 1 -14q0 -11 -6 -14z" fill="#be5846"/>
       <path d="M-2 94l-2 15m5 -15v16m2 -15 1 14" fill="none" stroke="#e5a66f" stroke-width=".9"/>
     </g>
+    <linearGradient id="silk-cord"><stop offset=".79" stop-color="#a57b53"/><stop offset="1" stop-color="#a57b53" stop-opacity="0"/></linearGradient>
   </defs>
-  <path d="M0 0q73 32 154 11 58 -16 98 -11M0 3q87 28 151 10" fill="none" stroke="#a57b53" stroke-width="1.7"/>
+  <path d="M0 0q73 32 154 11 58 -16 98 -11M0 3q87 28 151 10" fill="none" stroke="url(#silk-cord)" stroke-width="1.7"/>
   <g fill="none" stroke="#ae8555" stroke-width="1.6"><path d="M66 15v22m77 -24v13m58 -26v28"/></g>
   <use href="#lamp" transform="translate(66 36) rotate(-5)"/>
   <use href="#lamp" transform="translate(201 27) rotate(6) scale(.69)"/>

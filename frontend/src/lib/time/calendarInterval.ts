@@ -40,6 +40,21 @@ function fromSolar(solar: SolarDay) {
 	return Temporal.PlainDate.from({ year: solar.getYear(), month: solar.getMonth(), day: solar.getDay() });
 }
 
+let cachedTermDate = 0;
+let cachedTermName = '';
+
+/** A term starts on day index zero; later days of the same term do not match. */
+export function calendarSolarTermName({ year, month, day }: { year: number; month: number; day: number }): string {
+	if (year < calendarYearLimits.min || year > calendarYearLimits.max) return '';
+	const date = year * 10000 + month * 100 + day;
+	if (date !== cachedTermDate) {
+		const termDay = SolarDay.fromYmd(year, month, day).getTermDay();
+		cachedTermName = termDay.getDayIndex() === 0 ? termDay.getSolarTerm().getName() : '';
+		cachedTermDate = date;
+	}
+	return cachedTermName;
+}
+
 export function toLunarDateText(date: TemporalTypes.PlainDate): string {
 	const lunar = SolarDay.fromYmd(date.year, date.month, date.day).getLunarDay();
 	const month = lunar.getMonth();

@@ -1,6 +1,18 @@
 // Scheduling from robot-platform/libraries/platform-ui/lib/presentation/decorationSchedule.ts (2206b14a).
-import { matchesCalendarInterval, normalizeCalendarInterval, type CalendarInterval } from '../time/calendarInterval';
+import { calendarSolarTermName, matchesCalendarInterval, normalizeCalendarInterval, type CalendarInterval } from '../time/calendarInterval';
 import { Temporal, type TemporalTypes } from '../time/temporal';
+
+export const decorationSolarTerms = [
+	{ id: 'lichun', label: '立春' }, { id: 'yushui', label: '雨水' }, { id: 'jingzhe', label: '惊蛰' },
+	{ id: 'chunfen', label: '春分' }, { id: 'qingming', label: '清明' }, { id: 'guyu', label: '谷雨' },
+	{ id: 'lixia', label: '立夏' }, { id: 'xiaoman', label: '小满' }, { id: 'mangzhong', label: '芒种' },
+	{ id: 'xiazhi', label: '夏至' }, { id: 'xiaoshu', label: '小暑' }, { id: 'dashu', label: '大暑' },
+	{ id: 'liqiu', label: '立秋' }, { id: 'chushu', label: '处暑' }, { id: 'bailu', label: '白露' },
+	{ id: 'qiufen', label: '秋分' }, { id: 'hanlu', label: '寒露' }, { id: 'shuangjiang', label: '霜降' },
+	{ id: 'lidong', label: '立冬' }, { id: 'xiaoxue', label: '小雪' }, { id: 'daxue', label: '大雪' },
+	{ id: 'dongzhi', label: '冬至' }, { id: 'xiaohan', label: '小寒' }, { id: 'dahan', label: '大寒' },
+] as const;
+export type SolarTermId = (typeof decorationSolarTerms)[number]['id'];
 
 export const decorationHolidays = [
 	{ id: 'new-year', calendar: 'gregorian', start: '01-01' },
@@ -31,6 +43,7 @@ export type DateRange = { start: string; end: string };
 export type DecorationSchedule =
 	| CalendarInterval
 	| { mode: 'always' }
+	| { mode: 'solar-term'; term: SolarTermId }
 	| { mode: 'holiday'; holiday: Holiday }
 	| { mode: 'period'; period: Season }
 	| ({ mode: 'daily' } & DateRange)
@@ -62,11 +75,16 @@ export function normalizeDecorationDateRange(value: unknown): DateRange | undefi
 
 export function normalizeDecorationSchedule(value: unknown): DecorationSchedule | undefined {
 	if (!value || typeof value !== 'object') return;
-	const { mode, holiday, period, start, end } = value as Record<string, unknown>;
+	const { mode, term, holiday, period, start, end } = value as Record<string, unknown>;
 	switch (mode) {
 		case 'calendar': return normalizeCalendarInterval(value);
 		case 'always':
 			return { mode };
+		case 'solar-term': {
+			const entry = decorationSolarTerms.find(item => item.id === term);
+			if (entry && Object.keys(value).length === 2) return { mode, term: entry.id };
+			break;
+		}
 		case 'holiday': {
 			const match = decorationHolidays.find(({ id }) => id === holiday);
 			if (match) return { mode, holiday: match.id };
@@ -100,6 +118,10 @@ function matchesSchedule(schedule: DecorationSchedule, now: TemporalTypes.PlainD
 		case 'calendar': return matchesCalendarInterval(schedule, now);
 		case 'always':
 			return true;
+		case 'solar-term': {
+			const name = decorationSolarTerms.find(item => item.id === schedule.term)?.label;
+			return !!name && calendarSolarTermName(now) === name;
+		}
 		case 'holiday': {
 			const holiday = decorationHolidays.find(({ id }) => id === schedule.holiday);
 			return !!holiday && matchesCalendarInterval({ mode: 'calendar', calendar: holiday.calendar,

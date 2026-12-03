@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 155">
+  <defs>
+    <linearGradient id="water" x2="100%" y2="0%">
+      <stop stop-color="#a9cce3" stop-opacity="0"/>
+      <stop offset="0.7" stop-color="#a9cce3" stop-opacity=".57"/>
+      <stop offset="1" stop-color="#a9cce3" stop-opacity=".22"/>
+    </linearGradient>
+    <radialGradient id="mist">
+      <stop stop-color="#e5f1f8" stop-opacity=".75"/>
+      <stop offset="1" stop-color="#e5f1f8" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <ellipse cx="263" cy="86" rx="92" ry="65" fill="url(#mist)"/>
+  <path d="M0 141Q41 136 84 139Q113 128 169 133Q205 126 243 134Q300 119 360 120V155H0Z" fill="url(#water)"/>
+  <path d="M56 152Q106 144 148 145Q194 135 227 143Q293 128 360 138V155H56Z" fill="url(#water)"/>
+  <path d="M126 139Q148 135 174 137M286 130Q318 122 349 126" fill="none" stroke="#5483a7" stroke-opacity=".28" stroke-width="1.1"/>
+  <g transform="translate(156 28) scale(1.29)" fill="none" stroke="#5483a7" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M21 59Q69 88 121 56Q109 83 78 84Q44 86 21 59ZM33 58Q28 43 45 37Q61 31 63 47Q73 36 83 41Q96 47 91 60M61 52Q64 43 72 42M53 32Q45 24 55 16M75 29Q70 22 78 13M97 39Q92 29 101 23" stroke="#a9cce3" stroke-width="5.3" opacity=".42"/>
+    <path d="M21 59Q69 88 121 56Q109 83 78 84Q44 86 21 59ZM33 58Q28 43 45 37Q61 31 63 47Q73 36 83 41Q96 47 91 60M61 52Q64 43 72 42M53 32Q45 24 55 16M75 29Q70 22 78 13M97 39Q92 29 101 23"/>
+  </g>
+</svg>

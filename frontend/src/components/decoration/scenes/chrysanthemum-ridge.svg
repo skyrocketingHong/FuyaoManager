@@ -8,11 +8,15 @@
       <g transform="rotate(41) scale(.66)"><use href="#petals"/><use href="#petals" transform="rotate(90)"/><use href="#petals" transform="rotate(180)"/><use href="#petals" transform="rotate(270)"/></g>
       <circle r="4.3" fill="#bd8547"/><path d="M-2 -1l1 1m2 -2 1 1m-2 2 1 1" stroke="#f5d58b" stroke-width="1.4"/>
     </g>
+    <linearGradient id="ground-haze" gradientUnits="userSpaceOnUse" x1="0" y1="119" x2="0" y2="155"><stop stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></linearGradient>
+    <mask id="ground-edge" maskUnits="userSpaceOnUse" x="0" y="0" width="292" height="165"><rect width="292" height="165" fill="url(#ground-haze)"/></mask>
   </defs>
-  <path d="M15 127l45 -26 14 3 29 -34 16 3 26 -39 27 48 15 -10 30 34 30 -10 43 17v28z" fill="#adb9a8"/>
-  <path d="M21 141l65 -27 19 -22 14 4 23 -30 13 -10 -15 35 7 -3 -22 32 35 -23 22 5 27 -15 12 7 28 -9 37 29v34z" fill="#81978a"/>
-  <path d="M22 146l36 -10 15 -14 12 1 18 -13 -18 24 53 -15 38 -7 -13 10 46 -11 26 6 47 -7v37z" fill="#688272"/>
-  <path d="M63 139l19 -11 7 -9m34 -18 11 -14m56 22 13 -8" fill="none" stroke="#d1cbae" stroke-width="1.4" stroke-linecap="round"/>
+  <g mask="url(#ground-edge)">
+    <path d="M15 127l45 -26 14 3 29 -34 16 3 26 -39 27 48 15 -10 30 34 30 -10 43 17v28z" fill="#adb9a8"/>
+    <path d="M21 141l65 -27 19 -22 14 4 23 -30 13 -10 -15 35 7 -3 -22 32 35 -23 22 5 27 -15 12 7 28 -9 37 29v34z" fill="#81978a"/>
+    <path d="M22 146l36 -10 15 -14 12 1 18 -13 -18 24 53 -15 38 -7 -13 10 46 -11 26 6 47 -7v37z" fill="#688272"/>
+    <path d="M63 139l19 -11 7 -9m34 -18 11 -14m56 22 13 -8" fill="none" stroke="#d1cbae" stroke-width="1.4" stroke-linecap="round"/>
+  </g>
   <path d="M199 159q18 -22 32 -64 6 -23 6 -29m-20 69q15 -16 35 -21m-27 2q-12 -15 -16 -30" fill="none" stroke="#667755" stroke-width="2.1"/>
   <path d="M218 132q-16 -2 -23 -21l9 3 -5 -8q16 4 19 26m9 -23q14 -17 26 -16l-4 6 9 -1 -8 8q-8 4 -23 3z" fill="#738757"/>
   <use href="#chrysanthemum" transform="translate(237 69) rotate(9)"/>

@@ -8,11 +8,12 @@ import { useReducedMotion } from '../../lib/ui/useReducedMotion';
 import { selectDecorationRules } from '../../lib/ui/decorationSchedule';
 import Snowfall from './Snowfall';
 import { HolidayScene } from './HolidayScenes';
+import { Fireworks } from './Fireworks';
 import Icon from '../icons/Icon';
 
 const availableEffects = new Set<string>(decorationEffects.map(({ id }) => id));
 const forcedColors = '(forced-colors: active)';
-const staticEffects = new Set([...availableEffects].filter(id => id !== 'snowfall'));
+const staticEffects = new Set([...availableEffects].filter(id => id !== 'snowfall' && id !== 'santa-flight'));
 const unavailable = () => '';
 const noSubscription = () => () => {};
 const isDocumentVisible = () => !document.hidden;
@@ -81,7 +82,7 @@ export function usePlatformDecoration(eligible: boolean, sessionGeneration: numb
 		),
 		overlay: active.map(id => (
 			<div key={id} className="platform-decoration" data-effect={id} data-paused={hidden || undefined} aria-hidden="true" inert>
-				{id === 'snowfall' ? <Snowfall paused={hidden} /> : id !== 'memorial-day' && <HolidayScene effect={id} />}
+				{id === 'snowfall' ? <Snowfall paused={hidden} /> : id !== 'memorial-day' && <>{id === 'fireworks' && !reduced && <Fireworks paused={hidden} />}<HolidayScene effect={id} /></>}
 			</div>
 		))
 	};

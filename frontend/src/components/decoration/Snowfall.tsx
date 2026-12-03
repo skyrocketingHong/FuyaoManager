@@ -1,11 +1,12 @@
-import { useEffect, useRef, useState } from "react";
-import { makeSnowfield, startSnowfall } from "./snowfallMotion";
+import { useEffect, useId, useRef, useState } from "react";
+import { makeSnowfield, snowbankHeight, startSnowfall } from "./snowfallMotion";
 import "./snowfall.css";
 
 const branches = [0, 60, 120, 180, 240, 300];
 
 export default function Snowfall({ paused }: { paused: boolean }) {
   const field = useRef<HTMLDivElement>(null);
+  const bankId = useId();
   const bank = useRef<SVGPathElement>(null);
   const motion = useRef<ReturnType<typeof startSnowfall>>(undefined);
   const [crystals] = useState(() => makeSnowfield(window.innerWidth));
@@ -25,8 +26,18 @@ export default function Snowfall({ paused }: { paused: boolean }) {
       <svg key={i} className="platform-snow-crystal" viewBox="-12 -12 24 24" width={diameter} height={diameter}>
         {branches.map(angle => <path key={angle} d={arm} transform={`rotate(${angle})`} />)}
       </svg>)}
-    <svg className="platform-snowbank" viewBox="0 0 360 20" preserveAspectRatio="none">
-      <path ref={bank} d="M0 20H360Z" />
+    <svg className="platform-snowbank" viewBox={`0 0 360 ${snowbankHeight}`} preserveAspectRatio="none">
+      <defs>
+        <path ref={bank} id={bankId} className="platform-snowbank-ridge" vectorEffect="non-scaling-stroke" />
+        <linearGradient id={`${bankId}-ice`} x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop className="snowbank-crest" offset="0%" />
+          <stop className="snowbank-powder" offset="38%" />
+          <stop className="snowbank-shade" offset="100%" />
+        </linearGradient>
+      </defs>
+      <use className="snowbank-back" href={`#${bankId}`} fill={`url(#${bankId}-ice)`} />
+      <use className="snowbank-fold" href={`#${bankId}`} transform="translate(-4.5 8.4) scale(1.025 .70)" />
+      <use className="snowbank-front" href={`#${bankId}`} transform="translate(-7.2 15.4) scale(1.04 .45)" />
     </svg>
   </div>;
 }
