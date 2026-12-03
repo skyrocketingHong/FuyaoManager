@@ -38,10 +38,12 @@ it('releases a dragged crystal from the pointer position and deposits snow benea
 		point('pointerdown', document.body, { pointerType: 'touch' });
 		expect(animations[0].cancel).not.toHaveBeenCalled();
 		motion.setPaused(true);
+		expect(field.hasAttribute('data-snow-paused')).toBe(true);
 		expect(animations[0].pause).toHaveBeenCalledOnce();
 		point('pointerdown', document.body);
 		expect(animations[0].cancel).not.toHaveBeenCalled();
 		motion.setPaused(false);
+		expect(field.hasAttribute('data-snow-paused')).toBe(false);
 		expect(animations[0].play).toHaveBeenCalledOnce();
 		point('pointerdown', document.body);
 		expect(animations[0].cancel).toHaveBeenCalledOnce();
@@ -57,8 +59,10 @@ it('releases a dragged crystal from the pointer position and deposits snow benea
 		expect(settling.frames[0].transform).toBe(animations[1].frames.at(-1)?.transform);
 		expect(settling.frames.map(frame => frame.opacity)).toEqual([1, .70, 0]);
 		motion.setPaused(true);
+		expect(field.hasAttribute('data-snow-paused')).toBe(true);
 		expect(settling.pause).toHaveBeenCalledOnce();
 		motion.setPaused(false);
+		expect(field.hasAttribute('data-snow-paused')).toBe(false);
 		point('pointerdown', document.body);
 		expect(settling.cancel).not.toHaveBeenCalled();
 		settling.onfinish!();
@@ -93,9 +97,11 @@ it('accumulates CSS-only snow at each lane and pauses that surface with the laye
 		const first = bank.getAttribute('d');
 		expect(first).not.toBe(empty);
 		motion.setPaused(true);
+		expect(field.hasAttribute('data-snow-paused')).toBe(true);
 		land();
 		expect(bank.getAttribute('d')).toBe(first);
 		motion.setPaused(false);
+		expect(field.hasAttribute('data-snow-paused')).toBe(false);
 		land();
 		expect(bank.getAttribute('d')).not.toBe(first);
 	} finally { motion.stop(); }

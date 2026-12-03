@@ -7,6 +7,12 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the
 product uses the `Y.M.P` version scheme. API and theme-contract versions
 are maintained separately.
 
+## 0.19.1 - 2026-12-03
+
+- The 24 solar terms have new seasonal illustrations with separately animated details. Nine festival scenes now have their own movements, including a spreading boat wake, a swinging lantern and rising chimney smoke.
+- Santa’s redrawn sleigh has a visible driver, two reindeer and reins, and follows a continuous arc. Silent fireworks alternate between a golden willow, a two-layer chrysanthemum and a tilted ring. Their bright cores cool to fading embers.
+- Snowflakes cast soft shadows. Size affects their speed, contrast and drift, and occasional glints catch individual crystal branches.
+
 ## 0.19.0 - 2026-12-03
 
 - Schedule a distinct illustration for each of the 24 Chinese solar terms. Each rule matches the local calendar day of its term. Santa’s sleigh joins the Christmas schedule alongside the winter village and snowfall. The console now has 37 effects and 43 presets, including 40 default rules.

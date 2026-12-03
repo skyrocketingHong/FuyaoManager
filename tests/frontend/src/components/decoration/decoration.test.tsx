@@ -111,7 +111,7 @@ it('adds a rule, renders random six-way snow and resumes the same particles with
 	expect(overlay.getAttribute('aria-hidden')).toBe('true');
 	expect(overlay.hasAttribute('inert')).toBe(true);
 	expect(flakes).toHaveLength(Math.max(24, Math.min(80, Math.round(window.innerWidth / 24))));
-	expect(flakes.every((flake) => flake.children.length === 6)).toBe(true);
+	expect(flakes.every((flake) => flake.querySelectorAll('.crystal-arm').length === 6)).toBe(true);
 	expect(new Set(flakes.map((flake) => flake.firstElementChild?.getAttribute('d'))).size).toBeGreaterThan(1);
 	const savedRules = localStorage.getItem(decorationStorageKey);
 	fireEvent.click(screen.getByRole('button', { name: 'Pause Snowfall' }));
@@ -146,7 +146,11 @@ it('stacks the winter village with the random six-arm snow crystals, preserving 
 	expect(flakes).toHaveLength(Math.max(24, Math.min(80, Math.round(window.innerWidth / 24))));
 	expect(new Set(flakes.map(flake => flake.firstElementChild?.getAttribute('d'))).size).toBeGreaterThan(1);
 	expect(new Set(flakes.map(flake => flake.getAttribute('width'))).size).toBeGreaterThan(1);
-	expect([...flakes[0].children].map(arm => arm.getAttribute('transform')))
+	const near = flakes.filter(flake => flake.hasAttribute('data-near'));
+	expect(near.length).toBeGreaterThan(0);
+	expect(near.every(flake => flake.querySelector('.snow-gleam .snow-glint'))).toBe(true);
+	expect(flakes.filter(flake => !flake.hasAttribute('data-near')).every(flake => !flake.querySelector('.snow-glint'))).toBe(true);
+	expect([...flakes[0].querySelectorAll('.crystal-arm')].map(arm => arm.getAttribute('transform')))
 		.toEqual([0, 60, 120, 180, 240, 300].map(angle => `rotate(${angle})`));
 	act(() => setAlwaysEffects('snowfall', 'winter-village'));
 	expect(layers().map(node => node.dataset.effect)).toEqual(['snowfall', 'winter-village']);

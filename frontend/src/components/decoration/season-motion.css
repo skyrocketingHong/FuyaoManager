@@ -9,17 +9,11 @@
 .decoration-fireworks[data-fireworks-ready] { visibility: visible; }
 .decoration-fireworks[data-fireworks-ready] ~ .holiday-scene { visibility: hidden; }
 
-.solar-term-scene, .santa-flight {
+.santa-flight {
   position: absolute;
 }
 
-.solar-term-scene {
-  inset: auto 0 0 auto;
-  width: clamp(196px, 23vw, 398px);
-  transform-origin: 86% 94%;
-}
-
-.solar-term-scene img, .santa-flight img {
+.santa-flight img {
   display: block;
   width: 100%;
   height: auto;
@@ -27,40 +21,27 @@
 
 .santa-flight {
   inset: clamp(3.3rem, 10vh, 7rem) auto auto 0;
-  width: clamp(128px, 17vw, 244px);
+  width: clamp(150px, 19vw, 272px);
   opacity: 0;
-  transform: translate3d(-120%, 24px, 0);
+  translate: -108% 0;
+  transform-origin: 53% 72%;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .solar-term-scene { animation: solar-term-breeze 7s ease-in-out infinite; }
-  .solar-term-scene[data-season="summer"] { animation: solar-term-summer 9s ease-in-out infinite; }
-  .solar-term-scene[data-season="autumn"] { animation: solar-term-breeze 8.5s ease-in-out infinite reverse; }
-  .solar-term-scene[data-season="winter"] { animation: solar-term-winter 9.5s ease-in-out infinite; }
-  .santa-flight { animation: sleigh-crossing 39s linear -3.8s infinite; }
-}
-
-@keyframes solar-term-breeze {
-  0%, 100% { transform: translateX(0) rotate(0deg); }
-  50% { transform: translateX(1.8px) rotate(1.35deg); }
-}
-
-@keyframes solar-term-summer {
-  0%, 100% { transform: translateY(0); }
-  52% { transform: translate(2px, -3px); }
-}
-
-@keyframes solar-term-winter {
-  0%, 100% { opacity: .88; transform: translateY(0); }
-  50% { opacity: 1; transform: translateY(-2px); }
+  .santa-flight { animation: sleigh-crossing 39s ease-in-out -3.8s infinite, sleigh-arc 39s ease-in-out -3.8s infinite; }
 }
 
 @keyframes sleigh-crossing {
-  0%, 6% { opacity: 0; transform: translate3d(-120%, 24px, 0) rotate(-6deg); }
-  10% { opacity: .92; transform: translate3d(12vw, 0, 0) rotate(-4deg); }
-  16% { opacity: 1; transform: translate3d(53vw, -24px, 0) rotate(-1deg); }
-  21% { opacity: .94; transform: translate3d(86vw, -32px, 0) rotate(2deg); }
-  27%, 100% { opacity: 0; transform: translate3d(110vw, -18px, 0) rotate(3deg); }
+  0%, 3% { translate: -108% 0; }
+  37%, 100% { translate: calc(100vw + 1rem) 0; }
 }
 
-.platform-decoration[data-paused] :is(.solar-term-scene, .santa-flight) { animation-play-state: paused; }
+@keyframes sleigh-arc {
+  0%, 3% { opacity: 0; transform: translateY(18px) rotate(-7deg); }
+  10% { opacity: 1; }
+  23% { transform: translateY(-24px) rotate(-1deg); }
+  33% { opacity: 1; }
+  37%, 100% { opacity: 0; transform: translateY(0) rotate(4deg); }
+}
+
+.platform-decoration[data-paused] .santa-flight { animation-play-state: paused; }

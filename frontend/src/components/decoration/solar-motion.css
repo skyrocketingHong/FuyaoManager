@@ -1,0 +1,145 @@
+/* Generated from decoration.festivals/solar-motion.mjs. */
+.solar-term-scene { position: absolute; right: 0; bottom: 0; width: clamp(196px, 23vw, 398px); }
+.solar-term-scene img { width: 100%; height: auto; display: block; }
+.solar-term-scene img[hidden] { display: none; }
+.solar-term-scene .term-detail { position: absolute; inset: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .solar-term-scene .term-still { display: none; }
+  .solar-term-scene :is(.term-base, .term-detail)[hidden] { display: block; }
+  [data-effect="solar-lichun"] .term-detail { transform-origin: 53.61% 40.00%;
+  animation: term-flight 10.8s ease-in-out -3.9s infinite; }
+  [data-effect="solar-yushui"] .term-detail { transform-origin: 58.89% 72.26%;
+  animation: term-swim 9.6s ease-in-out -3.5s infinite; }
+  [data-effect="solar-jingzhe"] .term-detail { transform-origin: 59.17% 42.58%;
+  animation: term-flutter 5.4s ease-in-out -1.9s infinite; }
+  [data-effect="solar-chunfen"] .term-detail { transform-origin: 61.67% 31.61%;
+  animation: term-kite 7.8s ease-in-out -2.8s infinite; }
+  [data-effect="solar-qingming"] .term-detail { transform-origin: 55.56% 74.84%;
+  animation: term-boat 9.2s ease-in-out -3.3s infinite; }
+  [data-effect="solar-guyu"] .term-detail { transform-origin: 57.78% 35.48%;
+  animation: term-flight 11.3s ease-in-out -4.1s infinite; }
+  [data-effect="solar-lixia"] .term-detail { transform-origin: 58.61% 34.84%;
+  animation: term-hover 5.8s ease-in-out -2.1s infinite; }
+  [data-effect="solar-xiaoman"] .term-detail { transform-origin: 53.06% 39.35%;
+  animation: term-flutter 6.4s ease-in-out -2.3s infinite; }
+  [data-effect="solar-mangzhong"] .term-detail { transform-origin: 54.72% 61.94%;
+  animation: term-step 13.2s ease-in-out -4.8s infinite; }
+  [data-effect="solar-xiazhi"] .term-detail { transform-origin: 73.33% 50.97%;
+  animation: term-perch 6.8s ease-in-out -2.4s infinite; }
+  [data-effect="solar-xiaoshu"] .term-detail { transform-origin: 60.83% 41.94%;
+  animation: term-firefly 7.6s ease-in-out -2.7s infinite; }
+  [data-effect="solar-dashu"] .term-detail { transform-origin: 62.22% 32.26%;
+  animation: term-hover 5.4s ease-in-out -1.9s infinite; }
+  [data-effect="solar-liqiu"] .term-detail { transform-origin: 60.56% 49.68%;
+  animation: term-leaf 9.3s ease-in-out -3.3s infinite; }
+  [data-effect="solar-chushu"] .term-detail { transform-origin: 64.72% 70.32%;
+  animation: term-boat 10.6s ease-in-out -3.8s infinite; }
+  [data-effect="solar-bailu"] .term-detail { transform-origin: 62.50% 58.71%;
+  animation: term-dew 8.3s ease-in-out -3.0s infinite; }
+  [data-effect="solar-qiufen"] .term-detail { transform-origin: 58.89% 35.48%;
+  animation: term-flight 13s ease-in-out -4.7s infinite; }
+  [data-effect="solar-hanlu"] .term-detail { transform-origin: 60.83% 73.55%;
+  animation: term-step 8.8s ease-in-out -3.2s infinite; }
+  [data-effect="solar-shuangjiang"] .term-detail { transform-origin: 59.17% 55.48%;
+  animation: term-leaf 10.2s ease-in-out -3.7s infinite; }
+  [data-effect="solar-lidong"] .term-detail { transform-origin: 61.11% 42.58%;
+  animation: term-flight 9.4s ease-in-out -3.4s infinite; }
+  [data-effect="solar-xiaoxue"] .term-detail { transform-origin: 59.72% 40.00%;
+  animation: term-snow 8.6s ease-in-out -3.1s infinite; }
+  [data-effect="solar-daxue"] .term-detail { transform-origin: 62.50% 74.84%;
+  animation: term-step 15.2s ease-in-out -5.5s infinite; }
+  [data-effect="solar-dongzhi"] .term-detail { transform-origin: 70.56% 45.16%;
+  animation: term-steam 6.7s ease-in-out -2.4s infinite; }
+  [data-effect="solar-xiaohan"] .term-detail { transform-origin: 70.28% 52.90%;
+  animation: term-perch 7.3s ease-in-out -2.6s infinite; }
+  [data-effect="solar-dahan"] .term-detail { transform-origin: 66.94% 87.74%;
+  animation: term-perch 10.8s ease-in-out -3.9s infinite; }
+}
+@keyframes term-flight {
+  0% { transform: translate(2%, 2%) rotate(2deg); opacity: 0; }
+  17% { opacity: 1; }
+  45% { transform: translate(-1%, -2%) rotate(-4deg); }
+  77% { opacity: 1; }
+  100% { transform: translate(-7%, -4%) rotate(-1deg); opacity: 0; }
+}
+@keyframes term-swim {
+  0%, 100% { transform: translate(0, 0) rotate(0); }
+  32% { transform: translate(-1.8%, .8%) rotate(-2deg); }
+  66% { transform: translate(-3.6%, -.8%) rotate(.8deg); }
+}
+@keyframes term-flutter {
+  0%, 100% { transform: translate(0, 0) rotate(-2deg) scaleX(.94); }
+  22% { transform: translate(-.7%, -1.7%) rotate(4deg) scaleX(.72); }
+  44% { transform: translate(-1.8%, -3%) rotate(-4deg) scaleX(1); }
+  62% { transform: translate(-2.1%, -2%) rotate(3deg) scaleX(.76); }
+  83% { transform: translate(-.8%, -.5%) rotate(.5deg) scaleX(1); }
+}
+@keyframes term-kite {
+  0%, 100% { transform: translate(0, 0) rotate(-2deg); }
+  36% { transform: translate(1.2%, -2.5%) rotate(6deg); }
+  62% { transform: translate(1.6%, -2.1%) rotate(3deg); }
+  80% { transform: translate(.2%, -.7%) rotate(-3deg); }
+}
+@keyframes term-boat {
+  0%, 100% { transform: translate(0, 0) rotate(0); }
+  29% { transform: translate(-.75%, .65%) rotate(-1.35deg); }
+  63% { transform: translate(-1.65%, -.35%) rotate(.6deg); }
+  82% { transform: translate(-.7%, -.45%) rotate(.8deg); }
+}
+@keyframes term-step {
+  0%, 18% { transform: translate(-1.7%, 0); opacity: 0; }
+  30% { opacity: 1; transform: translate(-1.2%, -.45%) rotate(.45deg); }
+  45% { transform: translate(-.4%, 0) rotate(-.4deg); }
+  57% { transform: translate(.4%, -.45%) rotate(.45deg); }
+  73% { transform: translate(1.3%, 0) rotate(-.3deg); opacity: 1; }
+  94%, 100% { transform: translate(2.3%, -.2%); opacity: 0; }
+}
+@keyframes term-perch {
+  0%, 26%, 76%, 100% { transform: rotate(0); }
+  41% { transform: rotate(2.1deg); }
+  55% { transform: rotate(1.4deg); }
+  66% { transform: rotate(-.8deg); }
+}
+@keyframes term-hover {
+  0%, 100% { transform: translate(0, 0) rotate(0); }
+  21% { transform: translate(-1.1%, -1.5%) rotate(-4deg); }
+  47% { transform: translate(-.8%, -1.9%) rotate(1deg); }
+  69% { transform: translate(.7%, -.8%) rotate(3deg); }
+  84% { transform: translate(.4%, .2%) rotate(-1deg); }
+}
+@keyframes term-firefly {
+  0%, 100% { transform: translate(0, 0); opacity: .3; }
+  26% { transform: translate(-1.8%, -3%); opacity: .84; }
+  54% { transform: translate(1%, -5%); opacity: 1; }
+  72% { transform: translate(2%, -2%); opacity: .46; }
+}
+@keyframes term-leaf {
+  0% { transform: translate(1%, -4%) rotate(-14deg); opacity: 0; }
+  17% { opacity: 1; }
+  39% { transform: translate(-1.7%, -.6%) rotate(9deg); }
+  65% { transform: translate(-.9%, 2.7%) rotate(-6deg); opacity: .95; }
+  100% { transform: translate(-3.2%, 6%) rotate(13deg); opacity: 0; }
+}
+@keyframes term-dew {
+  0% { transform: scale(.82); opacity: 0; }
+  27% { opacity: 1; transform: scale(.97); }
+  70% { transform: translateY(.15%) scale(.98, 1.03); opacity: 1; }
+  79% { transform: translateY(.65%) scale(.93, 1.08); }
+  92%, 100% { transform: translateY(6%) scale(.88); opacity: 0; }
+}
+@keyframes term-snow {
+  0% { transform: translate(1%, -5%) rotate(-8deg); opacity: 0; }
+  22% { opacity: .96; }
+  50% { transform: translate(-.7%, .1%) rotate(5deg); }
+  72% { opacity: .88; }
+  100% { transform: translate(1.7%, 6%) rotate(-4deg); opacity: 0; }
+}
+@keyframes term-steam {
+  0% { transform: translateY(1.8%) scale(.94); opacity: 0; }
+  27% { opacity: .78; }
+  53% { transform: translate(-.4%, -1.5%) scale(1.01); opacity: .95; }
+  100% { transform: translate(.8%, -5%) scale(1.07); opacity: 0; }
+}
+:where(.platform-decoration[data-paused], html[data-motion-paused="true"]) .solar-term-scene .term-detail {
+  animation-play-state: paused;
+}

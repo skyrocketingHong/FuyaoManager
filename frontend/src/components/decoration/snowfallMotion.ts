@@ -14,15 +14,33 @@ function random(min: number, max: number) {
 
 export function makeCrystal() {
   const kind = Math.floor(random(0, 3));
-  let arm = "M0 0V-10";
-  const forks = kind === 0 ? 2 : kind === 1 ? 3 : 4;
-  for (let j = 0; j < forks; j++) {
-    const base = -(2 + (j + .4) * 6 / forks);
-    const width = random(1, kind === 1 ? 2.1 : 3.2);
-    arm += `M0 ${base}l${width} ${-width}m${-width} ${width}l${-width} ${-width}`;
+  const diameter = 7 + 33 * Math.random() ** 1.5;
+  const needle = kind === 0;
+  const plate = kind === 2;
+  // Two or three tiers remain legible at small sizes. Larger dendrites carry one secondary fork.
+  const tiers = needle ? 2 : plate ? 2 : diameter < 16 ? 3 : 4;
+  const tip = needle ? 10.7 : 10;
+  let arm = `M0 0L-.24 -3.6L0 -${tip}L.24 -3.6Z`;
+  for (let i = 0; i < tiers; i++) {
+    const y = -(2.7 + i * (5.8 / tiers));
+    const span = (needle ? random(1.3, 2.3) : random(2.0, 3.0)) * (1 - i / tiers * .32);
+    const lift = span * (needle ? 1.05 : .81);
+    for (const side of [-1, 1]) {
+      arm += `M0 ${y}l${side * span} -${lift}`;
+      if (kind === 1 && diameter >= 16 && i < 2) {
+        arm += `M${side * span * .62} ${y - lift * .62}l${side * .18} -1.25`;
+      }
+    }
   }
-  if (kind === 2) arm += "M0 -6l1.3 -1.8L0 -10l-1.3 2.2Z";
-  return { arm, diameter: 7 + 33 * Math.random() ** 1.5, speed: random(28, 51) };
+  if (plate) arm += "M0 -4.8L1.4 -7.6L0 -10L-1.4 -7.6ZM0 0L.95 -1.65H-.95Z";
+  const depth = Math.min(1, (diameter - 7) / 33);
+  const sheen = diameter >= 17 ? {
+    angle: Math.floor(random(0, 6)) * 60,
+    duration: random(7.4, 13.6),
+    delay: -random(0, 13.6),
+  } : undefined;
+  return { arm, diameter, sheen, speed: 24 + depth * 17 + random(0, 10), ink: .63 + .35 * Math.sqrt(depth),
+    weight: needle ? .91 : plate ? .68 : .81 };
 }
 
 export function makeSnowfield(width: number) {
@@ -66,10 +84,12 @@ export function startSnowfall(
     ridge.setAttribute("d", snowbankPath(levels));
   };
   const syncBank = () => {
+    layer.toggleAttribute("data-snow-paused", Boolean(paused || doc.hidden));
     for (const transition of ridge.getAnimations?.() ?? []) {
       if (paused || doc.hidden) transition.pause(); else transition.play();
     }
   };
+  syncBank();
   if (typeof view.Element.prototype.animate !== "function") {
     layer.dataset.snowFallback = "";
     const onLanded = (event: AnimationEvent) => {
@@ -123,12 +143,24 @@ export function startSnowfall(
     const floor = layer.clientHeight - levels[landing] - .9 * diameter;
     const travel = Math.max(0, floor - y);
     const tilt = random(-36, 36);
-    const keys = Array.from({ length: 5 }, (_, i) => {
-      const progress = i / 4;
-      const nextX = x + drift * progress + Math.sin(progress * 2 * Math.PI) * 7;
-      return { transform: `translate3d(${nextX}px,${y + travel * progress}px,0) rotate(${angle + tilt * progress}deg)` };
+    const duration = Math.max(50, 1000 * travel / speed);
+    const period = random(4.6, 7.8);
+    const cycles = Math.min(6, duration / (period * 1000));
+    const swing = Math.min(diameter * .44, travel * .05);
+    const phase = random(0, Math.PI * 2);
+    const startWave = Math.sin(phase);
+    const finalWave = Math.sin(phase + cycles * 2 * Math.PI);
+    const samples = Math.max(3, Math.ceil(cycles * 10) + 1);
+    const keys = Array.from({ length: samples }, (_, i) => {
+      const p = i / (samples - 1);
+      const wave = Math.sin(phase + p * cycles * 2 * Math.PI);
+      // Subtract the line between the endpoints so dragging and snowbank contact stay continuous.
+      const flutter = wave - (startWave + (finalWave - startWave) * p);
+      const nextX = x + drift * p + swing * flutter;
+      const nextAngle = angle + tilt * p + flutter * Math.min(10, travel * .04);
+      return { transform: `translate3d(${nextX}px,${y + travel * p}px,0) rotate(${nextAngle}deg)` };
     });
-    animate(flake, keys, Math.max(50, 1000 * travel / speed), () => {
+    animate(flake, keys, duration, () => {
       const endX = x + drift, endY = y + travel, rotation = angle + tilt;
       const contact = bankIndex(endX + diameter / 2);
       // A resized viewport may put the surface below the original landing point.
@@ -141,7 +173,7 @@ export function startSnowfall(
       const settle = (fraction: number, scale: number) =>
         `translate3d(${endX + drift * .08 * fraction}px,${endY + diameter * .30 * fraction}px,0) rotate(${rotation + tilt * .12 * fraction}deg) scale(${scale})`;
       animate(flake, [
-        { transform: keys[4].transform, opacity: 1, easing: "ease-out" },
+        { transform: keys[keys.length - 1].transform, opacity: 1, easing: "ease-out" },
         { offset: .42, transform: settle(.7, .90), opacity: .70, easing: "ease-in-out" },
         { transform: settle(1, .72), opacity: 0 },
       ], 460 + diameter * 5, () => {

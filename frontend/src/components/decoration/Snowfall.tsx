@@ -22,9 +22,15 @@ export default function Snowfall({ paused }: { paused: boolean }) {
   useEffect(() => { motion.current?.setPaused(paused); }, [paused]);
 
   return <div ref={field} className="platform-snowfield">
-    {crystals.map(({ arm, diameter }, i) =>
-      <svg key={i} className="platform-snow-crystal" viewBox="-12 -12 24 24" width={diameter} height={diameter}>
-        {branches.map(angle => <path key={angle} d={arm} transform={`rotate(${angle})`} />)}
+    {crystals.map(({ arm, diameter, ink, weight, sheen }, i) =>
+      <svg key={i} className="platform-snow-crystal" data-near={sheen ? true : undefined} viewBox="-12 -12 24 24" width={diameter} height={diameter}>
+        {branches.map(angle => <path key={angle} className="crystal-arm" d={arm} strokeWidth={weight} opacity={ink} transform={`rotate(${angle})`} />)}
+        {sheen && <g transform={`rotate(${sheen.angle})`}>
+          <g className="snow-gleam" style={{ animationDuration: `${sheen.duration}s`, animationDelay: `${sheen.delay}s` }}>
+            <path className="snow-facet" d={arm} pathLength="1" />
+            <path className="snow-glint" d="M0 -11.4Q.18 -9.05 1.7 -8.8Q.18 -8.57 0 -6.65Q-.18 -8.57 -1.7 -8.8Q-.18 -9.05 0 -11.4Z" />
+          </g>
+        </g>}
       </svg>)}
     <svg className="platform-snowbank" viewBox={`0 0 360 ${snowbankHeight}`} preserveAspectRatio="none">
       <defs>

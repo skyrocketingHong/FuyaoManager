@@ -1,21 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 155">
-  <defs>
-    <linearGradient id="water" x2="100%" y2="0%">
-      <stop stop-color="#93d1ad" stop-opacity="0"/>
-      <stop offset="0.7" stop-color="#93d1ad" stop-opacity=".57"/>
-      <stop offset="1" stop-color="#93d1ad" stop-opacity=".22"/>
-    </linearGradient>
-    <radialGradient id="mist">
-      <stop stop-color="#ead690" stop-opacity=".75"/>
-      <stop offset="1" stop-color="#ead690" stop-opacity="0"/>
-    </radialGradient>
-  </defs>
-  <ellipse cx="263" cy="86" rx="92" ry="65" fill="url(#mist)"/>
-  <path d="M0 141Q41 136 84 139Q113 128 169 133Q205 126 243 134Q300 119 360 120V155H0Z" fill="url(#water)"/>
-  <path d="M56 152Q106 144 148 145Q194 135 227 143Q293 128 360 138V155H56Z" fill="url(#water)"/>
-  <path d="M126 139Q148 135 174 137M286 130Q318 122 349 126" fill="none" stroke="#2f806c" stroke-opacity=".28" stroke-width="1.1"/>
-  <g transform="translate(156 28) scale(1.29)" fill="none" stroke="#2f806c" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M24 50Q18 37 31 32Q35 13 54 18Q68 6 83 22Q105 16 115 39Q128 43 121 50ZM39 56L32 66M62 55L52 70M87 57L78 70M108 55L102 63M33 77Q64 66 108 78M46 84Q76 76 99 81" stroke="#93d1ad" stroke-width="5.3" opacity=".42"/>
-    <path d="M24 50Q18 37 31 32Q35 13 54 18Q68 6 83 22Q105 16 115 39Q128 43 121 50ZM39 56L32 66M62 55L52 70M87 57L78 70M108 55L102 63M33 77Q64 66 108 78M46 84Q76 76 99 81"/>
-  </g>
+<defs>
+<clipPath id="term-frame" clipPathUnits="userSpaceOnUse"><rect width="360" height="155"/></clipPath>
+<linearGradient id="wash" x2="100%" y2="18%"><stop stop-color="#83b5b0" stop-opacity="0"/><stop offset=".55" stop-color="#a4c6b6" stop-opacity=".45"/><stop offset="1" stop-color="#769f9b" stop-opacity=".67"/></linearGradient>
+
+<g id="term-base" clip-path="url(#term-frame)"><path d="M36 155Q69 124 114 126T189 118Q244 112 289 115T364 107V156Z" fill="url(#wash)"/><path d="M100 123q30 -4 52 -1m48 -7q33 -3 54 -1m51 -8q24 -4 51 -3 M164 132q22 -3 40 -1m57 -4q38 -2 62 -2" fill="none" stroke="#70a8a7" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.63"/><g opacity="0.65"><g transform="translate(230 28) rotate(0) scale(0.78)"><path d="M0 18Q6 12 17 13Q24 1 35 8Q44 -6 56 1Q63 4 65 10Q77 8 81 14Q98 11 107 18Z" fill="#adc4c0"/></g><g transform="translate(278 17) rotate(0) scale(0.84)"><path d="M0 18Q6 12 17 13Q24 1 35 8Q44 -6 56 1Q63 4 65 10Q77 8 81 14Q98 11 107 18Z" fill="#a0b9b3"/></g></g><path d="M201 145q19 -12 39 -12l13 -12 25 -6 16 -16 14 -1 17 6 10 -2 16 7 13 -2v51H198Z" fill="#849587"/><path d="M240 137l26 -8 12 -11 14 1 14 -19 6 2 -5 16 8 -6 18 2 12 11 -28 -4 -11 9 21 -1 -9 9Z" fill="#c4c3a3"/><path d="M253 140l29 -7m-6 -8 10 -3m40 -4 12 4m-24 7 -13 5" fill="none" stroke="#586f66" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><g transform="translate(313 122) scale(0.68)"><path d="M0 0Q-3 -21 -26 -36Q-10 -29 0 0M0 0Q-4 -38 -14 -58Q-3 -50 3 0M3 0Q8 -44 30 -58Q13 -34 5 0M5 0Q15 -21 34 -27Q15 -13 7 0Z" fill="#71876d"/><path d="M2 0Q4 -36 12 -65Q6 -46 4 0M4 0Q14 -30 26 -37Q15 -24 6 0Z" fill="#a3ab80"/></g><g transform="translate(347 116) scale(0.42)"><path d="M0 0Q-3 -21 -26 -36Q-10 -29 0 0M0 0Q-4 -38 -14 -58Q-3 -50 3 0M3 0Q8 -44 30 -58Q13 -34 5 0M5 0Q15 -21 34 -27Q15 -13 7 0Z" fill="#738b74"/><path d="M2 0Q4 -36 12 -65Q6 -46 4 0M4 0Q14 -30 26 -37Q15 -24 6 0Z" fill="#b4bc87"/></g><path d="M236 139q18 -3 24 -4m14 -4 10 -3m12 -7 5 -5m17 -1 6 1m16 13 9 2" fill="none" stroke="#afb8a1" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="281" cy="135" rx="3" ry="1.02" fill="#798e81"/><ellipse cx="306" cy="132" rx="4" ry="1.36" fill="#798e81"/><ellipse cx="331" cy="128" rx="2" ry="0.68" fill="#798e81"/><ellipse cx="225" cy="139" rx="2" ry="0.68" fill="#798e81"/><ellipse cx="310" cy="124" rx="1.5" ry="0.51" fill="#798e81"/><path d="M198 53l-6 11m28 -19 -7 15m17 13 -6 11m23 -30 -5 11m20 -28 -7 14m16 8 -5 11m22 -25 -6 12m14 8 -6 13m34 -30 -6 13" fill="none" stroke="#82adae" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.8"/><g transform="translate(125 127) rotate(0) scale(0.9)"><path d="M0 0q15 -4 31 0t39 -1m-49 5q13 2 24 0" fill="none" stroke="#76a6a0" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></g><g transform="translate(230 145) rotate(0) scale(1.3428571428571427)"><path d="M0 0q15 -4 31 0t39 -1m-49 5q13 2 24 0" fill="none" stroke="#92b2aa" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></g></g>
+<g id="term-detail" clip-path="url(#term-frame)"><g transform="translate(215 111) rotate(-12) scale(0.83)"><path d="M-32 0q3 -10 16 -13l10 -6 7 4 -8 4q12 -1 27 8l17 -8 -5 9 4 11 -16 -6q-16 9 -30 7Q-26 8 -32 0Z" fill="#c98452" stroke="#745b48" stroke-width="1" stroke-linejoin="round"/><path d="M-29 2q8 -1 15 4q13 5 31 -3Q0 17 -17 9Z" fill="#f2d794"/><path d="M-7 2q-3 9 4 14l7 -9m-2 -16 7 1 8 7 -11 -3Z" fill="#b86c47"/><path d="M-20 -8q8 8 1 13M-14 -8q4 5 0 7m5 -9q4 4 0 7m4 -7q4 4 0 7m5 -6q3 3 0 6m5 -5q2 3 0 5M23 0l10 -7m-9 10 10 6" fill="none" stroke="#805a43" stroke-width="0.85" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="-24" cy="-2" rx="2.5" ry="2.4" fill="#f7e9bc"/><ellipse cx="-24" cy="-2" rx="1.3" ry="1.4" fill="#3b423b"/></g><g transform="translate(159 130) rotate(-5) scale(0.44)"><path d="M-32 0q3 -10 16 -13l10 -6 7 4 -8 4q12 -1 27 8l17 -8 -5 9 4 11 -16 -6q-16 9 -30 7Q-26 8 -32 0Z" fill="#c98452" stroke="#745b48" stroke-width="1" stroke-linejoin="round"/><path d="M-29 2q8 -1 15 4q13 5 31 -3Q0 17 -17 9Z" fill="#f2d794"/><path d="M-7 2q-3 9 4 14l7 -9m-2 -16 7 1 8 7 -11 -3Z" fill="#b86c47"/><path d="M-20 -8q8 8 1 13M-14 -8q4 5 0 7m5 -9q4 4 0 7m4 -7q4 4 0 7m5 -6q3 3 0 6m5 -5q2 3 0 5M23 0l10 -7m-9 10 10 6" fill="none" stroke="#805a43" stroke-width="0.85" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="-24" cy="-2" rx="2.5" ry="2.4" fill="#f7e9bc"/><ellipse cx="-24" cy="-2" rx="1.3" ry="1.4" fill="#3b423b"/></g></g>
+</defs>
+<g><use href="#term-base"/><use href="#term-detail"/></g>
+<g transform="translate(360 0)"><use href="#term-base"/></g>
+<g transform="translate(720 0)"><use href="#term-detail"/></g>
 </svg>
