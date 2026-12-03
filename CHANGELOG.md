@@ -7,6 +7,12 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the
 product uses the `Y.M.P` version scheme. API and theme-contract versions
 are maintained separately.
 
+## 0.20.1 - 2026-12-03
+
+- Check GitHub sources, install updates and remove registered versions in the Theme catalog. Open an exact version in an eligible site's Deployments workspace.
+- Sites use one Deployments entry for theme settings, builds and previews, deployment tasks, and release history. Task links open the matching build or release, and failed builds show their recorded stage, message and exit code when available. Existing links keep working.
+- Builds awaiting automatic deployment or still being published are protected from cleanup.
+
 ## 0.20.0 - 2026-12-03
 
 - Cherry and peach blossoms drift across the screen from March through May. A lotus pond appears along the bottom edge from June through August. Maple leaves and osmanthus flowers fall from September through November.
