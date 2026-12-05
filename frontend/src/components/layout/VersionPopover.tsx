@@ -34,12 +34,14 @@ function hasPopupLayout(rect: DOMRect) {
 
 export default function VersionPopover({
 	open,
+	loading = false,
 	onOpenChange,
 	label,
 	children,
 	content
 }: {
 	open: boolean;
+	loading?: boolean;
 	onOpenChange: (open: boolean) => void;
 	label: string;
 	children: ReactNode;
@@ -201,6 +203,7 @@ export default function VersionPopover({
 				type="text"
 				size="middle"
 				className="version-badge topbar-version"
+				data-state={open ? (loading ? 'loading' : 'expanded') : 'compact'}
 				title={label}
 				aria-label={label}
 				aria-haspopup="dialog"

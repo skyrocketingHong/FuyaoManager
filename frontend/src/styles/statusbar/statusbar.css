@@ -257,13 +257,107 @@
 	}
 }
 
-/* Version capsule: its end radius is set by the control height. */
+/* The surface morphs inside the stable hit target and popover anchor. */
 .topbar .ant-btn.topbar-version {
+	--spring: cubic-bezier(.34,1.56,.64,1);
 	position: relative;
+	isolation: isolate;
 	border-radius: 999px;
+	background: transparent;
 	font-size: var(--text-caption);
 	white-space: nowrap;
 }
+
+.topbar .ant-btn.topbar-version::before {
+	content: '';
+	position: absolute;
+	inset: 0;
+	z-index: -1;
+	box-sizing: border-box;
+	inline-size: calc(100% - 8px);
+	block-size: calc(100% - 8px);
+	margin: auto;
+	border: 1px solid var(--border);
+	border-radius: calc((var(--topbar-control-height) - 8px) / 2);
+	background: var(--card);
+	pointer-events: none;
+}
+
+.topbar .ant-btn.topbar-version:where(:hover, [aria-expanded='true'])::before {
+	background: var(--muted);
+}
+
+.topbar .ant-btn.topbar-version[data-state='loading']::before {
+	inline-size: 100%;
+	block-size: 100%;
+	border-radius: var(--radius);
+}
+
+.topbar .ant-btn.topbar-version[data-state='expanded']::before {
+	inline-size: calc(100% - 4px);
+	block-size: calc(100% - 4px);
+	border-radius: calc((var(--topbar-control-height) - 4px) / 2);
+}
+
+.topbar-version-caption {
+	display: grid;
+	align-items: center;
+}
+
+.topbar-version-caption > span {
+	grid-area: 1 / 1;
+}
+
+.topbar-version[data-state='loading'] .topbar-version-caption > :first-child {
+	visibility: hidden;
+}
+
+.topbar-version-wave {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 2.5px;
+	block-size: 14px;
+	color: var(--foreground);
+}
+
+.topbar-version-wave i {
+	inline-size: 2.5px;
+	border-radius: 99px;
+	background: currentColor;
+}
+
+.topbar-version-wave i:nth-child(1) { block-size: 5px; }
+.topbar-version-wave i:nth-child(2) { block-size: 14px; }
+.topbar-version-wave i:nth-child(3) { block-size: 9px; }
+.topbar-version-wave i:nth-child(4) { block-size: 12px; }
+
+@media (prefers-reduced-motion: no-preference) {
+	.topbar .ant-btn.topbar-version::before {
+		transition: inline-size 540ms var(--spring), block-size 540ms var(--spring), border-radius 540ms var(--spring);
+	}
+
+	.topbar-version-wave i {
+		animation: topbar-version-wave 550ms ease-in-out infinite alternate;
+	}
+
+	.topbar-version-wave i:nth-child(2) { animation-delay: 120ms; }
+	.topbar-version-wave i:nth-child(3) { animation-delay: 240ms; }
+	.topbar-version-wave i:nth-child(4) { animation-delay: 80ms; }
+}
+
+@keyframes topbar-version-wave {
+	from { block-size: 4px; }
+	to { block-size: 14px; }
+}
+
+@media (forced-colors: active) {
+	.topbar-version-wave i {
+		forced-color-adjust: none;
+		background: ButtonText;
+	}
+}
+
 .version-popover-surface {
 	box-sizing: border-box;
 	border-radius: var(--radius-lg);

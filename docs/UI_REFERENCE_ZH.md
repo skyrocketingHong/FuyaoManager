@@ -59,19 +59,19 @@ API 参考页使用折叠列表，展开的接口可通过 URL 分享。详情�
 | Vite、React 插件 | `^8.2.2`、`^6.0.2` |
 | TypeScript、Node.js | `^5.9.3`、`>=22.13.0` |
 
-### 灵动岛胶囊动效预览
+### 版本胶囊状态过渡
 
-点击顶栏版本胶囊打开版本详情，其中的「胶囊动效预览」复现 AppBench Motion 示例。聆听和支付文案均为示例状态，操作只切换预览自身的显示状态。
+点击顶栏版本胶囊或按 Enter、空格键可展收版本详情。独立视觉表面跟随管理台主题变形，按钮的点击区域和浮层锚点保持固定。胶囊有三种状态。
 
-| 状态 | 宽 × 高 | 文案 | 外观 |
-| --- | --- | --- | --- |
-| 紧凑态 | 112 × 30px | `AppBench AI` | 黑底，白字、白色状态点，半圆端部 |
-| 聆听态 | 154 × 40px | `Listening...` | 黑底，白字、白色状态点，20px 圆角，四根白色声纹条 |
-| 支付确认态 | 134 × 34px | `✓ Paid ¥38` | `#f4f4f5` 底色，`#0d0d0f` 文字与状态点，白色边框，半圆端部 |
+| 状态 | 条件 | 反馈 |
+| --- | --- | --- |
+| 紧凑态 | 版本详情已关闭 | 当前管理台版本 |
+| 加载态 | 版本详情已打开，`GET /api/v1/version` 尚未返回 | 顶栏空间充足时出现四根加载条，详情中显示加载提示 |
+| 展开态 | 版本详情已打开，请求已结束 | 成功时显示运行服务版本和提交，失败时显示版本未知 |
 
-宽度、高度和圆角均按 `--spring: cubic-bezier(.34,1.56,.64,1)` 过渡 540ms。预览至少预留 160 × 44px 容纳过冲。聆听态的四根声纹条在 4px 与 14px 之间以 550ms 和 `ease-in-out` 往复，从左到右的延时依次为 0、120、240、80ms。示例配色与缓动变量限定在预览内部。
+胶囊表面的宽度、高度和圆角沿用 AppBench Motion 的 540ms 弹簧过渡 `--spring: cubic-bezier(.34,1.56,.64,1)`。请求等待期间，四根加载条按 550ms 的 `ease-in-out` 往复，从左到右依次延时 0、120、240、80ms。窄屏下仍可在详情中查看加载提示。已有缓存时，再次打开直接进入展开态。减少动态时直接切换形态，加载条保持静止。
 
-三个状态按表中顺序每 1900ms 切换一次。点击或按 Enter、空格键立即前进一态，原定时节拍继续。独立播放控件可暂停和继续轮播，关闭详情或页面标签隐藏时暂停自动播放。减少动态时停用轮播、形态过渡和声纹动画，保留手动切换。 [React 预览组件](../frontend/src/components/layout/DynamicIslandPreview.tsx) · [局部 CSS](../frontend/src/components/layout/dynamic-island-preview.css)
+详情浮层仍独立使用 420ms 展开和 300ms 收起。展开后焦点移入详情，按 Esc 关闭后回到胶囊。 [VersionPopover](../frontend/src/components/layout/VersionPopover.tsx) · [PlatformVersion](../frontend/src/components/layout/PlatformVersion.tsx) · [顶栏样式](../frontend/src/styles/statusbar/statusbar.css)
 
 ## 源码对应关系
 

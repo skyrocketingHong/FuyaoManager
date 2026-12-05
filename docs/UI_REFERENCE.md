@@ -59,19 +59,19 @@ Shared frontend dependencies follow the declaration baseline from robot-platform
 | Vite and its React plugin | `^8.2.2`, `^6.0.2` |
 | TypeScript and Node.js | `^5.9.3`, `>=22.13.0` |
 
-### Dynamic Island capsule preview
+### Version capsule state transitions
 
-The top bar version capsule opens the existing version details. The **Capsule motion preview** inside those details reproduces the AppBench Motion example. The listening and payment labels are sample states. The preview only changes its local visual state.
+Click the top bar version capsule or activate it with Enter or Space to open or close the version details. A separate surface follows the console theme and changes shape while the button’s hit area and popover anchor stay fixed. The capsule uses three states.
 
-| State | Width × height | Label | Treatment |
-| --- | --- | --- | --- |
-| Compact | 112 × 30px | `AppBench AI` | Black fill, white text and dot, capsule ends |
-| Listening | 154 × 40px | `Listening...` | Black fill, white text and dot, 20px radius, four white waveform bars |
-| Payment confirmation | 134 × 34px | `✓ Paid ¥38` | `#f4f4f5` fill, `#0d0d0f` text and dot, white border, capsule ends |
+| State | Condition | Feedback |
+| --- | --- | --- |
+| Compact | Version details closed | Current console version |
+| Loading | Version details open and `GET /api/v1/version` pending | Four activity bars where toolbar space permits, plus loading text in the details |
+| Expanded | Version details open and the request has finished | Running service version and commit on success, or version unavailable on failure |
 
-Width, height, and radius transition over 540ms with `--spring: cubic-bezier(.34,1.56,.64,1)`. Reserve at least 160 × 44px for the preview’s overshoot. In the listening state, the four bars alternate between 4px and 14px over 550ms with `ease-in-out` and delays of 0, 120, 240, and 80ms from left to right. The example palette and easing variables are scoped to the preview.
+The capsule surface uses AppBench Motion’s 540ms spring for width, height, and radius with `--spring: cubic-bezier(.34,1.56,.64,1)`. While the request is pending, the four bars alternate over 550ms with `ease-in-out` and delays of 0, 120, 240, and 80ms. The details keep the loading text on narrow toolbars. Reopening with cached data goes directly to the expanded state. Reduced motion switches the shape immediately and leaves the bars static.
 
-The states cycle in table order every 1900ms. Clicking or pressing Enter or Space advances one step immediately without resetting the timer. Use the separate playback control to pause or resume the cycle. Closing the details or hiding the browser tab suspends autoplay. Reduced motion disables autoplay and shape and waveform animations while retaining manual switching. [React preview](../frontend/src/components/layout/DynamicIslandPreview.tsx) · [Scoped CSS](../frontend/src/components/layout/dynamic-island-preview.css)
+The details overlay retains its separate 420ms entrance and 300ms exit. Focus moves to the details on opening and returns to the capsule when Escape closes them. [VersionPopover](../frontend/src/components/layout/VersionPopover.tsx) · [PlatformVersion](../frontend/src/components/layout/PlatformVersion.tsx) · [Toolbar styles](../frontend/src/styles/statusbar/statusbar.css)
 
 ## Source mapping
 
