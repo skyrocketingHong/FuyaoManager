@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -17,6 +18,36 @@ import (
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/themeimport"
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/themeregistry"
 )
+
+func readThemeReferences(t *testing.T, client *tclient, path string) []store.ThemeVersionReference {
+	t.Helper()
+	status, _, raw := client.do(http.MethodGet, path+"/usage", nil, nil)
+	if status != http.StatusOK {
+		t.Fatalf("read theme references: HTTP %d %s", status, raw)
+	}
+	var usage struct {
+		References []store.ThemeVersionReference `json:"references"`
+	}
+	decodeJSONBody(t, raw, &usage)
+	if usage.References == nil {
+		t.Fatalf("missing references array: %s", raw)
+	}
+	return usage.References
+}
+
+func assertThemeRemovalConflict(t *testing.T, client *tclient, path string, refs []store.ThemeVersionReference) {
+	t.Helper()
+	status, headers, raw := client.do(http.MethodDelete, path, nil, nil)
+	var problem struct {
+		Code       string                        `json:"code"`
+		References []store.ThemeVersionReference `json:"references"`
+	}
+	decodeJSONBody(t, raw, &problem)
+	if status != http.StatusConflict || !strings.HasPrefix(headers.Get("Content-Type"), "application/problem+json") ||
+		problem.Code != "theme_in_use" || !reflect.DeepEqual(refs, problem.References) {
+		t.Fatalf("protected theme: HTTP %d %s, inspected references: %+v", status, raw, refs)
+	}
+}
 
 func registerRemovalTheme(t *testing.T, env *testEnv, path, version string) model.Theme {
 	t.Helper()
@@ -68,6 +99,14 @@ func TestDeleteThemeProtectsReferencesAndLocalSource(t *testing.T) {
 		if status, _, raw := denied.client.do(http.MethodDelete, path, nil, denied.headers); status != denied.status {
 			t.Fatalf("authorization: got HTTP %d %s, want %d", status, raw, denied.status)
 		}
+		if denied.headers == nil {
+			if status, _, raw := denied.client.do(http.MethodGet, path+"/usage", nil, nil); status != denied.status {
+				t.Fatalf("usage authorization: got HTTP %d %s, want %d", status, raw, denied.status)
+			}
+		}
+	}
+	if refs := readThemeReferences(t, admin, path); len(refs) != 0 {
+		t.Fatalf("unused registration: %+v", refs)
 	}
 	site := createSite(ctx, t, env, "theme-removal", "Theme removal", "", "en-US", owner.ID)
 	finishedTasks := []struct {
@@ -103,20 +142,46 @@ func TestDeleteThemeProtectsReferencesAndLocalSource(t *testing.T) {
 	if _, err := env.store.Themes.SaveSelection(ctx, site.Site.ID, theme.ID, owner.ID, []byte(`{}`), 0); err != nil {
 		t.Fatal(err)
 	}
-	assertUsed := func() {
-		t.Helper()
-		status, _, raw := admin.do(http.MethodDelete, path, nil, nil)
-		if status != http.StatusConflict || !strings.Contains(string(raw), `"theme_in_use"`) {
-			t.Fatalf("protected theme: HTTP %d %s", status, raw)
-		}
+	selectionRef := store.ThemeVersionReference{Kind: "site_selection", ID: &site.Site.ID, SiteID: &site.Site.ID, SiteName: "Theme removal", CanOpen: new(true)}
+	// A selection created after the empty usage read still protects deletion.
+	assertThemeRemovalConflict(t, admin, path, []store.ThemeVersionReference{selectionRef})
+	if refs := readThemeReferences(t, admin, path); !reflect.DeepEqual(refs, []store.ThemeVersionReference{selectionRef}) {
+		t.Fatalf("site selection: %+v", refs)
 	}
-	assertUsed()
+	_, otherAdmin := adminClient(env)
+	if refs := readThemeReferences(t, otherAdmin, path); !reflect.DeepEqual(refs, []store.ThemeVersionReference{{Kind: "site_selection", CanOpen: new(false)}}) {
+		t.Fatalf("site detail exposed outside membership: %+v", refs)
+	}
 	assertMediaHistory(&theme.ID)
 	if _, err := env.pool.Exec(ctx, `DELETE FROM site_theme_selections WHERE site_id=$1`, site.Site.ID); err != nil {
 		t.Fatal(err)
 	}
 	build := fakeBuildInRoot(t, env, t.TempDir(), site.Site.ID, owner.ID, theme.ID, theme.ThemeID, theme.Version, theme.ManifestDigest, "theme-removal")
-	assertUsed()
+	if err := seedLiveRelease(env, site.Site.ID, build, owner.ID, t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	var release uuid.UUID
+	if err := env.pool.QueryRow(ctx, `SELECT current_release_id FROM sites WHERE id=$1`, site.Site.ID).Scan(&release); err != nil {
+		t.Fatal(err)
+	}
+	buildRef := store.ThemeVersionReference{Kind: "build", ID: &build, SiteID: &site.Site.ID, SiteName: "Theme removal", CanOpen: new(true), Status: "succeeded", ArtifactState: "available"}
+	releaseRef := store.ThemeVersionReference{Kind: "release", ID: &release, SiteID: &site.Site.ID, SiteName: "Theme removal", CanOpen: new(true), Status: "live", ArtifactState: "available"}
+	refs := readThemeReferences(t, admin, path)
+	if !reflect.DeepEqual(refs, []store.ThemeVersionReference{buildRef, releaseRef}) {
+		t.Fatalf("build and live release: %+v", refs)
+	}
+	assertThemeRemovalConflict(t, admin, path, refs)
+	if _, err := env.pool.Exec(ctx, `UPDATE sites SET current_release_id=NULL WHERE id=$1`, site.Site.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := env.pool.Exec(ctx, `DELETE FROM site_releases WHERE id=$1`, release); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := env.pool.Exec(ctx, `UPDATE site_builds SET artifact_state='deleted' WHERE id=$1`, build); err != nil {
+		t.Fatal(err)
+	}
+	buildRef.ArtifactState = "deleted"
+	assertThemeRemovalConflict(t, admin, path, []store.ThemeVersionReference{buildRef})
 	if _, err := env.pool.Exec(ctx, `DELETE FROM site_builds WHERE id=$1`, build); err != nil {
 		t.Fatal(err)
 	}
@@ -126,7 +191,9 @@ func TestDeleteThemeProtectsReferencesAndLocalSource(t *testing.T) {
 			VALUES ($1,$2,'album-index',$3,$4,$5)`, id, site.Site.ID, status, owner.ID, theme.ID); err != nil {
 			t.Fatal(err)
 		}
-		assertUsed()
+		assertThemeRemovalConflict(t, admin, path, []store.ThemeVersionReference{{
+			Kind: "media_task", ID: &id, SiteID: &site.Site.ID, SiteName: "Theme removal", CanOpen: new(true), Status: status,
+		}})
 		assertMediaHistory(&theme.ID)
 		if _, err := env.pool.Exec(ctx, `DELETE FROM site_media_tasks WHERE id=$1`, id); err != nil {
 			t.Fatal(err)
@@ -142,15 +209,20 @@ func TestDeleteThemeProtectsReferencesAndLocalSource(t *testing.T) {
 	if status, _, raw := admin.do(http.MethodDelete, path, nil, nil); status != http.StatusNotFound || !strings.Contains(string(raw), `"theme_not_found"`) {
 		t.Fatalf("remove missing theme: HTTP %d %s", status, raw)
 	}
+	if status, _, raw := admin.do(http.MethodGet, path+"/usage", nil, nil); status != http.StatusNotFound {
+		t.Fatalf("read missing theme: HTTP %d %s", status, raw)
+	}
 }
 
 func TestDeleteThemeProtectsConfiguredPlatformMediaTheme(t *testing.T) {
 	env, _, id := platformContentWorld(t)
 	_, admin := adminClient(env)
-	status, _, raw := admin.do(http.MethodDelete, "/api/v1/themes/"+id.String(), nil, nil)
-	if status != http.StatusConflict || !strings.Contains(string(raw), `"theme_in_use"`) {
-		t.Fatalf("configured theme: HTTP %d %s", status, raw)
+	path := "/api/v1/themes/" + id.String()
+	refs := readThemeReferences(t, admin, path)
+	if !reflect.DeepEqual(refs, []store.ThemeVersionReference{{Kind: "platform_media_setting", ID: &id}}) {
+		t.Fatalf("configured theme: %+v", refs)
 	}
+	assertThemeRemovalConflict(t, admin, path, refs)
 	if _, err := env.store.Themes.GetByRowID(t.Context(), id); err != nil {
 		t.Fatalf("configured theme was removed: %v", err)
 	}
@@ -179,10 +251,11 @@ func TestDeleteThemeManagedPackageAndRetry(t *testing.T) {
 	checkout = filepath.Dir(theme.SourcePath)
 	versionPath := "/api/v1/themes/" + theme.ID.String()
 	ancestor := registerRemovalTheme(t, env, filepath.Dir(checkout), "99.0.0")
-	if status, _, raw := admin.do(http.MethodDelete, versionPath, nil, nil); status != http.StatusConflict ||
-		!strings.Contains(string(raw), `"theme_in_use"`) {
-		t.Fatalf("checkout within another theme: HTTP %d %s", status, raw)
+	refs := readThemeReferences(t, admin, versionPath)
+	if !reflect.DeepEqual(refs, []store.ThemeVersionReference{{Kind: "shared_package", ID: &ancestor.ID, ThemeID: ancestor.ThemeID, Version: ancestor.Version}}) {
+		t.Fatalf("checkout within another theme: %+v", refs)
 	}
+	assertThemeRemovalConflict(t, admin, versionPath, refs)
 	if status, _, raw := admin.do(http.MethodDelete, "/api/v1/themes/"+ancestor.ID.String(), nil, nil); status != http.StatusNoContent {
 		t.Fatalf("unregister ancestor theme: HTTP %d %s", status, raw)
 	}

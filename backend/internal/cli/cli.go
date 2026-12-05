@@ -302,12 +302,6 @@ func runServe(ctx context.Context) error {
 		if err != nil {
 			return fmt.Errorf("invalid platform media theme row")
 		}
-	} else if catalog, listErr := st.Themes.List(ctx); listErr == nil {
-		for _, theme := range catalog {
-			if theme.ThemeID == "fuyao-homepage" {
-				platformMediaTheme = theme.ID
-			}
-		}
 	}
 	var control func(context.Context, caddymanage.Request) (caddymanage.Result, error)
 	var controlCommand []string

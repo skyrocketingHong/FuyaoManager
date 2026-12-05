@@ -105,13 +105,13 @@ func themePackageRemovalPending(ctx context.Context, db interface {
 // BeginThemeRemoval removes a version only if every referencing row is gone.
 // For an installer-owned package, its verified path is saved in the same
 // transaction so cleanup can resume by ID after an interruption.
-func (s *Store) BeginThemeRemoval(ctx context.Context, auth AuthSession, id uuid.UUID, packagePath func(model.Theme) (string, error)) (ThemePackageRemoval, error) {
+func (s *Store) BeginThemeRemoval(ctx context.Context, auth AuthSession, id, platformThemeID uuid.UUID, packagePath func(model.Theme) (string, error)) (ThemePackageRemoval, error) {
 	var removal ThemePackageRemoval
 	var authorized bool
 	err := s.withActiveAdminSession(ctx, auth, func(tx pgx.Tx) error {
 		authorized = true
 		var err error
-		removal, err = beginThemeRemoval(ctx, tx, id, packagePath)
+		removal, err = beginThemeRemoval(ctx, tx, id, auth.User.ID, platformThemeID, packagePath)
 		if err != nil {
 			return err
 		}
@@ -123,7 +123,7 @@ func (s *Store) BeginThemeRemoval(ctx context.Context, auth AuthSession, id uuid
 	return removal, err
 }
 
-func beginThemeRemoval(ctx context.Context, tx pgx.Tx, id uuid.UUID, packagePath func(model.Theme) (string, error)) (ThemePackageRemoval, error) {
+func beginThemeRemoval(ctx context.Context, tx pgx.Tx, id, actorID, platformThemeID uuid.UUID, packagePath func(model.Theme) (string, error)) (ThemePackageRemoval, error) {
 	var removal ThemePackageRemoval
 	err := tx.QueryRow(ctx, `SELECT id, theme_id, version, package_path FROM theme_package_removals WHERE id = $1`, id).
 		Scan(&removal.ID, &removal.ThemeID, &removal.Version, &removal.PackagePath)
@@ -140,6 +140,13 @@ func beginThemeRemoval(ctx context.Context, tx pgx.Tx, id uuid.UUID, packagePath
 	if err != nil {
 		return removal, err
 	}
+	refs, checkout, err := checkThemeVersionReferences(ctx, tx, theme, actorID, platformThemeID, packagePath)
+	if err != nil {
+		return removal, err
+	}
+	if len(refs) != 0 {
+		return removal, &ThemeInUseError{References: refs}
+	}
 	// The frozen theme ID is only used for execution. Preserve the historical
 	// result of finished tasks and let the FK protect queued and running work.
 	if _, err := tx.Exec(ctx, `UPDATE site_media_tasks SET theme_id = NULL
@@ -153,23 +160,8 @@ func beginThemeRemoval(ctx context.Context, tx pgx.Tx, id uuid.UUID, packagePath
 		}
 		return removal, err
 	}
-	removal = ThemePackageRemoval{ID: id, ThemeID: theme.ThemeID, Version: theme.Version}
-	if packagePath != nil {
-		removal.PackagePath, err = packagePath(theme)
-		if err != nil {
-			return removal, err
-		}
-	}
+	removal = ThemePackageRemoval{ID: id, ThemeID: theme.ThemeID, Version: theme.Version, PackagePath: checkout}
 	if removal.PackagePath != "" {
-		var shared bool
-		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM themes WHERE source_path = $1 OR
-			starts_with(source_path, $1 || '/') OR
-			starts_with($1, rtrim(source_path, '/') || '/'))`, removal.PackagePath).Scan(&shared); err != nil {
-			return removal, err
-		}
-		if shared {
-			return removal, ErrThemeInUse
-		}
 		if _, err := tx.Exec(ctx, `INSERT INTO theme_package_removals (id, theme_id, version, package_path) VALUES ($1,$2,$3,$4)`,
 			removal.ID, removal.ThemeID, removal.Version, removal.PackagePath); err != nil {
 			return removal, err

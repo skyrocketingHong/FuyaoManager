@@ -22,6 +22,15 @@
 .theme-removal-list > li + li {
 	margin-block-start: var(--space-1);
 }
+.theme-usage-list {
+	overflow-wrap: anywhere;
+}
+.theme-usage-list > li + li {
+	margin-block-start: var(--space-3);
+}
+.theme-usage-hint {
+	margin-block: var(--space-3) 0;
+}
 
 .theme-site-list {
 	display: grid;

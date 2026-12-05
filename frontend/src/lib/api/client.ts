@@ -14,7 +14,8 @@ export class ApiError extends Error {
 		public etag: string | null,
 		/** Parsed body of a non-problem error response (for example the failed
 		 * release record a publish 422 carries as application/json). */
-		public body?: unknown
+		public body?: unknown,
+		public problem?: Record<string, unknown>
 	) {
 		super(`${status} ${code}${detail ? `: ${detail}` : ''}`);
 		this.name = 'ApiError';
@@ -122,10 +123,12 @@ export async function api<T>(
 		let code = 'internal_error';
 		let detail = '';
 		let body: unknown;
+		let problem: Record<string, unknown> | undefined;
 		try {
-			const parsed = (await res.json()) as { code?: string; detail?: string };
+			const parsed = (await res.json()) as Record<string, unknown> | null;
 			if (parsed && typeof parsed.code === 'string' && parsed.code) {
 				code = parsed.code;
+				problem = parsed;
 			} else {
 				// Not an RFC 9457 problem document (e.g. the failed release
 				// record returned as application/json): keep the parsed body
@@ -136,7 +139,7 @@ export async function api<T>(
 		} catch {
 			// Non-JSON error body; keep the defaults.
 		}
-		throw new ApiError(res.status, code, detail, etag, body);
+		throw new ApiError(res.status, code, detail, etag, body, problem);
 	}
 	if (res.status === 204) {
 		return { data: undefined as T, etag };

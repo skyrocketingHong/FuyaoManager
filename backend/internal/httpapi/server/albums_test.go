@@ -108,12 +108,16 @@ func TestFootprintsCRUD(t *testing.T) {
 
 // uploadPhoto posts one JPEG through the multipart endpoint.
 func uploadPhoto(c *tclient, siteID string) (int, string, []byte) {
+	return uploadPhotoAt(c, "/api/v1/sites/"+siteID+"/albums/photos")
+}
+
+func uploadPhotoAt(c *tclient, path string) (int, string, []byte) {
 	var buf bytes.Buffer
 	writer := multipart.NewWriter(&buf)
 	part, _ := writer.CreateFormFile("file", "test.jpeg")
 	_, _ = part.Write(tinyJPEG)
 	_ = writer.Close()
-	req, _ := http.NewRequest(http.MethodPost, c.env.base+"/api/v1/sites/"+siteID+"/albums/photos", &buf)
+	req, _ := http.NewRequest(http.MethodPost, c.env.base+path, &buf)
 	req.Header.Set("Content-Type", writer.FormDataContentType())
 	req.Header.Set("Origin", c.env.base)
 	if c.csrf != "" {

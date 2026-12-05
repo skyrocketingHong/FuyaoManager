@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"golang.org/x/mod/semver"
 
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/model"
 )
@@ -17,6 +18,12 @@ import (
 type MediaTaskStore struct {
 	pool *pgxpool.Pool
 }
+
+var ErrMediaImporterUnavailable = errors.New("no compatible platform media importer is registered")
+
+const platformMediaImporters = `FROM themes
+ WHERE adapter='node22-sveltekit-static' AND (manifest->'capabilities') ? 'albums'
+ AND (id=$1 OR ($1='00000000-0000-0000-0000-000000000000'::uuid AND theme_id='fuyao-homepage'))`
 
 // MediaTask is one persisted processing job.
 type MediaTask struct {
@@ -122,21 +129,81 @@ func (s *MediaTaskStore) ListForSite(ctx context.Context, siteID, userID uuid.UU
 	return out, rows.Err()
 }
 
-// CreatePlatform freezes a trusted registered importer, independent of a
-// site's theme selection. Both the actor and scope are rechecked in SQL.
-func (s *MediaTaskStore) CreatePlatform(ctx context.Context, scopeID, userID, themeID uuid.UUID, kind string) (MediaTask, error) {
+// PlatformImporterAvailable checks whether an upload can be processed before storing the file.
+func (s *MediaTaskStore) PlatformImporterAvailable(ctx context.Context, pin uuid.UUID) (bool, error) {
+	var available bool
+	err := s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 `+platformMediaImporters+`)`, pin).Scan(&available)
+	return available, err
+}
+
+// CreatePlatform freezes the explicit importer or the newest compatible
+// FuyaoHomepage registration. Both the actor and scope are rechecked in SQL.
+func (s *MediaTaskStore) CreatePlatform(ctx context.Context, scopeID, userID, pin uuid.UUID, kind string) (MediaTask, error) {
 	var task MediaTask
-	err := s.pool.QueryRow(ctx, `INSERT INTO site_media_tasks(id,site_id,kind,requested_by,theme_id)
- SELECT $1,c.id,$4,u.id,t.id FROM content_scopes c
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return task, err
+	}
+	defer tx.Rollback(context.WithoutCancel(ctx))
+	themeID, err := lockPlatformMediaImporter(ctx, tx, pin)
+	if err != nil {
+		return task, err
+	}
+	err = tx.QueryRow(ctx, `INSERT INTO site_media_tasks(id,site_id,kind,requested_by,theme_id)
+ SELECT $1,c.id,$4,u.id,$5 FROM content_scopes c
  JOIN users u ON u.id=$3 AND u.status='active' AND u.platform_role='admin'
- JOIN themes t ON t.id=$5 AND t.adapter='node22-sveltekit-static' AND (t.manifest->'capabilities') ? 'albums'
  WHERE c.id=$2 AND c.kind='platform'
  RETURNING id,site_id,kind,status,requested_by,created_at,theme_id`, newUUID(), scopeID, userID, kind, themeID).
 		Scan(&task.ID, &task.SiteID, &task.Kind, &task.Status, &task.RequestedBy, &task.CreatedAt, &task.ThemeID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return MediaTask{}, ErrOperatorForbidden
 	}
-	return task, err
+	if err != nil {
+		return MediaTask{}, err
+	}
+	return task, tx.Commit(ctx)
+}
+
+// Lock only the chosen importer through insertion. If removal won the race,
+// reselect from the registered candidates that are still available.
+func lockPlatformMediaImporter(ctx context.Context, tx pgx.Tx, pin uuid.UUID) (uuid.UUID, error) {
+	for {
+		id, err := selectPlatformMediaImporter(ctx, tx, pin)
+		if err != nil {
+			return uuid.Nil, err
+		}
+		err = tx.QueryRow(ctx, `SELECT id FROM themes WHERE id=$1 FOR KEY SHARE`, id).Scan(&id)
+		if !errors.Is(err, pgx.ErrNoRows) {
+			return id, err
+		}
+	}
+}
+
+func selectPlatformMediaImporter(ctx context.Context, tx pgx.Tx, pin uuid.UUID) (uuid.UUID, error) {
+	rows, err := tx.Query(ctx, `SELECT id,version `+platformMediaImporters+` ORDER BY version DESC`, pin)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	defer rows.Close()
+	var selected uuid.UUID
+	var highest string
+	for rows.Next() {
+		var id uuid.UUID
+		var version string
+		if err := rows.Scan(&id, &version); err != nil {
+			return uuid.Nil, err
+		}
+		if selected == uuid.Nil || semver.Compare("v"+version, "v"+highest) > 0 {
+			selected, highest = id, version
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return uuid.Nil, err
+	}
+	if selected == uuid.Nil {
+		return uuid.Nil, ErrMediaImporterUnavailable
+	}
+	return selected, nil
 }
 
 func (s *MediaTaskStore) ListForContentScope(ctx context.Context, scopeID, userID uuid.UUID) ([]MediaTask, error) {

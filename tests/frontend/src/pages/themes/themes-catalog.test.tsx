@@ -73,6 +73,7 @@ const theme = {
 };
 const pending = { id: theme.id, themeId: theme.themeId, version: theme.version };
 const deleteName = `Delete theme version ${theme.name} ${theme.version}`;
+const usageName = `Usage of ${theme.name} ${theme.version}`;
 
 beforeAll(() => {
 	if (!window.matchMedia) {
@@ -101,6 +102,7 @@ beforeEach(() => {
 });
 
 afterEach(cleanup);
+afterEach(() => vi.unstubAllGlobals());
 
 function HeaderActions() {
 	return <div data-testid="theme-header-actions">{usePageHeaderContent()?.actions}</div>;
@@ -263,6 +265,65 @@ describe('ThemesCatalogPage', () => {
 		expect(screen.getByRole('link', { name: en['nav.sites'] }).getAttribute('href')).toBe('/sites');
 		expect(screen.getByText(theme.name)).toBeDefined();
 	});
+
+	it('checks usage without deleting and retries a failed usage request', async () => {
+		mockSession.user.platformRole = 'admin';
+		setLocale('en-US');
+		listThemeCatalog.mockResolvedValue({ themes: [theme] });
+		const fetchUsage = vi.fn()
+			.mockResolvedValueOnce(new Response(null, { status: 503 }))
+			.mockResolvedValueOnce(Response.json({ references: [] }));
+		vi.stubGlobal('fetch', fetchUsage);
+		const row = await loadThemeRow();
+		expect(fetchUsage).not.toHaveBeenCalled();
+		fireEvent.click(getVisibleButton(row, usageName));
+		const drawer = within(await screen.findByRole('dialog', { name: usageName }));
+		expect(await drawer.findByText(en['themes.usageReadFailed'])).toBeDefined();
+		fireEvent.click(drawer.getByRole('button', { name: en['common.retry'] }));
+		expect(await drawer.findByText(en['themes.usageEmpty'])).toBeDefined();
+		expect(fetchUsage).toHaveBeenCalledTimes(2);
+		for (const [url, options] of fetchUsage.mock.calls) {
+			expect(url).toBe(`/api/v1/themes/${theme.id}/usage`);
+			expect(options.method).toBe('GET');
+		}
+		expect(deleteThemeVersion).not.toHaveBeenCalled();
+	});
+
+	it('uses the DELETE conflict body to show actual records and permitted destinations', async () => {
+		mockSession.user.platformRole = 'admin';
+		setLocale('en-US');
+		listThemeCatalog.mockResolvedValue({ themes: [theme] });
+		const realManagement = await vi.importActual<typeof import('../../../../../frontend/src/lib/api/management')>(
+			'../../../../../frontend/src/lib/api/management'
+		);
+		deleteThemeVersion.mockImplementation(realManagement.deleteThemeVersion);
+		const fetchDeletion = vi.fn().mockResolvedValueOnce(Response.json({
+			code: 'theme_in_use',
+			references: [
+				{ kind: 'platform_media_setting', id: theme.id },
+				{ kind: 'site_selection', id: 'north', siteId: 'north', siteName: 'North', canOpen: true },
+				{ kind: 'build', id: 'b5', siteId: 'north', siteName: 'North', canOpen: true, status: 'succeeded', artifactState: 'deleted' },
+				{ kind: 'release', id: 'r3', siteId: 'north', siteName: 'North', canOpen: true, status: 'live' },
+				{ kind: 'media_task', id: 'm4', status: 'running' },
+				{ kind: 'site_selection', canOpen: false }
+			]
+		}, { status: 409, headers: { 'Content-Type': 'application/problem+json' } }));
+		vi.stubGlobal('fetch', fetchDeletion);
+		const row = await loadThemeRow();
+		fireEvent.click(getVisibleButton(row, deleteName));
+		fireEvent.click(getVisibleButton(await screen.findByRole('dialog', { name: `${deleteName}?` }), 'Delete'));
+		expect(await screen.findByText(`Theme version ${theme.name} ${theme.version} is still in use`)).toBeDefined();
+		expect(screen.getByText('FUYAO_ADMIN_PLATFORM_MEDIA_THEME_ROW_ID')).toBeDefined();
+		expect(screen.getByText(en['themes.usagePrivateSite'])).toBeDefined();
+		expect(screen.getByText(en['artifacts.deleted'])).toBeDefined();
+		expect(screen.getByText(en['releases.status.live'])).toBeDefined();
+		expect(screen.getByRole('link', { name: 'North' }).getAttribute('href')).toBe('/sites/north/releases?tab=theme');
+		expect(screen.getByRole('link', { name: 'North b5' }).getAttribute('href')).toBe('/sites/north/releases?tab=builds&buildId=b5');
+		expect(screen.getByRole('link', { name: 'North r3' }).getAttribute('href')).toBe('/sites/north/releases?tab=releases&releaseId=r3');
+		expect(screen.getByRole('link', { name: 'Albums m4' }).getAttribute('href')).toBe('/content/albums');
+		expect(fetchDeletion).toHaveBeenCalledExactlyOnceWith(`/api/v1/themes/${theme.id}`, expect.objectContaining({ method: 'DELETE' }));
+		expect(screen.getByText(theme.name)).toBeDefined();
+	}, 15_000);
 
 	it('shows incomplete cleanup and retries it after a fresh load with an unrelated filter', async () => {
 		mockSession.user.platformRole = 'admin';

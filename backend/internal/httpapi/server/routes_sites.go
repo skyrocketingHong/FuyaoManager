@@ -24,6 +24,7 @@ func (a *API) routesSites() []RouteSpec {
 		{http.MethodGet, "/api/v1/themes/sources/{sourceId}/candidate", "checkThemeSource", a.requireFullScope(a.adminRoute(a.handleCheckThemeSource))},
 		{http.MethodPost, "/api/v1/themes/sources/{sourceId}/install", "installThemeSource", a.requireFullScope(a.withCSRF(a.adminRoute(a.handleInstallThemeSource)))},
 		{http.MethodGet, "/api/v1/themes", "listThemes", a.requireFullScope(a.handleListThemes)},
+		{http.MethodGet, "/api/v1/themes/{id}/usage", "getThemeUsage", a.requireFullScope(a.adminRoute(a.handleGetThemeUsage))},
 		{http.MethodDelete, "/api/v1/themes/{id}", "deleteTheme", a.requireFullScope(a.withCSRF(a.adminRoute(a.handleDeleteTheme)))},
 		{http.MethodGet, "/api/v1/sites/{siteId}/theme", "getSiteTheme", a.requireFullScope(a.handleGetSiteTheme)},
 		{http.MethodPut, "/api/v1/sites/{siteId}/theme", "putSiteTheme", a.requireFullScope(a.withCSRF(a.handlePutSiteTheme))},

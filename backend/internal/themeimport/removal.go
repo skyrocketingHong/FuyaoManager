@@ -24,7 +24,11 @@ type packageOrigin struct {
 	ThemePath  string `json:"themePath"`
 }
 
-func (m *Manager) Remove(ctx context.Context, auth store.AuthSession, id uuid.UUID) error {
+func (m *Manager) VersionReferences(ctx context.Context, id, actorID, platformThemeID uuid.UUID) ([]store.ThemeVersionReference, error) {
+	return m.store.ThemeVersionReferences(ctx, id, actorID, platformThemeID, m.packagePath)
+}
+
+func (m *Manager) Remove(ctx context.Context, auth store.AuthSession, id, platformThemeID uuid.UUID) error {
 	m.mu.Lock()
 	if m.busy {
 		m.mu.Unlock()
@@ -38,7 +42,7 @@ func (m *Manager) Remove(ctx context.Context, auth store.AuthSession, id uuid.UU
 		m.mu.Unlock()
 	}()
 	return m.store.WithThemePackageLock(ctx, func() error {
-		removal, err := m.store.BeginThemeRemoval(ctx, auth, id, m.verifyPackagePath)
+		removal, err := m.store.BeginThemeRemoval(ctx, auth, id, platformThemeID, m.packagePath)
 		if err != nil {
 			return err
 		}
@@ -57,10 +61,10 @@ func (m *Manager) Remove(ctx context.Context, auth store.AuthSession, id uuid.UU
 	})
 }
 
-// verifyPackagePath recognizes installer-owned roots by their exact catalog
-// layout and the installed manifest digest. Older packages lack an origin
-// receipt, so the trusted installation directory and manifest bind them.
-func (m *Manager) verifyPackagePath(theme model.Theme) (string, error) {
+// packagePath recognizes installer-owned roots by their exact catalog layout
+// and the installed manifest digest. Older packages lack an origin receipt,
+// so the trusted installation directory and manifest bind them.
+func (m *Manager) packagePath(theme model.Theme) (string, error) {
 	rel, err := filepath.Rel(m.root, theme.SourcePath)
 	if err != nil || !filepath.IsLocal(rel) {
 		return "", nil

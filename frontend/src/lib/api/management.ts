@@ -3,7 +3,7 @@
  * the management contract used by the admin console lives here; components
  * never call fetch directly.
  */
-import { api, setCsrfToken, type ApiResult } from './client';
+import { api, ApiError, setCsrfToken, type ApiResult } from './client';
 import type { components } from './schema';
 import { contentResourcePath, type ContentTarget } from './content';
 
@@ -17,6 +17,7 @@ export type CeremonyDone = components['schemas']['CeremonyDone'];
 export type AuthCodeExchangeRequest = components['schemas']['AuthCodeExchangeRequest'];
 export type Theme = components['schemas']['Theme'];
 export type ThemeCatalog = components['schemas']['ThemeList'];
+export type ThemeVersionReference = components['schemas']['ThemeVersionReference'];
 export type SiteThemeSelection = components['schemas']['SiteThemeSelection'];
 export type SiteThemeSelectionPut = components['schemas']['SiteThemeSelectionPut'];
 export type BuildTask = components['schemas']['BuildTask'];
@@ -188,6 +189,20 @@ export async function listThemes(signal?: AbortSignal): Promise<Theme[]> {
 
 export async function deleteThemeVersion(id: string): Promise<void> {
 	await api<void>('DELETE', `/api/v1/themes/${encodeURIComponent(id)}`);
+}
+
+export async function getThemeVersionUsage(id: string, signal: AbortSignal): Promise<ThemeVersionReference[]> {
+	const { data } = await api<{ references: ThemeVersionReference[] }>(
+		'GET', `/api/v1/themes/${encodeURIComponent(id)}/usage`, { signal }
+	);
+	return data.references;
+}
+
+export function themeRemovalReferences(error: unknown): ThemeVersionReference[] | undefined {
+	if (error instanceof ApiError && error.status === 409 && error.code === 'theme_in_use' &&
+		Array.isArray(error.problem?.references)) {
+		return error.problem.references as ThemeVersionReference[];
+	}
 }
 
 export async function getSiteTheme(

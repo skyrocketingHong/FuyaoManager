@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/content"
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/httpapi/httprequest"
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/store"
@@ -181,13 +180,25 @@ func (a *API) handleUploadAlbumPhoto(w http.ResponseWriter, r *http.Request, aut
 	if !ok {
 		return
 	}
-	if a.mediaTasks == nil || (a.platformScope && a.cfg.PlatformContentThemeID == uuid.Nil) {
+	if a.mediaTasks == nil {
 		httprequest.WriteProblem(w, http.StatusServiceUnavailable, "content_unavailable", "A trusted media importer is not configured.")
 		return
 	}
 	if err := a.requireAlbumWrite(r, rec.ID); err != nil {
 		writeContentError(w, err, "The album content is read-only.")
 		return
+	}
+	if a.platformScope {
+		available, err := a.mediaTasks.PlatformImporterAvailable(r.Context(), a.cfg.PlatformContentThemeID)
+		if err != nil {
+			a.logger.Error("check platform media importer", "error", err)
+			httprequest.WriteProblem(w, http.StatusInternalServerError, "internal_error", "Failed to check the media importer.")
+			return
+		}
+		if !available {
+			httprequest.WriteProblem(w, http.StatusServiceUnavailable, "content_unavailable", "A trusted media importer is not configured.")
+			return
+		}
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, content.MaxUploadBytes()+1<<20)
 	if err := r.ParseMultipartForm(8 << 20); err != nil {
@@ -209,11 +220,11 @@ func (a *API) handleUploadAlbumPhoto(w http.ResponseWriter, r *http.Request, aut
 		writeContentError(w, err, "Failed to store the upload.")
 		return
 	}
-	if a.mediaTasks == nil {
-		httprequest.WriteProblem(w, http.StatusServiceUnavailable, "content_unavailable", "Media processing is not configured on this server.")
+	task, err := a.enqueueContentMediaTask(r, rec.ID, auth.User.ID)
+	if errors.Is(err, store.ErrMediaImporterUnavailable) {
+		httprequest.WriteProblem(w, http.StatusServiceUnavailable, "content_unavailable", "The upload was stored, but no trusted media importer is registered to process it.")
 		return
 	}
-	task, err := a.enqueueContentMediaTask(r, rec.ID, auth.User.ID)
 	if err != nil {
 		a.logger.Error("enqueue media task", "error", err)
 		httprequest.WriteProblem(w, http.StatusInternalServerError, "internal_error", "The upload was stored but processing could not be queued.")
@@ -232,15 +243,15 @@ func (a *API) handleEnqueueAlbumTask(w http.ResponseWriter, r *http.Request, aut
 	if !httprequest.DecodeJSON(w, r, &body, true) {
 		return
 	}
-	if a.platformScope && a.cfg.PlatformContentThemeID == uuid.Nil {
-		httprequest.WriteProblem(w, http.StatusServiceUnavailable, "content_unavailable", "A trusted media importer is not configured.")
-		return
-	}
 	if a.mediaTasks == nil {
 		httprequest.WriteProblem(w, http.StatusServiceUnavailable, "content_unavailable", "Media processing is not configured on this server.")
 		return
 	}
 	task, err := a.enqueueContentMediaTask(r, rec.ID, auth.User.ID)
+	if errors.Is(err, store.ErrMediaImporterUnavailable) {
+		httprequest.WriteProblem(w, http.StatusServiceUnavailable, "content_unavailable", "A trusted media importer is not configured.")
+		return
+	}
 	if err != nil {
 		a.logger.Error("enqueue media task", "error", err)
 		writeContentError(w, err, "Failed to queue the task.")

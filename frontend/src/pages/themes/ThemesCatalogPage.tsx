@@ -11,10 +11,13 @@ import StatusTag from '../../components/StatusTag';
 import VersionText from '../../components/VersionText';
 import ThemeSourcesTable from './ThemeSourcesTable';
 import ThemeSitePicker from './ThemeSitePicker';
+import ThemeVersionUsage, { ThemeVersionReferences } from './ThemeVersionUsage';
 import { loadSiteList } from '../../lib/sites/site-list';
 import { useAdminMutation, useAdminQuery } from '../../lib/admin/requests';
 import { currentAuthGeneration } from '../../lib/api/client';
-import { deleteThemeVersion, listThemeCatalog, type Theme } from '../../lib/api/management';
+import {
+	deleteThemeVersion, listThemeCatalog, themeRemovalReferences, type Theme, type ThemeVersionReference
+} from '../../lib/api/management';
 import { t } from '../../lib/i18n/index';
 import { queryValue, usePageQuery } from '../../lib/navigation/query';
 import { sessionSnapshot, subscribeSession } from '../../lib/session/index';
@@ -61,6 +64,13 @@ export default function ThemesCatalogPage() {
 	const catalog = useAdminQuery(listThemeCatalog, { retainOnError: true });
 	const [choice, setChoice] = useState<{ row: string; generation: number }>();
 	const [locate, setLocate] = useState<{ row: string; generation: number }>();
+	const [usage, setUsage] = useState<{ theme: Theme; generation: number }>();
+	const [removalConflict, setRemovalConflict] = useState<{
+		identity: { name: string; version: string };
+		generation: number;
+		references: ThemeVersionReference[];
+	}>();
+	const conflict = removalConflict?.generation === generation ? removalConflict : undefined;
 	const chosenTheme = !catalog.error && choice?.generation === generation
 		? catalog.data?.themes.find((theme) => theme.id === choice.row)
 		: undefined;
@@ -107,7 +117,16 @@ export default function ThemesCatalogPage() {
 			cancelText: t('common.cancel'),
 			onOk: async () => {
 				if (!current()) return;
-				await removal.run(() => deleteThemeVersion(theme.id), () => {
+				await removal.run(async () => {
+					setRemovalConflict(undefined);
+					try {
+						await deleteThemeVersion(theme.id);
+					} catch (error) {
+						const references = themeRemovalReferences(error);
+						if (current() && references?.length) setRemovalConflict({ identity, generation, references });
+						throw error;
+					}
+				}, () => {
 					if (current()) feedback.success(t('themes.removed', identity));
 				});
 				if (current()) catalog.reload();
@@ -160,14 +179,21 @@ export default function ThemesCatalogPage() {
 				</div>
 			)}
 			<ThemeSitePicker theme={chosenTheme} onClose={() => setChoice(undefined)} />
+			<ThemeVersionUsage
+				theme={authorized && usage?.generation === generation ? usage.theme : undefined}
+				onClose={() => setUsage(undefined)}
+			/>
 			{sourcesFirst && sources}
 			{authorized && removal.error && (
 				<Alert
 					type="error"
 					showIcon
-					title={t(removal.error === 'error.generic' ? 'themes.removeFailed' : removal.error)}
+					title={removal.error === 'themes.inUse' && conflict
+						? t('themes.usageBlocked', conflict.identity)
+						: t(removal.error === 'error.generic' ? 'themes.removeFailed' : removal.error)}
 					description={removal.error === 'themes.inUse' && (
-						<span>{t('themes.inUseCleanup')} <Link to="/sites">{t('nav.sites')}</Link></span>
+						conflict ? <ThemeVersionReferences references={conflict.references} /> :
+							<span>{t('themes.inUseCleanup')} <Link to="/sites">{t('nav.sites')}</Link></span>
 					)}
 					closable={{ onClose: removal.clearError }}
 				/>
@@ -212,7 +238,7 @@ export default function ThemesCatalogPage() {
 					<DataTable<Theme>
 						className="themes-table"
 						scrollLabel={t('themes.registeredVersions')}
-						scroll={{ x: authorized ? 650 : 580 }}
+						scroll={{ x: authorized ? 720 : 580 }}
 						styles={{ content: { overflowY: 'auto' } }}
 						rowKey="id"
 						dataSource={entries}
@@ -254,12 +280,19 @@ export default function ThemesCatalogPage() {
 							{
 								title: t('admin.actions'),
 								key: 'actions',
-								width: authorized ? 190 : 120,
+								width: authorized ? 250 : 120,
 								render: (_: unknown, theme: Theme) => (
 									<div className="control-group">
 										<Button id={`choose-site-${theme.id}`} size="small" disabled={!!catalog.error} onClick={() => chooseSite(theme)}>
 											{t('themes.chooseSite')}
 										</Button>
+										{authorized && <Button
+											size="small"
+											aria-label={t('themes.usageTitle', { name: theme.name ?? theme.themeId, version: theme.version })}
+											onClick={() => setUsage({ theme, generation })}
+										>
+											{t('themes.usageAction')}
+										</Button>}
 										{authorized && <Button
 											danger
 											size="small"

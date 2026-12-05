@@ -207,23 +207,54 @@ func (a *API) handleListThemes(w http.ResponseWriter, r *http.Request, auth stor
 	httprequest.WriteJSON(w, http.StatusOK, response)
 }
 
-func (a *API) handleDeleteTheme(w http.ResponseWriter, r *http.Request, auth store.AuthSession) {
+func parseThemeRegistrationID(w http.ResponseWriter, r *http.Request) (uuid.UUID, bool) {
 	id, err := uuid.Parse(r.PathValue("id"))
 	if err != nil || id == uuid.Nil {
 		httprequest.WriteProblem(w, http.StatusBadRequest, "invalid_id", "The theme registration ID is not a UUID.")
+		return uuid.Nil, false
+	}
+	return id, true
+}
+
+func (a *API) handleGetThemeUsage(w http.ResponseWriter, r *http.Request, auth store.AuthSession) {
+	id, ok := parseThemeRegistrationID(w, r)
+	if !ok {
+		return
+	}
+	var refs []store.ThemeVersionReference
+	var err error
+	if a.themeImporter != nil {
+		refs, err = a.themeImporter.VersionReferences(r.Context(), id, auth.User.ID, a.cfg.PlatformContentThemeID)
+	} else {
+		refs, err = a.store.ThemeVersionReferences(r.Context(), id, auth.User.ID, a.cfg.PlatformContentThemeID, nil)
+	}
+	switch {
+	case err == nil:
+		httprequest.WriteJSON(w, http.StatusOK, map[string]any{"references": refs})
+	case errors.Is(err, store.ErrNotFound):
+		httprequest.WriteProblem(w, http.StatusNotFound, "theme_not_found", "The theme version is not registered.")
+	default:
+		a.logger.Error("read theme version references", "themeId", id, "error", err)
+		httprequest.WriteProblem(w, http.StatusInternalServerError, "internal_error", "Theme references could not be read.")
+	}
+}
+
+func (a *API) handleDeleteTheme(w http.ResponseWriter, r *http.Request, auth store.AuthSession) {
+	id, ok := parseThemeRegistrationID(w, r)
+	if !ok {
 		return
 	}
 	ctx := r.Context()
-	if id == a.cfg.PlatformContentThemeID {
-		err = store.ErrThemeInUse
-	} else if a.themeImporter != nil {
-		err = a.themeImporter.Remove(ctx, auth, id)
+	var err error
+	if a.themeImporter != nil {
+		err = a.themeImporter.Remove(ctx, auth, id, a.cfg.PlatformContentThemeID)
 	} else {
 		err = a.store.WithThemePackageLock(ctx, func() error {
-			_, err := a.store.BeginThemeRemoval(ctx, auth, id, nil)
+			_, err := a.store.BeginThemeRemoval(ctx, auth, id, a.cfg.PlatformContentThemeID, nil)
 			return err
 		})
 	}
+	var inUse *store.ThemeInUseError
 	switch {
 	case err == nil:
 		w.WriteHeader(http.StatusNoContent)
@@ -231,8 +262,10 @@ func (a *API) handleDeleteTheme(w http.ResponseWriter, r *http.Request, auth sto
 		httprequest.WriteProblem(w, http.StatusNotFound, "theme_not_found", "The theme version is not registered.")
 	case errors.Is(err, store.ErrOperatorForbidden):
 		httprequest.WriteProblem(w, http.StatusForbidden, "forbidden", "Theme removal requires a full platform administrator session.")
+	case errors.As(err, &inUse):
+		httprequest.WriteProblemWithExtensions(w, http.StatusConflict, "theme_in_use", "The theme version has references that must be resolved before deletion.", map[string]any{"references": inUse.References})
 	case errors.Is(err, store.ErrThemeInUse):
-		httprequest.WriteProblem(w, http.StatusConflict, "theme_in_use", "A site selection, build, active media task, platform media setting, or other registration still uses this theme version or package.")
+		httprequest.WriteProblem(w, http.StatusConflict, "theme_in_use", "The theme version has a reference that prevents deletion.")
 	case errors.Is(err, store.ErrThemePackageBusy), errors.Is(err, themeimport.ErrBusy):
 		httprequest.WriteProblem(w, http.StatusConflict, "theme_install_busy", "Another theme package operation is in progress. Retry when it finishes.")
 	default:

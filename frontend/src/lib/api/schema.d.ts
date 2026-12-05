@@ -948,6 +948,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/themes/{id}/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List references that prevent removal of a theme version
+         * @description Requires a full platform administrator session. Site record details
+         *     are visible to members of the corresponding site. The result is a
+         *     snapshot; deletion checks references again.
+         */
+        get: operations["getThemeUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/themes/{id}": {
         parameters: {
             query?: never;
@@ -3120,6 +3142,8 @@ export interface components {
              */
             code: "unauthenticated" | "update_unavailable" | "update_rejected" | "preview_closed" | "caddy_unavailable" | "caddy_invalid" | "catalog_unavailable" | "site_kind_mismatch" | "last_admin" | "last_owner" | "last_passkey" | "self_management" | "account_conflict" | "csrf_token_invalid" | "origin_rejected" | "forbidden" | "not_found" | "invalid_site_id" | "invalid_permit" | "permit_used" | "permit_expired" | "bootstrap_closed" | "challenge_invalid" | "credential_rejected" | "validation_error" | "invalid_json" | "invalid_if_match" | "precondition_required" | "precondition_failed" | "request_too_large" | "unsupported_media_type" | "theme_not_found" | "theme_in_use" | "theme_install_busy" | "invalid_theme_config" | "theme_contracts_unavailable" | "no_theme_selected" | "invalid_id" | "preview_unavailable" | "build_runner_unavailable" | "build_not_succeeded" | "build_not_found" | "artifact_not_found" | "artifact_protected" | "artifact_referenced" | "artifact_cleanup_incomplete" | "artifact_cleanup_unavailable" | "publish_unavailable" | "deployment_disabled" | "build_not_publishable" | "release_build_conflict" | "release_not_found" | "release_not_rollbackable" | "no_live_release" | "invalid_code" | "username_taken" | "code_used" | "code_expired" | "code_locked" | "code_purpose_mismatch" | "rate_limited" | "slug_taken" | "provisioning_unavailable" | "passkey_unavailable" | "edge_apply_failed" | "content_unavailable" | "content_exists" | "invalid_content_path" | "photo_in_use" | "reference_scan_failed" | "edge_unavailable" | "deployment_disabled" | "username_taken" | "internal_error";
             detail?: string;
+            /** @description Blocking references when theme version removal returns `theme_in_use`. */
+            references?: components["schemas"]["ThemeVersionReference"][];
         };
         /** @description The full body of PATCH /api/v1/account/profile — the target is always the caller's own account. */
         AccountProfileUpdate: {
@@ -3716,6 +3740,22 @@ export interface components {
             id: string;
             themeId: string;
             version: string;
+        };
+        ThemeVersionReference: {
+            /** @enum {string} */
+            kind: "platform_media_setting" | "site_selection" | "build" | "release" | "media_task" | "shared_package";
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            siteId?: string;
+            siteName?: string;
+            /** @description Present for site-scoped references. When false, the caller is not a site member and record details are omitted. */
+            canOpen?: boolean;
+            status?: string;
+            /** @enum {string} */
+            artifactState?: "available" | "deleting" | "deleted";
+            themeId?: string;
+            version?: string;
         };
         /**
          * @description A site's theme selection. `selected: false` with revision 0 means no
@@ -5767,6 +5807,47 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    getThemeUsage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description References protecting the registered version. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        references: components["schemas"]["ThemeVersionReference"][];
+                    };
+                };
+            };
+            /** @description The registration ID is invalid (`invalid_id`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description The registration was not found (`theme_not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
     deleteTheme: {
         parameters: {
             query?: never;
@@ -5809,7 +5890,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             default: components["responses"]["Problem"];
         };

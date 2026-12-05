@@ -38,19 +38,43 @@ func WriteJSON(w http.ResponseWriter, status int, v any) {
 
 // WriteProblem emits an RFC 9457 error document.
 func WriteProblem(w http.ResponseWriter, status int, code, detail string) {
+	writeProblem(w, status, newProblem(status, code, detail))
+}
+
+// WriteProblemWithExtensions emits a problem with additional application fields.
+func WriteProblemWithExtensions(w http.ResponseWriter, status int, code, detail string, extensions map[string]any) {
+	p := newProblem(status, code, detail)
+	doc := make(map[string]any, len(extensions)+5)
+	for key, value := range extensions {
+		doc[key] = value
+	}
+	doc["type"], doc["title"], doc["status"], doc["code"] = p.Type, p.Title, p.Status, p.Code
+	if p.Detail != "" {
+		doc["detail"] = p.Detail
+	} else {
+		delete(doc, "detail")
+	}
+	writeProblem(w, status, doc)
+}
+
+func newProblem(status int, code, detail string) problem {
 	title := http.StatusText(status)
 	if title == "" {
 		title = "Error"
 	}
-	w.Header().Set("Content-Type", "application/problem+json; charset=utf-8")
-	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(problem{
+	return problem{
 		Type:   "about:blank",
 		Title:  title,
 		Status: status,
 		Code:   code,
 		Detail: detail,
-	})
+	}
+}
+
+func writeProblem(w http.ResponseWriter, status int, doc any) {
+	w.Header().Set("Content-Type", "application/problem+json; charset=utf-8")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(doc)
 }
 
 // DecodeJSON decodes a strict JSON body into dst. It rejects wrong content

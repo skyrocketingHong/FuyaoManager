@@ -1699,6 +1699,44 @@ paths:
         default:
           $ref: '#/components/responses/Problem'
 
+  /api/v1/themes/{id}/usage:
+    get:
+      operationId: getThemeUsage
+      tags: [Themes]
+      summary: List references that prevent removal of a theme version
+      description: |
+        Requires a full platform administrator session. Site record details
+        are visible to members of the corresponding site. The result is a
+        snapshot; deletion checks references again.
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: References protecting the registered version.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [references]
+                properties:
+                  references:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ThemeVersionReference'
+        '400':
+          description: The registration ID is invalid (`invalid_id`).
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: The registration was not found (`theme_not_found`).
+        default:
+          $ref: '#/components/responses/Problem'
+
   /api/v1/themes/{id}:
     delete:
       operationId: deleteTheme
@@ -1731,6 +1769,10 @@ paths:
           description: The registration or pending removal was not found (`theme_not_found`).
         '409':
           description: The theme is referenced (`theme_in_use`) or a package operation is in progress (`theme_install_busy`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
         default:
           $ref: '#/components/responses/Problem'
 
@@ -7060,6 +7102,11 @@ components:
             - internal_error
         detail:
           type: string
+        references:
+          description: Blocking references when theme version removal returns `theme_in_use`.
+          type: array
+          items:
+            $ref: '#/components/schemas/ThemeVersionReference'
 
     AccountProfileUpdate:
       type: object
@@ -8054,6 +8101,26 @@ components:
       required: [id, themeId, version]
       properties:
         id: { type: string, format: uuid }
+        themeId: { type: string }
+        version: { type: string }
+
+    ThemeVersionReference:
+      type: object
+      required: [kind]
+      properties:
+        kind:
+          type: string
+          enum: [platform_media_setting, site_selection, build, release, media_task, shared_package]
+        id: { type: string, format: uuid }
+        siteId: { type: string, format: uuid }
+        siteName: { type: string }
+        canOpen:
+          type: boolean
+          description: Present for site-scoped references. When false, the caller is not a site member and record details are omitted.
+        status: { type: string }
+        artifactState:
+          type: string
+          enum: [available, deleting, deleted]
         themeId: { type: string }
         version: { type: string }
 
