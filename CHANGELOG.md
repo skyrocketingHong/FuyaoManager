@@ -7,10 +7,6 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the
 product uses the `Y.M.P` version scheme. API and theme-contract versions
 are maintained separately.
 
-## 0.20.2 - 2026-12-05
-
-- Open the version capsule to preview AppBench Motion’s three-state Dynamic Island interaction. Click the preview to advance a state, or pause automatic playback.
-
 ## 0.20.1 - 2026-12-03
 
 - Check GitHub sources, install updates and remove registered versions in the Theme catalog. Open an exact version in an eligible site's Deployments workspace.
