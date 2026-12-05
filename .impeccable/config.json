@@ -11,6 +11,15 @@
         ],
         "createdAt": "2026-12-01T14:38:15.158Z",
         "reason": "Agent: the matched neutral border marks a semantic Markdown blockquote in the article preview and has been present since ae85d908."
+      },
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "frontend/src/pages/content/albums/lightbox.css"
+        ],
+        "createdAt": "2026-12-05T03:08:15.408Z",
+        "reason": "Agent: .photo-viewer-reel::before uses transparent block borders and a foreground inline border to draw the thumbnail reel pointer."
       }
     ]
   }
