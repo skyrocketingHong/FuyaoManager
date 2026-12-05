@@ -7,6 +7,11 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the
 product uses the `Y.M.P` version scheme. API and theme-contract versions
 are maintained separately.
 
+## 0.20.3 - 2026-12-05
+
+- The theme catalog shows which records prevent a version from being removed and links to site records the administrator can access. Deletion checks those references again.
+- Without a configured platform album theme, new processing tasks use the highest compatible registered FuyaoHomepage version by semantic version order.
+
 ## 0.20.1 - 2026-12-03
 
 - Check GitHub sources, install updates and remove registered versions in the Theme catalog. Open an exact version in an eligible site's Deployments workspace.
