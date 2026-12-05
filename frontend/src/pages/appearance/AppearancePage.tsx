@@ -49,6 +49,7 @@ function ColorControl({
 			value={color}
 			format="hex"
 			disabledAlpha
+			classNames={{ popup: { container: 'appearance-color-popup' } }}
 			onChange={(value) => onChange(value.toHexString())}
 		>
 			<Button aria-label={`${label} ${hex}`} className="appearance-color-trigger">

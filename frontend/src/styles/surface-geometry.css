@@ -38,8 +38,21 @@
 	--control-radius: var(--radius-lg);
 }
 
+/* Compact buttons and search fields share one outline. Ant Design keeps the joined corners square. */
+:is(.ant-btn-compact-first-item, .ant-input-compact-first-item):not(:where(.ant-btn-circle, .ant-btn-round)) {
+	border-start-start-radius: var(--control-radius, var(--radius));
+	border-end-start-radius: var(--control-radius, var(--radius));
+	corner-shape: var(--surface-corner-shape);
+}
+
+:is(.ant-btn-compact-last-item, .ant-input-compact-last-item):not(:where(.ant-btn-circle, .ant-btn-round)) {
+	border-start-end-radius: var(--control-radius, var(--radius));
+	border-end-end-radius: var(--control-radius, var(--radius));
+	corner-shape: var(--surface-corner-shape);
+}
+
 :is(
-	.ant-card, .table-panel-content, .ant-modal-container, .ant-popover-container:not(:where(.status-popover-surface)),
+	.ant-card, .table-panel-content, .ant-modal-container, .ant-popover-container,
 	.ant-dropdown-menu, .ant-select-dropdown, .ant-picker-panel-container, .ant-message-notice-content,
 	.ant-notification-notice
 ) {
@@ -47,10 +60,29 @@
 	corner-shape: var(--surface-corner-shape);
 }
 
+/* Match the drawer shadow to its painted section. The exposed corners close as the drawer reaches full width. */
+.ant-drawer-right:not(.ant-drawer-inline) > .ant-drawer-content-wrapper {
+	--drawer-edge-radius: clamp(0px, calc(100vw - 100%), var(--radius-lg));
+	border-top-left-radius: var(--drawer-edge-radius) var(--radius-lg);
+	border-bottom-left-radius: var(--drawer-edge-radius) var(--radius-lg);
+	corner-shape: var(--surface-corner-shape);
+}
+
+.ant-drawer-right:not(.ant-drawer-inline) > .ant-drawer-content-wrapper > .ant-drawer-section {
+	border-radius: inherit;
+	corner-shape: inherit;
+}
+
+/* The picker panels meet the edges of the clipping popup container. */
+.ant-picker-panel-container .ant-picker-panel {
+	border-radius: 0;
+}
+
 :where(.ant-card) > .ant-card-head {
+	--surface-radius: var(--radius-lg);
 	--surface-inset: 0px;
-	border-start-start-radius: calc(var(--radius-lg) - var(--surface-inset));
-	border-start-end-radius: calc(var(--radius-lg) - var(--surface-inset));
+	border-start-start-radius: max(0px, calc(var(--surface-radius) - var(--surface-inset)));
+	border-start-end-radius: max(0px, calc(var(--surface-radius) - var(--surface-inset)));
 	corner-shape: var(--surface-corner-shape);
 }
 
@@ -84,14 +116,49 @@
 	corner-shape: inherit;
 }
 
+:is(.ant-select-dropdown, .ant-dropdown-menu) {
+	--surface-radius: var(--radius-lg);
+	--surface-inset: var(--space-1);
+	--popup-list-radius: max(0px, calc(var(--surface-radius) - var(--surface-inset)));
+}
+
 :is(.ant-select-dropdown, .ant-dropdown-menu):not(:empty) {
-	--surface-inset: 4px;
 	padding: var(--surface-inset);
 }
 
 :is(.ant-select-dropdown .ant-select-item-option, .ant-dropdown-menu :is(.ant-dropdown-menu-item, .ant-dropdown-menu-submenu-title)) {
-	border-radius: max(0px, calc(var(--radius-lg) - var(--surface-inset, 4px)));
+	border-radius: var(--radius);
 	corner-shape: var(--surface-corner-shape);
+}
+
+.ant-dropdown-menu > .ant-dropdown-menu-item:first-child,
+.ant-dropdown-menu > .ant-dropdown-menu-submenu:first-child > .ant-dropdown-menu-submenu-title {
+	border-start-start-radius: var(--popup-list-radius);
+	border-start-end-radius: var(--popup-list-radius);
+}
+
+.ant-dropdown-menu > .ant-dropdown-menu-item:last-child,
+.ant-dropdown-menu > .ant-dropdown-menu-submenu:last-child > .ant-dropdown-menu-submenu-title,
+.ant-dropdown-menu > .ant-dropdown-menu-item-group:last-child > .ant-dropdown-menu-item-group-list > .ant-dropdown-menu-item:last-child {
+	border-end-start-radius: var(--popup-list-radius);
+	border-end-end-radius: var(--popup-list-radius);
+}
+
+/* Clip at the real scroll viewport. Virtualized rows do not have stable list positions in the DOM. */
+.ant-select-dropdown .ant-select-dropdown-list-holder {
+	border-radius: var(--popup-list-radius);
+	corner-shape: var(--surface-corner-shape);
+}
+
+/* The unlayered option radius above takes priority over the library's selected-row seams. */
+.ant-select-dropdown .ant-select-item-option-selected:has(+ .ant-select-item-option-selected) {
+	border-end-start-radius: 0;
+	border-end-end-radius: 0;
+}
+
+.ant-select-dropdown .ant-select-item-option-selected + .ant-select-item-option-selected {
+	border-start-start-radius: 0;
+	border-start-end-radius: 0;
 }
 
 /* Ant Design owns placement-specific keyframes, transform origins and motion

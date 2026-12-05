@@ -293,6 +293,7 @@
 	background: var(--card);
 	border: 1px solid var(--border);
 	border-radius: var(--radius-lg);
+	corner-shape: var(--surface-corner-shape);
 	overflow: visible;
 }
 
@@ -394,8 +395,8 @@
 	min-block-size: 36px;
 	padding: var(--space-1) var(--space-3);
 	border-block-end: 1px solid var(--border);
-	border-start-start-radius: calc(var(--radius-lg) - 1px);
-	border-start-end-radius: calc(var(--radius-lg) - 1px);
+	border-start-start-radius: var(--table-panel-inner-radius);
+	border-start-end-radius: var(--table-panel-inner-radius);
 	corner-shape: var(--surface-corner-shape);
 	background: var(--card);
 }
@@ -433,9 +434,13 @@
 
 .table-panel-content:has(> .data-table),
 .table-panel-content:has(> .panel-heading) {
+	--table-panel-border-width: 1px;
+	--table-panel-radius: var(--radius-lg);
+	--table-panel-inner-radius: max(var(--radius-sm), calc(var(--table-panel-radius) - var(--table-panel-border-width)));
 	background: var(--card);
-	border: 1px solid var(--border);
-	border-radius: var(--radius-lg);
+	border: var(--table-panel-border-width) solid var(--border);
+	border-radius: var(--table-panel-radius);
+	corner-shape: var(--surface-corner-shape);
 }
 
 .table-panel-content > .data-table .ant-table {
@@ -443,7 +448,10 @@
 }
 
 .table-panel-content > .data-table :is(.ant-table, .ant-table-container, .ant-table-header, .ant-table-content),
-.table-panel-content > .data-table :is(.ant-table-content, .ant-table-header) > table > thead > tr:first-child > th,
+.table-panel-content > .data-table .ant-table-container::before,
+.table-panel-content > .data-table .ant-table-container::after,
+.table-panel-content > .data-table .ant-table-container > :is(.ant-table-content, .ant-table-header, .ant-table-body) > table,
+.table-panel-content > .data-table .ant-table-container > :is(.ant-table-content, .ant-table-header) > table > thead > tr:first-child > :is(th, td),
 .table-panel-content:has(> .panel-heading) > .data-table {
 	border-start-start-radius: 0;
 	border-start-end-radius: 0;

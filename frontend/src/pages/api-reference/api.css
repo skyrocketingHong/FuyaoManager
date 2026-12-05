@@ -31,8 +31,30 @@
 	gap: var(--space-2) var(--space-4);
 }
 .api-operations {
+	--api-frame-border: 1px;
+	--api-inner-radius: max(var(--radius-sm), calc(var(--radius-lg) - var(--api-frame-border)));
 	container: api-catalog / inline-size;
+	border-width: var(--api-frame-border);
+	border-radius: var(--radius-lg);
+	corner-shape: var(--surface-corner-shape);
 }
+
+.api-operations > .ant-collapse-item > :is(.api-operation-trigger, .ant-collapse-panel) {
+	border-radius: 0;
+	corner-shape: var(--surface-corner-shape);
+}
+
+/* Only surfaces touching the frame inherit its inset corners. */
+.api-operations > .ant-collapse-item:first-child > .api-operation-trigger {
+	border-start-start-radius: var(--api-inner-radius);
+	border-start-end-radius: var(--api-inner-radius);
+}
+
+.api-operations > .ant-collapse-item:last-child > :is(.api-operation-trigger[aria-expanded='false'], .ant-collapse-panel) {
+	border-end-start-radius: var(--api-inner-radius);
+	border-end-end-radius: var(--api-inner-radius);
+}
+
 .api-operation-trigger {
 	min-block-size: var(--field-min-height);
 }

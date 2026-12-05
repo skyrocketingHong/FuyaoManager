@@ -37,16 +37,24 @@
 
 /* The map above the list: a fixed, calm height; the list follows below. */
 .album-map {
+	--album-map-border-width: 1px;
 	position: relative;
 	min-inline-size: 0;
 	block-size: clamp(14rem, 36vh, 24rem);
 	overflow: hidden;
-	border: 1px solid var(--border);
+	border: var(--album-map-border-width) solid var(--border);
 	border-radius: var(--radius-lg);
+	corner-shape: var(--surface-corner-shape);
 	background: var(--surface);
 }
 
+.album-map > .ant-alert {
+	border-start-start-radius: calc(var(--radius-lg) - var(--album-map-border-width));
+	border-start-end-radius: calc(var(--radius-lg) - var(--album-map-border-width));
+}
+
 .album-map-canvas {
+	--map-radius: 0px;
 	inline-size: 100%;
 	block-size: 100%;
 }
@@ -124,7 +132,16 @@
 }
 
 .album-row-details { min-width: 0; flex: 1; }
-.album-lightbox-trigger { cursor: zoom-in; border-radius: var(--radius-sm); }
+.album-lightbox-trigger {
+	cursor: zoom-in;
+	border-radius: var(--radius-sm);
+	corner-shape: var(--surface-corner-shape);
+}
+
+.album-lightbox-trigger > .album-thumbnail--row {
+	border-radius: inherit;
+	corner-shape: inherit;
+}
 
 .album-row-details:focus-visible,
 .album-lightbox-trigger:focus-visible {

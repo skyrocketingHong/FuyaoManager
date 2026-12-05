@@ -88,6 +88,24 @@
 	border-radius: var(--radius-sm);
 }
 
+.appearance-color-popup {
+	--color-popup-inset: var(--space-4);
+	padding: var(--color-popup-inset);
+}
+
+/* The palette meets the popup's top corners and ends above the picker controls. */
+.appearance-color-popup .ant-color-picker-palette {
+	--palette-start-radius: max(var(--radius-sm), calc(var(--radius-lg) - var(--color-popup-inset)));
+	border-radius: var(--radius);
+	border-start-start-radius: var(--palette-start-radius);
+	border-start-end-radius: var(--palette-start-radius);
+	corner-shape: var(--surface-corner-shape);
+}
+
+.appearance-color-popup .ant-color-picker-saturation {
+	corner-shape: inherit;
+}
+
 .appearance-date-examples {
 	margin: 0;
 	padding-block-start: var(--space-3);

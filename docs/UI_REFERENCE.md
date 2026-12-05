@@ -59,6 +59,12 @@ Shared frontend dependencies follow the declaration baseline from robot-platform
 | Vite and its React plugin | `^8.2.2`, `^6.0.2` |
 | TypeScript and Node.js | `^5.9.3`, `>=22.13.0` |
 
+### Nested surface corners
+
+List frames, API disclosures and album maps use a 20px outer radius. List headings, disclosure triggers and flush map alerts account for the adjacent 1px frame border. Joined table and disclosure surfaces have square seams. The date and time popup clips its panels at the outer contour. Dropdowns use a 16px radius at corners inset by 4px, with 12px for ordinary items. Virtual lists carry the inset contour on the actual scrolling viewport. Adjacent selected items keep their joined corners square.
+
+The exposed left corners of right-hand drawers follow the clearance from the left viewport edge up to 20px. Corners along the right edge stay square. Full-width drawers keep all four corners square. Only the two top corners of the color palette subtract the popup's 12px inset. The desktop photo viewer derives adjacent control corners from the frame, border and actual inset. The phone viewer meets the viewport edges. Standalone maps use 12px, and the album map frame clips its flush viewport. Each contour has a standard `border-radius` fallback. [Shared surfaces](../frontend/src/styles/surface-geometry.css) · [List frames](../frontend/src/styles/pages.css) · [Photo viewer](../frontend/src/pages/content/albums/lightbox.css)
+
 ### Version capsule state transitions
 
 Click the top bar version capsule or activate it with Enter or Space to open or close the version details. A separate surface follows the console theme and changes shape while the button’s hit area and popover anchor stay fixed. The capsule uses three states.
