@@ -15,7 +15,7 @@
 // @vitest-environment jsdom
 import { useState } from 'react';
 import { describe, expect, it, vi, afterAll, afterEach, beforeEach } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import zh from '../../../../../frontend/src/lib/i18n/locales/zh-CN.json';
 import { version } from '../../../../../frontend/package.json';
 
@@ -171,6 +171,7 @@ beforeEach(() => {
 
 afterEach(() => {
 	cleanup();
+	vi.useRealTimers();
 	vi.restoreAllMocks();
 	Reflect.deleteProperty(Element.prototype, 'animate');
 });
@@ -324,13 +325,20 @@ describe('VersionPopover', () => {
 });
 
 describe('PlatformVersion', () => {
-	it('loads the running service version when the details open', async () => {
-		apiRequest.mockResolvedValue({ data: { version: '1.2.3', commit: 'abcdef0123' }, etag: null });
+	function renderVersion() {
 		render(
 			<ConfigProvider theme={{ token: { motion: false } }}>
 				<PlatformVersion />
 			</ConfigProvider>
 		);
+	}
+
+	beforeEach(() => {
+		apiRequest.mockResolvedValue({ data: { version: '1.2.3', commit: 'abcdef0123' }, etag: null });
+	});
+
+	it('loads the running service version when the details open', async () => {
+		renderVersion();
 		expect(apiRequest).not.toHaveBeenCalled();
 		expect(capsule().textContent).toContain(version);
 
@@ -340,5 +348,67 @@ describe('PlatformVersion', () => {
 		expect(dialog()!.textContent).toContain('1.2.3');
 		expect(apiRequest).toHaveBeenCalledTimes(1);
 		expect(apiRequest.mock.calls[0].slice(0, 2)).toEqual(['GET', '/api/v1/version']);
+	});
+
+	it('keeps manual preview changes on the same automatic beat and pauses outside the visible popover', async () => {
+		vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+		reduceMotion(false);
+		const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+		renderVersion();
+		fireEvent.click(capsule());
+		const preview = () => within(screen.getByRole('group', { name: zh['capsule.preview'] }));
+		const advance = (ms: number) => act(() => {
+			vi.advanceTimersByTime(ms);
+		});
+		const compact = await screen.findByRole('button', { name: /^AppBench AI/ });
+
+		advance(1000);
+		fireEvent.click(compact);
+		advance(899);
+		expect(preview().getByRole('button', { name: /^Listening\.\.\./ }).getAttribute('data-state')).toBe('listening');
+		advance(1);
+		expect(preview().getByRole('button', { name: /^✓ Paid ¥38/ }).getAttribute('data-state')).toBe('paid');
+
+		fireEvent.click(preview().getByRole('button', { name: /^暂停/ }));
+		advance(3800);
+		expect(compact.getAttribute('data-state')).toBe('paid');
+		fireEvent.click(preview().getByRole('button', { name: /^继续/ }));
+		act(() => {
+			hidden.mockReturnValue(true);
+			document.dispatchEvent(new Event('visibilitychange'));
+		});
+		advance(1900);
+		expect(compact.getAttribute('data-state')).toBe('paid');
+		act(() => {
+			hidden.mockReturnValue(false);
+			document.dispatchEvent(new Event('visibilitychange'));
+		});
+		advance(1900);
+		expect(preview().getByRole('button', { name: /^AppBench AI/ })).toBe(compact);
+
+		fireEvent.keyDown(compact, { key: 'Escape' });
+		await waitFor(() => expect(document.activeElement).toBe(capsule()));
+		advance(1900);
+		fireEvent.click(capsule());
+		const reopened = await screen.findByRole('button', { name: /^AppBench AI/ });
+		advance(1900);
+		expect(reopened.getAttribute('data-state')).toBe('listening');
+	});
+
+	it('keeps the preview manually operable with reduced motion', async () => {
+		vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+		reduceMotion(true);
+		vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+		renderVersion();
+		fireEvent.click(capsule());
+		const button = await screen.findByRole('button', { name: /^AppBench AI/ });
+
+		act(() => {
+			vi.advanceTimersByTime(1900);
+		});
+		expect(button.getAttribute('data-state')).toBe('compact');
+		expect(screen.queryByRole('button', { name: /^暂停/ })).toBeNull();
+		fireEvent.click(button);
+		expect(button.getAttribute('data-state')).toBe('listening');
 	});
 });
