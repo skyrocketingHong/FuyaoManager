@@ -7,6 +7,11 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the
 product uses the `Y.M.P` version scheme. API and theme-contract versions
 are maintained separately.
 
+## 0.20.4 - 2026-12-05
+
+- The manager processes EXIF and WebP thumbnails for platform and site albums without selecting a theme. Sites can use the platform library as their album source.
+- Successful builds discard the working content copy after sealing the snapshot and publication media.
+
 ## 0.20.3 - 2026-12-05
 
 - The theme catalog shows which records prevent a version from being removed and links to site records the administrator can access. Deletion checks those references again.
