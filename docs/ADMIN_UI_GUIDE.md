@@ -23,7 +23,15 @@ This guide applies to web management consoles whose main tasks are finding, comp
 | Controls | Start with 32px toolbar buttons and 16px action icons | Keep action labels legible. Give primary touch actions a target of at least 44px |
 | Corner radius | Three tiers for tags, controls, and panels | Share one radius scale. Provide standard rounded corners as a fallback for continuous corners. Preserve the outlines of circular avatars, status dots, and capsule ends |
 
-For concentric nested surfaces, calculate the inner radius as `max(0, outer radius − actual inset)`. Check the nesting in browsers that support continuous corners and check the standard rounded fallback. Draw a single border around each control where a boundary is needed.
+Draw a single border around each control where a boundary is needed.
+
+### Concentric corners for nested surfaces
+
+Identify the outer contour the inner surface actually sits against, such as a card, dialog, or drawer. Specify the outer shape and its radius source, the actual inset, the minimum radius, and whether the corners share a radius or are set individually. A component that sits away from the outer contour uses the semantic radius for its own role. Tags, standard controls, and large surfaces use the shared 6px, 12px, and 20px tokens respectively. [Shared surface styles](../frontend/src/styles/surface-geometry.css)
+
+When the outer contour is known and the inset is equal on adjacent sides, use `max(minimum radius, outer radius - actual inset)` to calculate the inner radius on the web. Use a `0px` minimum where square corners are acceptable, such as the thumb of a segmented control. For a panel that sits against a lower or side edge, set corners individually where needed. Match the corners that correspond to an outer corner and use the component's own semantic radius elsewhere. When the design calls for symmetry, use a shared radius and check the clearance on each edge.
+
+Use `border-radius` to set the radius and provide a standard rounded fallback. Use the project's `corner-shape` styles for continuous contours. Specify the curve separately through Figma's corner smoothing. Visually check the transitions in centered and edge-aligned layouts at narrow and wide widths, with both continuous corners and the standard rounded fallback.
 
 ### Spacing between buttons and tags
 
