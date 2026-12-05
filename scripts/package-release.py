@@ -39,6 +39,13 @@ def main():
         shutil.copytree(ROOT / "contracts", stage / "contracts")
         (stage / "backend").mkdir()
         shutil.copy2(ROOT / "backend/go.mod", stage / "backend/go.mod")
+        indexer = stage / "backend" / "album-indexer"
+        indexer.mkdir()
+        for name in ("index.mjs", "package.json", "package-lock.json"):
+            shutil.copy2(ROOT / "backend" / "album-indexer" / name, indexer / name)
+        subprocess.run(["npm", "ci", "--omit=dev", "--ignore-scripts", "--no-bin-links",
+                        "--no-audit", "--no-fund", "--os=linux", "--cpu=x64", "--libc=glibc"],
+                       cwd=indexer, check=True)
         shutil.copy2(ROOT / "package.json", stage / "package.json")
         shutil.copy2(ROOT / "LICENSE", stage / "LICENSE")
         shutil.copytree(ROOT / "deploy/fuyao-admin", stage / "deploy/fuyao-admin")

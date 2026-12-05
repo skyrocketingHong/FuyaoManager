@@ -1,8 +1,6 @@
-// Package mediatask executes asynchronous media processing: the album
-// indexer (EXIF extraction plus thumbnail generation) runs as the site's
-// selected theme's own Node script against the site's content directories,
-// never writing the registered theme source. Tasks are persisted so
-// failures carry reasons and restarts recover interrupted rows.
+// Package mediatask executes asynchronous album indexing for platform and
+// site content. Tasks are persisted so failures carry reasons and restarts
+// recover interrupted rows.
 package mediatask
 
 import (
@@ -29,7 +27,7 @@ type ContentRoots func(siteID uuid.UUID) (photosRoot, thumbnailsRoot, metadataRo
 // isolated directories).
 type Config struct {
 	Tasks        *store.MediaTaskStore
-	Themes       *store.ThemeStore
+	IndexerPath  string
 	ContentRoots ContentRoots
 	AlbumLock    func(siteID uuid.UUID, fn func() error) error
 	Logger       *slog.Logger
@@ -49,6 +47,14 @@ func NewRunner(cfg Config) *Runner {
 		cfg.Logger = slog.Default()
 	}
 	return &Runner{cfg: cfg, logger: cfg.Logger, stop: make(chan struct{}), done: make(chan struct{})}
+}
+
+// CheckIndexer verifies the installed processor and its runtime dependencies.
+func (r *Runner) CheckIndexer(ctx context.Context) error {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	cmd := r.indexerCommand(ctx, []string{"--check"}, nil)
+	return runCommand(cmd)
 }
 
 // Start recovers interrupted rows and launches the worker.
@@ -103,8 +109,10 @@ func (r *Runner) run(ctx context.Context, task store.MediaTask) {
 	} else {
 		err = r.runAlbumIndex(ctx, task)
 	}
+	finishCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
 	if err == nil {
-		if err := r.cfg.Tasks.MarkSucceeded(ctx, task.ID); err != nil {
+		if err := r.cfg.Tasks.MarkSucceeded(finishCtx, task.ID); err != nil {
 			r.logger.Error("media task mark succeeded", "taskId", task.ID, "error", err)
 		}
 		r.logger.Info("media task succeeded", "taskId", task.ID, "siteId", task.SiteID, "elapsed", time.Since(started).Round(time.Millisecond))
@@ -112,60 +120,39 @@ func (r *Runner) run(ctx context.Context, task store.MediaTask) {
 	}
 	r.logger.Error("media task failed", "taskId", task.ID, "siteId", task.SiteID, "error", err)
 	failure := model.MediaTaskFailure{Stage: "album-index", Message: err.Error()}
-	if err := r.cfg.Tasks.MarkFailed(ctx, task.ID, failure); err != nil {
+	if err := r.cfg.Tasks.MarkFailed(finishCtx, task.ID, failure); err != nil {
 		r.logger.Error("media task mark failed", "taskId", task.ID, "error", err)
 	}
 }
 
-// runAlbumIndex executes the site theme's indexer with the site's album
-// directories. The script reads original photos and writes thumbnails plus
-// metadata into the content tree; the theme source itself is only read.
+// runAlbumIndex reads originals and writes thumbnails and metadata in the
+// task's own content scope.
 func (r *Runner) runAlbumIndex(ctx context.Context, task store.MediaTask) error {
 	photos, thumbs, meta, err := r.cfg.ContentRoots(task.SiteID)
 	if err != nil {
 		return err
 	}
-	// Resolve the script through the site's selected theme so the executed
-	// code is exactly what the catalog registered.
-	var themeID = task.ThemeID
-	if themeID == nil {
-		selection, err := r.cfg.Themes.GetSelectionForUser(ctx, task.SiteID, task.RequestedBy)
-		if err != nil || selection.Selection == nil {
-			return fmt.Errorf("the content task has no frozen importer theme")
-		}
-		selected := selection.Selection.ThemeID
-		themeID = &selected
-	}
-	theme, err := r.cfg.Themes.GetByRowID(ctx, *themeID)
-	if err != nil {
-		return fmt.Errorf("the task's frozen theme is no longer registered: %w", err)
-	}
-	script := filepath.Join(theme.SourcePath, "scripts", "generate-album-index.ts")
-	if _, err := os.Stat(script); err != nil {
-		return fmt.Errorf("album indexer missing from the theme source: %w", err)
-	}
-
-	pathValue, _ := os.LookupEnv("PATH")
-	bin := filepath.Join(filepath.Dir(theme.SourcePath), "node_modules", ".bin")
-	if _, statErr := os.Stat(bin); statErr == nil {
-		pathValue = bin + string(os.PathListSeparator) + pathValue
-	}
 	env := []string{
 		"FUYAO_ALBUM_PHOTOS_DIR=" + photos,
 		"FUYAO_ALBUM_THUMBNAILS_DIR=" + thumbs,
 		"FUYAO_ALBUM_METADATA_DIR=" + meta,
-		"FUYAO_ALBUM_COORD_TYPE=wgs84",
-		"PATH=" + pathValue,
 	}
-	for _, name := range []string{"HOME", "TMPDIR", "LANG", "NODE_OPTIONS"} {
+	return runCommand(r.indexerCommand(ctx, nil, env))
+}
+
+func (r *Runner) indexerCommand(ctx context.Context, flags, env []string) *exec.Cmd {
+	cmd := exec.CommandContext(ctx, "node", append([]string{r.cfg.IndexerPath}, flags...)...)
+	cmd.Dir = filepath.Dir(r.cfg.IndexerPath)
+	cmd.Env = append([]string{}, env...)
+	for _, name := range []string{"PATH", "HOME", "TMPDIR", "LANG", "NODE_OPTIONS"} {
 		if v, ok := os.LookupEnv(name); ok {
-			env = append(env, name+"="+v)
+			cmd.Env = append(cmd.Env, name+"="+v)
 		}
 	}
+	return cmd
+}
 
-	cmd := exec.CommandContext(ctx, "node", "--experimental-strip-types", script, "--no-rename")
-	cmd.Dir = theme.SourcePath
-	cmd.Env = env
+func runCommand(cmd *exec.Cmd) error {
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		tail := string(out)

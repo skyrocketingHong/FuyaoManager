@@ -260,7 +260,7 @@ describe('ThemesCatalogPage', () => {
 		const row = await loadThemeRow();
 		fireEvent.click(getVisibleButton(row, deleteName));
 		fireEvent.click(getVisibleButton(await screen.findByRole('dialog', { name: `${deleteName}?` }), 'Delete'));
-		expect(await screen.findByText('The platform media configuration, a site, build, active media task, or another theme registration still uses this version.')).toBeDefined();
+		expect(await screen.findByText(en['themes.inUse'])).toBeDefined();
 		expect(screen.getByText(en['themes.inUseCleanup'], { exact: false })).toBeDefined();
 		expect(screen.getByRole('link', { name: en['nav.sites'] }).getAttribute('href')).toBe('/sites');
 		expect(screen.getByText(theme.name)).toBeDefined();
@@ -276,7 +276,9 @@ describe('ThemesCatalogPage', () => {
 		vi.stubGlobal('fetch', fetchUsage);
 		const row = await loadThemeRow();
 		expect(fetchUsage).not.toHaveBeenCalled();
-		fireEvent.click(getVisibleButton(row, usageName));
+		const usageButton = getVisibleButton(row, usageName);
+		usageButton.focus();
+		fireEvent.click(usageButton);
 		const drawer = within(await screen.findByRole('dialog', { name: usageName }));
 		expect(await drawer.findByText(en['themes.usageReadFailed'])).toBeDefined();
 		fireEvent.click(drawer.getByRole('button', { name: en['common.retry'] }));
@@ -286,6 +288,10 @@ describe('ThemesCatalogPage', () => {
 			expect(url).toBe(`/api/v1/themes/${theme.id}/usage`);
 			expect(options.method).toBe('GET');
 		}
+		const closeButton = drawer.getByRole('button', { name: 'Close' });
+		closeButton.focus();
+		fireEvent.click(closeButton);
+		await waitFor(() => expect(document.activeElement).toBe(usageButton));
 		expect(deleteThemeVersion).not.toHaveBeenCalled();
 	});
 
@@ -300,12 +306,12 @@ describe('ThemesCatalogPage', () => {
 		const fetchDeletion = vi.fn().mockResolvedValueOnce(Response.json({
 			code: 'theme_in_use',
 			references: [
-				{ kind: 'platform_media_setting', id: theme.id },
 				{ kind: 'site_selection', id: 'north', siteId: 'north', siteName: 'North', canOpen: true },
 				{ kind: 'build', id: 'b5', siteId: 'north', siteName: 'North', canOpen: true, status: 'succeeded', artifactState: 'deleted' },
 				{ kind: 'release', id: 'r3', siteId: 'north', siteName: 'North', canOpen: true, status: 'live' },
 				{ kind: 'media_task', id: 'm4', status: 'running' },
-				{ kind: 'site_selection', canOpen: false }
+				{ kind: 'site_selection', canOpen: false },
+				{ kind: 'unrecognized', id: theme.id }
 			]
 		}, { status: 409, headers: { 'Content-Type': 'application/problem+json' } }));
 		vi.stubGlobal('fetch', fetchDeletion);
@@ -313,7 +319,7 @@ describe('ThemesCatalogPage', () => {
 		fireEvent.click(getVisibleButton(row, deleteName));
 		fireEvent.click(getVisibleButton(await screen.findByRole('dialog', { name: `${deleteName}?` }), 'Delete'));
 		expect(await screen.findByText(`Theme version ${theme.name} ${theme.version} is still in use`)).toBeDefined();
-		expect(screen.getByText('FUYAO_ADMIN_PLATFORM_MEDIA_THEME_ROW_ID')).toBeDefined();
+		expect(screen.getByText(en['themes.usageUnrecognized'])).toBeDefined();
 		expect(screen.getByText(en['themes.usagePrivateSite'])).toBeDefined();
 		expect(screen.getByText(en['artifacts.deleted'])).toBeDefined();
 		expect(screen.getByText(en['releases.status.live'])).toBeDefined();

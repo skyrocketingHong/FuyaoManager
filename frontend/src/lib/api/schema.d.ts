@@ -984,7 +984,7 @@ export interface paths {
          * Permanently remove an unused theme version
          * @description Requires a full platform administrator session, CSRF token, and an
          *     allowed Origin. Site selections, build records, queued or running
-         *     media tasks, the platform media setting, and other registrations
+         *     media tasks frozen to an older theme, and other registrations
          *     sharing the package protect the version. Completed media task history
          *     is preserved. A managed GitHub package is permanently deleted.
          *     Operator-provided local source files are preserved. A failed package
@@ -3743,7 +3743,7 @@ export interface components {
         };
         ThemeVersionReference: {
             /** @enum {string} */
-            kind: "platform_media_setting" | "site_selection" | "build" | "release" | "media_task" | "shared_package";
+            kind: "site_selection" | "build" | "release" | "media_task" | "shared_package";
             /** Format: uuid */
             id?: string;
             /** Format: uuid */

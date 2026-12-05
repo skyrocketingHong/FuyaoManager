@@ -224,9 +224,9 @@ func (a *API) handleGetThemeUsage(w http.ResponseWriter, r *http.Request, auth s
 	var refs []store.ThemeVersionReference
 	var err error
 	if a.themeImporter != nil {
-		refs, err = a.themeImporter.VersionReferences(r.Context(), id, auth.User.ID, a.cfg.PlatformContentThemeID)
+		refs, err = a.themeImporter.VersionReferences(r.Context(), id, auth.User.ID)
 	} else {
-		refs, err = a.store.ThemeVersionReferences(r.Context(), id, auth.User.ID, a.cfg.PlatformContentThemeID, nil)
+		refs, err = a.store.ThemeVersionReferences(r.Context(), id, auth.User.ID, nil)
 	}
 	switch {
 	case err == nil:
@@ -247,10 +247,10 @@ func (a *API) handleDeleteTheme(w http.ResponseWriter, r *http.Request, auth sto
 	ctx := r.Context()
 	var err error
 	if a.themeImporter != nil {
-		err = a.themeImporter.Remove(ctx, auth, id, a.cfg.PlatformContentThemeID)
+		err = a.themeImporter.Remove(ctx, auth, id)
 	} else {
 		err = a.store.WithThemePackageLock(ctx, func() error {
-			_, err := a.store.BeginThemeRemoval(ctx, auth, id, a.cfg.PlatformContentThemeID, nil)
+			_, err := a.store.BeginThemeRemoval(ctx, auth, id, nil)
 			return err
 		})
 	}

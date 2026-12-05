@@ -296,13 +296,6 @@ func runServe(ctx context.Context) error {
 		}
 		return contentStore
 	}
-	var platformMediaTheme uuid.UUID
-	if raw := os.Getenv("FUYAO_ADMIN_PLATFORM_MEDIA_THEME_ROW_ID"); raw != "" {
-		platformMediaTheme, err = uuid.Parse(raw)
-		if err != nil {
-			return fmt.Errorf("invalid platform media theme row")
-		}
-	}
 	var control func(context.Context, caddymanage.Request) (caddymanage.Result, error)
 	var controlCommand []string
 	for _, part := range strings.Split(os.Getenv("FUYAO_ADMIN_CADDY_CONTROL_CMD"), ",") {
@@ -438,11 +431,10 @@ func runServe(ctx context.Context) error {
 		}()
 	}
 
-	// Asynchronous media processing (album EXIF + thumbnails) reuses the
-	// site theme's own Node scripts against the site content tree.
+	// Album indexing uses the processor packaged with the manager release.
 	mediaRunner := mediatask.NewRunner(mediatask.Config{
-		Tasks:  st.MediaTasks,
-		Themes: st.Themes,
+		Tasks:       st.MediaTasks,
+		IndexerPath: filepath.Join(repoRoot, "backend", "album-indexer", "index.mjs"),
 		ContentRoots: func(siteID uuid.UUID) (string, string, string, error) {
 			contentRoot := scopeContent(siteID).ContentRoot(siteID)
 			return filepath.Join(contentRoot, "albums", "photos"),
@@ -454,10 +446,16 @@ func runServe(ctx context.Context) error {
 		},
 		Logger: logger,
 	})
-	if err := mediaRunner.Start(ctx); err != nil {
-		return fmt.Errorf("start media task runner: %w", err)
+	var mediaTasks *store.MediaTaskStore
+	if err := mediaRunner.CheckIndexer(ctx); err != nil {
+		logger.Warn("album processing unavailable", "error", err)
+	} else {
+		if err := mediaRunner.Start(ctx); err != nil {
+			return fmt.Errorf("start media task runner: %w", err)
+		}
+		defer mediaRunner.Stop()
+		mediaTasks = st.MediaTasks
 	}
-	defer mediaRunner.Stop()
 
 	// The publish pipeline seals succeeded builds into per-site release
 	// directories and atomically switches the live release; published origins
@@ -549,7 +547,6 @@ func runServe(ctx context.Context) error {
 		CaddyManagementEnabled: cfg.CaddyManagementEnabled,
 		ContentTargetsEnabled:  cfg.BuildMode == "production",
 		PlatformContent:        platformContent,
-		PlatformContentThemeID: platformMediaTheme,
 		TrafficStatsSiteID:     trafficSite,
 		TrafficStatsURL:        os.Getenv("FUYAO_ADMIN_TRAFFIC_STATS_URL"),
 		OpenAPIJSON:            contractJSON,
@@ -570,7 +567,7 @@ func runServe(ctx context.Context) error {
 		Provisioner:            provisioner,
 		Edge:                   edgeMgr,
 		Content:                boundContent,
-		MediaTasks:             st.MediaTasks,
+		MediaTasks:             mediaTasks,
 		ReleasesRoot:           releasesRoot,
 		DeploymentEnabled:      cfg.DeploymentEnabled,
 		PortMin:                cfg.PortMin,

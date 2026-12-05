@@ -24,11 +24,11 @@ type packageOrigin struct {
 	ThemePath  string `json:"themePath"`
 }
 
-func (m *Manager) VersionReferences(ctx context.Context, id, actorID, platformThemeID uuid.UUID) ([]store.ThemeVersionReference, error) {
-	return m.store.ThemeVersionReferences(ctx, id, actorID, platformThemeID, m.packagePath)
+func (m *Manager) VersionReferences(ctx context.Context, id, actorID uuid.UUID) ([]store.ThemeVersionReference, error) {
+	return m.store.ThemeVersionReferences(ctx, id, actorID, m.packagePath)
 }
 
-func (m *Manager) Remove(ctx context.Context, auth store.AuthSession, id, platformThemeID uuid.UUID) error {
+func (m *Manager) Remove(ctx context.Context, auth store.AuthSession, id uuid.UUID) error {
 	m.mu.Lock()
 	if m.busy {
 		m.mu.Unlock()
@@ -42,7 +42,7 @@ func (m *Manager) Remove(ctx context.Context, auth store.AuthSession, id, platfo
 		m.mu.Unlock()
 	}()
 	return m.store.WithThemePackageLock(ctx, func() error {
-		removal, err := m.store.BeginThemeRemoval(ctx, auth, id, platformThemeID, m.packagePath)
+		removal, err := m.store.BeginThemeRemoval(ctx, auth, id, m.packagePath)
 		if err != nil {
 			return err
 		}

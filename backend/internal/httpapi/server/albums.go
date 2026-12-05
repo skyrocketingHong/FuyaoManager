@@ -181,24 +181,12 @@ func (a *API) handleUploadAlbumPhoto(w http.ResponseWriter, r *http.Request, aut
 		return
 	}
 	if a.mediaTasks == nil {
-		httprequest.WriteProblem(w, http.StatusServiceUnavailable, "content_unavailable", "A trusted media importer is not configured.")
+		httprequest.WriteProblem(w, http.StatusServiceUnavailable, "content_unavailable", "Album processing is not available on this server.")
 		return
 	}
 	if err := a.requireAlbumWrite(r, rec.ID); err != nil {
 		writeContentError(w, err, "The album content is read-only.")
 		return
-	}
-	if a.platformScope {
-		available, err := a.mediaTasks.PlatformImporterAvailable(r.Context(), a.cfg.PlatformContentThemeID)
-		if err != nil {
-			a.logger.Error("check platform media importer", "error", err)
-			httprequest.WriteProblem(w, http.StatusInternalServerError, "internal_error", "Failed to check the media importer.")
-			return
-		}
-		if !available {
-			httprequest.WriteProblem(w, http.StatusServiceUnavailable, "content_unavailable", "A trusted media importer is not configured.")
-			return
-		}
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, content.MaxUploadBytes()+1<<20)
 	if err := r.ParseMultipartForm(8 << 20); err != nil {
@@ -221,8 +209,8 @@ func (a *API) handleUploadAlbumPhoto(w http.ResponseWriter, r *http.Request, aut
 		return
 	}
 	task, err := a.enqueueContentMediaTask(r, rec.ID, auth.User.ID)
-	if errors.Is(err, store.ErrMediaImporterUnavailable) {
-		httprequest.WriteProblem(w, http.StatusServiceUnavailable, "content_unavailable", "The upload was stored, but no trusted media importer is registered to process it.")
+	if errors.Is(err, store.ErrOperatorForbidden) {
+		httprequest.WriteProblem(w, http.StatusForbidden, "forbidden", "The upload was stored, but the account no longer has permission to queue processing.")
 		return
 	}
 	if err != nil {
@@ -244,12 +232,12 @@ func (a *API) handleEnqueueAlbumTask(w http.ResponseWriter, r *http.Request, aut
 		return
 	}
 	if a.mediaTasks == nil {
-		httprequest.WriteProblem(w, http.StatusServiceUnavailable, "content_unavailable", "Media processing is not configured on this server.")
+		httprequest.WriteProblem(w, http.StatusServiceUnavailable, "content_unavailable", "Album processing is not available on this server.")
 		return
 	}
 	task, err := a.enqueueContentMediaTask(r, rec.ID, auth.User.ID)
-	if errors.Is(err, store.ErrMediaImporterUnavailable) {
-		httprequest.WriteProblem(w, http.StatusServiceUnavailable, "content_unavailable", "A trusted media importer is not configured.")
+	if errors.Is(err, store.ErrOperatorForbidden) {
+		httprequest.WriteProblem(w, http.StatusForbidden, "forbidden", "The current account cannot queue album processing.")
 		return
 	}
 	if err != nil {

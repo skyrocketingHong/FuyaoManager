@@ -59,6 +59,11 @@ jobs:
         with:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Install album processor
+        run: npm --prefix backend/album-indexer ci --ignore-scripts
       - name: gofmt
         working-directory: backend
         run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
@@ -119,6 +124,9 @@ jobs:
         with:
           name: frontend-dist
           path: frontend/dist
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
       - name: Build immutable Linux release
         run: python3 scripts/package-release.py --output .fuyao/ci-package
       - uses: actions/upload-artifact@v7
@@ -184,6 +192,8 @@ jobs:
       - name: theme dependencies
         working-directory: theme
         run: npm ci
+      - name: Install album processor
+        run: npm --prefix backend/album-indexer ci --ignore-scripts
       - name: go test (real theme builds included)
         working-directory: backend
         run: go test ./... -v -count=1

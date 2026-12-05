@@ -454,13 +454,13 @@ it('does not start an editor until its scope metadata can be loaded', async () =
 	await waitFor(() => expect(content.listPosts).toHaveBeenCalledTimes(1));
 });
 
-it('saves source choices with their own revision and ETag without deploying', async () => {
+it('selects the platform album source with its revision and ETag without deploying', async () => {
 	vi.mocked(service.putContentSources).mockResolvedValue({
-		data: { sources: { ...independent, posts: 'platform' }, revision: 2 },
+		data: { sources: { ...independent, albums: 'platform' }, revision: 2 },
 		etag: '"sources-2"'
 	});
 	mount(<ContentSourcesPage />, '/sites/site/content-sources');
-	fireEvent.mouseDown(await screen.findByRole('combobox', { name: 'Posts' }));
+	fireEvent.mouseDown(await screen.findByRole('combobox', { name: 'Albums' }));
 	fireEvent.click(
 		await screen.findByText('Platform library', { selector: '.ant-select-item-option-content' })
 	);
@@ -468,7 +468,7 @@ it('saves source choices with their own revision and ETag without deploying', as
 	await waitFor(() =>
 		expect(service.putContentSources).toHaveBeenCalledExactlyOnceWith(
 			'site',
-			{ sources: { ...independent, posts: 'platform' }, revision: 1 },
+			{ sources: { ...independent, albums: 'platform' }, revision: 1 },
 			'"sources-1"'
 		)
 	);

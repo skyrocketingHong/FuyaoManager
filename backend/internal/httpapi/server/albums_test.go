@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"mime/multipart"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -136,40 +137,91 @@ func uploadPhotoAt(c *tclient, path string) (int, string, []byte) {
 	return resp.StatusCode, resp.Header.Get("ETag"), raw[:n]
 }
 
-// TestAlbumUploadProcessEditDelete drives the real album pipeline: upload,
-// queued processing through the theme's Node indexer (EXIF + thumbnails),
-// metadata editing with reordering, reference-checked deletion, and final
-// deletion once unreferenced.
+func startTestAlbumRunner(t *testing.T, mediaTasks *store.MediaTaskStore, albums *content.Store) {
+	t.Helper()
+	indexerRoot := filepath.Join(repoRoot(t), "backend", "album-indexer")
+	if _, err := os.Stat(filepath.Join(indexerRoot, "node_modules")); errors.Is(err, os.ErrNotExist) {
+		t.Skip("install album-indexer dependencies with npm ci to run real album processing")
+	} else if err != nil {
+		t.Fatal(err)
+	}
+	runner := mediatask.NewRunner(mediatask.Config{
+		Tasks:       mediaTasks,
+		IndexerPath: filepath.Join(indexerRoot, "index.mjs"),
+		ContentRoots: func(scopeID uuid.UUID) (string, string, string, error) {
+			root := filepath.Join(albums.ContentRoot(scopeID), "albums")
+			return filepath.Join(root, "photos"), filepath.Join(root, "thumbnails"), filepath.Join(root, "metadata"), nil
+		},
+		AlbumLock: func(scopeID uuid.UUID, run func() error) error {
+			return albums.WithAlbumMetaLock(t.Context(), scopeID, run)
+		},
+	})
+	if err := runner.CheckIndexer(t.Context()); err != nil {
+		t.Fatalf("check album indexer: %v", err)
+	}
+	if err := runner.Start(t.Context()); err != nil {
+		t.Fatalf("start media runner: %v", err)
+	}
+	t.Cleanup(runner.Stop)
+}
+
+func waitForAlbumTasks(t *testing.T, client *tclient, path string, ids ...string) {
+	t.Helper()
+	pending := make(map[string]bool, len(ids))
+	for _, id := range ids {
+		pending[id] = true
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	for len(pending) > 0 {
+		_, raw := adminRequest(t, client, http.MethodGet, path, nil, http.StatusOK)
+		var list struct {
+			Tasks []struct {
+				ID      string          `json:"id"`
+				Status  string          `json:"status"`
+				Failure json.RawMessage `json:"failure"`
+			} `json:"tasks"`
+		}
+		decodeJSONBody(t, raw, &list)
+		for _, task := range list.Tasks {
+			if !pending[task.ID] {
+				continue
+			}
+			switch task.Status {
+			case "failed":
+				t.Fatalf("media task %s failed: %s", task.ID, task.Failure)
+			case "succeeded":
+				delete(pending, task.ID)
+			}
+		}
+		if len(pending) != 0 {
+			select {
+			case <-ctx.Done():
+				t.Fatalf("media tasks did not finish: %v", pending)
+			case <-time.After(50 * time.Millisecond):
+			}
+		}
+	}
+}
+
+// TestAlbumUploadProcessEditDelete drives the manager-owned indexer on a site
+// with no selected theme, including upload, indexing, editing and deletion.
 func TestAlbumUploadProcessEditDelete(t *testing.T) {
-	var runner *mediatask.Runner
+	var albums *content.Store
 	env := setupApply(t, func(ctx context.Context, e *testEnv) {
 		if _, err := db.ApplyMigrations(ctx, e.pool); err != nil {
 			t.Fatalf("apply migrations: %v", err)
 		}
-		contentStore, err := content.New(e.provisionRoot)
-		if err != nil {
+		var err error
+		if albums, err = content.New(e.provisionRoot); err != nil {
 			t.Fatalf("content store: %v", err)
 		}
-		st := store.New(e.pool)
-		runner = mediatask.NewRunner(mediatask.Config{
-			Tasks:  st.MediaTasks,
-			Themes: st.Themes,
-			ContentRoots: func(siteID uuid.UUID) (string, string, string, error) {
-				contentRoot := contentStore.ContentRoot(siteID)
-				return filepath.Join(contentRoot, "albums", "photos"),
-					filepath.Join(contentRoot, "albums", "thumbnails"),
-					filepath.Join(contentRoot, "albums", "metadata"), nil
-			},
-		})
 		e.mutateConfig = func(cfg *Config) {
-			cfg.Content = contentStore
-			cfg.MediaTasks = st.MediaTasks
+			cfg.Content = albums
+			cfg.MediaTasks = store.New(e.pool).MediaTasks
 		}
 	})
-	if err := runner.Start(context.Background()); err != nil {
-		t.Fatalf("start media runner: %v", err)
-	}
-	t.Cleanup(runner.Stop)
+	startTestAlbumRunner(t, env.store.MediaTasks, albums)
 
 	ctx := context.Background()
 	owner, token, csrf := env.createUserSession("albumowner")
@@ -183,12 +235,6 @@ func TestAlbumUploadProcessEditDelete(t *testing.T) {
 	if err := provisioner.Provision(site.Site, site.Settings, ""); err != nil {
 		t.Fatalf("provision: %v", err)
 	}
-
-	// The processing pipeline needs a selected theme; the registered real
-	// theme source provides the scripts (read-only).
-	themeRoot := testThemeRoot(t)
-	registerThemeDir(t, env, themeRoot)
-	selectThemeForSite(t, c, mustUUID(siteID), themeIDAt(t, themeRoot), themeVersionAt(t, themeRoot))
 
 	// Upload one JPEG: accepted, task queued.
 	status, _, raw := uploadPhoto(c, siteID)
@@ -204,33 +250,7 @@ func TestAlbumUploadProcessEditDelete(t *testing.T) {
 		t.Fatalf("accepted = %+v", accepted)
 	}
 
-	// Wait for the task to finish (real Node indexer).
-	deadline := time.Now().Add(3 * time.Minute)
-	done := false
-	for time.Now().Before(deadline) {
-		_, _, raw = c.do("GET", "/api/v1/sites/"+siteID+"/albums/tasks", nil, nil)
-		var list struct {
-			Tasks []struct {
-				ID      string          `json:"id"`
-				Status  string          `json:"status"`
-				Failure json.RawMessage `json:"failure"`
-			} `json:"tasks"`
-		}
-		decodeJSONBody(t, raw, &list)
-		if len(list.Tasks) > 0 {
-			if list.Tasks[0].Status == "succeeded" || list.Tasks[0].Status == "failed" {
-				if list.Tasks[0].Status == "failed" {
-					t.Fatalf("media task failed: %s", list.Tasks[0].Failure)
-				}
-				done = true
-				break
-			}
-		}
-		time.Sleep(2 * time.Second)
-	}
-	if !done {
-		t.Fatal("media task did not finish in time")
-	}
+	waitForAlbumTasks(t, c, "/api/v1/sites/"+siteID+"/albums/tasks", accepted.TaskID)
 
 	// The index and the current year document carry the photo with variants.
 	status, _, raw = c.do("GET", "/api/v1/sites/"+siteID+"/albums", nil, nil)
@@ -393,7 +413,7 @@ func TestAlbumThumbnailRequiresScopeAndServesOnlyDerivatives(t *testing.T) {
 }
 
 func TestPlatformAlbumThumbnailUsesLibraryScope(t *testing.T) {
-	env, library, _ := platformContentWorld(t)
+	env, library := platformContentWorld(t)
 	_, token, csrf := env.createUserSession("library-thumbnail-viewer")
 	if _, err := library.WriteFile(content.PlatformScopeID, content.RootContent, "albums/thumbnails/library.jpeg", tinyJPEG); err != nil {
 		t.Fatal(err)
@@ -403,4 +423,54 @@ func TestPlatformAlbumThumbnailUsesLibraryScope(t *testing.T) {
 	if h.Get("Content-Type") != "image/jpeg" || !bytes.Equal(body, tinyJPEG) {
 		t.Fatal("listed platform thumbnail was not read from the library")
 	}
+}
+
+func TestPlatformAlbumIndexerProcessesLegacyAndNewTasks(t *testing.T) {
+	env, library := platformContentWorld(t)
+	operator, admin := adminClient(env)
+	theme := registerRemovalTheme(t, env, t.TempDir(), "")
+	legacyTask := uuid.New()
+	if _, err := env.pool.Exec(t.Context(), `INSERT INTO site_media_tasks (id, site_id, theme_id, kind, requested_by)
+		VALUES ($1,$2,$3,'album-index',$4)`, legacyTask, content.PlatformScopeID, theme.ID, operator.ID); err != nil {
+		t.Fatal(err)
+	}
+	const base = "/api/v1/content/albums"
+	status, _, raw := uploadPhotoAt(admin, base+"/photos")
+	if status != http.StatusAccepted {
+		t.Fatalf("platform upload: HTTP %d %s", status, raw)
+	}
+	var accepted struct {
+		Path   string `json:"path"`
+		TaskID string `json:"taskId"`
+	}
+	decodeJSONBody(t, raw, &accepted)
+	var themeID *uuid.UUID
+	if err := env.pool.QueryRow(t.Context(), `SELECT theme_id FROM site_media_tasks WHERE id=$1 AND site_id=$2`,
+		accepted.TaskID, content.PlatformScopeID).Scan(&themeID); err != nil || themeID != nil {
+		t.Fatalf("new platform upload task has an unexpected theme ID %v or query error: %v", themeID, err)
+	}
+	startTestAlbumRunner(t, env.store.MediaTasks, library)
+	waitForAlbumTasks(t, admin, base+"/tasks", legacyTask.String(), accepted.TaskID)
+	_, raw = adminRequest(t, admin, http.MethodGet, base, nil, http.StatusOK)
+	var result struct {
+		Index content.AlbumIndex `json:"index"`
+	}
+	decodeJSONBody(t, raw, &result)
+	if result.Index.TotalPhotos != 1 || len(result.Index.Years) != 1 {
+		t.Fatalf("platform index = %+v", result.Index)
+	}
+	_, raw = adminRequest(t, admin, http.MethodGet, fmt.Sprintf("%s/%d", base, result.Index.Years[0]), nil, http.StatusOK)
+	var year struct {
+		Year content.AlbumYear `json:"year"`
+	}
+	decodeJSONBody(t, raw, &year)
+	if len(year.Year.Photos) != 1 || year.Year.Photos[0].Path != accepted.Path || len(year.Year.Photos[0].Variants) != 1 {
+		t.Fatalf("indexed platform photos = %+v", year.Year.Photos)
+	}
+	variant := year.Year.Photos[0].Variants[0]
+	headers, data := adminRequest(t, admin, http.MethodGet, base+"/thumbnail?path="+url.QueryEscape(variant.Path), nil, http.StatusOK)
+	if headers.Get("Content-Type") != "image/webp" || http.DetectContentType(data) != "image/webp" {
+		t.Fatal("indexed platform thumbnail was not served as WebP")
+	}
+	adminRequest(t, admin, http.MethodDelete, "/api/v1/themes/"+theme.ID.String(), nil, http.StatusNoContent)
 }

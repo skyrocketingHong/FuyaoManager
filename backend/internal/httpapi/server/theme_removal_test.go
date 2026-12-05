@@ -214,20 +214,6 @@ func TestDeleteThemeProtectsReferencesAndLocalSource(t *testing.T) {
 	}
 }
 
-func TestDeleteThemeProtectsConfiguredPlatformMediaTheme(t *testing.T) {
-	env, _, id := platformContentWorld(t)
-	_, admin := adminClient(env)
-	path := "/api/v1/themes/" + id.String()
-	refs := readThemeReferences(t, admin, path)
-	if !reflect.DeepEqual(refs, []store.ThemeVersionReference{{Kind: "platform_media_setting", ID: &id}}) {
-		t.Fatalf("configured theme: %+v", refs)
-	}
-	assertThemeRemovalConflict(t, admin, path, refs)
-	if _, err := env.store.Themes.GetByRowID(t.Context(), id); err != nil {
-		t.Fatalf("configured theme was removed: %v", err)
-	}
-}
-
 func TestDeleteThemeManagedPackageAndRetry(t *testing.T) {
 	root := t.TempDir()
 	env := setupApply(t, func(ctx context.Context, env *testEnv) {

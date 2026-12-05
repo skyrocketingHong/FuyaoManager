@@ -599,9 +599,6 @@ func (a *API) enqueueContentMediaTask(r *http.Request, id, actor uuid.UUID) (sto
 	if err := a.requireAlbumWrite(r, id); err != nil {
 		return store.MediaTask{}, err
 	}
-	if a.platformScope {
-		return a.mediaTasks.CreatePlatform(r.Context(), id, actor, a.cfg.PlatformContentThemeID, "album-index")
-	}
 	return a.mediaTasks.Create(r.Context(), id, actor, "album-index")
 }
 

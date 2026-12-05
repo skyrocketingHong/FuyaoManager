@@ -105,13 +105,13 @@ func themePackageRemovalPending(ctx context.Context, db interface {
 // BeginThemeRemoval removes a version only if every referencing row is gone.
 // For an installer-owned package, its verified path is saved in the same
 // transaction so cleanup can resume by ID after an interruption.
-func (s *Store) BeginThemeRemoval(ctx context.Context, auth AuthSession, id, platformThemeID uuid.UUID, packagePath func(model.Theme) (string, error)) (ThemePackageRemoval, error) {
+func (s *Store) BeginThemeRemoval(ctx context.Context, auth AuthSession, id uuid.UUID, packagePath func(model.Theme) (string, error)) (ThemePackageRemoval, error) {
 	var removal ThemePackageRemoval
 	var authorized bool
 	err := s.withActiveAdminSession(ctx, auth, func(tx pgx.Tx) error {
 		authorized = true
 		var err error
-		removal, err = beginThemeRemoval(ctx, tx, id, auth.User.ID, platformThemeID, packagePath)
+		removal, err = beginThemeRemoval(ctx, tx, id, auth.User.ID, packagePath)
 		if err != nil {
 			return err
 		}
@@ -123,7 +123,7 @@ func (s *Store) BeginThemeRemoval(ctx context.Context, auth AuthSession, id, pla
 	return removal, err
 }
 
-func beginThemeRemoval(ctx context.Context, tx pgx.Tx, id, actorID, platformThemeID uuid.UUID, packagePath func(model.Theme) (string, error)) (ThemePackageRemoval, error) {
+func beginThemeRemoval(ctx context.Context, tx pgx.Tx, id, actorID uuid.UUID, packagePath func(model.Theme) (string, error)) (ThemePackageRemoval, error) {
 	var removal ThemePackageRemoval
 	err := tx.QueryRow(ctx, `SELECT id, theme_id, version, package_path FROM theme_package_removals WHERE id = $1`, id).
 		Scan(&removal.ID, &removal.ThemeID, &removal.Version, &removal.PackagePath)
@@ -140,7 +140,7 @@ func beginThemeRemoval(ctx context.Context, tx pgx.Tx, id, actorID, platformThem
 	if err != nil {
 		return removal, err
 	}
-	refs, checkout, err := checkThemeVersionReferences(ctx, tx, theme, actorID, platformThemeID, packagePath)
+	refs, checkout, err := checkThemeVersionReferences(ctx, tx, theme, actorID, packagePath)
 	if err != nil {
 		return removal, err
 	}

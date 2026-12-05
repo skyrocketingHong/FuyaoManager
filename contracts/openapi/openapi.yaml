@@ -1745,7 +1745,7 @@ paths:
       description: |
         Requires a full platform administrator session, CSRF token, and an
         allowed Origin. Site selections, build records, queued or running
-        media tasks, the platform media setting, and other registrations
+        media tasks frozen to an older theme, and other registrations
         sharing the package protect the version. Completed media task history
         is preserved. A managed GitHub package is permanently deleted.
         Operator-provided local source files are preserved. A failed package
@@ -8110,7 +8110,7 @@ components:
       properties:
         kind:
           type: string
-          enum: [platform_media_setting, site_selection, build, release, media_task, shared_package]
+          enum: [site_selection, build, release, media_task, shared_package]
         id: { type: string, format: uuid }
         siteId: { type: string, format: uuid }
         siteName: { type: string }

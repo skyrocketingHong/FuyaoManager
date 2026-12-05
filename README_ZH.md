@@ -31,7 +31,7 @@ FuyaoManager 是自托管的站点与内容管理平台：管理站点、内容�
 - **通行密钥认证**：日常登录使用 discoverable 通行密钥（WebAuthn，要求用户验证）；Cookie 会话配合 CSRF 与 Origin 校验。首次运行由 `fuyao-admin init-admin` 签发一次性码，浏览器兑换后绑定通行密钥完成激活——账号在当前 RP 下无凭据时，兑换只获得短有效期受限登记会话，完成绑定仪式后才放开业务。`fuyao-admin login-code` 保留为运维批准的恢复入口。
 - **网页建站**：逐站内容、配置与 favicon 目录落盘，供应状态显式记录，支持幂等重试。
 - **内容权威源**：文章支持 Markdown 预览、生成目录、分类标签管理及数据库媒体；友链、社交链接、可视化站点配置（高德安全码只写不读）、足迹点位通过受限内容库管理，支持摘要 ETag 和原子写入。
-- **相册与媒体任务**：服务端可控路径的上传、所选主题自己的 Node 索引器只读执行、年文档按 filename 编辑、删除受发布引用保护。
+- **相册与媒体任务**：管理器独立为平台和站点相册提取 EXIF、生成缩略图。站点可选择平台相册作为内容来源，构建时冻结所选相册，删除受发布引用保护。
 - **主题登记**：可由运维登记本地主题，或由平台管理员检查并安装受信 GitHub 来源；逐站选择配合 If-Match。见[管理说明](./docs/ADMINISTRATION_ZH.md#从-github-安装主题)。
 - **构建**：由主题自身准备冻结输入快照，构建运行在任务私有源码副本中（绝不写注册源），记录逐文件源码清单，校验能力与 URL 约定。
 - **私有预览**：逐构建的环回 origin，一次性入口令牌；关闭预览撤销令牌、停止监听并释放端口。
@@ -53,7 +53,7 @@ FuyaoManager 是自托管的站点与内容管理平台：管理站点、内容�
 ## 环境要求
 
 - Go 1.27+
-- Node.js 22.13 或更高版本（管理台构建）
+- Node.js 22.13 或更高版本（管理台构建和相册处理）
 - PostgreSQL 18（本地或远程；迁移由 CLI 应用）
 - 一个待登记的主题项目（如已安装依赖的 FuyaoHomepage 检出）——平台自身在没有主题时正常启动并显示空主题目录。
 
@@ -67,6 +67,7 @@ npm run build
 
 # 后端（backend/）
 cd ../backend
+npm --prefix album-indexer ci --ignore-scripts
 export FUYAO_ADMIN_DATABASE_URL='postgres://fuyao:...@127.0.0.1:5432/fuyao_admin?sslmode=disable'
 go run ./cmd/fuyao-admin migrate
 go run ./cmd/fuyao-admin init-admin --username admin --display-name 管理员   # 打印一次性码
@@ -129,7 +130,7 @@ FUYAO_TEST_THEME_ROOT=/path/to/FuyaoHomepage/site \
                             │   冻结快照、密封产物）
                             ├─ 预览 origin（环回、逐构建、令牌门控）
                             ├─ 发布管理器（密封 release、原子 live 指针）
-                            ├─ 媒体任务（主题 Node 索引器，只读）
+                            ├─ 媒体任务（管理器自带相册索引器）
                             └─ 边缘管理器（渲染并应用受管 Caddy 片段）
 ```
 

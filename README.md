@@ -56,10 +56,10 @@ platform development history preserved; see
   social links, visual site configuration with a write-only AMap security
   code, footprint points — all writes go through one jailed content store
   with digest ETags and atomic writes.
-- **Albums and media tasks**: uploads with server-controlled paths, the
-  selected theme's own Node indexer executed read-only against the site's
-  album directories, year metadata edited per filename, deletes guarded by
-  release references.
+- **Albums and media tasks**: the manager processes EXIF and thumbnails for
+  platform and site albums independently of theme registrations. Sites can
+  select the platform album library as a content source. Builds freeze the
+  selected library, and deletes are guarded by release references.
 - **Theme registry**: operator registration of local themes and administrator
   installation from trusted GitHub sources. Per-site selection uses If-Match.
   See [administration](./docs/ADMINISTRATION.md#install-themes-from-github).
@@ -97,7 +97,7 @@ platform development history preserved; see
 ## Requirements
 
 - Go 1.27+
-- Node.js 22.13 or later (console build)
+- Node.js 22.13 or later (console build and album processing)
 - PostgreSQL 18 (local or remote; migrations applied by the CLI)
 - A theme project to register (e.g. a FuyaoHomepage checkout with
   dependencies installed) — the platform itself starts and reports an empty
@@ -113,6 +113,7 @@ npm run build
 
 # Backend (backend/)
 cd ../backend
+npm --prefix album-indexer ci --ignore-scripts
 export FUYAO_ADMIN_DATABASE_URL='postgres://fuyao:...@127.0.0.1:5432/fuyao_admin?sslmode=disable'
 go run ./cmd/fuyao-admin migrate
 go run ./cmd/fuyao-admin init-admin --username admin --display-name Admin   # prints a one-time code
@@ -176,7 +177,7 @@ Console (React) ──/api──▶ Go management API ──▶ PostgreSQL (site
                               │   frozen snapshots, sealed artifacts)
                               ├─ preview origins (loopback, per-build, token-gated)
                               ├─ publish manager (sealed releases, atomic live pointer)
-                              ├─ media tasks (theme's Node indexer, read-only)
+                              ├─ media tasks (manager-owned album indexer)
                               └─ edge manager (renders + applies the managed Caddy snippet)
 ```
 

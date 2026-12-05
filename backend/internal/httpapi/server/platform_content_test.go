@@ -2,8 +2,6 @@ package server
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/json"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -38,146 +36,43 @@ func newTestPlatformContent(t *testing.T) *content.Store {
 	return library
 }
 
-func platformContentWorld(t *testing.T) (*testEnv, *content.Store, uuid.UUID) {
+func platformContentWorld(t *testing.T) (*testEnv, *content.Store) {
 	t.Helper()
 	library := newTestPlatformContent(t)
-	themeID := uuid.New()
 	env := setupApply(t, func(ctx context.Context, env *testEnv) {
 		if _, err := db.ApplyMigrations(ctx, env.pool); err != nil {
 			t.Fatal(err)
 		}
-		manifest := json.RawMessage(`{"contract":"fuyao.theme.manifest/v1","id":"platform-importer","version":"1.0.0","adapter":"node22-sveltekit-static","inputProtocol":"fuyao.theme.build-input/v1","capabilities":["albums"],"outputs":{"spaFallback":"200.html","urlConventions":["media-albums"],"requiredArtifacts":[]}}`)
-		sum := sha256.Sum256(manifest)
-		if _, err := store.New(env.pool).Themes.Register(ctx, model.Theme{ID: themeID, ThemeID: "platform-importer", Version: "1.0.0", Adapter: "node22-sveltekit-static", Manifest: manifest, ManifestDigest: sum[:], SourcePath: fixtureThemeRoot(t)}); err != nil {
-			t.Fatal(err)
-		}
 		env.mutateConfig = func(cfg *Config) {
 			cfg.PlatformContent = library
-			cfg.PlatformContentThemeID = themeID
 			cfg.MediaTasks = store.New(env.pool).MediaTasks
 		}
 	})
-	return env, library, themeID
+	return env, library
 }
 
-func TestAutomaticPlatformMediaImporterTracksRegisteredVersions(t *testing.T) {
+func TestPlatformAlbumProcessingUnavailableLeavesUploadsUnchanged(t *testing.T) {
 	library := newTestPlatformContent(t)
 	env := setupApply(t, func(ctx context.Context, env *testEnv) {
 		if _, err := db.ApplyMigrations(ctx, env.pool); err != nil {
 			t.Fatal(err)
 		}
-		env.mutateConfig = func(cfg *Config) {
-			cfg.PlatformContent = library
-			cfg.MediaTasks = store.New(env.pool).MediaTasks
-		}
+		env.mutateConfig = func(cfg *Config) { cfg.PlatformContent = library }
 	})
-	ctx := t.Context()
 	_, admin := adminClient(env)
 	const photoURL = "/api/v1/content/albums/photos"
-	const processURL = "/api/v1/content/albums/process"
 	if status, _, raw := uploadPhotoAt(admin, photoURL); status != http.StatusServiceUnavailable || !strings.Contains(string(raw), `"content_unavailable"`) {
-		t.Fatalf("upload without importer: HTTP %d %s", status, raw)
+		t.Fatalf("upload without processor: HTTP %d %s", status, raw)
 	}
 	photosDir := filepath.Join(library.ContentRoot(content.PlatformScopeID), "albums", "photos")
 	if entries, err := os.ReadDir(photosDir); err != nil || len(entries) != 0 {
 		t.Fatalf("unavailable upload wrote photos: %v, %v", entries, err)
 	}
-	adminRequest(t, admin, http.MethodPost, processURL, map[string]any{}, http.StatusServiceUnavailable)
-
-	register := func(version, capabilities string) uuid.UUID {
-		t.Helper()
-		id := uuid.New()
-		manifest := json.RawMessage(`{"contract":"fuyao.theme.manifest/v1","id":"fuyao-homepage","version":"` + version + `","adapter":"node22-sveltekit-static","inputProtocol":"fuyao.theme.build-input/v1","capabilities":` + capabilities + `,"outputs":{"spaFallback":"200.html","urlConventions":["media-albums"],"requiredArtifacts":[]}}`)
-		digest := sha256.Sum256(manifest)
-		if _, err := env.store.Themes.Register(ctx, model.Theme{ID: id, ThemeID: "fuyao-homepage", Version: version, Adapter: "node22-sveltekit-static", Manifest: manifest, ManifestDigest: digest[:], SourcePath: fixtureThemeRoot(t)}); err != nil {
-			t.Fatal(err)
-		}
-		return id
-	}
-	assertImporter := func(raw []byte, want uuid.UUID) uuid.UUID {
-		t.Helper()
-		var response struct {
-			TaskID uuid.UUID `json:"taskId"`
-		}
-		decodeJSONBody(t, raw, &response)
-		var frozen uuid.UUID
-		if err := env.pool.QueryRow(ctx, `SELECT theme_id FROM site_media_tasks WHERE id=$1 AND site_id=$2`, response.TaskID, content.PlatformScopeID).Scan(&frozen); err != nil || frozen != want {
-			t.Fatalf("frozen platform importer = %v, %v; want %v", frozen, err, want)
-		}
-		return response.TaskID
-	}
-	older := register("27.2.9", `["albums"]`)
-	_, raw := adminRequest(t, admin, http.MethodPost, processURL, map[string]any{}, http.StatusAccepted)
-	olderTask := assertImporter(raw, older)
-	newer := register("27.2.10", `["albums"]`)
-	register("27.2.10-rc.1", `["albums"]`)
-	register("27.2.11", `["blog"]`)
-	if status, _, raw := uploadPhotoAt(admin, photoURL); status != http.StatusAccepted {
-		t.Fatalf("upload with importer: HTTP %d %s", status, raw)
-	} else {
-		assertImporter(raw, newer)
-	}
-	deleteURL := "/api/v1/themes/" + older.String()
-	adminRequest(t, admin, http.MethodDelete, deleteURL, nil, http.StatusConflict)
-	if err := env.store.MediaTasks.MarkSucceeded(ctx, olderTask); err != nil {
-		t.Fatal(err)
-	}
-	adminRequest(t, admin, http.MethodDelete, deleteURL, nil, http.StatusNoContent)
-	_, raw = adminRequest(t, admin, http.MethodPost, processURL, map[string]any{}, http.StatusAccepted)
-	assertImporter(raw, newer)
-
-	removing := register("27.3.0", `["albums"]`)
-	tx, err := env.pool.Begin(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer tx.Rollback(context.WithoutCancel(ctx))
-	if _, err := tx.Exec(ctx, `DELETE FROM themes WHERE id=$1`, removing); err != nil {
-		t.Fatal(err)
-	}
-	type response struct {
-		status int
-		body   []byte
-	}
-	queued := make(chan response, 1)
-	go func() {
-		status, _, body := admin.do(http.MethodPost, processURL, map[string]any{}, nil)
-		queued <- response{status, body}
-	}()
-	wait, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
-	for {
-		var blocked bool
-		if err := env.pool.QueryRow(wait, `SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid)))`, int32(tx.Conn().PgConn().PID())).Scan(&blocked); err != nil {
-			t.Fatal(err)
-		}
-		if blocked {
-			break
-		}
-		select {
-		case result := <-queued:
-			t.Fatalf("enqueue did not wait for the selected theme: HTTP %d %s", result.status, result.body)
-		case <-wait.Done():
-			t.Fatal(wait.Err())
-		case <-time.After(10 * time.Millisecond):
-		}
-	}
-	if err := tx.Commit(ctx); err != nil {
-		t.Fatal(err)
-	}
-	select {
-	case result := <-queued:
-		if result.status != http.StatusAccepted {
-			t.Fatalf("fallback after concurrent removal: HTTP %d %s", result.status, result.body)
-		}
-		assertImporter(result.body, newer)
-	case <-wait.Done():
-		t.Fatal(wait.Err())
-	}
+	adminRequest(t, admin, http.MethodPost, "/api/v1/content/albums/process", map[string]any{}, http.StatusServiceUnavailable)
 }
 
 func TestPlatformContentUsesIndependentScopeWithoutFabricatingSite(t *testing.T) {
-	env, library, _ := platformContentWorld(t)
+	env, library := platformContentWorld(t)
 	_, admin := adminClient(env)
 	_, token, csrf := env.createUserSession("library-reader")
 	reader := env.clientFor(token, csrf)
@@ -249,8 +144,8 @@ func mustUUIDFromUser(t *testing.T, env *testEnv, name string) uuid.UUID {
 	return u.ID
 }
 
-func TestPlatformContentDocumentsAndFrozenMediaImporter(t *testing.T) {
-	env, _, themeID := platformContentWorld(t)
+func TestPlatformContentDocumentsAndMediaTasksWithoutThemes(t *testing.T) {
+	env, _ := platformContentWorld(t)
 	_, admin := adminClient(env)
 	_, token, csrf := env.createUserSession("media-reader")
 	reader := env.clientFor(token, csrf)
@@ -267,19 +162,20 @@ func TestPlatformContentDocumentsAndFrozenMediaImporter(t *testing.T) {
 		TaskID uuid.UUID `json:"taskId"`
 	}
 	decodeJSONBody(t, raw, &result)
-	var scope, frozen uuid.UUID
-	if err := env.pool.QueryRow(t.Context(), `SELECT site_id,theme_id FROM site_media_tasks WHERE id=$1`, result.TaskID).Scan(&scope, &frozen); err != nil {
+	var scope uuid.UUID
+	var themeID *uuid.UUID
+	if err := env.pool.QueryRow(t.Context(), `SELECT site_id,theme_id FROM site_media_tasks WHERE id=$1`, result.TaskID).Scan(&scope, &themeID); err != nil {
 		t.Fatal(err)
 	}
-	if scope != content.PlatformScopeID || frozen != themeID {
-		t.Fatal("platform importer was not frozen to the trusted theme row")
+	if scope != content.PlatformScopeID || themeID != nil {
+		t.Fatal("platform task requires a theme or did not use the platform scope")
 	}
 	_, raw = adminRequest(t, reader, "GET", "/api/v1/content/albums/tasks", nil, 200)
 	if !strings.Contains(string(raw), result.TaskID.String()) {
 		t.Fatal("full member cannot read the platform task")
 	}
-	if strings.Contains(string(raw), themeID.String()) || strings.Contains(string(raw), "sourcePath") {
-		t.Fatal("task leaked trusted importer internals")
+	if strings.Contains(string(raw), "themeId") || strings.Contains(string(raw), "sourcePath") {
+		t.Fatal("task leaked processor internals")
 	}
 	// New websites receive a separate scope through the database trigger.
 	u := mustUUIDFromUser(t, env, "platform-admin")

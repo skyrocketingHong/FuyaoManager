@@ -47,7 +47,6 @@ type Config struct {
 	CaddyControl           func(context.Context, caddymanage.Request) (caddymanage.Result, error)
 	CaddyManagementEnabled bool
 	PlatformContent        *content.Store
-	PlatformContentThemeID uuid.UUID // Explicit pin. A zero UUID selects a compatible importer at enqueue time.
 	TrafficStatsURL        string
 	TrafficStatsSiteID     uuid.UUID
 	OpenAPIJSON            []byte

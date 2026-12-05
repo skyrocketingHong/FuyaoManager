@@ -19,7 +19,6 @@ const statusKeys: Partial<Record<string, MessageKey>> = {
 };
 
 const referenceLabels: Record<ThemeVersionReference['kind'], MessageKey> = {
-	platform_media_setting: 'themes.usagePlatformMedia',
 	site_selection: 'themes.usageSiteSelection',
 	build: 'themes.usageBuild',
 	release: 'themes.usageRelease',
@@ -42,14 +41,6 @@ function deploymentLink(path: string, reference: ThemeVersionReference) {
 
 function ReferenceIdentity({ reference }: { reference: ThemeVersionReference }) {
 	if (reference.canOpen === false) return t('themes.usagePrivateSite');
-	if (reference.kind === 'platform_media_setting') {
-		return (
-			<>
-				<div><code>FUYAO_ADMIN_PLATFORM_MEDIA_THEME_ROW_ID</code></div>
-				<div>{t('themes.usagePlatformPin')} <Link to="/content/albums">{t('nav.albums')}</Link></div>
-			</>
-		);
-	}
 	if (reference.kind === 'shared_package') {
 		return <>{reference.themeId} <VersionText>{reference.version}</VersionText></>;
 	}
@@ -72,10 +63,13 @@ export function ThemeVersionReferences({ references }: { references: ThemeVersio
 		<>
 			<ul className="theme-removal-list theme-usage-list">
 				{references.map((reference, index) => {
+					const key = `${reference.kind}:${reference.id ?? index}`;
+					const label = referenceLabels[reference.kind];
+					if (!label) return <li key={key}>{t('themes.usageUnrecognized')}</li>;
 					const statusKey = reference.status && statusKeys[reference.status];
 					return (
-						<li key={`${reference.kind}:${reference.id ?? index}`}>
-							<span>{t(referenceLabels[reference.kind])}</span>
+						<li key={key}>
+							<span>{t(label)}</span>
 							<div><ReferenceIdentity reference={reference} /></div>
 							{reference.status && <div>{statusKey ? t(statusKey) : reference.status}</div>}
 							{(reference.artifactState === 'deleted' || reference.artifactState === 'deleting') && (

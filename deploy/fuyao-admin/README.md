@@ -52,10 +52,14 @@ Program and data are separated: replacing `current` never touches content, relea
 1. Back up the database, current program and configuration, record the current pointer, and build a separate release from the repository root:
    ```bash
    manager_stage="$(mktemp -d "${TMPDIR:-/tmp}/fuyao-manager-release.XXXXXX")"
-   mkdir -p "$manager_stage/frontend" "$manager_stage/contracts"
+   mkdir -p "$manager_stage/frontend/dist" "$manager_stage/contracts" "$manager_stage/backend/album-indexer"
    CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go -C backend build -o "$manager_stage/fuyao-admin" ./cmd/fuyao-admin
    npm --prefix frontend run build
-   cp -R frontend/dist/. "$manager_stage/frontend/"
+   cp -R frontend/dist/. "$manager_stage/frontend/dist/"
+   cp package.json "$manager_stage/"
+   cp backend/go.mod "$manager_stage/backend/"
+   cp backend/album-indexer/{index.mjs,package.json,package-lock.json} "$manager_stage/backend/album-indexer/"
+   npm --prefix "$manager_stage/backend/album-indexer" ci --omit=dev --ignore-scripts --no-bin-links --os=linux --cpu=x64 --libc=glibc
    cp -R contracts/. "$manager_stage/contracts/"
    cp -R deploy/fuyao-admin/static-page "$manager_stage/static-page"
    chmod 0755 "$manager_stage/fuyao-admin"
@@ -70,6 +74,8 @@ Program and data are separated: replacing `current` never touches content, relea
 Production was switched to application commit `dc0a4ad` on 2026-11-12,
 with migration 0012 applied and old program directories removed. See M5
 in the roadmap for actual verification and remaining manual acceptance.
+
+Complete the queued album tasks before rolling back to a version that still uses a theme for processing. Leave the existing album theme setting in the service environment while that release remains a rollback option.
 
 Rollback: restore the old program from its restricted backup archive if its directory was removed, then restore the corresponding program pointer, environment and entrance configuration together. A pointer change does not downgrade the database. Check migration and authentication semantics before rolling back; restore the last good configuration rather than repeatedly restarting a failing version.
 

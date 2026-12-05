@@ -53,10 +53,14 @@ Fuyao 管理平台在目标服务器上的部署产物。部署刻意采用文�
 1. 备份数据库、当前程序和配置，记录当前指针；从本仓库根目录构建独立 release：
    ```bash
    manager_stage="$(mktemp -d "${TMPDIR:-/tmp}/fuyao-manager-release.XXXXXX")"
-   mkdir -p "$manager_stage/frontend" "$manager_stage/contracts"
+   mkdir -p "$manager_stage/frontend/dist" "$manager_stage/contracts" "$manager_stage/backend/album-indexer"
    CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go -C backend build -o "$manager_stage/fuyao-admin" ./cmd/fuyao-admin
    npm --prefix frontend run build
-   cp -R frontend/dist/. "$manager_stage/frontend/"
+   cp -R frontend/dist/. "$manager_stage/frontend/dist/"
+   cp package.json "$manager_stage/"
+   cp backend/go.mod "$manager_stage/backend/"
+   cp backend/album-indexer/{index.mjs,package.json,package-lock.json} "$manager_stage/backend/album-indexer/"
+   npm --prefix "$manager_stage/backend/album-indexer" ci --omit=dev --ignore-scripts --no-bin-links --os=linux --cpu=x64 --libc=glibc
    cp -R contracts/. "$manager_stage/contracts/"
    cp -R deploy/fuyao-admin/static-page "$manager_stage/static-page"
    chmod 0755 "$manager_stage/fuyao-admin"
@@ -69,6 +73,8 @@ Fuyao 管理平台在目标服务器上的部署产物。部署刻意采用文�
 6. 验证服务、可信 TLS、私网认证状态及公网隔离，再允许清理旧程序。清理前解除主题登记及历史工作区依赖链接；依赖锁和安装记录不一致时停止清理。站点、快照和业务发布保留在 `data/` 中。
 
 2026-11-12 已切换至应用提交 `dc0a4ad`，迁移版本为 0012，旧程序目录已清理；实际验证及尚未完成的人工验收见路线图 M5。
+
+回滚至仍由主题处理相册的版本前，先等待相册队列处理完毕。旧版仍是回滚选项时，可保留服务环境中的原相册处理主题设置。
 
 回滚：若旧程序目录已清理，先从受限备份归档恢复，再成套恢复对应程序指针、环境和入口配置。数据库不会随指针自动降级；回退前检查迁移与认证语义兼容性，失败时恢复最后良好配置，不反复重启错误版本。
 

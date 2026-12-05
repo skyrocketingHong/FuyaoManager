@@ -28,7 +28,7 @@ type ThemeInUseError struct {
 func (e *ThemeInUseError) Error() string { return ErrThemeInUse.Error() }
 func (e *ThemeInUseError) Unwrap() error { return ErrThemeInUse }
 
-func (s *Store) ThemeVersionReferences(ctx context.Context, id, actorID, platformThemeID uuid.UUID, packagePath func(model.Theme) (string, error)) ([]ThemeVersionReference, error) {
+func (s *Store) ThemeVersionReferences(ctx context.Context, id, actorID uuid.UUID, packagePath func(model.Theme) (string, error)) ([]ThemeVersionReference, error) {
 	tx, err := s.Pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
 	if err != nil {
 		return nil, err
@@ -38,11 +38,11 @@ func (s *Store) ThemeVersionReferences(ctx context.Context, id, actorID, platfor
 	if err != nil {
 		return nil, err
 	}
-	refs, _, err := checkThemeVersionReferences(ctx, tx, theme, actorID, platformThemeID, packagePath)
+	refs, _, err := checkThemeVersionReferences(ctx, tx, theme, actorID, packagePath)
 	return refs, err
 }
 
-func checkThemeVersionReferences(ctx context.Context, tx pgx.Tx, theme model.Theme, actorID, platformThemeID uuid.UUID, packagePath func(model.Theme) (string, error)) ([]ThemeVersionReference, string, error) {
+func checkThemeVersionReferences(ctx context.Context, tx pgx.Tx, theme model.Theme, actorID uuid.UUID, packagePath func(model.Theme) (string, error)) ([]ThemeVersionReference, string, error) {
 	var checkout string
 	var packageErr error
 	if packagePath != nil {
@@ -80,9 +80,6 @@ func checkThemeVersionReferences(ctx context.Context, tx pgx.Tx, theme model.The
 	}
 	defer rows.Close()
 	refs := make([]ThemeVersionReference, 0)
-	if theme.ID == platformThemeID {
-		refs = append(refs, ThemeVersionReference{Kind: "platform_media_setting", ID: &theme.ID})
-	}
 	for rows.Next() {
 		var ref ThemeVersionReference
 		var canOpen bool
