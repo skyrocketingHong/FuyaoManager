@@ -473,13 +473,14 @@ func (r *Runner) runBuild(ctx context.Context, build model.Build) error {
 	prepareEnv := []string{"FUYAO_THEME_CONTRACTS=" + filepath.Join(r.cfg.RepoRoot, "contracts", "theme")}
 	seedFavicon := func() error { return nil }
 	var frozenContentRoot string
+	contentInput := filepath.Join(taskDir, "content-input")
 	if r.cfg.Mode == "production" {
 		if r.cfg.ContentRoots == nil {
 			return fail("prepare", "Production builds require per-site content roots; configure FUYAO_ADMIN_SITES_ROOT.")
 		}
 		contentRoot, configRoot, faviconRoot, err := r.cfg.ContentRoots(build.SiteID)
 		if r.cfg.MaterializeContent != nil {
-			contentRoot, configRoot, faviconRoot, err = r.cfg.MaterializeContent(ctx, build, filepath.Join(taskDir, "content-input"))
+			contentRoot, configRoot, faviconRoot, err = r.cfg.MaterializeContent(ctx, build, contentInput)
 			frozenContentRoot = contentRoot
 		}
 		if err != nil {
@@ -593,6 +594,11 @@ func (r *Runner) runBuild(ctx context.Context, build model.Build) error {
 	// from growing by a full source tree each.
 	if err := MakeTreeWritable(themeCopy); err == nil {
 		_ = os.RemoveAll(themeCopy)
+	}
+	if frozenContentRoot != "" {
+		if err := publicationmedia.Remove(contentInput); err != nil {
+			r.logger.Warn("remove completed build input", "buildId", build.ID, "error", err)
+		}
 	}
 	r.logger.Info("build succeeded", "buildId", build.ID, "theme", theme.ThemeID+"@"+theme.Version,
 		"sourceFiles", manifest.FileCount)

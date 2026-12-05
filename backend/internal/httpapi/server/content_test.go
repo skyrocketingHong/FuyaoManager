@@ -450,6 +450,16 @@ func TestContentAuthorityProductionBuildSlow(t *testing.T) {
 		t.Fatalf("production build status = %s failure = %+v", build.Status, build.Failure)
 	}
 
+	contentInput := filepath.Join(buildsRoot, build.ID, "content-input")
+	for deadline := time.Now().Add(5 * time.Second); ; {
+		if _, err := os.Stat(contentInput); os.IsNotExist(err) {
+			break
+		} else if err != nil || time.Now().After(deadline) {
+			t.Fatalf("completed build still has its working content copy: %v", err)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+
 	// The frozen snapshot carries the API-written content; the draft is
 	// excluded from the public index.
 	snapshotPublic := filepath.Join(buildsRoot, build.ID, "snapshot", "public")
