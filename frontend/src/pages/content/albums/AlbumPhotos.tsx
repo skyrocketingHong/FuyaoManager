@@ -5,7 +5,8 @@
  * change the order; cover, detach and delete sit in the row menu.
  */
 import { useMemo, useState, type RefObject } from 'react';
-import { Button, Dropdown, type MenuProps, type TableRef } from 'antd';
+import { type MenuProps, type TableRef } from 'antd';
+import AnchoredMenu from '../../../components/AnchoredMenu';
 import DataTable, { compareTableValues } from '../../../components/DataTable';
 import { ReorderFeedback, ReorderHandle } from '../../../components/ReorderHandle';
 import StatusTag from '../../../components/StatusTag';
@@ -107,26 +108,21 @@ export default function AlbumPhotos({
 		];
 		const open = openActions === photo.filename;
 		return (
-			<Dropdown
+			<AnchoredMenu
 				menu={{ items, triggerSubMenuAction: 'click' }}
-				trigger={['click']}
 				placement="bottomRight"
 				disabled={busy}
-				autoFocus
 				open={open && !busy}
 				onOpenChange={(next) => setOpenActions((current) =>
 					next ? photo.filename : current === photo.filename ? undefined : current
 				)}
-			>
-				<Button
-					type="text"
-					className="album-icon-action"
-					icon={<Icon name="ellipsis" size={16} />}
-					aria-haspopup="menu"
-					aria-expanded={open && !busy}
-					aria-label={t('albums.photoActions', { photo: name(photo) })}
-				/>
-			</Dropdown>
+				button={{
+					type: 'text',
+					className: 'album-icon-action',
+					icon: <Icon name="ellipsis" size={16} />,
+					'aria-label': t('albums.photoActions', { photo: name(photo) })
+				}}
+			/>
 		);
 	}
 

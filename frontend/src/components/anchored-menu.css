@@ -1,0 +1,33 @@
+/* Ant Design may hide the portal as soon as the menu becomes inert. */
+.anchored-menu.ant-dropdown[data-menu-exiting] {
+	display: block;
+	pointer-events: none;
+}
+
+.anchored-menu > .ant-dropdown-menu {
+	transform-origin: top left;
+}
+
+.anchored-menu > .ant-dropdown-menu::before {
+	content: '';
+	position: absolute;
+	inset: 0 var(--space-1) auto;
+	block-size: var(--anchored-menu-highlight-height, 0px);
+	border-radius: var(--radius);
+	background: var(--anchored-menu-hover);
+	opacity: 0;
+	pointer-events: none;
+	transform: translateY(var(--anchored-menu-highlight-y, 0px));
+	transition: transform var(--motion-fast) ease-in-out, opacity var(--motion-fast) ease-out;
+}
+
+.anchored-menu > .ant-dropdown-menu[data-menu-highlight]::before {
+	opacity: 1;
+}
+
+.anchored-menu > .ant-dropdown-menu[data-menu-highlight] :is(
+	.ant-dropdown-menu-item:hover, .ant-dropdown-menu-item-active,
+	.ant-dropdown-menu-submenu-title:hover, .ant-dropdown-menu-submenu-title-active
+):not([aria-disabled='true']) {
+	background-color: transparent;
+}

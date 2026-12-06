@@ -11,7 +11,8 @@
 import ContentImpactAction from '../ContentImpactAction';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type Key } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Alert, Button, Dropdown, Empty, type TableProps, type TableRef } from 'antd';
+import { Alert, Button, Empty, type TableProps, type TableRef } from 'antd';
+import AnchoredMenu from '../../../components/AnchoredMenu';
 import { RetryButton } from '../../../components/ActionButton';
 import { useContentScope } from '../../../components/ContentScopeProvider';
 import Icon from '../../../components/icons/Icon';
@@ -322,15 +323,17 @@ export default function FootprintsPage() {
 			}
 		];
 		return (
-			<Dropdown menu={{ items }} trigger={['click']} placement="bottomRight" disabled={editBlocked}>
-				<Button
-					type="text"
-					className="footprint-row-actions"
-					aria-haspopup="menu"
-					aria-label={t('footprints.entryActions', { name: entryName(entry) })}
-					icon={<Icon name="ellipsis" size={16} />}
-				/>
-			</Dropdown>
+			<AnchoredMenu
+				menu={{ items }}
+				placement="bottomRight"
+				disabled={editBlocked}
+				button={{
+					type: 'text',
+					className: 'footprint-row-actions',
+					'aria-label': t('footprints.entryActions', { name: entryName(entry) }),
+					icon: <Icon name="ellipsis" size={16} />
+				}}
+			/>
 		);
 	}
 

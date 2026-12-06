@@ -11,7 +11,8 @@
 import ContentImpactAction from '../ContentImpactAction';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type HTMLAttributes, type Key } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Alert, Button, Dropdown, Input, Popconfirm, type TableProps } from 'antd';
+import { Alert, Button, Input, Popconfirm, type TableProps } from 'antd';
+import AnchoredMenu from '../../../components/AnchoredMenu';
 import { RetryButton } from '../../../components/ActionButton';
 import { useFeedback } from '../../../lib/ui/feedback';
 import Icon from '../../../components/icons/Icon';
@@ -362,18 +363,16 @@ export default function FriendsPage() {
 	const rows: FriendsRows | null = state.draft ?? state.baseline;
 
 	const addEntry = editable ? (
-		<Dropdown
-			trigger={['click']}
+		<AnchoredMenu
 			menu={{
 				items: groups.map((group) => ({ key: group, label: groupLabel(group) })),
 				onClick: ({ key }) => addRow(key as Group)
 			}}
+			button={{ icon: <Icon name="plus" size={16} />, iconPosition: 'start' }}
 		>
-			<Button icon={<Icon name="plus" size={16} />} iconPosition="start">
-				{t('friends.add')}
-				<Icon name="chevronRight" size={14} className="dropdown-caret" />
-			</Button>
-		</Dropdown>
+			{t('friends.add')}
+			<Icon name="chevronRight" size={14} className="dropdown-caret" />
+		</AnchoredMenu>
 	) : null;
 	const headerActions = (
 		<div className="control-group">
