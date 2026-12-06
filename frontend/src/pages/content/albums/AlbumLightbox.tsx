@@ -81,21 +81,15 @@ function PhotoDetails({ photo, id }: { photo: AlbumPhotoEntry; id: string }) {
 	);
 }
 
-function Viewer({ photos, target }: Gallery) {
+function Viewer({ photos, target, compact }: Gallery & { compact: boolean }) {
 	const { activeIndex } = useLightboxContext();
 	const current = photos[activeIndex];
 	const [dark, setDark] = useState(() => themeSnapshot().dark);
-	const [compact, setCompact] = useState(() => window.matchMedia(compactQuery).matches);
 	const [details, setDetails] = useState(false);
 	const expanded = compact && details;
 	const detailsId = useId();
 	const strip = useRef<HTMLDivElement>(null);
-	useEffect(() => {
-		const query = window.matchMedia(compactQuery);
-		const changed = () => { setCompact(query.matches); setDetails(false); };
-		query.addEventListener('change', changed);
-		return () => query.removeEventListener('change', changed);
-	}, []);
+	useEffect(() => { setDetails(false); }, [compact]);
 	useEffect(() => {
 		strip.current?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: 'center', inline: 'center', behavior: 'instant' });
 	}, [activeIndex, compact]);
@@ -160,10 +154,21 @@ function Viewer({ photos, target }: Gallery) {
 
 export function AlbumLightbox({ photos, target, children }: Gallery & { children: ReactNode }) {
 	const ids = useMemo(() => photos.map(itemId), [photos]);
+	const [compact, setCompact] = useState(() => window.matchMedia(compactQuery).matches);
+	useEffect(() => {
+		const query = window.matchMedia(compactQuery);
+		const changed = () => setCompact(query.matches);
+		query.addEventListener('change', changed);
+		return () => query.removeEventListener('change', changed);
+	}, []);
 	return (
-		<Lightbox.Root itemIds={ids} viewTransition="snappy">
+		<Lightbox.Root itemIds={ids} viewTransition={compact ? 'spring' : 'snappy'}
+			scrollTriggerIntoView={typeof Element.prototype.scrollIntoView === 'function' ? [
+				{ type: 'onChange', behavior: 'instant' },
+				{ type: 'onOpenComplete', behavior: 'instant' }
+			] : undefined}>
 			{children}
-			<Lightbox.Portal><Viewer photos={photos} target={target} /></Lightbox.Portal>
+			<Lightbox.Portal><Viewer photos={photos} target={target} compact={compact} /></Lightbox.Portal>
 		</Lightbox.Root>
 	);
 }

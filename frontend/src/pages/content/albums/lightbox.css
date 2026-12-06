@@ -33,6 +33,26 @@
 	background: var(--viewer-surround);
 	opacity: calc(1 - var(--lightbox-pull-progress, 0));
 }
+
+@media (prefers-reduced-motion: reduce) {
+	.photo-viewer :is(.photo-viewer-frame, .photo-viewer-backdrop)[data-open] {
+		animation: photo-viewer-fade-in 150ms ease-out both !important;
+	}
+
+	.photo-viewer :is(.photo-viewer-frame, .photo-viewer-backdrop)[data-closed] {
+		animation: photo-viewer-fade-out 150ms ease-out both !important;
+	}
+}
+
+@keyframes photo-viewer-fade-in {
+	from { opacity: 0; }
+	to { opacity: 1; }
+}
+
+@keyframes photo-viewer-fade-out {
+	from { opacity: 1; }
+	to { opacity: 0; }
+}
 .photo-viewer-frame {
 	--viewer-frame-radius: clamp(var(--radius-lg), 2.4vw, 44px);
 	--viewer-frame-border-width: 1px;
