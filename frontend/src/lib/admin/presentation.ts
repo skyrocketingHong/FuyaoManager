@@ -69,6 +69,7 @@ export const auditLabels: Record<string, MessageKey> = {
 	deleteAlbumPhoto: 'audit.action.deleteAlbumPhoto',
 	putFootprints: 'audit.action.putFootprints',
 	createBuild: 'audit.action.createBuild',
+	manageRadarService: 'audit.action.manageRadarService',
 	uploadStaticPackage: 'delivery.upload',
 	deploySelectedTheme: 'delivery.deployTheme',
 	restoreOriginalWebsite: 'delivery.restoreOriginal',

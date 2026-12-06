@@ -24,6 +24,7 @@ import (
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/model"
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/publicpage"
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/publish"
+	"github.com/skyrocketingHong/FuyaoManager/backend/internal/radar"
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/store"
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/themeimport"
 )
@@ -42,6 +43,8 @@ const (
 type Config struct {
 	CaddyTakeoverContext   context.Context // Lifetime of the production adoption worker.
 	UpdaterSocket          string
+	RadarControl           func(context.Context, radar.Request) (radar.Result, error)
+	RadarFilesDir          string
 	PublicPage             *publicpage.Store
 	CaddyReadCmd           []string
 	CaddyControl           func(context.Context, caddymanage.Request) (caddymanage.Result, error)

@@ -95,6 +95,18 @@ Set `FUYAO_ADMIN_PUBLIC_PAGE_DIR=/srv/fuyao-admin/data/public-page` in `/srv/fuy
 
 To manage the Caddy source from the same website, use the [public source registration procedure](../../docs/CADDY_INTEGRATION.md#public-page-source-registration). After publishing, confirm from an external network that `/page-settings.json` returns the saved content and that `/api/`, `/assets/` and preview paths return 404. From the private network, verify that the same hostname still opens the console.
 
+## Apple Watch Challenge Radar
+
+The [Radar repository](https://github.com/skyrocketingHong/AppleWatchChallengeRadar) owns the Rust program, Dockerfile, Compose manifest and collector configuration. The console's **Apple Watch Challenge Radar** page shows the container and deployment status, recent runtime and operation logs, and the six published calendar files.
+
+1. Install Docker Engine, the Compose plugin and Python 3 on the Manager host. As root, copy Radar's image-only `compose.yaml` to `/srv/apple-watch-challenge-radar/compose.yaml` and its production configuration to the sibling `config/` directory. Keep the deployment directory and manifest root-owned. The non-root container UID 10001 needs read access to its mounted configuration and write access to `/var/lib/apple-watch-challenge-radar` and `/var/www/apple-watch-challenges`. Preserve the Caddy account's access to the calendars. Keep notification credentials in the mounted configuration with access restricted to root and the container identity.
+2. Install `fuyao-radar-control` as root-owned `/usr/local/sbin/fuyao-radar-control` (0755), and install `fuyao-radar-operation@.service` under `/etc/systemd/system/` (0644). Validate `fuyao-radar.sudoers` with `visudo -cf`, then install it as root-owned `/etc/sudoers.d/fuyao-radar` (0440). Run `systemctl daemon-reload`. The sudo entry grants only the zero-argument control program.
+3. Build the verified Radar commit for the server architecture. Load the image locally on the Docker host as `apple-watch-challenge-radar:<full-commit>` with the matching OCI label `org.opencontainers.image.revision`. Write that tag to `/srv/apple-watch-challenge-radar/staged-image` by atomic rename. The browser selects a fixed action. The control program uses this staged image and has Docker pull and build disabled.
+4. For a Python installation, disable and stop the legacy timer, wait for its service to exit, and back up the SQLite directory and published calendars before changing ownership or starting the container. Keep both schedulers from running concurrently. Enable `FUYAO_ADMIN_RADAR_ENABLED=true` and restart Manager. An administrator can select **Deploy** once the staged image appears, or host operations can submit the same action through the fixed control program.
+5. Check the operation result, container health, recent logs and the existing public calendar URL. Calendar preview is read-only, limited to 2 MiB per file. Runtime logs come from the current container. Deployment logs include all four service operations. Each fetch returns up to 500 lines and retains at most 64 KiB.
+
+A failed image switch attempts to restore the previous local container image and run state. Keep the previous image until acceptance. For a full return to the Python scheduler, stop the managed container before restoring the backed-up data and re-enabling the old timer. Keep the program and UI pointer rollback for Manager independent of the calendar data.
+
 ## Operations
 
 ```bash

@@ -41,6 +41,7 @@ import (
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/model"
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/publicpage"
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/publish"
+	"github.com/skyrocketingHong/FuyaoManager/backend/internal/radar"
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/siteprovision"
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/staticpackage"
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/store"
@@ -538,8 +539,16 @@ func runServe(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	var radarControl func(context.Context, radar.Request) (radar.Result, error)
+	var radarFilesDir string
+	if cfg.RadarEnabled {
+		radarControl = radar.Control
+		radarFilesDir = "/var/www/apple-watch-challenges"
+	}
 	handler := httpapi.New(st, webAuthn, httpapi.Config{
 		UpdaterSocket:          os.Getenv("FUYAO_ADMIN_UPDATER_SOCKET"),
+		RadarControl:           radarControl,
+		RadarFilesDir:          radarFilesDir,
 		PublicPage:             publicpage.New(cfg.PublicPageDir),
 		CaddyReadCmd:           caddyCommand,
 		CaddyTakeoverContext:   ctx,

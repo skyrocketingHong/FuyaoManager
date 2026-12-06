@@ -111,6 +111,7 @@ type Config struct {
 	// Historical release data stays readable.
 	DeploymentEnabled      bool
 	CaddyManagementEnabled bool
+	RadarEnabled           bool
 }
 
 // Load reads the environment and validates it.
@@ -191,6 +192,10 @@ func Load() (Config, error) {
 		return Config{}, err
 	}
 	cfg.DeploymentEnabled = deploymentEnabled
+	cfg.RadarEnabled, err = envBool("FUYAO_ADMIN_RADAR_ENABLED")
+	if err != nil {
+		return Config{}, err
+	}
 	cfg.CaddyManagementEnabled, err = envBool("FUYAO_ADMIN_CADDY_MANAGEMENT_ENABLED")
 	if err != nil {
 		return Config{}, err

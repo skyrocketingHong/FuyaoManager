@@ -31,6 +31,14 @@ export const navItems: readonly NavItem[] = [
 		titleKey: 'nav.updates',
 		adminOnly: true
 	},
+	{
+		id: 'radar',
+		path: '/services/apple-watch-challenge-radar',
+		scope: 'platform',
+		group: 'administration',
+		titleKey: 'nav.radar',
+		adminOnly: true
+	},
 	...(['posts', 'albums', 'footprints', 'friends'] as const).map((resource) => ({
 		id: `content.${resource}`,
 		path: `/content/${resource}`,

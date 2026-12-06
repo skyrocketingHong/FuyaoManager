@@ -1,0 +1,14 @@
+[Unit]
+Description=AppleWatchChallengeRadar operation (%i)
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/fuyao-radar-control --run %i
+TimeoutStartSec=10min
+UMask=0022
+ProtectSystem=full
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes

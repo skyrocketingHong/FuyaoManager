@@ -46,6 +46,77 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/services/apple-watch-challenge-radar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read AppleWatchChallengeRadar runtime and deployment status */
+        get: operations["getRadarService"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/services/apple-watch-challenge-radar/logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read recent container or operation logs */
+        get: operations["getRadarServiceLogs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/services/apple-watch-challenge-radar/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List or preview published calendar files */
+        get: operations["getRadarServiceFiles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/services/apple-watch-challenge-radar/actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Admit an operation for AppleWatchChallengeRadar
+         * @description Deploy uses the image staged by host operations. A 202 response confirms admission. Read state and operation logs for completion.
+         */
+        post: operations["manageRadarService"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/public-page": {
         parameters: {
             query?: never;
@@ -2622,6 +2693,34 @@ export interface components {
             /** @enum {string} */
             background: "aurora" | "plain";
         };
+        /** @enum {string} */
+        RadarServiceAction: "deploy" | "start" | "stop" | "restart";
+        RadarServiceStatus: {
+            configured: boolean;
+            /** @enum {string} */
+            state: "unavailable" | "not_deployed" | "running" | "stopped" | "restarting" | "failed";
+            image?: string;
+            stagedImage?: string;
+            /** @enum {string} */
+            deployment: "idle" | "running" | "succeeded" | "failed";
+            operation?: components["schemas"]["RadarServiceAction"];
+        };
+        RadarServiceLogs: {
+            text: string;
+            truncated: boolean;
+        };
+        RadarServiceFiles: {
+            path: string;
+            entries: {
+                name: string;
+                path: string;
+                /** @enum {string} */
+                kind: "directory" | "file";
+                /** Format: int64 */
+                size?: number;
+            }[];
+            text?: string;
+        };
         PlatformUpdateVersion: {
             version: string;
             commit: string;
@@ -4244,6 +4343,117 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlatformUpdateStatus"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    getRadarService: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current state; configured is false when the integration is disabled. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RadarServiceStatus"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    getRadarServiceLogs: {
+        parameters: {
+            query?: {
+                source?: "runtime" | "deployment";
+                tail?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bounded plain text encoded as JSON. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RadarServiceLogs"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    getRadarServiceFiles: {
+        parameters: {
+            query?: {
+                /** @description Public calendar filename. Omit to list the six supported feeds that currently exist. */
+                path?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Calendar names or UTF-8 file content up to 2 MiB. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RadarServiceFiles"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            413: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    manageRadarService: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-CSRF-Token": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    action: components["schemas"]["RadarServiceAction"];
+                };
+            };
+        };
+        responses: {
+            /** @description Operation admitted for asynchronous execution. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RadarServiceStatus"];
                 };
             };
             400: components["responses"]["Problem"];

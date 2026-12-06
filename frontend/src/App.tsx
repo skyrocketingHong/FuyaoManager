@@ -23,6 +23,7 @@ import AppearancePage from './pages/appearance/AppearancePage';
 import UsersPage from './pages/users/UsersPage';
 import LogsPage from './pages/logs/LogsPage';
 import UpdatesPage from './pages/updates/UpdatesPage';
+import RadarServicePage from './pages/services/apple-watch-challenge-radar/RadarServicePage';
 import SitesPage from './pages/sites/SitesPage';
 import ThemesCatalogPage from './pages/themes/ThemesCatalogPage';
 import SiteOverviewPage from './pages/sites/[siteId]/SiteOverviewPage';
@@ -88,7 +89,8 @@ const pageByNavId: Record<string, ComponentType> = {
 	appearance: AppearancePage,
 	users: UsersPage,
 	logs: LogsPage,
-	updates: UpdatesPage
+	updates: UpdatesPage,
+	radar: RadarServicePage
 };
 
 type Status = ReturnType<typeof sessionSnapshot>['status'];

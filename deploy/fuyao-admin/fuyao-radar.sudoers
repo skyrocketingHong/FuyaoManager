@@ -1,0 +1,1 @@
+fuyao-admin ALL=(root) NOPASSWD: /usr/local/sbin/fuyao-radar-control ""

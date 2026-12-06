@@ -94,6 +94,18 @@ sudo setfacl -m u:caddy:r-x /srv/fuyao-admin/data/public-page
 
 同一站点的 Caddy 配置按[公网源登记流程](../../docs/CADDY_INTEGRATION_ZH.md#公网源登记)接管。发布后，从外部网络确认 `/page-settings.json` 返回已保存内容，`/api/`、`/assets/` 和预览路径返回 404，再从私网核对同一域名仍能打开管理台。
 
+## Apple Watch 挑战雷达
+
+[Radar 独立仓库](https://github.com/skyrocketingHong/AppleWatchChallengeRadar)维护 Rust 程序、Dockerfile、Compose 清单和采集配置。管理台的「Apple Watch 挑战雷达」页显示容器和部署状态、近期运行及操作日志，以及六个已发布日历文件。
+
+1. 在 Manager 主机安装 Docker Engine、Compose 插件和 Python 3。由 root 将 Radar 的仅镜像版 `compose.yaml` 放入 `/srv/apple-watch-challenge-radar/`，将生产配置放入同级 `config/`。部署目录和清单由 root 持有。容器以 UID 10001 读取挂载配置，并写入 `/var/lib/apple-watch-challenge-radar` 及 `/var/www/apple-watch-challenges`。保留 Caddy 读取日历的权限。通知凭据留在挂载配置中，访问仅授予 root 和容器身份。
+2. 将 `fuyao-radar-control` 安装为 root 持有的 `/usr/local/sbin/fuyao-radar-control`（0755），将 `fuyao-radar-operation@.service` 安装到 `/etc/systemd/system/`（0644）。用 `visudo -cf` 校验 `fuyao-radar.sudoers` 后，将其安装为 root 持有的 `/etc/sudoers.d/fuyao-radar`（0440）。执行 `systemctl daemon-reload`。sudo 规则只授权零参数控制程序。
+3. 针对服务器架构构建已验证的 Radar 提交，将镜像加载到主机 Docker，标签使用 `apple-watch-challenge-radar:<完整提交号>`，OCI 标签 `org.opencontainers.image.revision` 必须与之匹配。通过原子重命名将完整镜像标签写入 `/srv/apple-watch-challenge-radar/staged-image`。管理台提交固定动作，控制程序使用暂存镜像，禁用 Docker 拉取和构建。
+4. 从 Python 迁移时，先停用旧定时器并等待旧服务退出，再备份 SQLite 目录和发布日历，之后才调整属主和启动容器。两个调度器不得同时运行。设置 `FUYAO_ADMIN_RADAR_ENABLED=true` 并重启 Manager。管理员可在暂存镜像显示后点击「部署」，运维也可通过固定控制程序提交同一动作。
+5. 检查操作结果、容器健康状态、近期日志及既有日历公开地址。日历预览为只读，每文件上限 2 MiB。运行日志来自当前容器，部署日志包含四类运维操作。每次最多抓取 500 行并保留最多 64 KiB。
+
+镜像切换失败时，控制程序尝试恢复上一份本地镜像和容器运行状态。验收前保留上一镜像。若需恢复 Python 调度，先停止容器，再按备份恢复数据并启用旧定时器。Manager 程序及管理台指针可独立回退。
+
 ## 运维
 
 ```bash

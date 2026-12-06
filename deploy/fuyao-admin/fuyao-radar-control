@@ -1,0 +1,302 @@
+#!/usr/bin/python3 -I
+"""Fixed host capability for the AppleWatchChallengeRadar Compose project."""
+
+import fcntl
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+
+
+ROOT = Path("/srv/apple-watch-challenge-radar")
+STAGED = ROOT / "staged-image"
+ADMITTED = Path("/run/fuyao-radar-deploy-image")
+LOCK = "/run/lock/fuyao-radar-operation.lock"
+PROJECT = "apple-watch-challenge-radar"
+SERVICE = "radar"
+IMAGE = re.compile(r"apple-watch-challenge-radar:[0-9a-f]{40}")
+ACTIONS = ("deploy", "start", "stop", "restart")
+UNITS = {action: f"fuyao-radar-operation@{action}.service" for action in ACTIONS}
+LEGACY_TIMER = "apple-watch-challenge-radar.timer"
+LEGACY_SERVICE = "apple-watch-challenge-radar.service"
+DOCKER = ("/usr/bin/docker", "--host=unix:///var/run/docker.sock")
+SYSTEMCTL = "/usr/bin/systemctl"
+JOURNALCTL = "/usr/bin/journalctl"
+ENV = {"PATH": "/usr/bin:/bin", "LANG": "C.UTF-8", "SYSTEMD_COLORS": "0"}
+MAX_LOG_BYTES = 64 * 1024
+
+
+class Failure(Exception):
+    pass
+
+
+def command(args, timeout=4, env=ENV):
+    try:
+        return subprocess.run(
+            args, check=True, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL, cwd="/", env=env, timeout=timeout,
+        ).stdout.decode("utf-8").strip()
+    except (subprocess.SubprocessError, OSError, ValueError):
+        raise Failure("host command failed") from None
+
+
+def compose(image, *args):
+    return command(
+        (*DOCKER, "compose", "--project-name", PROJECT, "--project-directory", ROOT,
+         "--env-file", "/dev/null", "--file", ROOT / "compose.yaml", *args),
+        timeout=240,
+        env={**ENV, "RADAR_IMAGE": image, "RADAR_CONFIG_DIR": str(ROOT / "config")},
+    )
+
+
+def unit_properties(*units):
+    output = command((SYSTEMCTL, "show",
+                      "--property=Id,LoadState,ActiveState,UnitFileState,Result,ExecMainStartTimestampMonotonic",
+                      *units))
+    result = {}
+    for entry in output.split("\n\n"):
+        fields = dict(line.split("=", 1) for line in entry.splitlines() if "=" in line)
+        result[fields.get("Id", "")] = fields
+    return result
+
+
+def operation_states():
+    values = unit_properties(*UNITS.values())
+    if any(values.get(unit, {}).get("LoadState") != "loaded" for unit in UNITS.values()):
+        raise Failure("operation units unavailable")
+    return {action: values[unit] for action, unit in UNITS.items()}
+
+
+def container():
+    output = command((*DOCKER, "ps", "--all", "--quiet", "--no-trunc",
+                      "--filter", f"label=com.docker.compose.project={PROJECT}",
+                      "--filter", f"label=com.docker.compose.service={SERVICE}",
+                      "--filter", "label=com.docker.compose.oneoff=False"))
+    ids = output.splitlines()
+    if not ids:
+        return None
+    if len(ids) != 1 or not re.fullmatch(r"[0-9a-f]{64}", ids[0]):
+        raise Failure("ambiguous Radar container")
+    inspect_format = ('{"image":{{json .Config.Image}},"state":{{json .State.Status}},'
+                      '"exitCode":{{.State.ExitCode}},'
+                      '"health":{{if .State.Health}}{{json .State.Health.Status}}{{else}}""{{end}}}')
+    value = json.loads(command((*DOCKER, "inspect", "--type=container", "--format", inspect_format, ids[0])))
+    return {**value, "id": ids[0]}
+
+
+def read_image(path):
+    try:
+        with path.open(encoding="ascii") as stream:
+            value = stream.read(128).strip()
+    except FileNotFoundError:
+        return None
+    if not IMAGE.fullmatch(value):
+        raise Failure("invalid staged Radar image")
+    return value
+
+
+def runtime_state(current):
+    if current is None:
+        return "not_deployed"
+    phase = current["state"]
+    if phase == "restarting":
+        return phase
+    if phase == "running":
+        return "failed" if current["health"] == "unhealthy" else phase
+    # A deliberate Docker stop can return 137 when its grace period expires.
+    return "failed" if phase == "dead" or current["exitCode"] not in (0, 137, 143) else "stopped"
+
+
+def status(states=None, current=None):
+    if states is None:
+        states = operation_states()
+        current = container()
+    busy = next((action for action, state in states.items()
+                 if state["ActiveState"] in ("activating", "active", "deactivating", "reloading")), None)
+    deploy = states["deploy"]
+    deployment = ("running" if busy == "deploy" else
+                  "failed" if deploy["ActiveState"] == "failed" else
+                  "succeeded" if deploy.get("ExecMainStartTimestampMonotonic", "0") != "0" else "idle")
+    result = {"configured": True, "state": runtime_state(current), "deployment": deployment}
+    if current is not None:
+        result["image"] = current["image"]
+    if staged := read_image(STAGED):
+        result["stagedImage"] = staged
+    if busy:
+        result["operation"] = busy
+    return result
+
+
+def read_logs(source, tail):
+    if source == "runtime":
+        current = container()
+        if current is None:
+            return {"text": "", "truncated": False}
+        args = (*DOCKER, "logs", "--timestamps", "--tail", str(tail), current["id"])
+    else:
+        units = tuple(f"--unit={unit}" for unit in UNITS.values())
+        args = (JOURNALCTL, "--quiet", "--no-pager", "--output=short-iso", "--utc", "--lines", str(tail), *units)
+    retained = bytearray()
+    truncated = False
+    # Bound both the read time and the retained log size; stderr contains
+    # Docker's copy of the application stderr stream.
+    with subprocess.Popen(
+        ("/usr/bin/timeout", "--kill-after=1s", "4s", *args), stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, cwd="/", env=ENV,
+    ) as process:
+        while chunk := process.stdout.read(MAX_LOG_BYTES):
+            retained.extend(chunk)
+            if len(retained) > MAX_LOG_BYTES:
+                truncated = True
+                del retained[:-MAX_LOG_BYTES]
+        if process.wait() != 0:
+            raise Failure("log collection failed")
+    return {"text": retained.decode("utf-8", errors="replace"), "truncated": truncated}
+
+
+def legacy_quiesced():
+    values = unit_properties(LEGACY_TIMER, LEGACY_SERVICE)
+    timer = values.get(LEGACY_TIMER, {})
+    service = values.get(LEGACY_SERVICE, {})
+    return (timer.get("ActiveState") in ("inactive", "failed")
+            and timer.get("UnitFileState", "") in ("", "disabled", "masked", "masked-runtime")
+            and service.get("ActiveState") in ("inactive", "failed"))
+
+
+def record_admission(image):
+    with tempfile.NamedTemporaryFile(mode="w", encoding="ascii", dir=ADMITTED.parent, delete=False) as pending:
+        temporary = Path(pending.name)
+        try:
+            pending.write(image + "\n")
+            pending.flush()
+            os.replace(temporary, ADMITTED)
+        finally:
+            temporary.unlink(missing_ok=True)
+
+
+def admit(action):
+    # ASVS 2.3.4: admission and all workers share one host-wide lock.
+    with open(LOCK, "a", encoding="ascii") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return {"error": "busy"}
+        states = operation_states()
+        current = container()
+        view = status(states, current)
+        if "operation" in view:
+            return {"error": "busy"}
+        if action == "deploy":
+            image = view.get("stagedImage")
+            if not image or not legacy_quiesced() or (current and not IMAGE.fullmatch(current["image"])):
+                return {"error": "rejected"}
+            try:
+                assert_image_loaded(image)
+            except Failure:
+                return {"error": "rejected"}
+            record_admission(image)
+        elif current is None or not IMAGE.fullmatch(current["image"]):
+            return {"error": "rejected"}
+        try:
+            command((SYSTEMCTL, "--no-block", "start", UNITS[action]))
+        except Failure:
+            if action == "deploy":
+                ADMITTED.unlink(missing_ok=True)
+            raise
+        view["operation"] = action
+        if action == "deploy":
+            view["deployment"] = "running"
+        return {"status": view}
+
+
+def assert_image_loaded(image):
+    revision = command((*DOCKER, "image", "inspect", "--format",
+                        '{{index .Config.Labels "org.opencontainers.image.revision"}}', image))
+    if revision != image.rsplit(":", 1)[1]:
+        raise Failure("staged image revision does not match its tag")
+
+
+def deploy():
+    image = read_image(ADMITTED)
+    ADMITTED.unlink(missing_ok=True)
+    if image is None or not legacy_quiesced():
+        raise Failure("no admitted image or the legacy scheduler is active")
+    assert_image_loaded(image)
+    previous = container()
+    if previous:
+        if not IMAGE.fullmatch(previous["image"]):
+            raise Failure("existing container image is outside the approved repository")
+        assert_image_loaded(previous["image"])
+    wait_args = ("up", "--detach", "--pull", "never", "--no-build", "--wait", "--wait-timeout", "75", SERVICE)
+    try:
+        compose(image, *wait_args)
+        print(f"Deployed {image}", flush=True)
+    except Failure:
+        print(f"Deployment failed for {image}; restoring previous container", flush=True)
+        if previous and previous["state"] in ("running", "restarting"):
+            compose(previous["image"], *wait_args)
+        elif previous:
+            compose(previous["image"], "up", "--no-start", "--force-recreate", "--pull", "never", "--no-build", SERVICE)
+        elif failed := container():
+            command((*DOCKER, "rm", "--force", failed["id"]), timeout=15)
+        raise
+
+
+def operate(action):
+    with open(LOCK, "a", encoding="ascii") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if action == "deploy":
+            deploy()
+            return
+        current = container()
+        if current is None or not IMAGE.fullmatch(current["image"]):
+            raise Failure("managed Radar container not found")
+        if action != "stop" and not legacy_quiesced():
+            raise Failure("legacy scheduler is active")
+        flags = () if action == "start" else ("--time", "150")
+        command((*DOCKER, action, *flags, current["id"]), timeout=180)
+        print(f"Completed {action} for {current['image']}", flush=True)
+
+
+def control(message):
+    if type(message) is not dict:
+        return {"error": "rejected"}
+    op = message.get("op")
+    if op == "status" and set(message) == {"op"}:
+        return {"status": status()}
+    if op == "action" and set(message) == {"op", "action"} and message["action"] in ACTIONS:
+        return admit(message["action"])
+    if op == "logs" and set(message) == {"op", "source", "tail"}:
+        source, tail = message["source"], message["tail"]
+        if source in ("runtime", "deployment") and type(tail) is int and 1 <= tail <= 500:
+            return {"logs": read_logs(source, tail)}
+    return {"error": "rejected"}
+
+
+def main():
+    if os.geteuid() != 0:
+        return 77
+    if len(sys.argv) == 3 and sys.argv[1] == "--run" and sys.argv[2] in ACTIONS:
+        try:
+            operate(sys.argv[2])
+            return 0
+        except (Failure, OSError, ValueError) as error:
+            detail = str(error) if isinstance(error, Failure) else "operation state unavailable"
+            print(f"Radar {sys.argv[2]} failed: {detail}", file=sys.stderr)
+            return 1
+    if len(sys.argv) != 1:
+        return 64
+    try:
+        raw = sys.stdin.buffer.read(2049)
+        result = control(json.loads(raw)) if len(raw) <= 2048 else {"error": "rejected"}
+    except (Failure, OSError, ValueError):
+        result = {"error": "unavailable"}
+    print(json.dumps(result))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

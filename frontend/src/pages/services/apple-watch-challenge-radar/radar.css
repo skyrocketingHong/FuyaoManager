@@ -1,0 +1,20 @@
+.radar-path {
+	overflow-wrap: anywhere;
+}
+
+.radar-output {
+	margin: 0;
+	max-block-size: 32rem;
+	overflow: auto;
+	padding: var(--space-3);
+	background: var(--surface);
+	border: 1px solid var(--border);
+	border-radius: var(--radius-sm);
+	font: var(--text-caption) / 1.6 var(--font-mono);
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.ant-alert + .radar-output {
+	margin-block-start: var(--space-2);
+}

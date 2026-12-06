@@ -53,6 +53,8 @@ servers:
 tags:
   - name: Updates
     description: Independent CI build distribution and application update supervision.
+  - name: Services
+    description: Administrator-only control of registered host services.
   - name: Auth
     description: WebAuthn enrollment and login ceremonies.
   - name: Account
@@ -143,6 +145,102 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/PlatformUpdateStatus' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /api/v1/admin/services/apple-watch-challenge-radar:
+    get:
+      operationId: getRadarService
+      summary: Read AppleWatchChallengeRadar runtime and deployment status
+      tags: [Services]
+      x-permissions: [platform-admin]
+      responses:
+        '200':
+          description: Current state; configured is false when the integration is disabled.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RadarServiceStatus' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /api/v1/admin/services/apple-watch-challenge-radar/logs:
+    get:
+      operationId: getRadarServiceLogs
+      summary: Read recent container or operation logs
+      tags: [Services]
+      x-permissions: [platform-admin]
+      parameters:
+        - in: query
+          name: source
+          schema: { type: string, enum: [runtime, deployment], default: runtime }
+        - in: query
+          name: tail
+          schema: { type: integer, minimum: 1, maximum: 500, default: 200 }
+      responses:
+        '200':
+          description: Bounded plain text encoded as JSON.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RadarServiceLogs' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /api/v1/admin/services/apple-watch-challenge-radar/files:
+    get:
+      operationId: getRadarServiceFiles
+      summary: List or preview published calendar files
+      tags: [Services]
+      x-permissions: [platform-admin]
+      parameters:
+        - in: query
+          name: path
+          description: Public calendar filename. Omit to list the six supported feeds that currently exist.
+          schema: { type: string }
+      responses:
+        '200':
+          description: Calendar names or UTF-8 file content up to 2 MiB.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RadarServiceFiles' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '413': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /api/v1/admin/services/apple-watch-challenge-radar/actions:
+    post:
+      operationId: manageRadarService
+      summary: Admit an operation for AppleWatchChallengeRadar
+      description: Deploy uses the image staged by host operations. A 202 response confirms admission. Read state and operation logs for completion.
+      tags: [Services]
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      x-permissions: [platform-admin]
+      parameters:
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [action]
+              properties:
+                action: { $ref: '#/components/schemas/RadarServiceAction' }
+      responses:
+        '202':
+          description: Operation admitted for asynchronous execution.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RadarServiceStatus' }
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
@@ -6324,6 +6422,45 @@ components:
         template: { type: string, enum: [centered, compact] }
         colorScheme: { type: string, enum: [system, light, dark] }
         background: { type: string, enum: [aurora, plain] }
+    RadarServiceAction:
+      type: string
+      enum: [deploy, start, stop, restart]
+    RadarServiceStatus:
+      type: object
+      required: [configured, state, deployment]
+      properties:
+        configured: { type: boolean }
+        state:
+          type: string
+          enum: [unavailable, not_deployed, running, stopped, restarting, failed]
+        image: { type: string }
+        stagedImage: { type: string }
+        deployment:
+          type: string
+          enum: [idle, running, succeeded, failed]
+        operation: { $ref: '#/components/schemas/RadarServiceAction' }
+    RadarServiceLogs:
+      type: object
+      required: [text, truncated]
+      properties:
+        text: { type: string }
+        truncated: { type: boolean }
+    RadarServiceFiles:
+      type: object
+      required: [path, entries]
+      properties:
+        path: { type: string }
+        entries:
+          type: array
+          items:
+            type: object
+            required: [name, path, kind]
+            properties:
+              name: { type: string }
+              path: { type: string }
+              kind: { type: string, enum: [directory, file] }
+              size: { type: integer, format: int64, minimum: 0 }
+        text: { type: string }
     PlatformUpdateVersion:
       type: object
       required: [version, commit, runId, attempt, branch, createdAt, url]
