@@ -1,3 +1,4 @@
+import { useAnchoredModalMotion, type ModalMotionOrigin } from '../../../components/useAnchoredModalMotion';
 import { Input, Modal, Select } from 'antd';
 import { AlbumThumbnail } from './AlbumThumbnail';
 import AiAction from '../../../components/AiAction';
@@ -8,10 +9,15 @@ import type { ContentTarget } from '../../../lib/api/content';
 import type { AlbumPhotoEntry, AlbumYear } from '../../../lib/api/management';
 import { t } from '../../../lib/i18n/index';
 
+const sharedPhotoParts = [
+	['.album-thumbnail', '.album-photo-detail > .album-thumbnail']
+] as const;
+const fadingPhotoParts = '.ant-modal-header, .ant-modal-close, .ant-modal-footer, .album-dialog-fields';
+
 export type PhotoFields = Pick<AlbumPhotoEntry, 'title' | 'description' | 'alt'>;
 export type AlbumFields = Pick<AlbumYear, 'title' | 'cover'>;
 export type AlbumDialog =
-	| { kind: 'photo'; photo: AlbumPhotoEntry; values: PhotoFields }
+	| { kind: 'photo'; photo: AlbumPhotoEntry; values: PhotoFields; origin?: ModalMotionOrigin }
 	| { kind: 'settings'; values: AlbumFields };
 
 export default function AlbumDialogs({
@@ -37,6 +43,12 @@ export default function AlbumDialogs({
 	onClose: () => void;
 	afterClose: () => void;
 }) {
+	const photoMotion = useAnchoredModalMotion(
+		open,
+		dialog.kind === 'photo' ? dialog.origin : undefined,
+		sharedPhotoParts,
+		fadingPhotoParts
+	);
 	if (dialog.kind === 'settings') {
 		const { title, cover } = dialog.values;
 		return (
@@ -86,6 +98,8 @@ export default function AlbumDialogs({
 
 	const { photo, values } = dialog;
 	const facts = cameraFacts(photo);
+	const preview = dialog.origin?.surface?.querySelector<HTMLImageElement>('.album-thumbnail img');
+	const previewSrc = preview?.complete && preview.naturalWidth > 0 ? preview.currentSrc || preview.src : undefined;
 	const fields = ['title', 'description', 'alt'] as const;
 	const labels = {
 		title: 'albums.fieldTitle',
@@ -94,7 +108,7 @@ export default function AlbumDialogs({
 	} as const;
 	return (
 		<Modal
-			open={open}
+			{...photoMotion}
 			afterClose={afterClose}
 			title={editable ? t('albums.editTitle') : t('albums.photoDetails')}
 			width={720}
@@ -105,7 +119,7 @@ export default function AlbumDialogs({
 			footer={editable ? undefined : null}
 		>
 			<div className="album-photo-detail">
-				<AlbumThumbnail target={target} photo={photo} size="detail" eager />
+				<AlbumThumbnail target={target} photo={photo} size="detail" previewSrc={previewSrc} eager />
 				<div className="album-dialog-fields">
 					<div className="album-file-facts">
 						<span>

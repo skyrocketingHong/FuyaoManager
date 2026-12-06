@@ -9,6 +9,7 @@ import { RetryButton } from '../../../components/ActionButton';
 import { useContentScope } from '../../../components/ContentScopeProvider';
 import PageLoading from '../../../components/PageLoading';
 import { usePageHeader } from '../../../components/PageHeader';
+import type { ModalMotionOrigin } from '../../../components/useAnchoredModalMotion';
 import AlbumDialogs, { type AlbumDialog } from './AlbumDialogs';
 import AlbumPhotos, { type PhotoRemoval } from './AlbumPhotos';
 import AlbumMap from './AlbumMap';
@@ -376,10 +377,11 @@ function AlbumWorkspace({ target, canEdit }: { target?: ContentTarget; canEdit?:
 	const cover = album ? validAlbumCover(album) || album.photos[0]?.filename : undefined;
 	// Photos with a recorded position are plotted on the map above the list.
 	const located = photos.filter((photo) => photo.gps?.latitude !== undefined && photo.gps?.longitude !== undefined).length;
-	const openPhoto = (photo: AlbumPhotoEntry) =>
+	const openPhoto = (photo: AlbumPhotoEntry, origin?: ModalMotionOrigin) =>
 		openDialog({
 			kind: 'photo',
 			photo,
+			origin,
 			values: { title: photo.title, description: photo.description, alt: photo.alt }
 		});
 	const controls = (

@@ -12,6 +12,7 @@ import { ReorderFeedback, ReorderHandle } from '../../../components/ReorderHandl
 import StatusTag from '../../../components/StatusTag';
 import { TablePanel } from '../../../components/Panel';
 import Icon from '../../../components/icons/Icon';
+import type { ModalMotionOrigin } from '../../../components/useAnchoredModalMotion';
 import type { ContentTarget } from '../../../lib/api/content';
 import type { AlbumPhotoEntry } from '../../../lib/api/management';
 import { t } from '../../../lib/i18n/index';
@@ -32,7 +33,7 @@ interface AlbumPhotosProps {
 	editable: boolean;
 	busy: boolean;
 	dirty: boolean;
-	onOpen: (photo: AlbumPhotoEntry) => void;
+	onOpen: (photo: AlbumPhotoEntry, origin: ModalMotionOrigin) => void;
 	onCover: (filename: string) => void;
 	onMove: (filename: string, position: number) => void;
 	onRemove: (photo: AlbumPhotoEntry, mode: PhotoRemoval) => void;
@@ -163,7 +164,14 @@ export default function AlbumPhotos({
 								<button
 									type="button"
 									className="album-row-details"
-									onClick={() => onOpen(photo)}
+									onClick={(event) => {
+										const pointer = 'pointerType' in event.nativeEvent ? event.nativeEvent.pointerType : undefined;
+										onOpen(photo, {
+											trigger: event.currentTarget,
+											surface: event.currentTarget.closest<HTMLElement>('.album-row-photo') ?? undefined,
+											input: event.detail === 0 ? 'keyboard' : pointer && pointer !== 'mouse' ? 'touch' : 'mouse'
+										});
+									}}
 									aria-label={t('albums.openPhoto', { photo: name(photo) })}
 								>
 									<span className="album-photo-label">
