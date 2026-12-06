@@ -1,5 +1,7 @@
 import ContentImpactAction from '../ContentImpactAction';
 import { postRouteKey } from './postRoute';
+import { initialPostTitle, usePostTitleTransition } from './postTitleTransition';
+import { pageTransitionSupported } from '../../../lib/navigation/pageTransition';
 import PostRevisionHistoryAction from './PostRevisionHistoryAction';
 import {
 	lazy,
@@ -8,10 +10,11 @@ import {
 	useDeferredValue,
 	useEffect,
 	useId,
+	useLayoutEffect,
 	useRef,
 	useState
 } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
 	Alert,
 	Button,
@@ -20,7 +23,8 @@ import {
 	Popconfirm,
 	Select,
 	Switch,
-	Typography
+	Typography,
+	type InputRef
 } from 'antd';
 import { useFeedback } from '../../../lib/ui/feedback';
 import Icon from '../../../components/icons/Icon';
@@ -29,6 +33,7 @@ import { PageTabs, usePageHeader } from '../../../components/PageHeader';
 import { useContentScope } from '../../../components/ContentScopeProvider';
 import AiAction from '../../../components/AiAction';
 import { draftPost } from '../../../lib/api/content';
+import { currentAuthGeneration } from '../../../lib/api/client';
 import PostDateInput, { isValidPostDate } from './PostDateInput';
 import PageLoading from '../../../components/PageLoading';
 import StatusTag from '../../../components/StatusTag';
@@ -128,6 +133,16 @@ export default function PostEditorPage({ mode }: { mode: 'new' | 'edit' }) {
 	const target = scope.target;
 	const navigate = useNavigate();
 	const basePath = siteId ? `/sites/${encodeURIComponent(siteId)}/posts` : '/content/posts';
+	const editorPath = useLocation().pathname;
+	const authGeneration = currentAuthGeneration();
+	const [transitionOrigin] = useState(() => ({
+		path: editorPath,
+		generation: authGeneration,
+		title: initialPostTitle(editorPath)
+	}));
+	const transitionTitle = transitionOrigin.path === editorPath && transitionOrigin.generation === authGeneration
+		? transitionOrigin.title
+		: undefined;
 	const [form] = Form.useForm<PostForm>();
 	const bodyRef = useRef<TextAreaRef>(null);
 	const previewRef = useRef<HTMLElement>(null);
@@ -145,6 +160,16 @@ export default function PostEditorPage({ mode }: { mode: 'new' | 'edit' }) {
 	const [restoredRevision, setRestoredRevision] = useState(false);
 	const [conflict, setConflict] = useState(false);
 	const [errorKey, setErrorKey] = useState<MessageKey | null>(null);
+	const titleTransition = usePostTitleTransition(basePath, editorPath, mode === 'edit' && !!(draft?.title || transitionTitle) && !errorKey);
+	const titleInput = useRef<InputRef>(null);
+	const setTitleInput = useCallback((node: InputRef | null) => {
+		titleInput.current = node;
+		const cleanup = titleTransition.ref(node?.input ?? null);
+		if (node) return () => {
+			cleanup?.();
+			if (titleInput.current === node) titleInput.current = null;
+		};
+	}, [titleTransition.ref]);
 	const [reload, setReload] = useState(0);
 	const touched = useRef<Set<keyof PostForm>>(new Set());
 	const [view, setView] = useState('split');
@@ -174,6 +199,12 @@ export default function PostEditorPage({ mode }: { mode: 'new' | 'edit' }) {
 	const editable =
 		scope.canEdit ?? (site !== null && (site.role === 'owner' || site.role === 'editor'));
 	useUnsavedGuard(dirty || saving);
+	useLayoutEffect(() => {
+		const input = titleInput.current?.input;
+		if (!transitionTitle || !input || !baseline || !editable) return;
+		if (document.activeElement === document.getElementById('workspace'))
+			input.focus({ preventScroll: true });
+	}, [transitionTitle, baseline, editable]);
 
 	const loadTaxonomy = useCallback(() => {
 		if (!target) return;
@@ -352,17 +383,22 @@ export default function PostEditorPage({ mode }: { mode: 'new' | 'edit' }) {
 
 	const headerContent = (
 		<div className="control-group">
-			<Button type="text" icon={<Icon name="arrowLeft" size={16} />} onClick={() => navigate(basePath)}>
+			<Button
+				type="text"
+				icon={<Icon name="arrowLeft" size={16} />}
+				onClick={() => navigate(basePath, mode === 'edit' && pageTransitionSupported(true) ? { viewTransition: true } : undefined)}
+			>
 				{t('posts.back')}
 			</Button>
 			<Input
 				className="post-editor-title"
+				ref={setTitleInput}
 				aria-label={t('posts.fieldTitle')}
 				aria-required="true"
 				aria-invalid={titleInvalid}
 				placeholder={t('posts.fieldTitle')}
 				status={titleInvalid ? 'error' : undefined}
-				value={draft?.title ?? ''}
+				value={draft?.title ?? (!errorKey ? transitionTitle : undefined) ?? ''}
 				disabled={!editable || !baseline}
 				maxLength={300}
 				onChange={(event) => {

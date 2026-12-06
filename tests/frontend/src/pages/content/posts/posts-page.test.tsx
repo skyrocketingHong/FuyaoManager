@@ -173,6 +173,31 @@ describe('PostsPage', () => {
 		vi.unstubAllGlobals();
 	});
 
+	it('carries the visible title into a loading editor without adding it to the history entry or form', async () => {
+		let complete!: (result: Awaited<ReturnType<typeof management.getPost>>) => void;
+		vi.mocked(management.getPost).mockImplementationOnce(() => new Promise((resolve) => { complete = resolve; }));
+		const begin = vi.fn((update: () => void | Promise<void>) => {
+			const finished = Promise.resolve(update());
+			return { finished, ready: finished, updateCallbackDone: finished, skipTransition() {} };
+		});
+		Object.defineProperty(document, 'startViewTransition', { configurable: true, value: begin });
+		try {
+			const { router } = mountPosts();
+			await screen.findByText('Hello');
+			fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+			const title = await screen.findByRole<HTMLInputElement>('textbox', { name: 'Title' });
+			expect(begin).toHaveBeenCalledOnce();
+			expect(router.state.location.state).toBeNull();
+			expect(title.value).toBe(samplePost.title);
+			expect(title.disabled).toBe(true);
+			expect(screen.getByRole('button', { name: 'Save' }).hasAttribute('disabled')).toBe(true);
+			await act(async () => complete({ post: { ...samplePost, title: 'Current title' }, etag: samplePost.digest }));
+			expect(title.value).toBe('Current title');
+		} finally {
+			Reflect.deleteProperty(document, 'startViewTransition');
+		}
+	});
+
 	beforeEach(() => {
 		vi.clearAllMocks();
 		const NativeRequest = globalThis.Request;

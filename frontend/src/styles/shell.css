@@ -258,6 +258,48 @@
 ::view-transition-new(workspace) {
 	animation: vt-fade-in var(--motion-mid) ease-out both;
 }
+
+::view-transition-group(post-editor-title) {
+	animation-duration: 320ms;
+	animation-timing-function: cubic-bezier(.32, .72, 0, 1);
+}
+
+::view-transition-old(post-editor-title) {
+	object-fit: none;
+	object-position: left center;
+	animation: vt-title-handoff 320ms linear both;
+}
+
+::view-transition-new(post-editor-title) {
+	animation: vt-title-reveal 320ms linear both;
+}
+
+::view-transition-old(post-editor-title):only-child {
+	animation: vt-fade-out var(--motion-fast) ease both;
+}
+
+::view-transition-new(post-editor-title):only-child {
+	animation: vt-fade-in var(--motion-mid) ease-out both;
+}
+
+@keyframes vt-title-handoff {
+	0%, 74% { opacity: 1; }
+	75%, 100% { opacity: 0; }
+}
+
+@keyframes vt-title-reveal {
+	0%, 74% { opacity: 0; }
+	75%, 100% { opacity: 1; }
+}
+
+@media (pointer: coarse) {
+	::view-transition-group(post-editor-title),
+	::view-transition-old(post-editor-title):not(:only-child),
+	::view-transition-new(post-editor-title):not(:only-child) {
+		animation-duration: 480ms;
+	}
+}
+
 @media (prefers-reduced-motion: reduce) {
 	::view-transition {
 		display: none;

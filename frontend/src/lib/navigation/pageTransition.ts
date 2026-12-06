@@ -11,7 +11,8 @@
  * the history entry, changes only the query string or hash, explicitly sets
  * the option, or when a workspace snapshot could cover navigation controls.
  */
-import { createBrowserRouter, resolvePath, type To } from 'react-router-dom';
+import { useContext } from 'react';
+import { createBrowserRouter, resolvePath, UNSAFE_ViewTransitionContext, type To } from 'react-router-dom';
 
 type Router = ReturnType<typeof createBrowserRouter>;
 type NavigateOptions = NonNullable<Parameters<Router['navigate']>[1]>;
@@ -24,16 +25,32 @@ export function isPageChange(to: To, pathname: string): boolean {
 }
 
 /** Whether the browser can animate page changes right now. */
-export function pageTransitionSupported(): boolean {
+export function pageTransitionSupported(allowNarrow = false): boolean {
 	return (
 		typeof document !== 'undefined' &&
 		typeof document.startViewTransition === 'function' &&
 		typeof window !== 'undefined' &&
 		typeof window.matchMedia === 'function' &&
-		// Cross-fade desktop pages only, with the hover preview closed.
-		!window.matchMedia('(max-width: 991px), (prefers-reduced-motion: reduce)').matches &&
+		!window.matchMedia(allowNarrow
+			? '(prefers-reduced-motion: reduce)'
+			: '(max-width: 991px), (prefers-reduced-motion: reduce)').matches &&
 		!document.querySelector('.app-sider[data-peeking]')
 	);
+}
+
+/** Selects both ends of one route pair and stays inert in a declarative Router. */
+export function usePairedPageTransition(firstPath: string, secondPath: string): boolean {
+	const transition = useContext(UNSAFE_ViewTransitionContext);
+	if (!transition.isTransitioning) return false;
+	const current = transition.currentLocation.pathname;
+	const next = transition.nextLocation.pathname;
+	return (current === firstPath && next === secondPath) || (current === secondPath && next === firstPath);
+}
+
+export function usePageTransitionOrigin(targetPath: string): string | undefined {
+	const transition = useContext(UNSAFE_ViewTransitionContext);
+	if (transition.isTransitioning && transition.nextLocation.pathname === targetPath)
+		return transition.currentLocation.pathname;
 }
 
 export function withPageTransitions(router: Router): Router {

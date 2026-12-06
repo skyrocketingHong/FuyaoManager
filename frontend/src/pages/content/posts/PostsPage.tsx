@@ -12,6 +12,7 @@ import { TablePanel } from '../../../components/Panel';
 import { useContentScope } from '../../../components/ContentScopeProvider';
 import { useAdminBatches, useAdminQuery } from '../../../lib/admin/requests';
 import { currentAuthGeneration } from '../../../lib/api/client';
+import { usePageTransitionOrigin } from '../../../lib/navigation/pageTransition';
 import { usePostWorkspaceHeader } from './PostWorkspaceTabs';
 import PostSearchEmpty from './PostSearchEmpty';
 import {
@@ -30,9 +31,16 @@ import { selectedTableSort, sortColumn } from '../../../lib/table-sort';
 import { RetryButton } from '../../../components/ActionButton';
 
 import { postRouteKey } from './postRoute';
+import { isVisiblePostTitleTarget, preparePostTitleTransition, usePostTitleTransition } from './postTitleTransition';
 
 const postsOf = (result: PostList) => result.posts;
 const postKey = (post: Post) => post.path;
+
+function PostListTitle({ post, basePath }: { post: Post; basePath: string }) {
+	const editorPath = `${basePath}/${encodeURIComponent(postRouteKey(post))}/edit`;
+	const transition = usePostTitleTransition(basePath, editorPath);
+	return <div ref={transition.ref}>{post.title}</div>;
+}
 
 export default function PostsPage() {
 	const scope = useContentScope();
@@ -44,6 +52,10 @@ function PostListWorkspace({ scope }: { scope: ReturnType<typeof useContentScope
 	const target = scope.target;
 	const navigate = useNavigate();
 	const basePath = siteId ? `/sites/${encodeURIComponent(siteId)}/posts` : '/content/posts';
+	const transitionOrigin = usePageTransitionOrigin(basePath);
+	const [returnPath] = useState(() => transitionOrigin?.startsWith(`${basePath}/`) &&
+		transitionOrigin.endsWith('/edit') ? transitionOrigin : undefined);
+	const returnButton = useRef<HTMLButtonElement | HTMLAnchorElement>(null);
 	// Rows arrive in fixed batches of 20 and keep loading as the list is scrolled.
 	const pageSize = 20;
 	const [ordering, setOrdering] = useState<PostListSort>();
@@ -82,6 +94,13 @@ function PostListWorkspace({ scope }: { scope: ReturnType<typeof useContentScope
 		const viewport = content?.closest<HTMLElement>('#workspace') ?? content;
 		if (viewport) viewport.scrollTop = 0;
 	}, [identity]);
+	useLayoutEffect(() => {
+		const button = returnButton.current;
+		if (!button || !isVisiblePostTitleTarget(button)) return;
+		const workspace = button.closest('.shell-content');
+		if (document.activeElement === workspace || document.activeElement === document.body)
+			button.focus({ preventScroll: true });
+	}, [results.rows]);
 
 	async function handleDelete(post: Post) {
 		if (!target) return;
@@ -198,7 +217,7 @@ function PostListWorkspace({ scope }: { scope: ReturnType<typeof useContentScope
 							...sortColumn('title', ordering),
 							render: (_, post) => (
 								<>
-									<div>{post.title}</div>
+										<PostListTitle post={post} basePath={basePath} />
 									<div className="post-row-meta">
 										<span className="tag-group">
 											{categoryLabels(post).map((label) => <StatusTag key={label} kind="neutral">{label}</StatusTag>)}
@@ -252,7 +271,12 @@ function PostListWorkspace({ scope }: { scope: ReturnType<typeof useContentScope
 								<div className="control-group">
 									<Button
 										size="small"
-										onClick={() => navigate(`${basePath}/${encodeURIComponent(postRouteKey(post))}/edit`)}
+											ref={returnPath === `${basePath}/${encodeURIComponent(postRouteKey(post))}/edit` ? returnButton : undefined}
+											onClick={() => {
+												const editPath = `${basePath}/${encodeURIComponent(postRouteKey(post))}/edit`;
+												const viewTransition = preparePostTitleTransition(editPath, post.title);
+												void navigate(editPath, viewTransition ? { viewTransition } : undefined);
+											}}
 									>
 										{t('posts.edit')}
 									</Button>
