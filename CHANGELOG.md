@@ -7,6 +7,12 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the
 product uses the `Y.M.P` version scheme. API and theme-contract versions
 are maintained separately.
 
+## 0.21.1 - 2026-12-06
+
+- Carry matching article and site titles across navigation. Keep selection continuous across workspace tabs, sidebar groups, and split editor views.
+- Move matching rows during filtering, sorting, reordering, and list changes, and expand menus, drawers, and dialogs from their triggering controls.
+- Adjust compact lightbox timing and use short opacity transitions for supported changes under reduced motion.
+
 ## 0.21.0 - 2026-12-06
 
 - Manage the independent AppleWatchChallengeRadar Docker service. Deploy an operator-staged image, start, stop or restart the service, and inspect recent runtime and deployment logs and published calendars.
