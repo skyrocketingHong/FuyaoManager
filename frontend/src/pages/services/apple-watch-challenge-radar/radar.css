@@ -18,3 +18,26 @@
 .ant-alert + .radar-output {
 	margin-block-start: var(--space-2);
 }
+
+.radar-calendar-tools {
+	display: grid;
+	gap: var(--space-2);
+	padding: var(--space-2) var(--space-5);
+}
+
+.radar-calendar-source summary {
+	width: fit-content;
+	cursor: pointer;
+	color: var(--primary);
+}
+
+.radar-calendar-source[open] summary {
+	margin-block-end: var(--space-2);
+}
+
+.radar-calendar-description {
+	margin: 0;
+	overflow-wrap: anywhere;
+	white-space: pre-wrap;
+	line-height: 1.6;
+}

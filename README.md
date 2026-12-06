@@ -27,7 +27,7 @@ platform development history preserved; see
 
 - **CI builds and web updates**: GitHub Actions publishes verified Linux application bundles. An independent systemd supervisor handles server-side downloads, checked deployments, channels, pinning, automatic updates and failed-activation rollback. Administrators manage updates and durable task receipts from the console. See [CI builds and updates](./docs/CI_UPDATES.md).
 
-- **Apple Watch Challenge Radar**: deploy an operator-staged Docker image, control the service and view its recent logs and published calendar files from the console. [Service installation](./deploy/fuyao-admin/README.md#apple-watch-challenge-radar)
+- **Apple Watch Challenge Radar**: deploy an operator-staged Docker image, control the service, view recent logs, and preview challenges in its published calendar files. [Service installation](./deploy/fuyao-admin/README.md#apple-watch-challenge-radar)
 
 - **Platform content and website workspaces**: shared blogs, albums, places
   and friends; independent per-site source selection, theme configuration,

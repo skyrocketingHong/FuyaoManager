@@ -23,6 +23,7 @@ import { i18nSnapshot, t, type MessageKey } from '../../../lib/i18n/index';
 import { queryChoice, queryValue, usePageQuery } from '../../../lib/navigation/query';
 import { useConfirmDialog } from '../../../lib/ui/confirmation';
 import { useFeedback } from '../../../lib/ui/feedback';
+import RadarCalendarPreview from './RadarCalendarPreview';
 import './radar.css';
 
 const sections = ['overview', 'logs', 'files'] as const;
@@ -83,11 +84,21 @@ function RadarLogs({ source, changeSource }: { source: RadarLogSource; changeSou
 	);
 }
 
+function downloadCalendar(path: string, text: string) {
+	const href = URL.createObjectURL(new Blob([text], { type: 'text/calendar;charset=utf-8' }));
+	const link = document.createElement('a');
+	link.href = href;
+	link.download = path;
+	link.click();
+	setTimeout(() => URL.revokeObjectURL(href), 1000);
+}
+
 function RadarFiles({ path }: { path: string }) {
 	const [params] = usePageQuery();
 	const load = useCallback((signal: AbortSignal) => readRadarFiles(path, signal), [path]);
 	const { data, error, loading, reload } = useAdminQuery(load, { retainOnError: true });
 	const title = data?.path || path || t('radar.files');
+	const calendarText = data?.text;
 	const location = useRef<HTMLSpanElement>(null);
 	const previousPath = useRef(path);
 	useEffect(() => {
@@ -106,6 +117,11 @@ function RadarFiles({ path }: { path: string }) {
 	const actions = (
 		<>
 			{path && <Link to={fileLocation('')}>{t('radar.allFiles')}</Link>}
+			{data && typeof calendarText === 'string' && (
+				<Button onClick={() => downloadCalendar(data.path, calendarText)}>
+					{t('radar.calendarDownload')}
+				</Button>
+			)}
 			<RefreshButton onClick={reload} disabled={loading} />
 		</>
 	);
@@ -135,11 +151,11 @@ function RadarFiles({ path }: { path: string }) {
 						}
 					]}
 				/>
+			) : data && calendarText ? (
+				<RadarCalendarPreview key={data.path} path={data.path} text={calendarText} />
 			) : data && (
 				<div className="panel-body">
-					{data.text ? (
-						<pre className="radar-output" role="region" tabIndex={0} aria-label={t('radar.fileContents', { path: title })}>{data.text}</pre>
-					) : <Empty description={t(data.text === '' ? 'radar.emptyFile' : 'radar.noFiles')} />}
+					<Empty description={t(data.text === '' ? 'radar.emptyFile' : 'radar.noFiles')} />
 				</div>
 			)}
 		</TablePanel>

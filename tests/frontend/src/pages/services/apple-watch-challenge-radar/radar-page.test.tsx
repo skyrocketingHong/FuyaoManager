@@ -94,8 +94,30 @@ it('retries a failed status read, queues one deployment and verifies its result'
 	expect(writes[0]?.[1]).toMatchObject({ method: 'POST', body: '{"action":"deploy"}' });
 }, 15000);
 
-it('previews a published calendar as raw text and reloads the selected log source', async () => {
-	const contents = 'BEGIN:VCALENDAR\r\nX-WR-CALNAME:<img alt="example">\r\nEND:VCALENDAR\r\n';
+it('previews published challenges, preserves the ICS source and reloads the selected log source', async () => {
+	const contents = [
+		'BEGIN:VCALENDAR',
+		'VERSION:2.0',
+		'BEGIN:VEVENT',
+		'UID:challenge-1@example',
+		'DTSTART;VALUE=DATE:20261101',
+		'DTEND;VALUE=DATE:20261102',
+		'SUMMARY:One-day challenge',
+		'END:VEVENT',
+		'BEGIN:VEVENT',
+		'UID:challenge-2@example',
+		'DTSTART;VALUE=DATE:20261230',
+		'DTEND;VALUE=DATE:20270102',
+		'SUMMARY:Winter challenge\\, part 2',
+		'DESCRIPTION:Complete a workout\\n<img ',
+		' alt="preview remains text">\\;',
+		'BEGIN:VALARM',
+		'DESCRIPTION:Alarm text',
+		'END:VALARM',
+		'END:VEVENT',
+		'END:VCALENDAR',
+		''
+	].join('\r\n');
 	const filename = 'upcoming.ics';
 	request.mockImplementation(async (input) => {
 		const url = new URL(String(input), 'https://manager.example');
@@ -114,9 +136,24 @@ it('previews a published calendar as raw text and reloads the selected log sourc
 	});
 	mount('?tab=files');
 	fireEvent.click(await screen.findByRole('link', { name: filename }));
-	const preview = await screen.findByRole('region', { name: `Contents of ${filename}` });
-	expect(preview.textContent).toBe(contents);
-	expect(preview.querySelector('img')).toBeNull();
+	const challenge = await screen.findByText('Winter challenge, part 2');
+	const row = challenge.closest('tr')!;
+	expect(row.textContent).toContain('2026-12-30 – 2027-01-01');
+	expect(screen.getByText('2026-11-01').getAttribute('datetime')).toBe('2026-11-01');
+	fireEvent.click(within(row).getByRole('button', button('Expand row')));
+	const description = await screen.findByText(/Complete a workout/, { selector: 'p' });
+	expect(description.textContent).toBe('Complete a workout\n<img alt="preview remains text">;');
+	expect(description.querySelector('img')).toBeNull();
+	expect(screen.queryByText('Alarm text')).toBeNull();
+	expect(screen.getByRole('button', button('Download ICS'))).toBeTruthy();
+	const showSource = screen.getByText('View ICS source');
+	const sourceDisclosure = showSource.closest('details');
+	expect(sourceDisclosure?.hasAttribute('open')).toBe(false);
+	fireEvent.click(showSource);
+	expect(sourceDisclosure?.hasAttribute('open')).toBe(true);
+	const source = screen.getByRole('region', { name: `Contents of ${filename}` });
+	expect(source.textContent).toBe(contents);
+	expect(source.querySelector('img')).toBeNull();
 	fireEvent.click(screen.getByRole('link', { name: 'All calendar files' }));
 	await screen.findByRole('link', { name: filename });
 	fireEvent.click(screen.getByRole('radio', { name: 'Logs' }));
@@ -129,3 +166,21 @@ it('previews a published calendar as raw text and reloads the selected log sourc
 	const deploymentReads = request.mock.calls.filter(([url]) => url === `${endpoint}/logs?source=deployment&tail=200`);
 	expect(deploymentReads).toHaveLength(2);
 }, 15000);
+
+it.each([
+	['BEGIN:VCALENDAR\r\nVERSION:2.0\r\nEND:VCALENDAR\r\n', 'No challenges in this calendar.'],
+	['BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nEND:VCALENDAR\r\n', 'Could not read the challenges in this calendar.']
+])('keeps the source available when a calendar has no displayable events', async (text, status) => {
+	const filename = 'upcoming.ics';
+	request.mockImplementation(async (input) => {
+		if (input === endpoint) return Response.json(staged);
+		if (input === `${endpoint}/files?path=${filename}`) {
+			return Response.json({ path: filename, entries: [], text });
+		}
+		throw new Error(`Unexpected request ${input}`);
+	});
+	mount(`?tab=files&path=${filename}`);
+	await screen.findByText(status);
+	fireEvent.click(screen.getByText('View ICS source'));
+	expect((await screen.findByRole('region', { name: `Contents of ${filename}` })).textContent).toBe(text);
+});

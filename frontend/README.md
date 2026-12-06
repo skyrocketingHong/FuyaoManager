@@ -4,7 +4,7 @@
 
 The React, TypeScript and Ant Design console manages platform content, site workspaces, users, audit history and application updates. Pages live in `src/pages/`, one directory per route path (`src/pages/sites/[siteId]/` for the site workspace, `src/pages/content/` for pages shared by `/content/*` and `/sites/:siteId/*`); page-private controls, logic and styles stay next to their page, while `src/components/` and `src/lib/` hold cross-page code.
 
-Platform administrators use `/services/apple-watch-challenge-radar` to deploy the staged Radar image, manage the container, read published calendar files, and capture runtime or deployment logs.
+Platform administrators use `/services/apple-watch-challenge-radar` to deploy the staged Radar image, manage the container, and capture runtime or deployment logs. Open a published calendar file to browse challenge dates and details, inspect the ICS source, or download the file.
 
 From the repository root:
 

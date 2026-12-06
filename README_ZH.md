@@ -21,7 +21,7 @@ FuyaoManager 是自托管的站点与内容管理平台：管理站点、内容�
 
 - **CI 构建与网页更新**：GitHub Actions 发布 Linux 程序包，独立 systemd 更新管理器负责服务器拉取、校验部署、通道、钉定、自动更新及失败回退。管理员在前端管理更新并核对持久任务回执，详见 [CI 构建与更新](./docs/CI_UPDATES_ZH.md)。
 
-- **Apple Watch 挑战雷达**：在管理台部署运维暂存的 Docker 镜像、管理服务启停，查看近期日志和已发布日历文件。见[服务安装](./deploy/fuyao-admin/README_ZH.md#apple-watch-挑战雷达)。
+- **Apple Watch 挑战雷达**：在管理台部署运维暂存的 Docker 镜像、管理服务启停、查阅近期日志，并预览已发布日历中的挑战。见[服务安装](./deploy/fuyao-admin/README_ZH.md#apple-watch-挑战雷达)。
 
 - **平台内容与站点工作区**：共享博客、相册、地点及友链，逐站独立选择来源、配置主题、冻结构建、预览和受管 Caddy 发布。见[内容工作区](./docs/CONTENT_WORKSPACES_ZH.md)。
 - **静态网站受控接管**：保留复杂源规则、保护管理入口，由 root 密封服务文件，协调激活和失败恢复，不提供通用 root shell。
