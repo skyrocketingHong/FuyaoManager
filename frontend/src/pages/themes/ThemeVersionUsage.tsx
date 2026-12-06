@@ -1,6 +1,8 @@
 import { useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import { Alert, Drawer, Empty } from 'antd';
+import { Alert, Empty } from 'antd';
+import AnchoredDrawer from '../../components/AnchoredDrawer';
+import type { DrawerMotionOrigin } from '../../components/useAnchoredDrawerMotion';
 import { RetryButton } from '../../components/ActionButton';
 import PageLoading from '../../components/PageLoading';
 import VersionText from '../../components/VersionText';
@@ -84,9 +86,9 @@ export function ThemeVersionReferences({ references }: { references: ThemeVersio
 	);
 }
 
-function ThemeVersionUsageList({ id }: { id: string }) {
+function ThemeVersionUsageList({ id, active }: { id: string; active: boolean }) {
 	const load = useCallback((signal: AbortSignal) => getThemeVersionUsage(id, signal), [id]);
-	const query = useAdminQuery(load);
+	const query = useAdminQuery(load, { enabled: active });
 	if (query.error) {
 		return <Alert type="error" showIcon title={t('themes.usageReadFailed')}
 			action={<RetryButton onClick={query.reload} />} />;
@@ -100,12 +102,21 @@ function ThemeVersionUsageList({ id }: { id: string }) {
 
 type UsageTheme = Pick<Theme, 'id' | 'themeId' | 'name' | 'version'>;
 
-export default function ThemeVersionUsage({ theme, onClose }: { theme?: UsageTheme; onClose: () => void }) {
+export default function ThemeVersionUsage({
+	theme, origin, open, onClose, onClosed
+}: {
+	theme?: UsageTheme;
+	origin?: DrawerMotionOrigin;
+	open: boolean;
+	onClose: () => void;
+	onClosed: () => void;
+}) {
 	const title = theme && t('themes.usageTitle', { name: theme.name ?? theme.themeId, version: theme.version });
 	return (
-		<Drawer title={title} open={!!theme} onClose={onClose}
+		<AnchoredDrawer title={title} open={open && !!theme} origin={theme ? origin : undefined}
+			onClose={onClose} afterOpenChange={(visible) => { if (!visible) onClosed(); }}
 			closable={{ 'aria-label': t('workflow.close') }}>
-			{theme && <ThemeVersionUsageList key={theme.id} id={theme.id} />}
-		</Drawer>
+			{theme && <ThemeVersionUsageList key={theme.id} id={theme.id} active={open} />}
+		</AnchoredDrawer>
 	);
 }

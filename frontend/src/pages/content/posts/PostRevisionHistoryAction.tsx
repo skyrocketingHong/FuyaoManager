@@ -1,5 +1,7 @@
 import { useCallback, useState } from 'react';
-import { Alert, Button, Drawer, Empty, Select } from 'antd';
+import { Alert, Button, Empty, Select } from 'antd';
+import AnchoredDrawer, { drawerButtonOrigin } from '../../../components/AnchoredDrawer';
+import type { DrawerMotionOrigin } from '../../../components/useAnchoredDrawerMotion';
 import PageLoading from '../../../components/PageLoading';
 import { RetryButton } from '../../../components/ActionButton';
 import type { ContentTarget } from '../../../lib/api/content';
@@ -33,10 +35,10 @@ interface Props {
 	onRestore: (revision: Post) => void;
 }
 
-function RevisionComparison({ target, post, editable, dirty, busy, onRestore, revisionId }: Props & { revisionId: string }) {
+function RevisionComparison({ target, post, editable, dirty, busy, onRestore, revisionId, active }: Props & { revisionId: string; active: boolean }) {
 	const postId = post.id ?? post.path;
 	const load = useCallback((signal: AbortSignal) => getPostRevision(target, postId, revisionId, signal), [target, postId, revisionId]);
-	const result = useAdminQuery(load);
+	const result = useAdminQuery(load, { enabled: active });
 	if (result.error) return <Alert type="error" showIcon title={t(result.error)} action={<RetryButton onClick={result.reload} />} />;
 	const revision = result.data;
 	if (!revision) return <PageLoading />;
@@ -69,11 +71,11 @@ function RevisionComparison({ target, post, editable, dirty, busy, onRestore, re
 	);
 }
 
-function Revisions(props: Props) {
-	const { target, post } = props;
+function Revisions(props: Props & { active: boolean }) {
+	const { target, post, active } = props;
 	const postId = post.id ?? post.path;
 	const load = useCallback((signal: AbortSignal) => getPostRevisions(target, postId, signal), [target, postId]);
-	const query = useAdminQuery(load);
+	const query = useAdminQuery(load, { enabled: active });
 	const [selected, setSelected] = useState('');
 	if (query.error) return <Alert type="error" showIcon title={t(query.error)} action={<RetryButton onClick={query.reload} />} />;
 	if (!query.data) return <PageLoading />;
@@ -90,13 +92,20 @@ function Revisions(props: Props) {
 
 export default function PostRevisionHistoryAction(props: Props) {
 	const [open, setOpen] = useState(false);
+	const [origin, setOrigin] = useState<DrawerMotionOrigin>();
 	return (
 		<>
-			<Button onClick={() => setOpen(true)}>{t('workflow.history')}</Button>
-			<Drawer title={t('workflow.history')} open={open} onClose={() => setOpen(false)} size="large"
+			<Button onClick={(event) => {
+				setOrigin(drawerButtonOrigin(event));
+				setOpen(true);
+			}}>{t('workflow.history')}</Button>
+			<AnchoredDrawer title={t('workflow.history')} open={open} origin={origin}
+				onClose={() => setOpen(false)} size="large"
+				afterOpenChange={(visible) => { if (!visible) setOrigin(undefined); }}
 				closable={{ 'aria-label': t('workflow.close') }}>
-				{open && <Revisions {...props} onRestore={(post) => { props.onRestore(post); setOpen(false); }} />}
-			</Drawer>
+				{origin && <Revisions {...props} active={open}
+					onRestore={(post) => { if (open) { props.onRestore(post); setOpen(false); } }} />}
+			</AnchoredDrawer>
 		</>
 	);
 }

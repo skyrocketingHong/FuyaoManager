@@ -1,3 +1,5 @@
+import { drawerButtonOrigin } from '../../components/AnchoredDrawer';
+import type { DrawerMotionOrigin } from '../../components/useAnchoredDrawerMotion';
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Link } from 'react-router-dom';
 import { Alert, Button, Descriptions, Empty, Input, Tooltip, Typography, type TableRef } from 'antd';
@@ -65,7 +67,7 @@ export default function ThemesCatalogPage() {
 	const catalog = useAdminQuery(listThemeCatalog, { retainOnError: true });
 	const [choice, setChoice] = useState<{ row: string; generation: number }>();
 	const [locate, setLocate] = useState<{ row: string; generation: number }>();
-	const [usage, setUsage] = useState<{ theme: Theme; generation: number }>();
+	const [usage, setUsage] = useState<{ theme: Theme; generation: number; open: boolean; origin: DrawerMotionOrigin }>();
 	const [removalConflict, setRemovalConflict] = useState<{
 		identity: { name: string; version: string };
 		generation: number;
@@ -189,7 +191,10 @@ export default function ThemesCatalogPage() {
 			<ThemeSitePicker theme={chosenTheme} onClose={() => setChoice(undefined)} />
 			<ThemeVersionUsage
 				theme={authorized && usage?.generation === generation ? usage.theme : undefined}
-				onClose={() => setUsage(undefined)}
+				origin={usage?.origin}
+				open={!!usage?.open}
+				onClose={() => setUsage((current) => current && { ...current, open: false })}
+				onClosed={() => setUsage((current) => authorized && current?.generation === generation && current.open ? current : undefined)}
 			/>
 			{sourcesFirst && sources}
 			{authorized && removal.error && (
@@ -298,7 +303,11 @@ export default function ThemesCatalogPage() {
 										{authorized && <Button
 											size="small"
 											aria-label={t('themes.usageTitle', { name: theme.name ?? theme.themeId, version: theme.version })}
-											onClick={() => setUsage({ theme, generation })}
+											onClick={(event) => {
+											const origin = drawerButtonOrigin(event, false);
+											const surface = origin.element.closest('tr') ?? undefined;
+											setUsage({ theme, generation, open: true, origin: { ...origin, surface } });
+										}}
 										>
 											{t('themes.usageAction')}
 										</Button>}

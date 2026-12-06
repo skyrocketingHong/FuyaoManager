@@ -1,6 +1,8 @@
 import { useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Alert, Button, Drawer, Empty } from 'antd';
+import { Alert, Button, Empty } from 'antd';
+import AnchoredDrawer, { drawerButtonOrigin } from '../../components/AnchoredDrawer';
+import type { DrawerMotionOrigin } from '../../components/useAnchoredDrawerMotion';
 import PageLoading from '../../components/PageLoading';
 import { RefreshButton, RetryButton } from '../../components/ActionButton';
 import StatusTag from '../../components/StatusTag';
@@ -17,9 +19,9 @@ interface Props {
 	pendingChanges?: boolean;
 }
 
-function ImpactList({ target, resource, postId, pendingChanges }: Props) {
+function ImpactList({ target, resource, postId, pendingChanges, active }: Props & { active: boolean }) {
 	const load = useCallback((signal: AbortSignal) => getContentImpact(target, resource, postId, signal), [target, resource, postId]);
-	const query = useAdminQuery(load);
+	const query = useAdminQuery(load, { enabled: active });
 	if (query.error) return <Alert type="error" showIcon title={t(query.error)} action={<RetryButton onClick={query.reload} />} />;
 	if (!query.data) return <PageLoading />;
 	return (
@@ -53,13 +55,24 @@ function ImpactList({ target, resource, postId, pendingChanges }: Props) {
 
 export default function ContentImpactAction({ target, resource, postId, pendingChanges }: Omit<Props, 'target'> & { target?: ContentTarget }) {
 	const [open, setOpen] = useState(false);
+	const [origin, setOrigin] = useState<DrawerMotionOrigin>();
 	return (
 		<>
-			<Button disabled={!target} onClick={() => setOpen(true)}>{t('workflow.sites')}</Button>
-			<Drawer title={t('workflow.sites')} open={open} onClose={() => setOpen(false)}
+			<Button disabled={!target} onClick={(event) => {
+				setOrigin(drawerButtonOrigin(event));
+				setOpen(true);
+			}}>{t('workflow.sites')}</Button>
+			<AnchoredDrawer title={t('workflow.sites')} open={open && !!target} origin={target ? origin : undefined}
+				onClose={() => setOpen(false)}
+				afterOpenChange={(visible) => {
+					if (visible) return;
+					setOrigin(undefined);
+					if (!target) setOpen(false);
+				}}
 				closable={{ 'aria-label': t('workflow.close') }}>
-				{open && target && <ImpactList target={target} resource={resource} postId={postId} pendingChanges={pendingChanges} />}
-			</Drawer>
+				{origin && target && <ImpactList target={target} resource={resource} postId={postId}
+					pendingChanges={pendingChanges} active={open} />}
+			</AnchoredDrawer>
 		</>
 	);
 }

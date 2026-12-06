@@ -13,7 +13,7 @@ function refreshDeniedRole(error: unknown) {
 // and cancellation added for the manager's cookie-session lifecycle.
 export function useAdminQuery<T>(
 	load: (signal: AbortSignal) => Promise<T>,
-	{ retainOnError = false }: { retainOnError?: boolean } = {}
+	{ retainOnError = false, enabled = true }: { retainOnError?: boolean; enabled?: boolean } = {}
 ) {
 	useSyncExternalStore(subscribeSession, sessionSnapshot);
 	const generation = currentAuthGeneration();
@@ -29,6 +29,7 @@ export function useAdminQuery<T>(
 		loading: boolean;
 	}>();
 	useEffect(() => {
+		if (!enabled) return;
 		const controller = new AbortController();
 		let active = true;
 		const current = () => active && revision === latestRevision.current && generation === currentAuthGeneration();
@@ -63,7 +64,7 @@ export function useAdminQuery<T>(
 			active = false;
 			controller.abort();
 		};
-	}, [load, generation, revision, retainOnError]);
+	}, [load, generation, revision, retainOnError, enabled]);
 	const current = result?.load === load && result.generation === generation;
 	const reload = useCallback(() => {
 		setResult((previous) => (previous ? { ...previous, loading: true } : previous));
