@@ -239,6 +239,8 @@ it('creates an account once and clears the once-returned code when closed', asyn
 		response.resolve({ user: member, code: 'ONE-TIME-CODE', expiresAt: '2027-01-01T00:00:00Z' });
 	});
 	const code = await screen.findByRole('dialog', { name: 'Registration or recovery code' });
+	expect(code).toBe(dialog);
+	expect(document.activeElement).toBe(within(code).getAllByRole('button', { name: 'Close' }).at(-1));
 	expect(within(code).getByText('ONE-TIME-CODE')).toBeDefined();
 	fireEvent.click(within(code).getAllByRole('button', { name: 'Close' }).at(-1)!);
 	await waitFor(() => expect(screen.queryByText('ONE-TIME-CODE')).toBeNull());

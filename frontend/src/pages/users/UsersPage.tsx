@@ -1,6 +1,6 @@
 import { queryChoice, queryValue, usePageQuery } from '../../lib/navigation/query';
 // Table, editor lifecycle and request guards adapted from the reference UsersPage.
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Link } from 'react-router-dom';
 import { Alert, Button, Empty, Input, Modal, Select, Typography, type TableRef } from 'antd';
 import { useTableEditMotion, useTableRowMotion } from '../../lib/ui/useTableRowMotion';
@@ -24,6 +24,7 @@ import { useAdminBatches, useAdminMutation } from '../../lib/admin/requests';
 import { timeText } from '../../lib/admin/presentation';
 import * as service from '../../lib/api/admin';
 import { selectedTableSort, sortColumn, type TableSort } from '../../lib/table-sort';
+import { surfaceDuration, surfaceEasing, surfaceFrame, type SurfaceInput } from '../../lib/ui/anchorMotion';
 
 const usersOf = (data: service.AdminUserPage) => data.users;
 const userKey = (user: service.AdminUser) => user.id;
@@ -76,9 +77,14 @@ export default function UsersPage() {
 	const [drawerDirty, setDrawerDirty] = useState(false);
 	const [createOpen, setCreateOpen] = useState(false);
 	const [profile, setProfile] = useState<service.AdminProfile>({ username: '', displayName: '' });
-	const [code, setCode] = useState<{ generation: number; value: service.AccountCode; open: boolean } | null>(null);
+	const [code, setCode] = useState<{ generation: number; value: service.AccountCode; open: boolean; fromCreate: boolean } | null>(null);
 	const form = useRef<HTMLFormElement>(null);
 	const createTrigger = useRef<HTMLButtonElement>(null);
+	const createPanel = useRef<HTMLDivElement>(null);
+	const codeBody = useRef<HTMLDivElement>(null);
+	const codeClose = useRef<HTMLButtonElement>(null);
+	const createInput = useRef<SurfaceInput>('keyboard');
+	const createFrame = useRef<{ surface: DOMRect; form: DOMRect; image: HTMLFormElement }>(undefined);
 	const createDirty = createOpen && (profile.username !== '' || profile.displayName !== '');
 	const validProfile =
 		/^[a-z0-9][a-z0-9._-]{2,63}$/.test(profile.username) && profile.displayName.length <= 200;
@@ -109,12 +115,13 @@ export default function UsersPage() {
 		query.reload();
 		void loadSiteList(true);
 	}, [query.reload]);
-	const showCode = (value: service.AccountCode, open = true) =>
-		setCode({ generation: currentAuthGeneration(), value, open });
+	const showCode = (value: service.AccountCode, fromCreate = false) =>
+		setCode({ generation: currentAuthGeneration(), value, open: true, fromCreate });
 	const closeCode = () => setCode((current) => current && { ...current, open: false });
 	const createClosed = () => {
 		setProfile({ username: '', displayName: '' });
-		setCode((current) => current?.generation === currentAuthGeneration() ? { ...current, open: true } : null);
+		createFrame.current = undefined;
+		setCode((current) => current?.fromCreate && !current.open ? null : current);
 	};
 	const closeDrawer = (discard = false) => {
 		if (mutation.busy && !discard) return;
@@ -201,6 +208,71 @@ export default function UsersPage() {
 	);
 	const inHeader = usePageHeader({ content, actions });
 	const visibleCode = code?.generation === generation ? code : null;
+	const createdCode = visibleCode?.fromCreate ? visibleCode : null;
+	const presentingCreatedCode = Boolean(createdCode?.open);
+	useLayoutEffect(() => {
+		if (!presentingCreatedCode) return;
+		codeClose.current?.focus({ preventScroll: true });
+		const before = createFrame.current;
+		createFrame.current = undefined;
+		const surface = createPanel.current?.querySelector<HTMLElement>('.ant-modal-container');
+		const body = codeBody.current;
+		const after = surface?.getBoundingClientRect();
+		if (!before || !surface || !body || !after?.width || !after.height || typeof surface.animate !== 'function') return;
+		const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
+		const reduced = preference.matches;
+		const duration = reduced ? 150 : surfaceDuration(createInput.current);
+		const animations: Animation[] = [];
+		if (!reduced) {
+			const sx = before.surface.width / after.width;
+			const sy = before.surface.height / after.height;
+			const image = before.image;
+			// The outgoing form contributes only its visual presentation.
+			image.inert = true;
+			image.setAttribute('aria-hidden', 'true');
+			image.querySelectorAll('[id]').forEach((node) => node.removeAttribute('id'));
+			Object.assign(image.style, {
+				position: 'absolute',
+				pointerEvents: 'none',
+				left: `${(before.form.left - before.surface.left) / sx}px`,
+				top: `${(before.form.top - before.surface.top) / sy}px`,
+				width: `${before.form.width}px`,
+				transformOrigin: 'top left',
+				transform: `scale(${1 / sx}, ${1 / sy})`
+			});
+			surface.append(image);
+			const exit = image.animate([{ opacity: 1 }, { opacity: 0 }], { duration: duration * 0.3, fill: 'forwards' });
+			animations.push(exit);
+			void exit.finished.then(() => image.remove(), () => image.remove());
+			animations.push(surface.animate([
+				{ ...surfaceFrame(before.surface, after), transformOrigin: 'top left' },
+				{ transform: 'none', transformOrigin: 'top left' }
+			], { duration, easing: surfaceEasing }));
+		}
+		animations.push(body.animate(reduced
+			? [{ opacity: 0 }, { opacity: 1 }]
+			: [{ opacity: 0 }, { opacity: 0, offset: 0.5 }, { opacity: 1 }],
+		{ duration, fill: 'backwards', easing: 'linear' }));
+		const settle = () => {
+			for (const animation of animations) animation.cancel();
+			before.image.remove();
+		};
+		preference.addEventListener('change', settle);
+		return () => {
+			preference.removeEventListener('change', settle);
+			settle();
+		};
+	}, [presentingCreatedCode]);
+	const codeDetails = visibleCode?.open && (
+		<div className="admin-code-content" ref={codeBody}>
+			<strong>{visibleCode.value.user.username}</strong>
+			<Typography.Paragraph className="admin-code" copyable={{ text: visibleCode.value.code }}>
+				{visibleCode.value.code}
+			</Typography.Paragraph>
+			<p>{t('admin.codeExpires')} {timeText(visibleCode.value.expiresAt)}</p>
+			<Alert type="info" showIcon title={t('admin.codeHint')} />
+		</div>
+	);
 	const hasFilters = Boolean(q || role || status);
 	const clearFilters = () => {
 		setSearch('');
@@ -337,69 +409,86 @@ export default function UsersPage() {
 				)
 			)}
 			<Modal
-				title={t('admin.create')}
-				open={createOpen}
+				title={t(createdCode ? 'admin.code' : 'admin.create')}
+				open={account.current === generation && (createOpen || presentingCreatedCode)}
+				panelRef={createPanel}
 				destroyOnHidden
 				confirmLoading={mutation.busy}
 				okText={t('admin.create')}
 				cancelText={t('admin.cancel')}
 				okButtonProps={{ disabled: !validProfile }}
-				onOk={() => form.current?.requestSubmit()}
-				onCancel={closeCreate}
+				onOk={(event) => {
+					const pointer = (event.nativeEvent as PointerEvent).pointerType;
+					createInput.current = event.detail === 0 ? 'keyboard'
+						: pointer === 'touch' || pointer === 'pen' ? 'touch' : 'mouse';
+					form.current?.requestSubmit();
+				}}
+				onCancel={createdCode ? closeCode : closeCreate}
+				footer={createdCode ? (
+					<Button ref={codeClose} type="primary" onClick={closeCode}>{t('admin.close')}</Button>
+				) : undefined}
 				afterClose={createClosed}
 				cancelButtonProps={{ disabled: mutation.busy }}
 				closable={!mutation.busy}
 				keyboard={!mutation.busy}
 				mask={{ closable: !mutation.busy }}
 			>
-				{mutation.error && <Alert type="error" showIcon title={t(mutation.error)} />}
-				<form
-					ref={form}
-					className="admin-create-form"
-					onSubmit={(event) => {
-						event.preventDefault();
-						if (!validProfile || mutation.busy) return;
-						void mutation.run(
-							() => service.createUser(profile),
-							(value) => {
-								setCreateOpen(false);
-								showCode(value, false);
-								changed();
-							}
-						);
-					}}
-				>
-					<div className="field">
-						<label className="field-label" htmlFor="admin-create-username">{t('admin.username')}</label>
-						<Input
-							id="admin-create-username"
-							autoComplete="off"
-							required
-							pattern={String.raw`[a-z0-9][a-z0-9._\-]{2,63}`}
-							minLength={3}
-							maxLength={64}
-							aria-describedby="admin-create-username-hint"
-							autoFocus
-							value={profile.username}
-							disabled={mutation.busy}
-							onChange={(event) =>
-								setProfile((value) => ({ ...value, username: event.target.value }))
-							}
-						/>
-						<span id="admin-create-username-hint" className="text-caption subtle">{t('admin.usernameRequirements')}</span>
-					</div>
-					<label className="field">
-						<span className="field-label">{t('admin.displayName')}</span>
-						<Input
-							maxLength={200}
-							value={profile.displayName}
-							disabled={mutation.busy}
-							onChange={(event) =>
-								setProfile((value) => ({ ...value, displayName: event.target.value }))
-							}
-						/>
-					</label>
-				</form>
+				{createdCode ? codeDetails : <>
+					{mutation.error && <Alert type="error" showIcon title={t(mutation.error)} />}
+					<form
+						ref={form}
+						className="admin-create-form"
+						onKeyDownCapture={(event) => { if (event.key === 'Enter') createInput.current = 'keyboard'; }}
+						onSubmit={(event) => {
+							event.preventDefault();
+							if (!validProfile || mutation.busy) return;
+							void mutation.run(
+								() => service.createUser(profile),
+								(value) => {
+									const surface = createPanel.current?.querySelector('.ant-modal-container')?.getBoundingClientRect();
+									const liveForm = form.current;
+									if (surface?.width && surface.height && liveForm) {
+										createFrame.current = { surface, form: liveForm.getBoundingClientRect(), image: liveForm.cloneNode(true) as HTMLFormElement };
+									}
+									setCreateOpen(false);
+									showCode(value, true);
+									changed();
+								}
+							);
+						}}
+					>
+						<div className="field">
+							<label className="field-label" htmlFor="admin-create-username">{t('admin.username')}</label>
+							<Input
+								id="admin-create-username"
+								autoComplete="off"
+								required
+								pattern={String.raw`[a-z0-9][a-z0-9._\-]{2,63}`}
+								minLength={3}
+								maxLength={64}
+								aria-describedby="admin-create-username-hint"
+								autoFocus
+								value={profile.username}
+								disabled={mutation.busy}
+								onChange={(event) =>
+									setProfile((value) => ({ ...value, username: event.target.value }))
+								}
+							/>
+							<span id="admin-create-username-hint" className="text-caption subtle">{t('admin.usernameRequirements')}</span>
+						</div>
+						<label className="field">
+							<span className="field-label">{t('admin.displayName')}</span>
+							<Input
+								maxLength={200}
+								value={profile.displayName}
+								disabled={mutation.busy}
+								onChange={(event) =>
+									setProfile((value) => ({ ...value, displayName: event.target.value }))
+								}
+							/>
+						</label>
+					</form>
+				</>}
 			</Modal>
 			{renderedDrawer && (
 				<UserDrawer
@@ -424,7 +513,7 @@ export default function UsersPage() {
 					onDirtyChange={setDrawerDirty}
 				/>
 			)}
-			{visibleCode && (
+			{visibleCode && !visibleCode.fromCreate && (
 				<Modal
 					title={t('admin.code')}
 					open={visibleCode.open}
@@ -437,18 +526,7 @@ export default function UsersPage() {
 						</Button>
 					}
 				>
-					{visibleCode.open && (
-						<div className="admin-code-content">
-							<strong>{visibleCode.value.user.username}</strong>
-							<Typography.Paragraph className="admin-code" copyable={{ text: visibleCode.value.code }}>
-								{visibleCode.value.code}
-							</Typography.Paragraph>
-							<p>
-								{t('admin.codeExpires')} {timeText(visibleCode.value.expiresAt)}
-							</p>
-							<Alert type="info" showIcon title={t('admin.codeHint')} />
-						</div>
-					)}
+					{codeDetails}
 				</Modal>
 			)}
 		</div>
