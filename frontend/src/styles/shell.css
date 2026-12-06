@@ -232,6 +232,33 @@
 	}
 }
 
+.platform-decoration-stage {
+	position: fixed;
+	inset: 0;
+	z-index: 40;
+	pointer-events: none;
+}
+
+/* The document transition paints above fixed layers. Keep the live decoration
+   above the workspace cross-fade and discard its frozen outgoing image. */
+.platform-decoration-stage:has(> .platform-decoration:not([data-paused])) {
+	view-transition-name: platform-decoration;
+}
+
+::view-transition-group(platform-decoration) {
+	z-index: 1;
+	animation: none;
+}
+
+::view-transition-old(platform-decoration) {
+	display: none;
+}
+
+::view-transition-new(platform-decoration) {
+	animation: none;
+	mix-blend-mode: normal;
+}
+
 ::view-transition {
 	pointer-events: none;
 }

@@ -120,6 +120,13 @@ describe('page change transitions', () => {
 		expect(shellStyles).not.toMatch(/::view-transition-(?:new|old)\(root\)/);
 	});
 
+	it('composites only the live decoration above the workspace snapshot', () => {
+		expect(shellStyles).toMatch(/\.platform-decoration-stage[^{}]*\{\s*view-transition-name:\s*platform-decoration/);
+		expect(shellStyles).toMatch(/::view-transition-group\(platform-decoration\)\s*\{\s*z-index:\s*1;\s*animation:\s*none/);
+		expect(shellStyles).toMatch(/::view-transition-old\(platform-decoration\)\s*\{\s*display:\s*none/);
+		expect(shellStyles).toMatch(/::view-transition-new\(platform-decoration\)\s*\{\s*animation:\s*none/);
+	});
+
 	it('cross-fades a navigation to another page and shows the new page', async () => {
 		const startViewTransition = installViewTransition();
 		mount('/sites');

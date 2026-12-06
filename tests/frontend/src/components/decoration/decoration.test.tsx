@@ -1,11 +1,14 @@
 // @vitest-environment jsdom
 import { App, ConfigProvider } from 'antd';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { createMemoryRouter, RouterProvider } from 'react-router-dom';
+import { createMemoryRouter, Outlet, RouterProvider } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
 import { usePlatformDecoration } from '../../../../../frontend/src/components/decoration/PlatformDecoration';
+import AppShell from '../../../../../frontend/src/components/layout/AppShell';
 import DecorationSettings from '../../../../../frontend/src/pages/appearance/DecorationSettings';
 import { setLocale } from '../../../../../frontend/src/lib/i18n/index';
+import * as session from '../../../../../frontend/src/lib/session/index';
+import * as siteList from '../../../../../frontend/src/lib/sites/site-list';
 import { appearanceStorageKey } from '../../../../../frontend/src/lib/theme/index';
 import { Temporal } from '../../../../../frontend/src/lib/time/temporal';
 import {
@@ -18,6 +21,7 @@ const always: DecorationRule = { id: 'always', effect: 'snowfall', enabled: true
 
 afterEach(() => {
 	cleanup();
+	vi.unstubAllGlobals();
 	vi.restoreAllMocks();
 	updateDecorationRules(() => []);
 	localStorage.removeItem(appearanceStorageKey);
@@ -133,6 +137,57 @@ function setAlwaysEffects(...effects: string[]) {
 	updateDecorationRules(() => effects.map((effect, index) => ({ ...always, id: `rule-${index}`, effect })));
 }
 
+it('preserves the same snow and sleigh nodes across pages and suspends them in the editor', async () => {
+	setLocale('en-US');
+	setAlwaysEffects('snowfall', 'santa-flight');
+	vi.spyOn(session, 'sessionSnapshot').mockReturnValue({ ...session.sessionSnapshot(), status: 'authenticated' });
+	vi.spyOn(siteList, 'loadSiteList').mockResolvedValue(undefined);
+	const NativeRequest = globalThis.Request;
+	vi.stubGlobal('Request', class extends NativeRequest {
+		constructor(input: RequestInfo | URL, init?: RequestInit) {
+			super(input, init ? { ...init, signal: undefined } : init);
+		}
+	});
+	const router = createMemoryRouter([{
+		path: '/',
+		element: <AppShell><Outlet /></AppShell>,
+		children: [
+			{ path: 'content/posts', element: <p>Article list</p> },
+			{ path: 'content/posts/new', element: <p>Article editor</p> },
+			{ path: 'appearance', element: <p>Appearance settings</p> }
+		]
+	}], { initialEntries: ['/content/posts'] });
+	const { container } = render(<RouterProvider router={router} />);
+	const stage = container.querySelector('.platform-decoration-stage')!;
+	const snow = stage.querySelector('.platform-snow-crystal');
+	const sleigh = stage.querySelector('.santa-flight img');
+	const layers = [...stage.querySelectorAll('.platform-decoration')];
+	expect(snow).not.toBeNull();
+	expect(sleigh).not.toBeNull();
+	expect(layers).toHaveLength(2);
+	const expectSameScene = () => {
+		expect(container.querySelector('.platform-decoration-stage')).toBe(stage);
+		expect(stage.querySelector('.platform-snow-crystal')).toBe(snow);
+		expect(stage.querySelector('.santa-flight img')).toBe(sleigh);
+	};
+
+	await act(() => router.navigate('/appearance'));
+	await screen.findByText('Appearance settings');
+	expectSameScene();
+	expect(layers.every(layer => !layer.hasAttribute('data-paused'))).toBe(true);
+
+	await act(() => router.navigate('/content/posts/new'));
+	await screen.findByText('Article editor');
+	expectSameScene();
+	expect(layers.every(layer => layer.hasAttribute('data-paused'))).toBe(true);
+	expect(screen.queryByRole('button', { name: 'Pause decorations' })).toBeNull();
+
+	await act(() => router.navigate(-1));
+	await screen.findByText('Appearance settings');
+	expectSameScene();
+	expect(layers.every(layer => !layer.hasAttribute('data-paused'))).toBe(true);
+});
+
 it('mounts the two blossom species, maple and osmanthus, and the stationary summer pond', () => {
 	setAlwaysEffects('spring-blossoms', 'summer-pond', 'autumn-leaves');
 	const { container } = render(<Layers />);
@@ -160,7 +215,9 @@ it('stacks the winter village with the random six-arm snow crystals, preserving 
 	const near = flakes.filter(flake => flake.hasAttribute('data-near'));
 	expect(near.length).toBeGreaterThan(0);
 	expect(near.every(flake => flake.querySelector('.snow-gleam .snow-glint'))).toBe(true);
-	expect(flakes.filter(flake => !flake.hasAttribute('data-near')).every(flake => !flake.querySelector('.snow-glint'))).toBe(true);
+	const far = flakes.filter(flake => !flake.hasAttribute('data-near'));
+	expect(far.some(flake => flake.querySelector('.snow-glint'))).toBe(true);
+	expect(far.some(flake => !flake.querySelector('.snow-glint'))).toBe(true);
 	expect([...flakes[0].querySelectorAll('.crystal-arm')].map(arm => arm.getAttribute('transform')))
 		.toEqual([0, 60, 120, 180, 240, 300].map(angle => `rotate(${angle})`));
 	act(() => setAlwaysEffects('snowfall', 'winter-village'));

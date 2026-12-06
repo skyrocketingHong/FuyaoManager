@@ -1,7 +1,7 @@
 {
 	"name": "fuyao-manager-frontend",
 	"private": true,
-	"version": "0.21.2",
+	"version": "0.21.3",
 	"type": "module",
 	"engines": {
 		"node": ">=22.13.0"
@@ -35,7 +35,7 @@
 		"@ramka/react": "^0.1.0",
 		"antd": "^6.7.2",
 		"dayjs": "^1.11.23",
-		"fuyao-decorations": "file:vendor/fuyao-decorations-27.0.0.tgz",
+		"fuyao-decorations": "file:vendor/fuyao-decorations-27.0.1.tgz",
 		"github-slugger": "^2.0.0",
 		"mdast-util-to-string": "^4.0.0",
 		"react": "^19.2.8",

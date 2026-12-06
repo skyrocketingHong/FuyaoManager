@@ -60,7 +60,7 @@ function DecorationLayer({ id, paused, reduced }: { id: string; paused: boolean;
 }
 
 // Adapted from robot-platform/frontend/components/platform/PlatformDecoration.tsx.
-export function usePlatformDecoration(eligible: boolean, sessionGeneration: number) {
+export function usePlatformDecoration(eligible: boolean, sessionGeneration: number, suspended = false) {
 	const rules = useSyncExternalStore(subscribeDecoration, decorationSnapshot);
 	const enabled = eligible && rules.some((rule) => rule.enabled && availableEffects.has(rule.effect));
 	const visible = useSyncExternalStore(enabled ? observeVisibility : noSubscription, isDocumentVisible, notVisible);
@@ -80,19 +80,23 @@ export function usePlatformDecoration(eligible: boolean, sessionGeneration: numb
 	}, [minute, reduced, rules]);
 	const [pausedSession, setPausedSession] = useState<number>();
 	const paused = pausedSession === sessionGeneration;
-	const hidden = paused || !visible;
+	const hidden = suspended || paused || !visible;
 	const single = active.length === 1 && decorationEffects.find(({ id }) => id === active[0]);
 	const label = single
 		? t(paused ? 'decoration.resume' : 'decoration.pause', { effect: effectLabel(single) })
 		: t(paused ? 'decoration.resumeAll' : 'decoration.pauseAll');
 	return {
-		control: active.length > 0 && (
+		control: !suspended && active.length > 0 && (
 			<Tooltip title={label} trigger={['hover', 'focus']}>
 				<Button type="text" className="topbar-icon" aria-label={label}
 					icon={<Icon name={paused ? 'play' : 'pause'} size={16} />}
 					onClick={() => setPausedSession(paused ? undefined : sessionGeneration)} />
 			</Tooltip>
 		),
-		overlay: active.map(id => <DecorationLayer key={id} id={id} paused={hidden} reduced={reduced} />)
+		overlay: active.length > 0 && (
+			<div className="platform-decoration-stage" aria-hidden="true" inert>
+				{active.map(id => <DecorationLayer key={id} id={id} paused={hidden} reduced={reduced} />)}
+			</div>
+		)
 	};
 }

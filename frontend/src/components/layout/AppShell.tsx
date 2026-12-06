@@ -116,7 +116,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
 	const match = matchRoute(pathname);
 	const pageName = match ? t(match.item.titleKey) : undefined;
 	const editor = match?.item.id.endsWith('.posts.edit') || match?.item.id.endsWith('.posts.new');
-	const decoration = usePlatformDecoration(session.status === 'authenticated' && !editor, authGeneration);
+	const decoration = usePlatformDecoration(session.status === 'authenticated', authGeneration, editor);
 	const siteId = match?.item.scope === 'site' ? match.siteId : null;
 	const currentSite = siteId ? siteList.sites.find((site) => site.siteId === siteId) : null;
 	const sitePath = siteId ? `/sites/${siteId}` : '';
