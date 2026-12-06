@@ -39,6 +39,7 @@ import SiteDeploymentPage from '../../../../../../../frontend/src/pages/sites/[s
 import SiteBoundary from '../../../../../../../frontend/src/components/layout/SiteBoundary';
 import { setLocale } from '../../../../../../../frontend/src/lib/i18n/index';
 import en from '../../../../../../../frontend/src/lib/i18n/locales/en-US.json';
+import { getVisibleButton } from '../../../../../../fixtures/visible-button';
 
 const SITE = '11111111-1111-1111-1111-111111111111';
 
@@ -137,13 +138,20 @@ function live(release: Release) {
 	vi.mocked(getCurrentRelease).mockResolvedValue({ release, originUrl: 'https://site.example/' });
 }
 
+function recordRow(id: string) {
+	return screen.getByText(id.slice(0, 8)).closest('tr')!;
+}
+
 function row(id: string) {
-	return within(screen.getByText(id.slice(0, 8)).closest('tr')!);
+	return within(recordRow(id));
 }
 
 async function confirm(label: string) {
-	const dialog = await screen.findByRole('dialog');
-	fireEvent.click(within(dialog).getByRole('button', { name: label }));
+	const dialog = await screen.findByRole('dialog', { name: label });
+	await act(async () => {
+		fireEvent.click(getVisibleButton(dialog, label));
+	});
+	return dialog;
 }
 
 beforeEach(() => {
@@ -166,6 +174,8 @@ it('publishes the exact prepared artifact and rolls back to a historical release
 	const alternative = succeededBuild('different-build');
 	const old = releaseRow('older-release', 'retired-build', 'live');
 	const next = releaseRow('new-live-release', prepared.id, 'live');
+	let finishHistoryRefresh!: (releases: Release[]) => void;
+	const restoredHistory = new Promise<Release[]>((resolve) => { finishHistoryRefresh = resolve; });
 	vi.mocked(listBuilds).mockResolvedValue([alternative, prepared]);
 	vi.mocked(listReleases).mockResolvedValue([old]);
 	live(old);
@@ -175,26 +185,33 @@ it('publishes the exact prepared artifact and rolls back to a historical release
 		return next;
 	});
 	vi.mocked(rollbackRelease).mockImplementation(async () => {
-		vi.mocked(listReleases).mockResolvedValue([{ ...next, status: 'superseded' }, old]);
+		vi.mocked(listReleases).mockReturnValue(restoredHistory);
 		live(old);
 		return old;
 	});
 
 	const { router } = mount();
-	await screen.findByText('prepared');
+	await screen.findByText('older-re');
+	expect(row(old.id).getByText(en['releases.status.live'])).toBeTruthy();
 	expect(row(prepared.id).getByRole('button', { name: en['builds.preview'] })).toBeTruthy();
-	fireEvent.click(row(prepared.id).getByRole('button', { name: en['releases.publish'] }));
+	fireEvent.click(getVisibleButton(recordRow(prepared.id), en['releases.publish']));
 	expect(createRelease).not.toHaveBeenCalled();
-	await confirm(en['releases.publish']);
+	const publishDialog = await confirm(en['releases.publish']);
 	expect(await screen.findByText('new-live')).toBeTruthy();
 	expect(row(prepared.id).queryByRole('button', { name: en['releases.publish'] })).toBeNull();
 	expect(createRelease).toHaveBeenCalledExactlyOnceWith(SITE, { buildId: prepared.id, reasons: ['manual'] });
+	await waitFor(() => expect(publishDialog.isConnected).toBe(false));
 
-	fireEvent.click(row(old.id).getByRole('button', { name: en['releases.rollback'] }));
+	fireEvent.click(getVisibleButton(recordRow(old.id), en['releases.rollback']));
 	await confirm(en['releases.rollback']);
-	await waitFor(() => expect(row(old.id).queryByRole('button', { name: en['releases.rollback'] })).toBeNull());
-	expect(row(old.id).getByText(en['releases.status.live'])).toBeTruthy();
 	expect(rollbackRelease).toHaveBeenCalledExactlyOnceWith(SITE, old.id);
+	expect(row(old.id).getByText(en['releases.status.superseded'])).toBeTruthy();
+	await act(async () => {
+		finishHistoryRefresh([{ ...next, status: 'superseded' }, old]);
+	});
+	expect(await row(old.id).findByText(en['releases.status.live'])).toBeTruthy();
+	expect(row(old.id).queryByRole('button', { name: en['releases.rollback'] })).toBeNull();
+	expect(row(next.id).getByText(en['releases.status.superseded'])).toBeTruthy();
 	expect(router.state.location.search).toBe('');
 }, 15000);
 
