@@ -23,7 +23,7 @@ export function usePageQuery() {
 	const { pathname, search, hash } = useLocation();
 	const navigate = useNavigate();
 	const setQuery = useCallback(
-		(values: Record<string, string | null | undefined>, replace = false) => {
+		(values: Record<string, string | null | undefined>, replace = false, flushSync = false) => {
 			const params = new URLSearchParams(search);
 			for (const [name, value] of Object.entries(values)) {
 				if (value) params.set(name, value);
@@ -31,7 +31,7 @@ export function usePageQuery() {
 			}
 			const next = params.size ? `?${params}` : '';
 			if (next !== search)
-				navigate({ pathname, search: next, hash }, { replace, preventScrollReset: true });
+				return navigate({ pathname, search: next, hash }, { replace, preventScrollReset: true, flushSync });
 		},
 		[pathname, search, hash, navigate]
 	);

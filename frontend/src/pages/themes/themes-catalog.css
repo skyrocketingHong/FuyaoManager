@@ -5,6 +5,26 @@
 .theme-catalog-detail {
 	max-inline-size: 100ch;
 }
+
+:root:active-view-transition-type(local-disclosure) .themes-table tr[data-row-key] {
+	view-transition-name: match-element;
+	view-transition-class: disclosure-summary;
+}
+
+:root:active-view-transition-type(local-disclosure) .theme-catalog-detail {
+	view-transition-name: match-element;
+	view-transition-class: disclosure-detail;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.theme-catalog-detail {
+		transition: opacity 150ms ease-out;
+	}
+
+	@starting-style {
+		.theme-catalog-detail { opacity: 0; }
+	}
+}
 .theme-catalog-detail .ant-descriptions-item-content,
 .theme-catalog-name {
 	min-inline-size: 0;

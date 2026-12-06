@@ -304,6 +304,7 @@
 	}
 	.photo-viewer-details {
 		display: block;
+		transform-origin: top left;
 		inset: calc(68px + env(safe-area-inset-top)) 10% auto;
 		max-height: calc(100% - 92px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
 		overflow: auto;

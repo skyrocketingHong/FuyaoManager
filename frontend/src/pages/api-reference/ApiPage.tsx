@@ -1,16 +1,17 @@
 import { queryValue, usePageQuery } from '../../lib/navigation/query';
 // Layout and component calls from robot-platform/modules/frontend-api-catalog/ui/src/ApiPage.tsx.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Button, Collapse, Empty, Input, Select } from 'antd';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Alert, Button, Collapse, ConfigProvider, Empty, Input, Select } from 'antd';
 import Icon from '../../components/icons/Icon';
 import ApiOperationDetail from './ApiOperationDetail';
 import { RefreshButton, RetryButton } from '../../components/ActionButton';
 import { Tag } from '../../components/Widgets';
 import PageLoading from '../../components/PageLoading';
 import { usePageHeader } from '../../components/PageHeader';
-import { api } from '../../lib/api/client';
+import { api, currentAuthGeneration } from '../../lib/api/client';
 import { useAdminQuery } from '../../lib/admin/requests';
 import { t } from '../../lib/i18n/index';
+import { useDisclosureMotion } from '../../lib/ui/useDisclosureMotion';
 import {
 	apiGroup,
 	apiVersionLabel,
@@ -19,6 +20,8 @@ import {
 	type ApiOperation
 } from '../../lib/apiCatalog';
 import './api.css';
+
+const collapseTheme = { token: { motion: false } };
 
 export default function ApiPage() {
 	const load = useCallback(
@@ -33,6 +36,10 @@ export default function ApiPage() {
 	const group = queryValue(url, 'group') ?? '';
 	const method = queryValue(url, 'method') ?? '';
 	const expanded = queryValue(url, 'operation');
+	const disclosureScope = JSON.stringify([currentAuthGeneration(), query, group, method]);
+	const disclosure = useDisclosureMotion(disclosureScope);
+	const requestedOperation = useRef<{ scope: string; key: string | null }>(undefined);
+	useLayoutEffect(() => { requestedOperation.current = undefined; }, [disclosureScope, expanded]);
 	const [copied, setCopied] = useState<Record<string, boolean>>({});
 	const [copyError, setCopyError] = useState<{ operationId: string; text: string } | null>(null);
 	const [copyStatus, setCopyStatus] = useState('');
@@ -76,6 +83,20 @@ export default function ApiPage() {
 	);
 	function resetFilters() {
 		setURL({ q: null, group: null, method: null, operation: null });
+	}
+
+	function toggleOperation(keys: string[]) {
+		const target = keys.at(-1) ?? expanded;
+		if (!target) return;
+		const requested = requestedOperation.current;
+		const current = requested?.scope === disclosureScope ? requested.key : expanded;
+		const next = { scope: disclosureScope, key: current === target ? null : target };
+		requestedOperation.current = next;
+		disclosure.change((synchronous) => {
+			if (requestedOperation.current !== next) return;
+			requestedOperation.current = undefined;
+			return setURL({ operation: next.key }, false, synchronous);
+		});
 	}
 	function downloadContract() {
 		if (!catalog) return;
@@ -176,7 +197,7 @@ export default function ApiPage() {
 	const header = usePageHeader({ leading: summary, content: filters, actions });
 
 	return (
-		<div className="page-stack api-catalog">
+		<div className="page-stack api-catalog" {...disclosure.input}>
 			<span className="sr-only" role="status" aria-live="polite" aria-atomic="true">{copyStatus}</span>
 			{!header && <div className="table-panel-header">{summary}{filters}{actions}</div>}
 			{result.error && (
@@ -192,40 +213,42 @@ export default function ApiPage() {
 			{catalog && (operations.length === 0 ? (
 				<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('api.empty')} />
 			) : (
-				<Collapse
-					size="small"
-					className="api-operations"
-					classNames={{ header: 'api-operation-trigger', title: 'api-operation-title' }}
-					expandIcon={() => <Icon name="chevronRight" size={16} className="api-operation-chevron" />}
-					activeKey={expanded ? [expanded] : []}
-					onChange={(keys) => setURL({ operation: keys.at(-1) ?? null })}
-					destroyOnHidden
-					items={operations.map((operation) => ({
-						key: operation.id,
-						label: (
-							<span className="api-operation-label">
-								<Tag className="api-method" tone={methodTones[operation.method] ?? 'neutral'}>{operation.method}</Tag>
-								<span className="api-operation-text">
-									<code className="api-path">{operation.path}</code>
-									{operation.summary && <span className="text-caption subtle">{operation.summary}</span>}
+				<ConfigProvider theme={collapseTheme}>
+					<Collapse
+						size="small"
+						className="api-operations"
+						classNames={{ header: 'api-operation-trigger', title: 'api-operation-title' }}
+						expandIcon={() => <Icon name="chevronRight" size={16} className="api-operation-chevron" />}
+						activeKey={expanded ? [expanded] : []}
+						onChange={toggleOperation}
+						destroyOnHidden
+						items={operations.map((operation) => ({
+							key: operation.id,
+							label: (
+								<span className="api-operation-label">
+									<Tag className="api-method" tone={methodTones[operation.method] ?? 'neutral'}>{operation.method}</Tag>
+									<span className="api-operation-text">
+										<code className="api-path">{operation.path}</code>
+										{operation.summary && <span className="text-caption subtle">{operation.summary}</span>}
+									</span>
+									<span className="api-operation-metadata text-caption subtle">
+										<span>{apiGroup(operation).name}</span>
+										<code>{apiVersionLabel(operation)}</code>
+									</span>
 								</span>
-								<span className="api-operation-metadata text-caption subtle">
-									<span>{apiGroup(operation).name}</span>
-									<code>{apiVersionLabel(operation)}</code>
-								</span>
-							</span>
-						),
-						children: (
-							<ApiOperationDetail
-								operation={operation}
-								catalog={catalog}
-								copied={copied[operation.id] === true}
-								copyError={copyError?.operationId === operation.id ? copyError.text : undefined}
-								onCopyPath={() => void copyPath(operation)}
-							/>
-						)
-					}))}
-				/>
+							),
+							children: (
+								<ApiOperationDetail
+									operation={operation}
+									catalog={catalog}
+									copied={copied[operation.id] === true}
+									copyError={copyError?.operationId === operation.id ? copyError.text : undefined}
+									onCopyPath={() => void copyPath(operation)}
+								/>
+							)
+						}))}
+					/>
+				</ConfigProvider>
 			))}
 		</div>
 	);

@@ -1,7 +1,8 @@
-import { useId, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { Button, Form, Input, InputNumber, Modal } from 'antd';
 import AMapFrame from '../../../components/AMapFrame';
 import { ContentMapKey } from '../../../components/ContentScopeProvider';
+import { surfaceEasing, surfaceFrame } from '../../../lib/ui/anchorMotion';
 import Icon from '../../../components/icons/Icon';
 import { t } from '../../../lib/i18n/index';
 import type { FootprintCity, FootprintPlace } from '../../../lib/api/management';
@@ -31,6 +32,70 @@ export default function FootprintEditorDialog({
 	const formId = useId();
 	const mapId = useId();
 	const [showMap, setShowMap] = useState(false);
+	const mapPanel = useRef<HTMLElement>(null);
+	const toggle = useRef<HTMLButtonElement>(null);
+	const before = useRef<Array<readonly [HTMLElement, DOMRect]>>([]);
+	const animations = useRef<Animation[]>([]);
+	const inputDuration = useRef(200);
+
+	const cancelMotion = () => {
+		animations.current.forEach((animation) => animation.cancel());
+		animations.current = [];
+	};
+	useLayoutEffect(() => () => cancelMotion(), []);
+
+	useLayoutEffect(() => {
+		const previous = before.current;
+		before.current = [];
+		if (!open) {
+			cancelMotion();
+			return;
+		}
+		if (!previous.length) return;
+		const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
+		if (preference.matches) {
+			const element = showMap ? mapPanel.current : previous[0]?.[0];
+			const fade = element?.animate?.([{ opacity: 0.6 }, { opacity: 1 }], { duration: 150, easing: 'ease-out' });
+			if (fade) animations.current = [fade];
+			return;
+		}
+
+		previous.forEach(([element, old]) => {
+			const layout = element.getBoundingClientRect();
+			const x = old.left - layout.left;
+			const y = old.top - layout.top;
+			if (!x && !y) return;
+			animations.current.push(element.animate([
+				{ transform: `translate(${x}px, ${y}px)` }, { transform: 'none' }
+			], { duration: inputDuration.current, easing: 'ease-in-out' }));
+		});
+
+		const element = mapPanel.current;
+		if (showMap && element && toggle.current) {
+			const layout = element.getBoundingClientRect();
+			const source = toggle.current.getBoundingClientRect();
+			if (layout.width && layout.height && source.width && source.height) {
+				animations.current.push(element.animate([
+					{
+						...surfaceFrame({ left: source.left, top: source.bottom, width: source.width, height: 8 }, layout),
+						transformOrigin: 'top left'
+					},
+					{ transform: 'none', transformOrigin: 'top left' }
+				], { duration: inputDuration.current, easing: surfaceEasing }));
+			}
+		}
+	}, [open, showMap]);
+
+	useLayoutEffect(() => {
+		const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
+		const reduce = () => { if (preference.matches) cancelMotion(); };
+		window.addEventListener('resize', cancelMotion);
+		preference.addEventListener('change', reduce);
+		return () => {
+			window.removeEventListener('resize', cancelMotion);
+			preference.removeEventListener('change', reduce);
+		};
+	}, []);
 
 	return (
 		<Modal
@@ -75,11 +140,21 @@ export default function FootprintEditorDialog({
 						<InputNumber min={18} max={54} step={0.000001} className="footprint-coordinate-input" />
 					</Form.Item>
 				</div>
-				<Button icon={<Icon name="globe" size={16} />} aria-expanded={showMap} aria-controls={showMap ? mapId : undefined} onClick={() => setShowMap((show) => !show)}>
+				<Button ref={toggle} icon={<Icon name="globe" size={16} />} aria-expanded={showMap}
+					aria-controls={showMap ? mapId : undefined} onClick={(event) => {
+						const pointer = 'pointerType' in event.nativeEvent && event.nativeEvent.pointerType;
+						inputDuration.current = event.detail === 0 ? 150 : pointer && pointer !== 'mouse' ? 300 : 200;
+						const targets = event.currentTarget.closest('.ant-modal-container')?.querySelectorAll<HTMLElement>('.footprint-description, .ant-modal-footer');
+						if (typeof event.currentTarget.animate === 'function' && targets) {
+							before.current = Array.from(targets, (element) => [element, element.getBoundingClientRect()] as const);
+							cancelMotion();
+						}
+						setShowMap((show) => !show);
+					}}>
 					{t('footprints.pick')}
 				</Button>
 				{open && showMap && (
-					<section id={mapId} className="footprint-map" aria-label={t('footprints.pickerTitle')}>
+					<section ref={mapPanel} id={mapId} className="footprint-map" aria-label={t('footprints.pickerTitle')}>
 						<ContentMapKey>{(mapKey) => (
 							<AMapFrame
 								mode="pick"

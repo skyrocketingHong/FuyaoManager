@@ -1,6 +1,7 @@
 import { drawerButtonOrigin } from '../../components/AnchoredDrawer';
 import type { DrawerMotionOrigin } from '../../components/useAnchoredDrawerMotion';
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { flushSync } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { Alert, Button, Descriptions, Empty, Input, Tooltip, Typography, type TableRef } from 'antd';
 import DataTable from '../../components/DataTable';
@@ -25,6 +26,7 @@ import { queryValue, usePageQuery } from '../../lib/navigation/query';
 import { sessionSnapshot, subscribeSession } from '../../lib/session/index';
 import { useConfirmDialog } from '../../lib/ui/confirmation';
 import { useFeedback } from '../../lib/ui/feedback';
+import { useDisclosureMotion } from '../../lib/ui/useDisclosureMotion';
 import { useTableRowMotion } from '../../lib/ui/useTableRowMotion';
 import './themes-catalog.css';
 
@@ -64,6 +66,12 @@ export default function ThemesCatalogPage() {
 	const authorized = session.status === 'authenticated' && session.user?.platformRole === 'admin';
 	const sourcesFirst = queryValue(params, 'tab') === 'github';
 	const search = (queryValue(params, 'q') ?? '').slice(0, 128);
+	const disclosureScope = `${generation}:${search}`;
+	const disclosure = useDisclosureMotion(disclosureScope);
+	const [expanded, setExpanded] = useState<{ generation: number; keys: string[] }>();
+	const requestedExpansion = useRef<{ scope: string; keys: string[] }>(undefined);
+	const expandedKeys = expanded?.generation === generation ? expanded.keys : [];
+	useLayoutEffect(() => { requestedExpansion.current = undefined; }, [disclosureScope]);
 	const catalog = useAdminQuery(listThemeCatalog, { retainOnError: true });
 	const [choice, setChoice] = useState<{ row: string; generation: number }>();
 	const [locate, setLocate] = useState<{ row: string; generation: number }>();
@@ -139,6 +147,23 @@ export default function ThemesCatalogPage() {
 		});
 	}
 
+	function toggleTheme(theme: Theme) {
+		const requested = requestedExpansion.current;
+		const keys = requested?.scope === disclosureScope ? requested.keys : expandedKeys;
+		const next = {
+			scope: disclosureScope,
+			keys: keys.includes(theme.id) ? keys.filter((key) => key !== theme.id) : [...keys, theme.id]
+		};
+		requestedExpansion.current = next;
+		disclosure.change((synchronous) => {
+			if (requestedExpansion.current !== next || currentAuthGeneration() !== generation) return;
+			requestedExpansion.current = undefined;
+			const state = { generation, keys: next.keys };
+			if (synchronous) flushSync(() => setExpanded(state));
+			else setExpanded(state);
+		});
+	}
+
 	function updateSearch(value: string, event?: Event) {
 		captureRows(value.slice(0, 128).trim().toLowerCase(), event);
 		setParams({ q: value || null }, event !== undefined);
@@ -181,7 +206,7 @@ export default function ThemesCatalogPage() {
 	);
 
 	return (
-		<div className="page-stack">
+		<div className="page-stack" {...disclosure.input}>
 			{!inHeader && (
 				<div className="table-panel-header">
 					{content}
@@ -257,7 +282,11 @@ export default function ThemesCatalogPage() {
 						rowKey="id"
 						dataSource={entries}
 						pagination={false}
-						expandable={{ expandedRowRender: themeDetails }}
+						expandable={{
+							expandedRowRender: themeDetails,
+							expandedRowKeys: expandedKeys,
+							onExpand: (_, theme) => toggleTheme(theme)
+						}}
 						locale={{
 							emptyText: (
 								<Empty

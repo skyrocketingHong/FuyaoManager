@@ -132,6 +132,33 @@ it('restores an operation from the URL and opens and closes details with the key
 	await waitFor(() => expect(screen.queryByRole('heading', { name: '204 Signed in' })).toBeNull());
 });
 
+it('keeps the current deep link and focus when a detail transition is reversed before capture', async () => {
+	const { router } = mount('/api?q=%2Fapi%2Fv1');
+	const read = await screen.findByRole('button', { name: /Read site/, expanded: false });
+	read.focus();
+	const skipped = vi.fn();
+	const start = vi.fn((_options: StartViewTransitionOptions) => ({
+		finished: new Promise<void>(() => {}),
+		skipTransition: skipped
+	}));
+	vi.stubGlobal('CSS', { ...globalThis.CSS, supports: () => true });
+	Object.defineProperty(document, 'startViewTransition', { configurable: true, value: start });
+
+	try {
+		fireEvent.keyDown(read, { key: 'Enter' });
+		const options = start.mock.lastCall?.[0];
+		expect(options?.types).toEqual(['local-disclosure', 'local-disclosure-keyboard']);
+		fireEvent.keyDown(read, { key: 'Enter' });
+		expect(skipped).toHaveBeenCalledOnce();
+		await act(async () => { await options?.update?.(); });
+		expect(router.state.location.search).toBe('?q=%2Fapi%2Fv1');
+		expect(read.getAttribute('aria-expanded')).toBe('false');
+		expect(document.activeElement).toBe(read);
+	} finally {
+		Reflect.deleteProperty(document, 'startViewTransition');
+	}
+});
+
 it('retries errors and provides real copy/download actions with cleanup', async () => {
 	const sitePath = '/api/v1/sites/{siteId}';
 	vi.mocked(api).mockRejectedValueOnce(new TypeError('offline'));

@@ -762,3 +762,40 @@
 .ai-action .ant-alert {
 	justify-self: stretch;
 }
+
+/* Only the headers, table rows and detail bodies participate in a disclosure. */
+:root:active-view-transition-type(local-disclosure) #workspace {
+	view-transition-name: none;
+}
+
+:root:active-view-transition-type(local-disclosure-touch) {
+	--disclosure-duration: 360ms;
+}
+
+:root:active-view-transition-type(local-disclosure-keyboard) {
+	--disclosure-duration: 180ms;
+}
+
+::view-transition-group(*.disclosure-summary),
+::view-transition-group(*.disclosure-detail) {
+	animation-duration: var(--disclosure-duration, 240ms);
+	animation-timing-function: ease-in-out;
+}
+
+::view-transition-old(*.disclosure-detail):only-child {
+	animation: local-disclosure-exit var(--disclosure-duration, 240ms) linear both;
+}
+
+::view-transition-new(*.disclosure-detail):only-child {
+	animation: local-disclosure-enter var(--disclosure-duration, 240ms) linear both;
+}
+
+@keyframes local-disclosure-exit {
+	0% { opacity: 1; }
+	30%, 100% { opacity: 0; }
+}
+
+@keyframes local-disclosure-enter {
+	0%, 50% { opacity: 0; }
+	100% { opacity: 1; }
+}
