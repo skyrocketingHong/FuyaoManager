@@ -1,10 +1,11 @@
 import ContentImpactAction from '../ContentImpactAction';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Button, Input, Modal, Popconfirm, Space } from 'antd';
+import { Alert, Button, Input, Modal, Popconfirm, Space, type TableRef } from 'antd';
 import { useFeedback } from '../../../lib/ui/feedback';
 import { discardDraftOptions, useConfirmDialog } from '../../../lib/ui/confirmation';
 import { useContentScope } from '../../../components/ContentScopeProvider';
 import DataTable from '../../../components/DataTable';
+import { useTableRowMotion } from '../../../lib/ui/useTableRowMotion';
 import { TablePanel } from '../../../components/Panel';
 import { usePostWorkspaceHeader } from './PostWorkspaceTabs';
 import PostSearchEmpty from './PostSearchEmpty';
@@ -63,6 +64,9 @@ export default function PostVocabularyPage({ kind }: { kind: 'categories' | 'tag
 	const feedback = useFeedback();
 	const confirmDialog = useConfirmDialog(`${currentAuthGeneration()}:${scope.key}:${kind}`);
 	const [query, setQuery] = useState('');
+	const filter = query.trim().toLowerCase();
+	const table = useRef<TableRef>(null);
+	const captureRows = useTableRowMotion(table, filter, scope.key + ':' + kind);
 	const [input, setInput] = useState('');
 	const [directory, setDirectory] = useState<DirectoryDraft | null>(null);
 	const [tagDraft, setTagDraft] = useState<{ original: string; value: string } | null>(null);
@@ -354,12 +358,17 @@ export default function PostVocabularyPage({ kind }: { kind: 'categories' | 'tag
 		});
 	}
 
+	function updateSearch(value: string, event?: Event) {
+		captureRows(value.trim().toLowerCase(), event);
+		setQuery(value);
+	}
+
 	const search = (
 		<Input.Search
 			aria-label={t('taxonomy.search')}
 			placeholder={t('taxonomy.search')}
 			value={query}
-			onChange={(event) => setQuery(event.target.value)}
+			onChange={(event) => updateSearch(event.target.value, event.nativeEvent)}
 			allowClear
 		/>
 	);
@@ -408,13 +417,13 @@ export default function PostVocabularyPage({ kind }: { kind: 'categories' | 'tag
 		(entry) =>
 			`${entry.name} ${entry.title} ${entry.aliases.join(' ')}`
 				.toLowerCase()
-				.includes(query.trim().toLowerCase())
+				.includes(filter)
 	);
 	const terms = (taxonomy?.tags ?? []).filter((term) =>
-		term.name.toLowerCase().includes(query.trim().toLowerCase())
+		term.name.toLowerCase().includes(filter)
 	);
 	const emptyText = errorKey && taxonomy === null ? null : query.trim() ? (
-		<PostSearchEmpty onClear={() => setQuery('')} />
+		<PostSearchEmpty onClear={() => updateSearch('')} />
 	) : t('taxonomy.empty');
 
 	return (
@@ -439,6 +448,7 @@ export default function PostVocabularyPage({ kind }: { kind: 'categories' | 'tag
 				{kind === 'categories' ? (
 					<DataTable<CategoryGroup>
 						className="taxonomy-table"
+						tableRef={table}
 						scrollLabel={t('taxonomy.categories')}
 						scrollFade={false}
 						rowKey="name"
@@ -503,6 +513,7 @@ export default function PostVocabularyPage({ kind }: { kind: 'categories' | 'tag
 				) : (
 					<DataTable<(typeof terms)[number]>
 						className="taxonomy-table"
+						tableRef={table}
 						scrollLabel={t('taxonomy.tags')}
 						scrollFade={false}
 						rowKey="name"

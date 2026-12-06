@@ -4,8 +4,8 @@
  * The photo cell opens the photo; the leading handle and the row menu
  * change the order; cover, detach and delete sit in the row menu.
  */
-import { useMemo, useState } from 'react';
-import { Button, Dropdown, type MenuProps } from 'antd';
+import { useMemo, useState, type RefObject } from 'react';
+import { Button, Dropdown, type MenuProps, type TableRef } from 'antd';
 import DataTable, { compareTableValues } from '../../../components/DataTable';
 import { ReorderFeedback, ReorderHandle } from '../../../components/ReorderHandle';
 import StatusTag from '../../../components/StatusTag';
@@ -21,6 +21,7 @@ import { cameraFacts, formatPhotoCoordinates, photoId } from './albumPhoto';
 export type PhotoRemoval = 'detach' | 'delete';
 
 interface AlbumPhotosProps {
+	tableRef: RefObject<TableRef | null>;
 	target: ContentTarget;
 	photos: AlbumPhotoEntry[];
 	/** The full order of the album; dragging is offered only while the list shows it unsorted and unfiltered. */
@@ -37,6 +38,7 @@ interface AlbumPhotosProps {
 }
 
 export default function AlbumPhotos({
+	tableRef,
 	target,
 	photos,
 	order,
@@ -133,6 +135,7 @@ export default function AlbumPhotos({
 			<DataTable<AlbumPhotoEntry>
 				scrollLabel={t('nav.albums')}
 				className="albums-table"
+				tableRef={tableRef}
 				rowKey={(photo) => photo.uuid ?? photo.filename}
 				dataSource={photos}
 				scroll={{ x: 920 }}

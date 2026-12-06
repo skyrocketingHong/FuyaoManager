@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { App as AntApp, ConfigProvider } from 'antd';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { ContentScopeProvider } from '../../../../../../frontend/src/components/ContentScopeProvider';
-import { PageHeaderProvider } from '../../../../../../frontend/src/components/PageHeader';
+import { PageHeaderProvider, usePageHeaderContent } from '../../../../../../frontend/src/components/PageHeader';
 import AlbumsPage from '../../../../../../frontend/src/pages/content/albums/AlbumsPage';
 import * as content from '../../../../../../frontend/src/lib/api/management';
 import * as service from '../../../../../../frontend/src/lib/api/content';
@@ -42,11 +42,16 @@ const photo = {
 	gps: { latitude: 31.2304, longitude: 121.4737 }, altitude: 4.5,
 	variants: [{ path: '2025/03/a1b2c3d4e5 120.webp', width: 120, height: 80, type: 'image/webp' }]
 };
-function mount() {
+function AlbumControls() {
+	return <div>{usePageHeaderContent()?.content}</div>;
+}
+
+function mount(withControls = false) {
 	const router = createMemoryRouter([{ path: '*', element: (
 		<ConfigProvider theme={{ token: { motion: false } }}>
 			<AntApp>
 				<PageHeaderProvider scope="albums">
+					{withControls && <AlbumControls />}
 					<ContentScopeProvider resource="albums"><AlbumsPage /></ContentScopeProvider>
 				</PageHeaderProvider>
 			</AntApp>
@@ -87,6 +92,24 @@ it('lists each photo with its ID, date, camera, settings and position', async ()
 	// No map key for the scope: the panel says the key is not configured.
 	const map = screen.getByRole('region', { name: 'Photo locations' });
 	expect(within(map).getByText('No map key is configured, so photo locations cannot be shown on a map.')).toBeTruthy();
+});
+
+it('restores the clickable placeholder photo after clearing a filter with no matches', async () => {
+	vi.mocked(content.getAlbumYear).mockResolvedValue({
+		year: { year: 2025, photos: [{ ...photo, variants: [] }] },
+		digest: '"year"'
+	});
+	mount(true);
+	const label = 'Open Harbour in the lightbox';
+	expect((await screen.findByRole('button', { name: label })).querySelector('img')).toBeNull();
+
+	fireEvent.change(screen.getByRole('textbox', { name: 'Search photos' }), { target: { value: 'unmatched' } });
+	await screen.findByText('No photos match your search.');
+	expect(screen.queryByRole('button', { name: label })).toBeNull();
+	fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+	const restored = await screen.findByRole('button', { name: label });
+	expect((restored as HTMLButtonElement).disabled).toBe(false);
+	expect(restored.querySelector('img')).toBeNull();
 });
 
 it('shows the camera facts and the ID in the photo dialog', async () => {

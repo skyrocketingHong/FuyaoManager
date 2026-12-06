@@ -772,6 +772,68 @@ describe('PostsPage', () => {
 		expect(management.putPostVocabulary).not.toHaveBeenCalled();
 	});
 
+	it('keeps matching rows and focus during live filtering, and hands a returning row back from its exit', async () => {
+		vi.mocked(management.getPostTaxonomy).mockResolvedValue({
+			...emptyTaxonomy,
+			tags: [{ name: 'Other', postCount: 1 }, { name: 'Alpha', postCount: 1 }]
+		});
+		const { unmount } = mountPosts();
+		await screen.findByText('Hello');
+		fireEvent.click(screen.getByRole('radio', { name: 'Tags' }));
+		const alpha = (await screen.findByText('Alpha')).closest('tr')!;
+		const viewport = screen.getByRole('region', { name: 'Tags' });
+		const search = screen.getByRole('searchbox', { name: 'Search terms' });
+		const nativeBounds = Element.prototype.getBoundingClientRect;
+		const bounds = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+			if (this === viewport || this.id === 'workspace') return new DOMRect(0, 0, 600, 400);
+			if (this instanceof HTMLTableRowElement && this.dataset.rowKey) {
+				const index = [...this.parentElement!.children].filter((row) => row.hasAttribute('data-row-key')).indexOf(this);
+				return new DOMRect(0, 40 + index * 40, 600, 40);
+			}
+			return nativeBounds.call(this);
+		});
+		const originalAnimate = Object.getOwnPropertyDescriptor(Element.prototype, 'animate');
+		const animations: {
+			node: HTMLElement;
+			frames: Keyframe[];
+			duration: number;
+			animation: { cancel: ReturnType<typeof vi.fn> };
+		}[] = [];
+		Object.defineProperty(Element.prototype, 'animate', {
+			configurable: true,
+			value: function (this: HTMLElement, frames: Keyframe[], { duration }: { duration: number }) {
+				const animation = { cancel: vi.fn() };
+				animations.push({ node: this, frames, duration, animation });
+				return animation;
+			}
+		});
+		try {
+			search.focus();
+			fireEvent.change(search, { target: { value: 'alp' } });
+			expect(within(viewport).getByText('Alpha').closest('tr')).toBe(alpha);
+			expect(within(viewport).queryByText('Other')).toBeNull();
+			expect(document.activeElement).toBe(search);
+			const movement = animations.find(({ node }) => node === alpha);
+			expect(movement?.frames[0].translate).toBe('0px 40px');
+			expect(movement?.duration).toBe(150);
+			const exit = document.querySelector<HTMLElement>('.table-row-exit')!;
+			expect(exit.textContent).toContain('Other');
+			expect(exit.getAttribute('aria-hidden')).toBe('true');
+			expect(exit.inert).toBe(true);
+
+			fireEvent.change(search, { target: { value: 'other' } });
+			expect(within(viewport).getByText('Other')).toBeDefined();
+			expect(exit.isConnected).toBe(false);
+			expect(movement?.animation.cancel).toHaveBeenCalled();
+			unmount();
+			expect(document.querySelector('.table-row-exit')).toBeNull();
+		} finally {
+			bounds.mockRestore();
+			if (originalAnimate) Object.defineProperty(Element.prototype, 'animate', originalAnimate);
+			else Reflect.deleteProperty(Element.prototype, 'animate');
+		}
+	});
+
 	it('creates a directory through the scoped index ETag', async () => {
 		const initial = {
 			slug: 'notes',

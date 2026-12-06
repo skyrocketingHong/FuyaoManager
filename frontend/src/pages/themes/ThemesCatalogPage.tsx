@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Link } from 'react-router-dom';
-import { Alert, Button, Descriptions, Empty, Input, Tooltip, Typography } from 'antd';
+import { Alert, Button, Descriptions, Empty, Input, Tooltip, Typography, type TableRef } from 'antd';
 import DataTable from '../../components/DataTable';
 import { RefreshButton, RetryButton } from '../../components/ActionButton';
 import Icon from '../../components/icons/Icon';
@@ -23,6 +23,7 @@ import { queryValue, usePageQuery } from '../../lib/navigation/query';
 import { sessionSnapshot, subscribeSession } from '../../lib/session/index';
 import { useConfirmDialog } from '../../lib/ui/confirmation';
 import { useFeedback } from '../../lib/ui/feedback';
+import { useTableRowMotion } from '../../lib/ui/useTableRowMotion';
 import './themes-catalog.css';
 
 function themeDetails(theme: Theme) {
@@ -89,6 +90,8 @@ export default function ThemesCatalogPage() {
 	const pendingRemovals = authorized ? catalog.data?.pendingRemovals ?? [] : [];
 	const removalBlocked = catalog.loading || Boolean(catalog.error) || removal.busy;
 	const searchText = search.trim().toLowerCase();
+	const table = useRef<TableRef>(null);
+	const captureRows = useTableRowMotion(table, searchText, `${generation}:${authorized}`);
 	const entries = catalog.data?.themes.filter((theme) =>
 		[theme.name, theme.themeId, theme.version, theme.adapter, ...(theme.capabilities ?? [])].some(
 			(value) => value?.toLowerCase().includes(searchText)
@@ -134,6 +137,11 @@ export default function ThemesCatalogPage() {
 		});
 	}
 
+	function updateSearch(value: string, event?: Event) {
+		captureRows(value.slice(0, 128).trim().toLowerCase(), event);
+		setParams({ q: value || null }, event !== undefined);
+	}
+
 	const content = (
 		<Input
 			aria-label={t('themes.searchCatalog')}
@@ -141,7 +149,7 @@ export default function ThemesCatalogPage() {
 			maxLength={128}
 			allowClear
 			value={search}
-			onChange={(event) => setParams({ q: event.target.value }, true)}
+			onChange={(event) => updateSearch(event.target.value, event.nativeEvent)}
 		/>
 	);
 	const actions = (
@@ -237,6 +245,7 @@ export default function ThemesCatalogPage() {
 				<TablePanel title={t('themes.registeredVersions')}>
 					<DataTable<Theme>
 						className="themes-table"
+						tableRef={table}
 						scrollLabel={t('themes.registeredVersions')}
 						scroll={{ x: authorized ? 720 : 580 }}
 						styles={{ content: { overflowY: 'auto' } }}
@@ -250,7 +259,7 @@ export default function ThemesCatalogPage() {
 									image={Empty.PRESENTED_IMAGE_SIMPLE}
 									description={t(catalog.data.themes.length > 0 ? 'themes.noMatches' : 'themes.emptyCatalog')}
 								>
-									{searchText && <Button onClick={() => setParams({ q: null })}>{t('common.clearFilters')}</Button>}
+									{searchText && <Button onClick={() => updateSearch('')}>{t('common.clearFilters')}</Button>}
 								</Empty>
 							)
 						}}

@@ -107,6 +107,17 @@
 .post-media-table .ant-table-content > table {
 	min-width: 560px;
 }
+.table-row-exit {
+	position: fixed;
+	overflow: clip;
+	pointer-events: none;
+	z-index: 2;
+}
+.table-row-in-motion {
+	position: relative;
+	z-index: 1;
+	background: var(--card);
+}
 .post-media-thumbnail {
 	display: block;
 	width: 56px;

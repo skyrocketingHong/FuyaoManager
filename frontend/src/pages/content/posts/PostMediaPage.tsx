@@ -1,10 +1,11 @@
 import ContentImpactAction from '../ContentImpactAction';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Button, Input, Typography } from 'antd';
+import { Alert, Button, Input, Typography, type TableRef } from 'antd';
 import { useFeedback } from '../../../lib/ui/feedback';
 import Icon from '../../../components/icons/Icon';
 import { useContentScope } from '../../../components/ContentScopeProvider';
 import DataTable from '../../../components/DataTable';
+import { useTableRowMotion } from '../../../lib/ui/useTableRowMotion';
 import { TablePanel } from '../../../components/Panel';
 import { usePostWorkspaceHeader } from './PostWorkspaceTabs';
 import PostSearchEmpty from './PostSearchEmpty';
@@ -38,6 +39,9 @@ export default function PostMediaPage() {
 	const feedback = useFeedback();
 	const [data, setData] = useState<PostMediaList | null>(null);
 	const [query, setQuery] = useState('');
+	const filter = query.trim().toLowerCase();
+	const table = useRef<TableRef>(null);
+	const captureRows = useTableRowMotion(table, filter, scope.key);
 	const [error, setError] = useState<MessageKey | null>(null);
 	const [failures, setFailures] = useState<string[]>([]);
 	const [loading, setLoading] = useState(false);
@@ -130,18 +134,23 @@ export default function PostMediaPage() {
 			</Button>
 		</div>
 	);
+	function updateSearch(value: string, event?: Event) {
+		captureRows(value.trim().toLowerCase(), event);
+		setQuery(value);
+	}
+
 	const search = (
 		<Input.Search
 			aria-label={t('media.search')}
 			placeholder={t('media.search')}
 			value={query}
-			onChange={(event) => setQuery(event.target.value)}
+			onChange={(event) => updateSearch(event.target.value, event.nativeEvent)}
 			allowClear
 		/>
 	);
 	const { headerActive, tabs, pageRef } = usePostWorkspaceHeader('media', { actions, content: search });
 	const items = (data?.items ?? []).filter((item) =>
-		item.path.toLowerCase().includes(query.trim().toLowerCase())
+		item.path.toLowerCase().includes(filter)
 	);
 
 	return (
@@ -206,6 +215,7 @@ export default function PostMediaPage() {
 			<TablePanel className="fill-height">
 				<DataTable<PostMedia>
 					className="post-media-table"
+					tableRef={table}
 					scrollLabel={t('posts.media')}
 					scrollFade={false}
 					rowKey="path"
@@ -213,7 +223,7 @@ export default function PostMediaPage() {
 					loading={loading}
 					pagination={false}
 					locale={{ emptyText: error && data === null ? null : query.trim() ? (
-						<PostSearchEmpty onClear={() => setQuery('')} />
+						<PostSearchEmpty onClear={() => updateSearch('')} />
 					) : t('media.empty') }}
 					columns={[
 						{

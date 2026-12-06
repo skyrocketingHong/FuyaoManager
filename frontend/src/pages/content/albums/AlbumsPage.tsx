@@ -1,8 +1,9 @@
 import ContentImpactAction from '../ContentImpactAction';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Button, Empty, Input, Progress, Select, Upload } from 'antd';
+import { Alert, Button, Empty, Input, Progress, Select, Upload, type TableRef } from 'antd';
 import { discardDraftOptions, useConfirmDialog } from '../../../lib/ui/confirmation';
 import { useFeedback } from '../../../lib/ui/feedback';
+import { useTableRowMotion } from '../../../lib/ui/useTableRowMotion';
 import Icon from '../../../components/icons/Icon';
 import { RetryButton } from '../../../components/ActionButton';
 import { useContentScope } from '../../../components/ContentScopeProvider';
@@ -356,6 +357,14 @@ function AlbumWorkspace({ target, canEdit }: { target?: ContentTarget; canEdit?:
 	}
 
 	const query = search.trim().toLocaleLowerCase();
+	const photoTable = useRef<TableRef>(null);
+	const captureRows = useTableRowMotion(photoTable, query, year);
+
+	function updateSearch(value: string, event?: Event) {
+		captureRows(value.slice(0, 150).trim().toLocaleLowerCase(), event);
+		setParams({ q: value || null }, event !== undefined);
+	}
+
 	const photos =
 		album?.photos.filter(
 			(photo) =>
@@ -396,7 +405,7 @@ function AlbumWorkspace({ target, canEdit }: { target?: ContentTarget; canEdit?:
 					allowClear
 					value={search}
 					maxLength={150}
-					onChange={(event) => setParams({ q: event.target.value }, true)}
+					onChange={(event) => updateSearch(event.target.value, event.nativeEvent)}
 				/>
 			)}
 			{album && (
@@ -546,7 +555,7 @@ function AlbumWorkspace({ target, canEdit }: { target?: ContentTarget; canEdit?:
 						/>
 					) : photos.length === 0 ? (
 						<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('albums.noResults')}>
-							<Button onClick={() => setParams({ q: null })}>{t('albums.clearSearch')}</Button>
+							<Button onClick={() => updateSearch('')}>{t('albums.clearSearch')}</Button>
 						</Empty>
 					) : (
 						<>
@@ -554,6 +563,7 @@ function AlbumWorkspace({ target, canEdit }: { target?: ContentTarget; canEdit?:
 								<AlbumMap photos={photos} onSelect={openPhoto} />
 							)}
 							<AlbumPhotos
+								tableRef={photoTable}
 								target={target}
 								photos={photos}
 								order={album.photos}
