@@ -31,6 +31,19 @@ class RadarControlTest(unittest.TestCase):
         with patch.object(module, "container", return_value=None):
             self.assertEqual(module.read_logs("runtime", 20), {"text": "", "truncated": False})
 
+    def test_deployment_logs_use_the_dedicated_bounded_file(self):
+        with tempfile.TemporaryDirectory() as directory, patch.object(module, "ROOT", Path(directory)):
+            self.assertEqual(module.read_logs("deployment", 20), {"text": "", "truncated": False})
+            log = Path(directory) / "operations.log"
+            log.write_bytes(b"old event\n" * (module.MAX_OPERATION_LOG_BYTES // 8))
+            with patch("builtins.print"):
+                module.report("Radar restarted")
+            self.assertLessEqual(log.stat().st_size, module.MAX_OPERATION_LOG_BYTES)
+            self.assertEqual(log.stat().st_mode & 0o777, 0o600)
+            newest = module.read_logs("deployment", 1)
+            self.assertTrue(newest["truncated"])
+            self.assertTrue(newest["text"].endswith(" Radar restarted\n"))
+
     def test_deploy_consumes_admitted_image_and_restores_previous_on_failure(self):
         with tempfile.TemporaryDirectory() as directory:
             pending = Path(directory) / "admitted"
@@ -41,6 +54,7 @@ class RadarControlTest(unittest.TestCase):
                 patch.object(module, "assert_image_loaded") as verify,
                 patch.object(module, "container", return_value={"image": CURRENT, "state": "running"}),
                 patch.object(module, "compose", side_effect=[module.Failure("test"), ""]) as compose,
+                patch.object(module, "report"),
             ):
                 with self.assertRaises(module.Failure):
                     module.deploy()

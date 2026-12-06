@@ -1,6 +1,7 @@
 #!/usr/bin/python3 -I
 """Fixed host capability for the AppleWatchChallengeRadar Compose project."""
 
+from datetime import datetime, timezone
 import fcntl
 import json
 import os
@@ -24,9 +25,9 @@ LEGACY_TIMER = "apple-watch-challenge-radar.timer"
 LEGACY_SERVICE = "apple-watch-challenge-radar.service"
 DOCKER = ("/usr/bin/docker", "--host=unix:///var/run/docker.sock")
 SYSTEMCTL = "/usr/bin/systemctl"
-JOURNALCTL = "/usr/bin/journalctl"
 ENV = {"PATH": "/usr/bin:/bin", "LANG": "C.UTF-8", "SYSTEMD_COLORS": "0"}
 MAX_LOG_BYTES = 64 * 1024
+MAX_OPERATION_LOG_BYTES = 256 * 1024
 
 
 class Failure(Exception):
@@ -130,15 +131,49 @@ def status(states=None, current=None):
     return result
 
 
+def operation_log_tail(limit):
+    try:
+        with (ROOT / "operations.log").open("rb") as log:
+            size = log.seek(0, os.SEEK_END)
+            log.seek(max(size - limit, 0))
+            data = log.read(limit)
+    except FileNotFoundError:
+        return b"", False
+    truncated = size > limit
+    if truncated:
+        _, _, data = data.partition(b"\n")
+    return data, truncated
+
+
+def report(message, error=False):
+    timestamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    line = f"{timestamp} {message}"
+    print(line, file=sys.stderr if error else sys.stdout, flush=True)
+    record = (line + "\n").encode("utf-8")
+    try:
+        retained, _ = operation_log_tail(MAX_OPERATION_LOG_BYTES - len(record))
+        with tempfile.NamedTemporaryFile(dir=ROOT, delete=False) as temporary:
+            path = Path(temporary.name)
+            try:
+                temporary.write(retained)
+                temporary.write(record)
+                temporary.flush()
+                os.replace(path, ROOT / "operations.log")
+            finally:
+                path.unlink(missing_ok=True)
+    except OSError:
+        print("Radar operation log could not be saved", file=sys.stderr, flush=True)
+
+
 def read_logs(source, tail):
-    if source == "runtime":
-        current = container()
-        if current is None:
-            return {"text": "", "truncated": False}
-        args = (*DOCKER, "logs", "--timestamps", "--tail", str(tail), current["id"])
-    else:
-        units = tuple(f"--unit={unit}" for unit in UNITS.values())
-        args = (JOURNALCTL, "--quiet", "--no-pager", "--output=short-iso", "--utc", "--lines", str(tail), *units)
+    if source == "deployment":
+        retained, truncated = operation_log_tail(MAX_LOG_BYTES)
+        data = b"".join(retained.splitlines(keepends=True)[-tail:])
+        return {"text": data.decode("utf-8", errors="replace"), "truncated": truncated}
+    current = container()
+    if current is None:
+        return {"text": "", "truncated": False}
+    args = (*DOCKER, "logs", "--timestamps", "--tail", str(tail), current["id"])
     retained = bytearray()
     truncated = False
     # Bound both the read time and the retained log size; stderr contains
@@ -231,11 +266,12 @@ def deploy():
             raise Failure("existing container image is outside the approved repository")
         assert_image_loaded(previous["image"])
     wait_args = ("up", "--detach", "--pull", "never", "--no-build", "--wait", "--wait-timeout", "75", SERVICE)
+    report(f"Deploying {image}")
     try:
         compose(image, *wait_args)
-        print(f"Deployed {image}", flush=True)
+        report(f"Deployed {image}")
     except Failure:
-        print(f"Deployment failed for {image}; restoring previous container", flush=True)
+        report(f"Deployment failed for {image}; restoring previous container", error=True)
         if previous and previous["state"] in ("running", "restarting"):
             compose(previous["image"], *wait_args)
         elif previous:
@@ -248,17 +284,23 @@ def deploy():
 def operate(action):
     with open(LOCK, "a", encoding="ascii") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        if action == "deploy":
-            deploy()
-            return
-        current = container()
-        if current is None or not IMAGE.fullmatch(current["image"]):
-            raise Failure("managed Radar container not found")
-        if action != "stop" and not legacy_quiesced():
-            raise Failure("legacy scheduler is active")
-        flags = () if action == "start" else ("--time", "150")
-        command((*DOCKER, action, *flags, current["id"]), timeout=180)
-        print(f"Completed {action} for {current['image']}", flush=True)
+        try:
+            if action == "deploy":
+                deploy()
+                return 0
+            current = container()
+            if current is None or not IMAGE.fullmatch(current["image"]):
+                raise Failure("managed Radar container not found")
+            if action != "stop" and not legacy_quiesced():
+                raise Failure("legacy scheduler is active")
+            flags = () if action == "start" else ("--time", "150")
+            command((*DOCKER, action, *flags, current["id"]), timeout=180)
+            report(f"Completed {action} for {current['image']}")
+            return 0
+        except (Failure, OSError, ValueError) as error:
+            detail = str(error) if isinstance(error, Failure) else "operation state unavailable"
+            report(f"Radar {action} failed: {detail}", error=True)
+            return 1
 
 
 def control(message):
@@ -281,11 +323,9 @@ def main():
         return 77
     if len(sys.argv) == 3 and sys.argv[1] == "--run" and sys.argv[2] in ACTIONS:
         try:
-            operate(sys.argv[2])
-            return 0
-        except (Failure, OSError, ValueError) as error:
-            detail = str(error) if isinstance(error, Failure) else "operation state unavailable"
-            print(f"Radar {sys.argv[2]} failed: {detail}", file=sys.stderr)
+            return operate(sys.argv[2])
+        except OSError:
+            print("Radar operation log or lock unavailable", file=sys.stderr)
             return 1
     if len(sys.argv) != 1:
         return 64

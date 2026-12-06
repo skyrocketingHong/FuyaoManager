@@ -102,7 +102,7 @@ sudo setfacl -m u:caddy:r-x /srv/fuyao-admin/data/public-page
 2. 将 `fuyao-radar-control` 安装为 root 持有的 `/usr/local/sbin/fuyao-radar-control`（0755），将 `fuyao-radar-operation@.service` 安装到 `/etc/systemd/system/`（0644）。用 `visudo -cf` 校验 `fuyao-radar.sudoers` 后，将其安装为 root 持有的 `/etc/sudoers.d/fuyao-radar`（0440）。执行 `systemctl daemon-reload`。sudo 规则只授权零参数控制程序。
 3. 针对服务器架构构建已验证的 Radar 提交，将镜像加载到主机 Docker，标签使用 `apple-watch-challenge-radar:<完整提交号>`，OCI 标签 `org.opencontainers.image.revision` 必须与之匹配。通过原子重命名将完整镜像标签写入 `/srv/apple-watch-challenge-radar/staged-image`。管理台提交固定动作，控制程序使用暂存镜像，禁用 Docker 拉取和构建。
 4. 从 Python 迁移时，先停用旧定时器并等待旧服务退出，再备份 SQLite 目录和发布日历，之后才调整属主和启动容器。两个调度器不得同时运行。设置 `FUYAO_ADMIN_RADAR_ENABLED=true` 并重启 Manager。管理员可在暂存镜像显示后点击「部署」，运维也可通过固定控制程序提交同一动作。
-5. 检查操作结果、容器健康状态、近期日志及既有日历公开地址。日历预览为只读，每文件上限 2 MiB。运行日志来自当前容器，部署日志包含四类运维操作。每次最多抓取 500 行并保留最多 64 KiB。
+5. 检查操作结果、容器健康状态、近期日志及既有日历公开地址。日历预览为只读，每文件上限 2 MiB。运行日志来自当前容器，部署日志来自 root 持有的独立文件，保留四类操作的近期记录，最多 256 KiB。每次最多抓取 500 行并保留最多 64 KiB。
 
 镜像切换失败时，控制程序尝试恢复上一份本地镜像和容器运行状态。验收前保留上一镜像。若需恢复 Python 调度，先停止容器，再按备份恢复数据并启用旧定时器。Manager 程序及管理台指针可独立回退。
 
