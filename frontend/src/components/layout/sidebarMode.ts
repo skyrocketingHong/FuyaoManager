@@ -1,5 +1,7 @@
 // Adapted from robot-platform/frontend/components/platform/sidebar/sidebarMode.ts.
-import { useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { flushSync } from 'react-dom';
+import { pageTransitionSupported } from '../../lib/navigation/pageTransition';
 
 export type SidebarMode = 'expanded' | 'icons';
 
@@ -34,4 +36,48 @@ export function writeSidebarMode(mode: SidebarMode): void {
 	} catch {
 		/* The current mode remains usable without persistent storage. */
 	}
+}
+
+export function useDesktopSidebarMode() {
+	const [mode, setMode] = useState(readSidebarMode);
+	const pending = useRef<SidebarMode | undefined>(undefined);
+	const transition = useRef<ViewTransition | undefined>(undefined);
+	const revision = useRef(0);
+
+	useEffect(() => {
+		const skip = () => transition.current?.skipTransition();
+		window.addEventListener('resize', skip);
+		return () => {
+			revision.current++;
+			window.removeEventListener('resize', skip);
+			skip();
+		};
+	}, []);
+
+	function toggle(keyboard: boolean) {
+		const next = (pending.current ?? mode) === 'expanded' ? 'icons' : 'expanded';
+		pending.current = next;
+		writeSidebarMode(next);
+		const requested = ++revision.current;
+		const update = () => {
+			if (requested !== revision.current) return;
+			pending.current = undefined;
+			setMode(next);
+		};
+		if (transition.current || !pageTransitionSupported() ||
+			!globalThis.CSS?.supports('selector(:active-view-transition-type(sidebar-mode))')) {
+			transition.current?.skipTransition();
+			update();
+			return;
+		}
+		const types = keyboard ? ['sidebar-mode', 'sidebar-mode-keyboard'] : ['sidebar-mode'];
+		const active = document.startViewTransition({ update: () => flushSync(update), types });
+		transition.current = active;
+		const done = () => {
+			if (transition.current === active) transition.current = undefined;
+		};
+		void active.finished.then(done, done);
+	}
+
+	return { mode, toggle };
 }

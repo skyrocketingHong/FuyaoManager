@@ -7,7 +7,6 @@ import {
 	useId,
 	useLayoutEffect,
 	useRef,
-	useState,
 	useSyncExternalStore,
 	type ReactNode
 } from 'react';
@@ -35,7 +34,7 @@ import { ProgressiveBlur } from './ProgressiveBlur';
 import { usePlatformDecoration } from '../decoration/PlatformDecoration';
 import CaddyIcon from '../CaddyIcon';
 import Sidebar from './Sidebar';
-import { readSidebarMode, useNarrowSidebar, writeSidebarMode } from './sidebarMode';
+import { useDesktopSidebarMode, useNarrowSidebar } from './sidebarMode';
 import { allowSitePage } from '../../lib/navigation/workspace';
 
 const navIcons: Partial<Record<string, IconName>> = {
@@ -91,7 +90,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
 		if (session.status === 'authenticated') void loadSiteList();
 	}, [session.status, session.user?.id, authGeneration]);
 
-	const [desktopMode, setDesktopMode] = useState(readSidebarMode);
+	const { mode: desktopMode, toggle: toggleDesktopMode } = useDesktopSidebarMode();
 	const narrow = useNarrowSidebar();
 	const sidebarMode = narrow ? 'icons' : desktopMode;
 	const sidebarId = useId();
@@ -106,10 +105,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
 			aria-controls={sidebarId}
 			title={sidebarAction}
 			onClick={(event) => {
-				const next = sidebarExpanded ? 'icons' : 'expanded';
-				writeSidebarMode(next);
-				setDesktopMode(next);
 				event.currentTarget.focus({ preventScroll: true });
+				toggleDesktopMode(event.detail === 0);
 			}}
 		>
 			<Icon name={sidebarExpanded ? 'panelLeftClose' : 'panelLeftOpen'} size={18} />

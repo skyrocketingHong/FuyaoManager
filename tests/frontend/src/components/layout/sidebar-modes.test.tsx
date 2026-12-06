@@ -192,6 +192,34 @@ describe('sidebar modes', () => {
 		}
 	});
 
+	it('settles the latest explicit toggle before a skipped visual update can run', async () => {
+		renderAt('/sites');
+		await screen.findByText('page-sites');
+		const skipped = vi.fn();
+		const start = vi.fn((_options: StartViewTransitionOptions) => ({
+			finished: new Promise<void>(() => {}),
+			skipTransition: skipped
+		}));
+		vi.stubGlobal('CSS', { ...globalThis.CSS, supports: () => true });
+		Object.defineProperty(document, 'startViewTransition', { configurable: true, value: start });
+
+		try {
+			const button = modeButton()!;
+			fireEvent.click(button);
+			const options = start.mock.lastCall?.[0];
+			expect(options?.types).toEqual(['sidebar-mode', 'sidebar-mode-keyboard']);
+			expect(localStorage.getItem(sidebarModeStorageKey)).toBe('icons');
+			fireEvent.click(button);
+			expect(skipped).toHaveBeenCalledOnce();
+			await act(async () => { await options?.update?.(); });
+			expect(shell()?.dataset.sidebar).toBe('expanded');
+			expect(localStorage.getItem(sidebarModeStorageKey)).toBe('expanded');
+			expect(document.activeElement).toBe(button);
+		} finally {
+			Reflect.deleteProperty(document, 'startViewTransition');
+		}
+	});
+
 	it('loads the legacy hidden preference as an icon rail and defaults unknown values to expanded', async () => {
 		localStorage.setItem(sidebarModeStorageKey, 'hidden');
 		const first = renderAt('/sites');

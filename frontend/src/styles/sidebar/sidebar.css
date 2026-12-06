@@ -251,16 +251,41 @@
 		min-inline-size: var(--sidebar-expanded-width);
 		box-shadow: 8px 12px 30px color-mix(in srgb, var(--foreground) 18%, transparent);
 	}
+}
 
-	@media (prefers-reduced-motion: no-preference) {
-		.app-sider {
-			transition: flex-basis var(--motion-slow) ease-in-out;
-		}
+:root:active-view-transition-type(sidebar-mode) .app-sider {
+	view-transition-name: sidebar-mode-panel;
+}
 
-		.sidebar-panel {
-			transition: min-inline-size var(--motion-slow) ease-in-out;
-		}
-	}
+:root:active-view-transition-type(sidebar-mode) .shell-main {
+	view-transition-name: sidebar-mode-workspace;
+}
+
+:root:active-view-transition-type(sidebar-mode) #workspace {
+	view-transition-name: none;
+}
+
+:root:active-view-transition-type(sidebar-mode-keyboard) {
+	--sidebar-mode-duration: var(--motion-mid);
+}
+
+::view-transition-group(sidebar-mode-panel),
+::view-transition-group(sidebar-mode-workspace) {
+	animation-duration: var(--sidebar-mode-duration, var(--motion-slow));
+	animation-timing-function: ease-in-out;
+}
+
+::view-transition-image-pair(sidebar-mode-panel),
+::view-transition-image-pair(sidebar-mode-workspace) {
+	overflow: clip;
+}
+
+::view-transition-old(sidebar-mode-panel),
+::view-transition-new(sidebar-mode-panel),
+::view-transition-old(sidebar-mode-workspace),
+::view-transition-new(sidebar-mode-workspace) {
+	object-fit: none;
+	object-position: left top;
 }
 
 @media (prefers-reduced-motion: no-preference) {
