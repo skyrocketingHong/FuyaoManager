@@ -34,10 +34,11 @@ describe('sidebar layout', () => {
 		expect(sidebarCss).toContain('-webkit-line-clamp: 2');
 	});
 
-	it('slides the inset indicator within the group under normal motion', () => {
-		const selection = rule(sidebarCss, '.sidebar-nav-list[data-selected]::before');
+	it('keeps the shared inset indicator outside the link hit targets', () => {
+		const selection = rule(sidebarCss, '.sidebar-selection');
 		expect(selection).toContain('pointer-events: none');
-		expect(selection).toContain('inset: 0 var(--sidebar-row-inset) auto');
-		expect(sidebarCss).toMatch(/@media \(prefers-reduced-motion: no-preference\)\s*\{\s*\.sidebar-nav-list\[data-slide\]::before\s*\{\s*transition: transform var\(--motion-mid\) ease-in-out/);
+		expect(selection).toContain('var(--sidebar-row-inset)');
+		expect(selection).toContain('var(--sidebar-row-height)');
+		expect(rule(sidebarCss, '.sidebar-nav')).toContain('position: relative');
 	});
 });

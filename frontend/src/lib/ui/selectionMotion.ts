@@ -11,26 +11,37 @@ export function animateSelection(
 	from: PillBounds,
 	to: PillBounds,
 	input: SelectionInput,
-	reducedMotion: boolean
+	reducedMotion: boolean,
+	axis: 'horizontal' | 'vertical' = 'horizontal'
 ) {
 	if (reducedMotion) return indicator.animate([{ opacity: 0.45 }, { opacity: 1 }], { duration: 150 });
 
-	const movingRight = from.left + from.width / 2 < to.left + to.width / 2;
-	const front = 0.65;
-	const back = 0.35;
-	const left = from.left + (to.left - from.left) * (movingRight ? back : front);
-	const fromRight = from.left + from.width;
-	const toRight = to.left + to.width;
-	const right = fromRight + (toRight - fromRight) * (movingRight ? front : back);
-	const height = (from.height + to.height) * 0.5 * 0.85;
-	const centerY = (from.top + from.height / 2 + to.top + to.height / 2) / 2;
+	const horizontal = axis === 'horizontal';
+	const start = horizontal ? 'left' : 'top';
+	const span = horizontal ? 'width' : 'height';
+	const crossStart = horizontal ? 'top' : 'left';
+	const crossSpan = horizontal ? 'height' : 'width';
+	const fromEnd = from[start] + from[span];
+	const toEnd = to[start] + to[span];
+	const forward = to[start] + toEnd >= from[start] + fromEnd;
+	const near = from[start] + (to[start] - from[start]) * (forward ? 0.35 : 0.65);
+	const far = fromEnd + (toEnd - fromEnd) * (forward ? 0.65 : 0.35);
+	const crossSize = (from[crossSpan] + to[crossSpan]) * 0.5 * 0.85;
+	const crossCenter = (from[crossStart] + from[crossSpan] / 2 + to[crossStart] + to[crossSpan] / 2) / 2;
+	const midpoint = {
+		...to,
+		[start]: near,
+		[span]: far - near,
+		[crossStart]: crossCenter - crossSize / 2,
+		[crossSpan]: crossSize
+	};
 	const frame = (bounds: PillBounds, offset: number) => ({
 		offset,
 		transform: `translate(${bounds.left - to.left}px, ${bounds.top - to.top}px) scale(${bounds.width / to.width}, ${bounds.height / to.height})`
 	});
 	return indicator.animate([
 		frame(from, 0),
-		frame({ left, top: centerY - height / 2, width: right - left, height }, 0.5),
+		frame(midpoint, 0.5),
 		frame(to, 1)
 	], { duration: selectionDuration(input), easing: 'ease-in-out' });
 }

@@ -1,5 +1,7 @@
 // The grouped scroll region follows the robot-platform sidebar layout.
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { animateSelection, type SelectionInput } from '../../lib/ui/selectionMotion';
+import { useReducedMotion } from '../../lib/ui/useReducedMotion';
 import SidebarLink from './SidebarLink';
 
 export interface SidebarNavItem {
@@ -19,55 +21,7 @@ function NavigationGroup({ group, selected, compact }: {
 	selected: string | null;
 	compact: boolean;
 }) {
-	const list = useRef<HTMLUListElement>(null);
-	const previous = useRef<string | null>(null);
 	const headingLines = compact && /^(\p{Script=Han}{2,3}?)(\p{Script=Han}{2,3})$/u.exec(group.label);
-
-	useLayoutEffect(() => {
-		const node = list.current;
-		const row = node?.querySelector<HTMLAnchorElement>('a[aria-current]')?.parentElement;
-		const animate = previous.current !== null && selected !== previous.current;
-		previous.current = selected;
-		if (!node || !row) return;
-
-		let top = row.offsetTop;
-		let height = row.offsetHeight;
-		let width = node.offsetWidth;
-		const position = (moving: boolean) => {
-			node.toggleAttribute('data-slide', moving);
-			node.style.setProperty('--sidebar-selection-top', `${top}px`);
-			node.style.setProperty('--sidebar-selection-height', `${height}px`);
-		};
-		const scroller = node.closest('.sidebar-nav');
-		let scrollDelta = 0;
-		if (scroller) {
-			const bounds = scroller.getBoundingClientRect();
-			const target = row.getBoundingClientRect();
-			if (target.top < bounds.top) scrollDelta = target.top - bounds.top;
-			else if (target.bottom > bounds.bottom) scrollDelta = target.bottom - bounds.bottom;
-			if (scrollDelta) scroller.scrollTop += scrollDelta;
-		}
-		position(animate && scrollDelta === 0);
-		const onScroll = () => node.removeAttribute('data-slide');
-		scroller?.addEventListener('scroll', onScroll, { passive: true });
-
-		const observer = new ResizeObserver(() => {
-			const nextTop = row.offsetTop;
-			const nextHeight = row.offsetHeight;
-			const nextWidth = node.offsetWidth;
-			if (top === nextTop && height === nextHeight && width === nextWidth) return;
-			top = nextTop;
-			height = nextHeight;
-			width = nextWidth;
-			position(false);
-		});
-		observer.observe(node);
-		observer.observe(row);
-		return () => {
-			observer.disconnect();
-			scroller?.removeEventListener('scroll', onScroll);
-		};
-	}, [compact, selected]);
 
 	return (
 		<div className="sidebar-group">
@@ -81,7 +35,7 @@ function NavigationGroup({ group, selected, compact }: {
 					) : group.label}
 				</span>
 			</p>
-			<ul ref={list} className="sidebar-nav-list" aria-label={group.label} data-selected={selected ? '' : undefined}>
+			<ul className="sidebar-nav-list" aria-label={group.label}>
 				{group.items.map(({ to, label, icon }) => (
 					<li key={to}>
 						<SidebarLink
@@ -106,8 +60,71 @@ export default function SidebarNav({ groups, selected, compact, label }: {
 	compact: boolean;
 	label: string;
 }) {
+	const nav = useRef<HTMLElement>(null);
+	const indicator = useRef<HTMLSpanElement>(null);
+	const moving = useRef<Animation>(undefined);
+	const previous = useRef<{ row: HTMLElement; compact: boolean }>(undefined);
+	const input = useRef<SelectionInput>(undefined);
+	const reducedMotion = useReducedMotion();
+
+	useLayoutEffect(() => () => moving.current?.cancel(), []);
+	useLayoutEffect(() => {
+		const scroller = nav.current;
+		const marker = indicator.current;
+		if (!scroller || !marker) return;
+		const row = scroller.querySelector<HTMLElement>('.sidebar-row[aria-current="page"]');
+		const before = previous.current;
+		const modality = input.current ?? (window.matchMedia('(pointer: coarse)').matches ? 'touch' : 'mouse');
+		input.current = undefined;
+		previous.current = row ? { row, compact } : undefined;
+		if (!row) {
+			moving.current?.cancel();
+			return;
+		}
+
+		const from = marker.getBoundingClientRect();
+		moving.current?.cancel();
+		moving.current = undefined;
+		let top = row.offsetTop;
+		const bounds = scroller.getBoundingClientRect();
+		const target = row.getBoundingClientRect();
+		const scrollDelta = target.top < bounds.top ? target.top - bounds.top
+			: target.bottom > bounds.bottom ? target.bottom - bounds.bottom : 0;
+		if (scrollDelta) scroller.scrollTop += scrollDelta;
+		marker.style.setProperty('--sidebar-selection-top', `${top}px`);
+		const to = marker.getBoundingClientRect();
+		if (before && before.row !== row && before.row.isConnected && before.compact === compact &&
+			!scrollDelta && from.width && from.height && to.width && to.height && typeof marker.animate === 'function') {
+			moving.current = animateSelection(marker, from, to, modality, reducedMotion, 'vertical');
+		}
+
+		let width = scroller.clientWidth;
+		let height = scroller.clientHeight;
+		const observer = new ResizeObserver(() => {
+			const next = row.offsetTop;
+			if (next === top && width === scroller.clientWidth && height === scroller.clientHeight) return;
+			top = next;
+			width = scroller.clientWidth;
+			height = scroller.clientHeight;
+			moving.current?.cancel();
+			moving.current = undefined;
+			marker.style.setProperty('--sidebar-selection-top', `${top}px`);
+		});
+		observer.observe(scroller);
+		observer.observe(row);
+		return () => observer.disconnect();
+	}, [compact, selected, reducedMotion]);
+
 	return (
-		<nav className="sidebar-nav" aria-label={label}>
+		<nav ref={nav} className="sidebar-nav" aria-label={label}
+			onClickCapture={(event) => {
+				if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+				const pointer = (event.nativeEvent as PointerEvent).pointerType;
+				input.current = event.detail === 0 ? 'keyboard'
+					: pointer === 'touch' || pointer === 'pen' ? 'touch' : 'mouse';
+			}}>
+			<span ref={indicator} className="sidebar-selection" aria-hidden="true"
+				hidden={!groups.some(({ items }) => items.some(({ to }) => to === selected))} />
 			{groups.map((group) => (
 				<NavigationGroup
 					key={group.key}

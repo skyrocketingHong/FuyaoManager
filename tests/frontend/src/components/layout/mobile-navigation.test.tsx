@@ -296,6 +296,27 @@ it('keeps the site scope link in the scrolling controls on a narrow viewport', a
 	expect(localStorage.getItem(sidebarModeStorageKey)).toBeNull();
 });
 
+it('keeps one selection surface across groups and breakpoint changes', async () => {
+	renderAt('/content/posts');
+	await screen.findByText('page-posts');
+	const nav = sidebar().querySelector('.sidebar-nav')!;
+	const indicator = nav.querySelector('.sidebar-selection');
+	const before = nav.querySelector('[aria-current="page"]')!;
+	const next = screen.getByRole('link', { name: zh['nav.users'] });
+
+	expect(indicator).not.toBeNull();
+	expect(indicator?.getAttribute('aria-hidden')).toBe('true');
+	expect(before.closest('.sidebar-group')).not.toBe(next.closest('.sidebar-group'));
+	next.focus();
+	fireEvent.click(next);
+	await screen.findByText('page-users');
+	expect(nav.querySelector('[aria-current="page"]')).toBe(next);
+	expect(document.activeElement).toBe(next);
+	expect(nav.querySelector('.sidebar-selection')).toBe(indicator);
+	resizeViewport(false);
+	expect(nav.querySelector('.sidebar-selection')).toBe(indicator);
+});
+
 it('opens the rail account menu and restores focus on Escape', async () => {
 	renderAt('/sites');
 	await screen.findByText('page-sites');
