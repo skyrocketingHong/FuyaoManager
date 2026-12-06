@@ -13,6 +13,7 @@ import { TablePanel } from '../../components/Panel';
 import StatusTag from '../../components/StatusTag';
 import VersionText from '../../components/VersionText';
 import ThemeSourcesTable from './ThemeSourcesTable';
+import type { ModalMotionOrigin } from '../../components/useAnchoredModalMotion';
 import ThemeSitePicker from './ThemeSitePicker';
 import ThemeVersionUsage, { ThemeVersionReferences } from './ThemeVersionUsage';
 import { loadSiteList } from '../../lib/sites/site-list';
@@ -73,7 +74,7 @@ export default function ThemesCatalogPage() {
 	const expandedKeys = expanded?.generation === generation ? expanded.keys : [];
 	useLayoutEffect(() => { requestedExpansion.current = undefined; }, [disclosureScope]);
 	const catalog = useAdminQuery(listThemeCatalog, { retainOnError: true });
-	const [choice, setChoice] = useState<{ row: string; generation: number }>();
+	const [choice, setChoice] = useState<{ row: string; generation: number; open: boolean; origin: ModalMotionOrigin }>();
 	const [locate, setLocate] = useState<{ row: string; generation: number }>();
 	const [usage, setUsage] = useState<{ theme: Theme; generation: number; open: boolean; origin: DrawerMotionOrigin }>();
 	const [removalConflict, setRemovalConflict] = useState<{
@@ -85,9 +86,9 @@ export default function ThemesCatalogPage() {
 	const chosenTheme = !catalog.error && choice?.generation === generation
 		? catalog.data?.themes.find((theme) => theme.id === choice.row)
 		: undefined;
-	const chooseSite = (theme: Theme) => {
+	const chooseSite = (theme: Theme, origin: ModalMotionOrigin) => {
 		void loadSiteList(true);
-		setChoice({ row: theme.id, generation });
+		setChoice({ row: theme.id, generation, open: true, origin });
 	};
 	const removal = useAdminMutation();
 	const confirmDialog = useConfirmDialog(`${generation}:${authorized}`);
@@ -213,7 +214,9 @@ export default function ThemesCatalogPage() {
 					<div className="control-group">{actions}</div>
 				</div>
 			)}
-			<ThemeSitePicker theme={chosenTheme} onClose={() => setChoice(undefined)} />
+			<ThemeSitePicker theme={chosenTheme} open={!!choice?.open && !!chosenTheme} origin={choice?.origin}
+				onClose={() => setChoice((current) => current && { ...current, open: false })}
+				onClosed={() => setChoice((current) => current?.open && chosenTheme ? current : undefined)} />
 			<ThemeVersionUsage
 				theme={authorized && usage?.generation === generation ? usage.theme : undefined}
 				origin={usage?.origin}
@@ -309,7 +312,7 @@ export default function ThemesCatalogPage() {
 									</div>
 								)
 							},
-							{ title: t('themeSources.version'), width: 145, render: (_, theme) => <VersionText>{theme.version}</VersionText> },
+							{ title: t('themeSources.version'), width: 145, render: (_, theme) => <VersionText className="theme-catalog-version">{theme.version}</VersionText> },
 							{
 								title: t('themes.capabilitiesColumn'),
 								dataIndex: 'capabilities',
@@ -326,7 +329,14 @@ export default function ThemesCatalogPage() {
 								width: authorized ? 250 : 120,
 								render: (_: unknown, theme: Theme) => (
 									<div className="control-group">
-										<Button id={`choose-site-${theme.id}`} size="small" disabled={!!catalog.error} onClick={() => chooseSite(theme)}>
+										<Button id={`choose-site-${theme.id}`} size="small" disabled={!!catalog.error} onClick={(event) => {
+											const pointer = 'pointerType' in event.nativeEvent ? event.nativeEvent.pointerType : undefined;
+											chooseSite(theme, {
+												trigger: event.currentTarget,
+												surface: event.currentTarget.closest('tr') ?? undefined,
+												input: event.detail === 0 ? 'keyboard' : pointer && pointer !== 'mouse' ? 'touch' : 'mouse'
+											});
+										}}>
 											{t('themes.chooseSite')}
 										</Button>
 										{authorized && <Button
