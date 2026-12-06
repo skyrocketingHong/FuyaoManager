@@ -7,6 +7,11 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the
 product uses the `Y.M.P` version scheme. API and theme-contract versions
 are maintained separately.
 
+## 0.21.2 - 2026-12-06
+
+- Show builds, previews, automatic deployments, and release attempts in one site activity list. Publish or roll back from the matching artifact or release. Existing links still locate their records.
+- Allow 45 minutes for site builds by default and make the timeout configurable. Build failures distinguish a deadline, a service shutdown, and a process exit or signal.
+
 ## 0.21.1 - 2026-12-06
 
 - Carry matching article and site titles across navigation. Keep selection continuous across workspace tabs, sidebar groups, and split editor views.
