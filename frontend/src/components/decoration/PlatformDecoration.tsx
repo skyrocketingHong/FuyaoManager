@@ -1,19 +1,18 @@
-import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Button, Tooltip } from 'antd';
 import { t } from '../../lib/i18n/index';
 import { Temporal } from '../../lib/time/temporal';
 import { decorationSnapshot, subscribeDecoration } from '../../lib/ui/decorationPreferences';
-import { decorationEffects } from '../../lib/ui/decorationCatalog';
+import { decorationEffects, effectLabel } from '../../lib/ui/decorationCatalog';
 import { useReducedMotion } from '../../lib/ui/useReducedMotion';
-import { selectDecorationRules } from '../../lib/ui/decorationSchedule';
-import Snowfall from './Snowfall';
-import { HolidayScene } from './HolidayScenes';
-import { Fireworks } from './Fireworks';
+import { selectDecorationRules } from 'fuyao-decorations/schedule';
+import { mountDecoration, supportsReducedMotion } from 'fuyao-decorations';
+import 'fuyao-decorations/style.css';
 import Icon from '../icons/Icon';
 
 const availableEffects = new Set<string>(decorationEffects.map(({ id }) => id));
 const forcedColors = '(forced-colors: active)';
-const staticEffects = new Set([...availableEffects].filter(id => id !== 'snowfall' && id !== 'santa-flight' && id !== 'spring-blossoms' && id !== 'autumn-leaves'));
+const staticEffects = new Set([...availableEffects].filter(supportsReducedMotion));
 const unavailable = () => '';
 const noSubscription = () => () => {};
 const isDocumentVisible = () => !document.hidden;
@@ -46,6 +45,20 @@ function observeSchedule(checkTime: boolean, changed: () => void) {
 	};
 }
 
+function DecorationLayer({ id, paused, reduced }: { id: string; paused: boolean; reduced: boolean }) {
+	const element = useRef<HTMLDivElement>(null);
+	const renderer = useRef<ReturnType<typeof mountDecoration>>(null);
+	useLayoutEffect(() => {
+		const host = element.current;
+		if (!host) return;
+		const scene = mountDecoration(host, id, { reducedMotion: reduced, paused: host.hasAttribute('data-paused') });
+		renderer.current = scene;
+		return () => { scene.destroy(); renderer.current = null; };
+	}, [id, reduced]);
+	useLayoutEffect(() => { renderer.current?.setPaused(paused); }, [paused, id, reduced]);
+	return <div ref={element} className="platform-decoration" data-effect={id} data-paused={paused || undefined} aria-hidden="true" inert />;
+}
+
 // Adapted from robot-platform/frontend/components/platform/PlatformDecoration.tsx.
 export function usePlatformDecoration(eligible: boolean, sessionGeneration: number) {
 	const rules = useSyncExternalStore(subscribeDecoration, decorationSnapshot);
@@ -70,7 +83,7 @@ export function usePlatformDecoration(eligible: boolean, sessionGeneration: numb
 	const hidden = paused || !visible;
 	const single = active.length === 1 && decorationEffects.find(({ id }) => id === active[0]);
 	const label = single
-		? t(paused ? 'decoration.resume' : 'decoration.pause', { effect: t(single.label) })
+		? t(paused ? 'decoration.resume' : 'decoration.pause', { effect: effectLabel(single) })
 		: t(paused ? 'decoration.resumeAll' : 'decoration.pauseAll');
 	return {
 		control: active.length > 0 && (
@@ -80,10 +93,6 @@ export function usePlatformDecoration(eligible: boolean, sessionGeneration: numb
 					onClick={() => setPausedSession(paused ? undefined : sessionGeneration)} />
 			</Tooltip>
 		),
-		overlay: active.map(id => (
-			<div key={id} className="platform-decoration" data-effect={id} data-paused={hidden || undefined} aria-hidden="true" inert>
-				{id === 'snowfall' ? <Snowfall paused={hidden} /> : id !== 'memorial-day' && <>{id === 'fireworks' && !reduced && <Fireworks paused={hidden} />}<HolidayScene effect={id} /></>}
-			</div>
-		))
+		overlay: active.map(id => <DecorationLayer key={id} id={id} paused={hidden} reduced={reduced} />)
 	};
 }

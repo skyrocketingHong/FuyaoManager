@@ -60,6 +60,10 @@ export function setLocale(locale: Locale): void {
 	emit();
 }
 
+export function hasMessage(key: string): key is MessageKey {
+	return Object.hasOwn(dictionaries['en-US'], key);
+}
+
 export function t(key: MessageKey, vars: Record<string, string | number> = {}): string {
 	const template = dictionaries[state.locale][key] ?? dictionaries['en-US'][key] ?? key;
 	return template.replace(/\{(\w+)\}/g, (_, name: string) => String(vars[name] ?? `{${name}}`));

@@ -11,7 +11,7 @@ import { Temporal } from '../../../../../frontend/src/lib/time/temporal';
 import {
 	decorationSnapshot, decorationStorageKey, initDecorationPreferences, readDecorationRules, updateDecorationRules
 } from '../../../../../frontend/src/lib/ui/decorationPreferences';
-import { normalizeDecorationSchedule, selectDecorationRules, type DecorationRule } from '../../../../../frontend/src/lib/ui/decorationSchedule';
+import { normalizeDecorationSchedule, selectDecorationRules, type DecorationRule } from 'fuyao-decorations/schedule';
 
 const snowfall = new Set(['snowfall']);
 const always: DecorationRule = { id: 'always', effect: 'snowfall', enabled: true, schedule: { mode: 'always' } };

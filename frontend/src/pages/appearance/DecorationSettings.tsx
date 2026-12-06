@@ -1,15 +1,17 @@
 // Schedule table adapted from robot-platform/modules/frontend-appearance/ui/src/DecorationSettings.tsx.
-import { useRef, useState, useSyncExternalStore } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Button, Switch, type TableProps, type TableRef } from 'antd';
-import { decorationEffects, presetRules, type DecorationEffect } from '../../lib/ui/decorationCatalog';
+import { decorationEffects, effectLabel, presetLabel, presetRules, type DecorationEffect } from '../../lib/ui/decorationCatalog';
 import DataTable from '../../components/DataTable';
 import Icon from '../../components/icons/Icon';
 import { TablePanel } from '../../components/Panel';
 import { ReorderFeedback, ReorderHandle } from '../../components/ReorderHandle';
-import { t } from '../../lib/i18n/index';
+import { i18nSnapshot, subscribeI18n, t } from '../../lib/i18n/index';
 import { useConfirmDialog } from '../../lib/ui/confirmation';
 import { decorationSnapshot, subscribeDecoration, updateDecorationRules } from '../../lib/ui/decorationPreferences';
-import { sameDecorationSchedule, type DecorationRule } from '../../lib/ui/decorationSchedule';
+import { mountDecorationCalendar } from 'fuyao-decorations/calendar-widget';
+import 'fuyao-decorations/calendar-widget.css';
+import { sameDecorationSchedule, type DecorationRule } from 'fuyao-decorations/schedule';
 import { useTableEditMotion } from '../../lib/ui/useTableRowMotion';
 import { useReorder } from '../../lib/ui/useReorder';
 import { DecorationRuleForm, decorationScheduleLabel } from './DecorationRuleForm';
@@ -18,6 +20,28 @@ import './decoration-settings.css';
 export default function DecorationSettings({ effects = decorationEffects }: { effects?: readonly DecorationEffect[] }) {
 	if (effects.length === 0) return null;
 	return <DecorationScheduleTable effects={effects} />;
+}
+
+function DecorationCalendar({ effects, rules }: { effects: readonly DecorationEffect[]; rules: readonly DecorationRule[] }) {
+	const { locale } = useSyncExternalStore(subscribeI18n, i18nSnapshot);
+	const host = useRef<HTMLDivElement>(null);
+	const widget = useRef<{ locale: string; handle: ReturnType<typeof mountDecorationCalendar> }>(null);
+	const labels = useMemo(() => new Map(effects.map(effect => [effect.id, effectLabel(effect)])), [effects, locale]);
+
+	useLayoutEffect(() => {
+		if (!host.current) return;
+		if (widget.current?.locale === locale) {
+			widget.current.handle.update({ rules, labels });
+		} else {
+			widget.current?.handle.destroy();
+			widget.current = { locale, handle: mountDecorationCalendar(host.current, { rules, labels, locale }) };
+		}
+	}, [rules, labels, locale]);
+	useLayoutEffect(() => () => {
+		widget.current?.handle.destroy();
+		widget.current = null;
+	}, []);
+	return <div ref={host} className="decoration-calendar" />;
 }
 
 function DecorationScheduleTable({ effects }: { effects: readonly DecorationEffect[] }) {
@@ -39,7 +63,7 @@ function DecorationScheduleTable({ effects }: { effects: readonly DecorationEffe
 	});
 	const labelFor = (rule: DecorationRule) => {
 		const effect = effects.find(({ id }) => id === rule.effect);
-		return effect ? t(effect.label) : t('decoration.unavailableEffect', { effect: rule.effect });
+		return effect ? effectLabel(effect) : t('decoration.unavailableEffect', { effect: rule.effect });
 	};
 	const deleteRule = async (rule: DecorationRule, index: number) => {
 		const accepted = await confirm({
@@ -68,9 +92,9 @@ function DecorationScheduleTable({ effects }: { effects: readonly DecorationEffe
 		{
 			title: t('decoration.schedule'), key: 'schedule', render: (_, rule) => {
 				const effect = effects.find(item => item.id === rule.effect);
-				const preset = effect?.presets.find(item => sameDecorationSchedule(item.schedule, rule.schedule));
+				const preset = effect?.presets?.find(item => sameDecorationSchedule(item.schedule, rule.schedule));
 				const label = decorationScheduleLabel(rule.schedule);
-				return <>{preset && t(preset.label) !== label && <strong>{t(preset.label)} · </strong>}{label}
+				return <>{preset && presetLabel(preset) !== label && <strong>{presetLabel(preset)} · </strong>}{label}
 					{rule.dateRange && <span className="subtle"> · {t('decoration.range', rule.dateRange)}</span>}</>;
 			}
 		},
@@ -94,32 +118,35 @@ function DecorationScheduleTable({ effects }: { effects: readonly DecorationEffe
 	];
 
 	return (
-		<TablePanel title={t('decoration.title')} contentRef={reorder.listRef}
-			actions={<div className="control-group">
-				<Button disabled={missingPresets(rules).length === 0} onClick={(event) => {
-					captureEdit(event.nativeEvent);
-					updateDecorationRules(current => [...current, ...missingPresets(current)]);
-				}}>{t('decoration.importPresets')}</Button>
-				<Button ref={addButton} icon={<Icon name="plus" size={16} />}
-				onClick={() => setEditor({ open: true })}>{t('decoration.add')}</Button></div>}>
-			<ReorderFeedback reorder={reorder} />
-			<DataTable tableRef={tableRef} className="decoration-rules" dataSource={rules} columns={columns} rowKey="id" pagination={false}
-				scroll={{ x: 'max-content' }} scrollLabel={t('decoration.title')}
-				onRow={() => ({ className: 'reorder-item' })} locale={{ emptyText: t('decoration.empty') }} />
-			{editor && <DecorationRuleForm effects={effects} open={editor.open} rule={editor.rule}
-				onClose={() => setEditor({ ...editor, open: false })} onRemove={() => setEditor(undefined)}
-				onSave={(draft) => {
-					const editedId = editor.rule?.id;
-					if (editedId) {
-						updateDecorationRules((current) => current.map((rule) => rule.id === editedId ? { ...rule, ...draft } : rule));
-					} else {
-						captureEdit();
-						const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
-							byte.toString(16).padStart(2, '0')).join('');
-						updateDecorationRules((current) => [...current, { ...draft, id, enabled: true }]);
-					}
-					setEditor({ ...editor, open: false });
-				}} />}
-		</TablePanel>
+		<div className="decoration-schedule-layout">
+			<DecorationCalendar effects={effects} rules={rules} />
+			<TablePanel title={t('decoration.title')} contentRef={reorder.listRef}
+				actions={<div className="control-group">
+					<Button disabled={missingPresets(rules).length === 0} onClick={(event) => {
+						captureEdit(event.nativeEvent);
+						updateDecorationRules(current => [...current, ...missingPresets(current)]);
+					}}>{t('decoration.importPresets')}</Button>
+					<Button ref={addButton} icon={<Icon name="plus" size={16} />}
+					onClick={() => setEditor({ open: true })}>{t('decoration.add')}</Button></div>}>
+				<ReorderFeedback reorder={reorder} />
+				<DataTable tableRef={tableRef} className="decoration-rules" dataSource={rules} columns={columns} rowKey="id" pagination={false}
+					scroll={{ x: 'max-content' }} scrollLabel={t('decoration.title')}
+					onRow={() => ({ className: 'reorder-item' })} locale={{ emptyText: t('decoration.empty') }} />
+				{editor && <DecorationRuleForm effects={effects} open={editor.open} rule={editor.rule}
+					onClose={() => setEditor({ ...editor, open: false })} onRemove={() => setEditor(undefined)}
+					onSave={(draft) => {
+						const editedId = editor.rule?.id;
+						if (editedId) {
+							updateDecorationRules((current) => current.map((rule) => rule.id === editedId ? { ...rule, ...draft } : rule));
+						} else {
+							captureEdit();
+							const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
+								byte.toString(16).padStart(2, '0')).join('');
+							updateDecorationRules((current) => [...current, { ...draft, id, enabled: true }]);
+						}
+						setEditor({ ...editor, open: false });
+					}} />}
+			</TablePanel>
+		</div>
 	);
 }

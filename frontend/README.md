@@ -9,7 +9,7 @@ Platform administrators use `/services/apple-watch-challenge-radar` to deploy th
 From the repository root:
 
 ```bash
-npm --prefix frontend ci
+npm --prefix frontend install
 npm run frontend:dev
 npm run frontend:check
 npm --prefix frontend test -- --maxWorkers=2
@@ -17,5 +17,7 @@ npm run frontend:build
 npm run api:generate
 npm run api:check
 ```
+
+The console installs FuyaoDecorations from the versioned npm archive in `frontend/vendor/`. The package supplies the artwork, renderer, presets and schedule matching. FuyaoManager owns the settings UI, local preferences and session controls. The archive is part of the repository, so the frontend build needs no checkout of the decoration project.
 
 The development server proxies `/api` to the local backend. Setup and authentication are documented in the [project README](../README.md). `src/lib/api/schema.d.ts` is generated from `contracts/openapi/openapi.yaml`. Test suites live under `tests/` at the repository root and mirror `src/`; see the [tests README](../tests/README.md).

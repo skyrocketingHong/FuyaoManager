@@ -61,6 +61,7 @@ web_modules/
 
 # Output of 'npm pack'
 *.tgz
+!frontend/vendor/fuyao-decorations-*.tgz
 
 # Yarn Integrity file
 .yarn-integrity

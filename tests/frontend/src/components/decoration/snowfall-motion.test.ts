@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { expect, it, vi } from 'vitest';
-import { makeCrystal, snowbankHeight, startSnowfall } from '../../../../../frontend/src/components/decoration/snowfallMotion';
+import { makeCrystal, snowbankHeight, startSnowfall } from 'fuyao-decorations/snow';
 
 it('releases a dragged crystal from the pointer position and deposits snow beneath the landing', () => {
 	const field = document.createElement('div');

@@ -1,9 +1,9 @@
-import { normalizeCalendarInterval } from '../time/calendarInterval';
+import { normalizeCalendarInterval } from 'fuyao-decorations/calendar';
 import { appearanceStorageKey } from '../theme/index';
 import { allPresetRules, holidayRules, presetRuleId } from './decorationCatalog';
 import {
 	normalizeDecorationDateRange, normalizeDecorationSchedule, sameDecorationSchedule, type DecorationRule
-} from './decorationSchedule';
+} from 'fuyao-decorations/schedule';
 
 export const decorationStorageKey = 'fuyao-manager-decoration:v3';
 const previousCalendarKey = 'fuyao-manager-decoration:v2';

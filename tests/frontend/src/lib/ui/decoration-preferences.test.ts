@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
-import { calendarStartDate } from '../../../../../frontend/src/lib/time/calendarInterval';
+import { calendarStartDate } from 'fuyao-decorations/calendar';
 import { Temporal } from '../../../../../frontend/src/lib/time/temporal';
 import { allPresetRules, decorationEffects, holidayRules } from '../../../../../frontend/src/lib/ui/decorationCatalog';
 import {
 	decorationSnapshot, decorationStorageKey, initDecorationPreferences, readDecorationRules, updateDecorationRules
 } from '../../../../../frontend/src/lib/ui/decorationPreferences';
-import { decorationHolidays, decorationSolarTerms, normalizeDecorationSchedule, selectDecorationRules, type DecorationRule } from '../../../../../frontend/src/lib/ui/decorationSchedule';
+import { decorationHolidays, decorationSolarTerms, normalizeDecorationSchedule, selectDecorationRules, type DecorationRule } from 'fuyao-decorations/schedule';
 
 const v1 = 'fuyao-manager-decoration:v1';
 const effects = new Set<string>(decorationEffects.map(effect => effect.id));
@@ -145,8 +145,10 @@ it('keeps the one-day Labour and National Day windows in a customized v1 list', 
 
 it.each([false, true])('retains v1 choices through a build missing festivals (snow installed: %s)', async snowInstalled => {
 	vi.resetModules();
-	vi.doMock('../../../../../frontend/src/lib/ui/decorationPacks/festivals', () => ({ default: [] }));
-	if (!snowInstalled) vi.doMock('../../../../../frontend/src/lib/ui/decorationPacks/snow', () => ({ default: [] }));
+	vi.doMock('fuyao-decorations/catalog', async importOriginal => {
+		const catalog = await importOriginal<typeof import('fuyao-decorations/catalog')>();
+		return { ...catalog, decorationPacks: catalog.decorationPacks.filter(pack => snowInstalled && pack.id === 'decoration.snow') };
+	});
 	try {
 		const reduced = await import('../../../../../frontend/src/lib/ui/decorationPreferences');
 		localStorage.setItem(v1, JSON.stringify([previousDefaults[1], { ...previousDefaults[5], enabled: false }]));
@@ -169,8 +171,7 @@ it.each([false, true])('retains v1 choices through a build missing festivals (sn
 			expect(activeOn(restored, '2026-05-02T12:00')).toEqual(['harbour-shift', 'spring-blossoms']);
 		} finally { stopStock(); }
 	} finally {
-		vi.doUnmock('../../../../../frontend/src/lib/ui/decorationPacks/festivals');
-		vi.doUnmock('../../../../../frontend/src/lib/ui/decorationPacks/snow');
+		vi.doUnmock('fuyao-decorations/catalog');
 		vi.resetModules();
 	}
 });

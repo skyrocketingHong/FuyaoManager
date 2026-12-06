@@ -9,7 +9,7 @@ React、TypeScript 和 Ant Design 管理台提供平台内容、站点工作区�
 在仓库根目录执行：
 
 ```bash
-npm --prefix frontend ci
+npm --prefix frontend install
 npm run frontend:dev
 npm run frontend:check
 npm --prefix frontend test -- --maxWorkers=2
@@ -17,5 +17,7 @@ npm run frontend:build
 npm run api:generate
 npm run api:check
 ```
+
+管理台从 `frontend/vendor/` 中的指定版本 npm 归档安装 FuyaoDecorations。归档提供插画、渲染器、预设与排班匹配，FuyaoManager 负责设置界面、浏览器偏好和会话控制。前端构建直接读取仓库中的归档。
 
 开发服务器将 `/api` 代理到本地后端。环境配置与登录方式见[项目说明](../README_ZH.md)。`src/lib/api/schema.d.ts` 由 `contracts/openapi/openapi.yaml` 生成。测试位于仓库根目录 `tests/`，镜像 `src/` 结构，见[测试说明](../tests/README_ZH.md)。

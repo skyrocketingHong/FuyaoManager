@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import {
 	calendarStartDate, matchesCalendarInterval, normalizeCalendarInterval, toLunarDateText, type CalendarInterval
-} from '../../../../../frontend/src/lib/time/calendarInterval';
+} from 'fuyao-decorations/calendar';
 import { Temporal } from '../../../../../frontend/src/lib/time/temporal';
 
 const base: CalendarInterval = { mode: 'calendar', calendar: 'gregorian', start: '2024-12-31', days: 1, repeat: 'once' };

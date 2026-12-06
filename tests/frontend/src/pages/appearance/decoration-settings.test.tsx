@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { useState } from 'react';
 import { App, ConfigProvider } from 'antd';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { CalendarIntervalEditor } from '../../../../../frontend/src/components/CalendarIntervalEditor';
-import { calendarStartDate, type CalendarInterval } from '../../../../../frontend/src/lib/time/calendarInterval';
+import { calendarStartDate, type CalendarInterval } from 'fuyao-decorations/calendar';
 import DecorationSettings from '../../../../../frontend/src/pages/appearance/DecorationSettings';
 import { setLocale } from '../../../../../frontend/src/lib/i18n/index';
 import { allPresetRules, decorationEffects, holidayRules } from '../../../../../frontend/src/lib/ui/decorationCatalog';
@@ -39,6 +39,27 @@ it('hides the whole scheduling panel when there are no available effects', () =>
 	expect(screen.queryByText('Decoration schedule')).toBeNull();
 	expect(screen.queryByRole('button')).toBeNull();
 	expect(decorationSnapshot()).toHaveLength(1);
+});
+
+it('shows current layers in order and updates the selected calendar month after editing rules', async () => {
+	const first = { id: 'layer-a', effect: 'snowfall', enabled: true, schedule: { mode: 'always' } } as const;
+	const second = { ...first, id: 'layer-b', effect: 'lantern-court' };
+	updateDecorationRules(() => [first, second, { ...first, id: 'duplicate' }]);
+	const { container } = mount();
+	const names = (selector: string) => Array.from(container.querySelectorAll(selector), li => li.textContent);
+	expect(screen.getByRole('heading', { name: 'Active now' })).toBeTruthy();
+	const initial = names('.fuyao-calendar-active li');
+	expect(initial).toHaveLength(2);
+	expect(initial[0]).toBe('Snowfall');
+	fireEvent.click(screen.getByRole('button', { name: 'Next month' }));
+	const day = container.querySelector<HTMLButtonElement>('.fuyao-calendar-grid button[data-day]')!;
+	fireEvent.click(day);
+	expect(names('.fuyao-calendar-detail li')).toEqual(initial);
+	const month = container.querySelector('.fuyao-calendar-month')!.textContent;
+	act(() => updateDecorationRules(() => [second, first]));
+	expect(names('.fuyao-calendar-active li')).toEqual([...initial].reverse());
+	expect(names('.fuyao-calendar-detail li')).toEqual([...initial].reverse());
+	expect(container.querySelector('.fuyao-calendar-month')!.textContent).toBe(month);
 });
 
 it('offers effect-specific winter above general rules and preserves the existing layer order', async () => {

@@ -2,7 +2,7 @@
 import { Input, Select } from 'antd';
 import { LunarDay, LunarMonth, LunarYear } from 'tyme4ts';
 import { i18nSnapshot, t } from '../lib/i18n/index';
-import { calendarFrequencies, calendarStartDate, calendarYearLimits, toLunarDateText, type CalendarInterval } from '../lib/time/calendarInterval';
+import { calendarFrequencies, calendarStartDate, calendarYearLimits, toLunarDateText, type CalendarInterval } from 'fuyao-decorations/calendar';
 import { Temporal } from '../lib/time/temporal';
 import './calendar-interval.css';
 

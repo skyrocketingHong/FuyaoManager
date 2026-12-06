@@ -24,6 +24,7 @@
 		// name their declaration packages directly.
 		"baseUrl": ".",
 		"paths": {
+			"fuyao-decorations/*": ["node_modules/fuyao-decorations/dist/*"],
 			"react": ["node_modules/@types/react"],
 			"react/*": ["node_modules/@types/react/*"],
 			"react-dom": ["node_modules/@types/react-dom"],

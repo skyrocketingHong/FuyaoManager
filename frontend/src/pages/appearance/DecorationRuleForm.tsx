@@ -2,15 +2,15 @@
 import { useId, useState, type FormEvent } from 'react';
 import { Input, Modal, Select } from 'antd';
 import { CalendarIntervalEditor, calendarIntervalLabel } from '../../components/CalendarIntervalEditor';
-import { newCalendarInterval } from '../../lib/time/calendarInterval';
-import type { DecorationEffect } from '../../lib/ui/decorationCatalog';
+import { newCalendarInterval } from 'fuyao-decorations/calendar';
+import { effectLabel, presetLabel, type DecorationEffect } from '../../lib/ui/decorationCatalog';
 import { useUnsavedGuard } from '../../lib/editing/useUnsavedGuard';
 import { t } from '../../lib/i18n/index';
 import { Temporal } from '../../lib/time/temporal';
 import {
-	decorationHolidays, decorationSeasons, decorationSolarTerms, normalizeDecorationDateRange, normalizeDecorationSchedule,
+	decorationHolidays, decorationPeriods, decorationSolarTerms, normalizeDecorationDateRange, normalizeDecorationSchedule,
 	sameDecorationSchedule, type DecorationRule, type DecorationSchedule
-} from '../../lib/ui/decorationSchedule';
+} from 'fuyao-decorations/schedule';
 import { discardDraftOptions, useConfirmDialog } from '../../lib/ui/confirmation';
 
 type Draft = Pick<DecorationRule, 'effect' | 'schedule' | 'dateRange'>;
@@ -77,7 +77,7 @@ export function DecorationRuleForm({ open, rule, effects, onClose, onRemove, onS
 	});
 	const changeSchedule = (value: DecorationSchedule) => { setSchedule(value); setError(undefined); };
 	const timeFields = schedule.mode === 'daily' || schedule.mode === 'custom' ? schedule : null;
-	const effectOptions: { value: string; label: string; disabled?: boolean }[] = effects.map(({ id, label }) => ({ value: id, label: t(label) }));
+	const effectOptions: { value: string; label: string; disabled?: boolean }[] = effects.map(item => ({ value: item.id, label: effectLabel(item) }));
 	if (rule && !effectOptions.some(({ value }) => value === rule.effect)) {
 		effectOptions.push({ value: rule.effect, label: t('decoration.unavailableEffect', { effect: rule.effect }), disabled: true });
 	}
@@ -129,7 +129,7 @@ export function DecorationRuleForm({ open, rule, effects, onClose, onRemove, onS
 					<Select<string> id={fieldId('mode')} value={preset ? `preset:${preset.id}` : schedule.mode} virtual={false}
 						options={[
 							...(presets.length ? [{ label: t('decoration.effectPresets'),
-								options: presets.map(item => ({ value: `preset:${item.id}`, label: t(item.label) })) }] : []),
+								options: presets.map(item => ({ value: `preset:${item.id}`, label: presetLabel(item) })) }] : []),
 							{ label: t('decoration.generalRules'),
 								options: modes.map(value => ({ value, label: t(`decoration.schedule.${value}`) })) }
 						]}
@@ -161,7 +161,7 @@ export function DecorationRuleForm({ open, rule, effects, onClose, onRemove, onS
 				{schedule.mode === 'period' && <div className="decoration-rule-field">
 					<label htmlFor={fieldId('period')}>{t('decoration.season')}</label>
 					<Select id={fieldId('period')} value={schedule.period} virtual={false}
-						options={decorationSeasons.map(({ id: value }) => ({ value, label: t(`decoration.season.${value}`) }))}
+						options={decorationPeriods.map(({ id: value }) => ({ value, label: t(`decoration.season.${value}`) }))}
 						onChange={(period) => changeSchedule({ mode: 'period', period })} />
 				</div>}
 				{timeFields && <div className="decoration-rule-fields">

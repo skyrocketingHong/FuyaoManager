@@ -1,3 +1,21 @@
+.decoration-schedule-layout {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-4);
+	align-items: flex-start;
+}
+
+.decoration-calendar {
+	flex: 1 1 18rem;
+	min-inline-size: 0;
+	max-inline-size: 23rem;
+}
+
+.decoration-schedule-layout > .table-panel {
+	flex: 20 1 35rem;
+	min-inline-size: 0;
+}
+
 .decoration-rules th,
 .decoration-rules td {
 	white-space: nowrap;

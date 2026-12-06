@@ -26,6 +26,7 @@ function testImportsOutsidePackage(): Plugin {
 
 export default defineConfig({
 	plugins: [react(), testImportsOutsidePackage()],
+	optimizeDeps: { exclude: ['fuyao-decorations'] },
 	cacheDir: path.join(packageRoot, 'node_modules/.vite'),
 	server: {
 		// Same-origin development topology: the browser only talks to
