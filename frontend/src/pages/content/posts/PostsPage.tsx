@@ -3,6 +3,7 @@ import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Alert, Button, Input, Typography, type TableRef } from 'antd';
 import { useFeedback } from '../../../lib/ui/feedback';
+import { useTableRowMotion } from '../../../lib/ui/useTableRowMotion';
 import { useConfirmDialog } from '../../../lib/ui/confirmation';
 import Trans from '../../../components/i18n/Trans';
 import DataTable, { tableScrollContent } from '../../../components/DataTable';
@@ -73,8 +74,12 @@ function PostListWorkspace({ scope }: { scope: ReturnType<typeof useContentScope
 		},
 		[target, query, pageSize, ordering]
 	);
-	const identity = JSON.stringify([scope.key, query, pageSize, ordering?.field, ordering?.direction]);
+	const listIdentity = (text: string, sort?: PostListSort) =>
+		JSON.stringify([scope.key, text, pageSize, sort?.field, sort?.direction]);
+	const identity = listIdentity(query, ordering);
 	const results = useAdminBatches(identity, load, postsOf, postKey);
+	const captureRows = useTableRowMotion(tableRef, identity, scope.key, 'query',
+		results.error ? 'failed' : results.data ? 'ready' : 'loading');
 	const taxonomy = useAdminQuery(
 		useCallback((signal: AbortSignal) => target ? getPostTaxonomy(target, signal) : Promise.resolve(null), [target])
 	).data;
@@ -120,7 +125,8 @@ function PostListWorkspace({ scope }: { scope: ReturnType<typeof useContentScope
 
 	const editable =
 		scope.canEdit ?? (site !== null && (site.role === 'owner' || site.role === 'editor'));
-	function searchPosts(value: string) {
+	function searchPosts(value: string, event?: { nativeEvent: Event }) {
+		captureRows(listIdentity(value, ordering), event?.nativeEvent);
 		setSearch(value);
 		setQuery(value);
 		if (value === query) results.reload();
@@ -209,7 +215,9 @@ function PostListWorkspace({ scope }: { scope: ReturnType<typeof useContentScope
 					}}
 					onChange={(_, __, sorter, extra) => {
 						if (extra.action !== 'sort') return;
-						setOrdering(selectedTableSort(sorter) as PostListSort | undefined);
+						const next = selectedTableSort(sorter) as PostListSort | undefined;
+						captureRows(listIdentity(query, next));
+						setOrdering(next);
 					}}
 					columns={[
 						{

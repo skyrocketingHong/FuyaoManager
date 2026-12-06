@@ -2,7 +2,8 @@ import { queryChoice, queryValue, usePageQuery } from '../../lib/navigation/quer
 // Table, editor lifecycle and request guards adapted from the reference UsersPage.
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Link } from 'react-router-dom';
-import { Alert, Button, Empty, Input, Modal, Select, Typography } from 'antd';
+import { Alert, Button, Empty, Input, Modal, Select, Typography, type TableRef } from 'antd';
+import { useTableRowMotion } from '../../lib/ui/useTableRowMotion';
 import { discardDraftOptions, useConfirmDialog } from '../../lib/ui/confirmation';
 import Icon from '../../components/icons/Icon';
 import { RefreshButton, RetryButton } from '../../components/ActionButton';
@@ -40,12 +41,16 @@ export default function UsersPage() {
 	const direction = queryValue(params, 'order');
 	const ordering: TableSort | undefined = field && ['username', 'displayName', 'platformRole', 'status', 'createdAt', 'lastLoginAt'].includes(field) &&
 		(direction === 'asc' || direction === 'desc') ? { field, direction } : undefined;
-	const queryString = service.queryString({ q, role, status, pageSize, sort: ordering?.field, order: ordering?.direction });
+	const filters = { q, role, status, pageSize, sort: ordering?.field, order: ordering?.direction };
+	const queryString = service.queryString(filters);
 	const load = useCallback(
 		(page: number, signal: AbortSignal) => service.listUsers(`${queryString}&page=${page}`, signal),
 		[queryString]
 	);
 	const query = useAdminBatches(queryString, load, usersOf, userKey);
+	const tableRef = useRef<TableRef>(null);
+	const captureRows = useTableRowMotion(tableRef, queryString, String(generation), 'query',
+		query.error ? 'failed' : query.data ? 'ready' : 'loading');
 	const mutation = useAdminMutation();
 	const userParam = queryValue(params, 'user');
 	const selected = userParam && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(userParam) ? userParam : null;
@@ -116,6 +121,15 @@ export default function UsersPage() {
 			});
 		else close();
 	};
+	function updateFilters(
+		changes: Partial<Record<'q' | 'role' | 'status' | 'sort' | 'order', string | undefined>>,
+		event?: Event
+	) {
+		const next = { ...filters, ...changes };
+		captureRows(service.queryString({ ...next, q: next.q?.slice(0, 128) }), event);
+		setParams(changes);
+	}
+
 	const content = (
 		<div className="control-group">
 			<Input.Search
@@ -125,9 +139,7 @@ export default function UsersPage() {
 				allowClear
 				value={search}
 				onChange={(event) => setSearch(event.target.value)}
-				onSearch={(value) => {
-					setParams({ q: value });
-				}}
+				onSearch={(value, event) => updateFilters({ q: value }, event?.nativeEvent)}
 				className="admin-search"
 			/>
 			<Select
@@ -136,9 +148,7 @@ export default function UsersPage() {
 				placeholder={t('admin.allRoles')}
 				allowClear
 				value={role || undefined}
-				onChange={(value) => {
-					setParams({ role: value });
-				}}
+				onChange={(value) => updateFilters({ role: value })}
 				options={[
 					{ value: 'admin', label: t('admin.role.admin') },
 					{ value: 'member', label: t('admin.role.member') }
@@ -150,9 +160,7 @@ export default function UsersPage() {
 				placeholder={t('admin.statusPlaceholder')}
 				allowClear
 				value={status || undefined}
-				onChange={(value) => {
-					setParams({ status: value });
-				}}
+				onChange={(value) => updateFilters({ status: value })}
 				options={(['active', 'disabled', 'pending', 'deleted'] as const).map((value) => ({
 					value,
 					label: t(`admin.status.${value}`)
@@ -182,7 +190,7 @@ export default function UsersPage() {
 	const hasFilters = Boolean(q || role || status);
 	const clearFilters = () => {
 		setSearch('');
-		setParams({ q: null, role: null, status: null });
+		updateFilters({ q: undefined, role: undefined, status: undefined });
 	};
 	return (
 		<div className="page-stack page-stack--fill">
@@ -214,6 +222,7 @@ export default function UsersPage() {
 					>
 						<DataTable<service.AdminUser>
 							className="users-table"
+							tableRef={tableRef}
 							scrollLabel={t('nav.users')}
 							manualSorting
 							scroll={{ x: 'max-content' }}
@@ -223,7 +232,7 @@ export default function UsersPage() {
 							onChange={(_, __, sorter, extra) => {
 								if (extra.action === 'sort') {
 									const next = selectedTableSort(sorter);
-									setParams({ sort: next?.field, order: next?.direction });
+									updateFilters({ sort: next?.field, order: next?.direction });
 								}
 							}}
 							locale={{

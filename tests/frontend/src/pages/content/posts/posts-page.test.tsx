@@ -368,6 +368,54 @@ describe('PostsPage', () => {
 		expect(screen.getByText('Other post')).toBeDefined();
 	});
 
+	it('uses the last visible row position on the latest server response without keeping old rows', async () => {
+		const older = { ...samplePost, path: 'older.md', title: 'Older article' };
+		vi.mocked(management.listPosts).mockResolvedValueOnce({ posts: [older, samplePost], total: 2 });
+		const { unmount } = mountPosts();
+		await screen.findByText('Hello');
+		const search = screen.getByPlaceholderText('Search title / slug / tag');
+		const nativeBounds = Element.prototype.getBoundingClientRect;
+		const bounds = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+			if (this.classList.contains('ant-table-content') || this.id === 'workspace') return new DOMRect(0, 0, 600, 400);
+			if (this instanceof HTMLTableRowElement && this.dataset.rowKey) {
+				return new DOMRect(0, 40 + this.sectionRowIndex * 40, 600, 40);
+			}
+			return nativeBounds.call(this);
+		});
+		const originalAnimate = Object.getOwnPropertyDescriptor(Element.prototype, 'animate');
+		const matches: Keyframe[][] = [];
+		Object.defineProperty(Element.prototype, 'animate', {
+			configurable: true,
+			value: function (this: HTMLElement, frames: Keyframe[]) {
+				if (this.dataset.rowKey === samplePost.path) matches.push(frames);
+				return { cancel() {} };
+			}
+		});
+		try {
+			const replies = new Map<string, (response: management.PostList) => void>();
+			vi.mocked(management.listPosts).mockImplementation((_, value) =>
+				new Promise((resolve) => { replies.set(value, resolve); }));
+			for (const value of ['first', 'latest']) {
+				fireEvent.change(search, { target: { value } });
+				fireEvent.keyDown(search, { key: 'Enter' });
+				fireEvent.keyUp(search, { key: 'Enter' });
+			}
+			expect(screen.queryByText('Hello')).toBeNull();
+			expect(document.querySelector('.table-row-exit')).toBeNull();
+			await act(async () => replies.get('first')!({ posts: [older], total: 1 }));
+			expect(screen.queryByText('Older article')).toBeNull();
+			await act(async () => replies.get('latest')!({ posts: [samplePost], total: 1 }));
+			expect(await screen.findByText('Hello')).toBeDefined();
+			expect(matches).toHaveLength(1);
+			expect(matches[0][0].translate).toBe('0px 40px');
+			unmount();
+		} finally {
+			bounds.mockRestore();
+			if (originalAnimate) Object.defineProperty(Element.prototype, 'animate', originalAnimate);
+			else Reflect.deleteProperty(Element.prototype, 'animate');
+		}
+	});
+
 	it('sorts the complete article list and preserves the order while loading more', async () => {
 		vi.mocked(management.listPosts).mockResolvedValue({ posts: [samplePost], total: 25 });
 		mountPosts();

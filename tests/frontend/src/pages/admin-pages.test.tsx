@@ -347,6 +347,61 @@ it('never applies a prior account list after the account generation changes', as
 	expect(screen.queryByRole('link', { name: 'Manage member' })).toBeNull();
 });
 
+it('discards previous table coordinates when the account changes during a search', async () => {
+	const other = { ...member, id: 'second', username: 'second' };
+	const reply = pending<service.AdminUserPage>();
+	const page = (users: service.AdminUser[]) => ({ users, total: users.length, page: 1, pageSize: 50 });
+	vi.mocked(service.listUsers)
+		.mockResolvedValueOnce(page([other, member]))
+		.mockReturnValueOnce(reply.promise)
+		.mockResolvedValue(page([member]));
+	mount();
+	await screen.findByText('member');
+	const search = screen.getByLabelText('Search users');
+	const nativeBounds = Element.prototype.getBoundingClientRect;
+	const bounds = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+		if (this.classList.contains('ant-table-content')) return new DOMRect(0, 0, 600, 400);
+		if (this instanceof HTMLTableRowElement && this.dataset.rowKey) {
+			return new DOMRect(0, 40 + this.sectionRowIndex * 40, 600, 40);
+		}
+		return nativeBounds.call(this);
+	});
+	const originalAnimate = Object.getOwnPropertyDescriptor(Element.prototype, 'animate');
+	const rows: Element[] = [];
+	Object.defineProperty(Element.prototype, 'animate', {
+		configurable: true,
+		value: function (this: HTMLElement) {
+			if (this.dataset.rowKey) rows.push(this);
+			return { cancel() {} };
+		}
+	});
+	try {
+		fireEvent.change(search, { target: { value: 'mem' } });
+		fireEvent.keyDown(search, { key: 'Enter' });
+		fireEvent.keyUp(search, { key: 'Enter' });
+		await waitFor(() => expect(service.listUsers).toHaveBeenCalledTimes(2));
+		expect(screen.queryByRole('link', { name: 'Manage member' })).toBeNull();
+
+		await act(async () => {
+			runtime.generation++;
+			runtime.state = {
+				...runtime.state,
+				user: { ...runtime.state.user, id: '77777777-7777-7777-7777-777777777777' }
+			};
+			runtime.listeners.forEach((listener) => listener());
+		});
+		expect(await screen.findByRole('link', { name: 'Manage member' })).toBeDefined();
+		await act(async () => { reply.resolve(page([other])); });
+		expect(screen.queryByText('second')).toBeNull();
+		expect(rows).toEqual([]);
+	} finally {
+		bounds.mockRestore();
+		if (originalAnimate) Object.defineProperty(Element.prototype, 'animate', originalAnimate);
+		else Reflect.deleteProperty(Element.prototype, 'animate');
+	}
+});
+
+
 it('loads user batches without pagination and resets them when sorting changes', async () => {
 	vi.mocked(service.listUsers).mockImplementation(async (query) => {
 		const params = new URLSearchParams(query);

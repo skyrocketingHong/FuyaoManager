@@ -20,11 +20,26 @@ type Snapshot = {
 	rows: Map<string, Row>;
 };
 
+type RowPosition = Pick<Row, 'bounds' | 'visible' | 'opacity'>;
+type Geometry = { viewport: DOMRect; rows: ReadonlyMap<string, RowPosition> };
+
+type MotionMode = 'presence' | 'reorder' | 'query' | 'off';
+type QueryState = 'loading' | 'ready' | 'failed';
+
+function snapshotGeometry(source: Snapshot): Geometry {
+	const rows = new Map<string, RowPosition>();
+	for (const [key, { bounds, opacity, visible }] of source.rows) {
+		rows.set(key, { bounds, opacity, visible });
+	}
+	return { viewport: source.viewport, rows };
+}
+
 type Pending = {
 	generation: number;
 	scope: string;
 	revision: string | number;
-	start?: Snapshot;
+	geometry?: Geometry;
+	visualSource?: Snapshot;
 	keyboard: boolean;
 };
 
@@ -36,7 +51,7 @@ type Playing = {
 
 const animatedRows = new WeakMap<HTMLElement, () => void>();
 
-function measure(table: TableRef | null, reorder: boolean): Snapshot | undefined {
+function measure(table: TableRef | null, mode: MotionMode): Snapshot | undefined {
 	const element = table?.nativeElement;
 	const body = element?.querySelector<HTMLTableElement>(':is(.ant-table-content, .ant-table-body) > table');
 	const viewportElement = body?.parentElement;
@@ -60,13 +75,13 @@ function measure(table: TableRef | null, reorder: boolean): Snapshot | undefined
 			if (!bounds.width || !bounds.height) continue;
 			const visible = bounds.right > clip.left && bounds.left < clip.right &&
 				bounds.bottom > clip.top && bounds.top < clip.bottom;
-			if (!visible && !reorder) continue;
+			if (!visible && mode !== 'reorder') continue;
 			rows.set(key, {
 				element: row,
 				bounds,
 				visible,
 				opacity: animatedRows.has(row) ? Number(getComputedStyle(row).opacity) : 1,
-				cells: reorder ? [] : Array.from(row.cells, (cell) => cell.getBoundingClientRect().width)
+				cells: mode === 'presence' ? Array.from(row.cells, (cell) => cell.getBoundingClientRect().width) : []
 			});
 		}
 	}
@@ -153,22 +168,34 @@ const mobile = '(max-width: 991px)';
 /** Capture before an explicit table action. Commit its state normally, then animate the painted rows. */
 export function useTableRowMotion(
 	table: RefObject<TableRef | null>, revision: string | number, scope: string,
-	mode: 'presence' | 'reorder' | 'off' = 'presence'
+	mode: MotionMode = 'presence',
+	queryState: QueryState = 'ready'
 ) {
 	const pending = useRef<Pending>(undefined);
 	const active = useRef(new Map<string, Playing>());
 	const exits = useRef(new Map<string, Playing>());
 	const reduced = useReducedMotion();
 	const reorder = mode === 'reorder';
+	const awaitingQuery = mode === 'query';
+	const presence = mode === 'presence';
+	const renderedGeneration = currentAuthGeneration();
 
 	function capture(nextRevision: string | number, event?: Event) {
+		const previous = pending.current;
 		pending.current = undefined;
 		if (mode === 'off' || nextRevision === revision || typeof Element.prototype.animate !== 'function') return;
+		const generation = currentAuthGeneration();
+		if (generation !== renderedGeneration) return;
+		const start = measure(table.current, mode);
+		const sameScope = previous?.generation === generation && previous.scope === scope;
 		pending.current = {
-			generation: currentAuthGeneration(),
+			generation,
 			scope,
 			revision: nextRevision,
-			start: measure(table.current, reorder),
+			geometry: awaitingQuery
+				? (start?.rows.size ? snapshotGeometry(start) : sameScope ? previous?.geometry : undefined)
+				: start,
+			visualSource: awaitingQuery ? undefined : start,
 			keyboard: event !== undefined && (!(event instanceof MouseEvent) || event.detail === 0)
 		};
 	}
@@ -185,28 +212,37 @@ export function useTableRowMotion(
 			if (currentAuthGeneration() !== generation) stopMotion();
 		});
 		window.addEventListener('resize', stopMotion);
-		if (!reorder) window.addEventListener('scroll', stopMotion, true);
+		if (presence) window.addEventListener('scroll', stopMotion, true);
 		return () => {
 			stopSession();
 			window.removeEventListener('resize', stopMotion);
-			if (!reorder) window.removeEventListener('scroll', stopMotion, true);
+			if (presence) window.removeEventListener('scroll', stopMotion, true);
 			stopMotion();
 		};
-	}, [scope, reduced, mode, reorder]);
+	}, [scope, reduced, mode, presence]);
 
 	useLayoutEffect(() => {
 		const previous = pending.current;
+		if (!previous) return;
+		if (previous.scope !== scope || previous.generation !== currentAuthGeneration()) {
+			pending.current = undefined;
+			return;
+		}
+		if (awaitingQuery && previous.revision !== revision) return;
+		if (awaitingQuery && queryState === 'loading') {
+			stopAll(active.current);
+			return;
+		}
 		pending.current = undefined;
-		if (!previous || previous.revision !== revision || previous.scope !== scope ||
-			previous.generation !== currentAuthGeneration()) return;
-		const { start } = previous;
+		if (previous.revision !== revision || queryState === 'failed') return;
+		const { geometry, visualSource } = previous;
 		const moving = active.current;
 		const departing = exits.current;
 		stopAll(moving);
 		// Sorting and filtering can both move the same keyed rows. Freeze their
 		// painted geometry at capture and settle the previous animation once.
-		for (const row of start?.rows.values() ?? []) animatedRows.get(row.element)?.();
-		const end = measure(table.current, reorder);
+		for (const row of visualSource?.rows.values() ?? []) animatedRows.get(row.element)?.();
+		const end = measure(table.current, mode);
 
 		const compact = window.matchMedia(mobile).matches;
 		const pointerDuration = compact ? 270 : 180;
@@ -215,7 +251,7 @@ export function useTableRowMotion(
 		const viewportTop = end?.viewport.top ?? 0;
 		let entering = 0;
 		for (const [key, to] of end?.rows ?? []) {
-			const from = start?.rows.get(key);
+			const from = geometry?.rows.get(key);
 			if (reorder && (!from || !(from.visible || to.visible))) continue;
 			const returning = departing.get(key)?.element;
 			const bounds = returning ? returning.getBoundingClientRect() : from?.bounds;
@@ -228,25 +264,25 @@ export function useTableRowMotion(
 				play(moving, key, to.element, frames, duration, () => {});
 				continue;
 			}
-			const offset = bounds.top - (start?.viewport.top ?? viewportTop) - (to.bounds.top - viewportTop);
+			const offset = bounds.top - (geometry?.viewport.top ?? viewportTop) - (to.bounds.top - viewportTop);
 			const moved = Math.abs(offset) >= 0.5;
 			const translate = !reduced && moved ? `0px ${offset}px` : undefined;
-			const firstOpacity = reduced && reorder && moved && opacity === 1 ? 0.75 : opacity;
+			const firstOpacity = reduced && !presence && moved && opacity === 1 ? 0.75 : opacity;
 			if (!translate && firstOpacity === 1) continue;
 			to.element.classList.add('table-row-in-motion');
 			play(moving, key, to.element, [
 				{ translate, opacity: firstOpacity }, { translate: translate ? 'none' : undefined, opacity: 1 }
 			], duration, () => to.element.classList.remove('table-row-in-motion'));
 		}
-		if (!start || reorder) return;
-		for (const [key, from] of start.rows) {
+		if (!visualSource || !presence) return;
+		for (const [key, from] of visualSource.rows) {
 			if (end?.rows.has(key) || from.element.isConnected || departing.has(key)) continue;
-			const exit = paintExit(start, from);
+			const exit = paintExit(visualSource, from);
 			if (!exit) continue;
 			play(departing, key, exit.frame, [{ opacity: from.opacity }, { opacity: 0 }],
 				reduced ? duration : duration * 0.3, () => exit.layer.remove());
 		}
-	}, [reduced, revision, scope, table, reorder]);
+	}, [reduced, revision, scope, table, mode, reorder, awaitingQuery, presence, queryState]);
 
 	return capture;
 }
