@@ -657,6 +657,32 @@ describe('PostsPage', () => {
 		);
 	});
 
+	it('commits the latest editor view when a scoped transition is interrupted', async () => {
+		mountPosts();
+		await screen.findByText('Hello');
+		fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+		await screen.findByRole('radio', { name: 'Split' });
+		const cancelled = vi.fn();
+		const start = vi.fn((_options: StartViewTransitionOptions) => ({
+			finished: new Promise<void>(() => {}),
+			skipTransition: cancelled
+		}));
+		vi.stubGlobal('CSS', { ...globalThis.CSS, supports: () => true });
+		Object.defineProperty(document, 'startViewTransition', { configurable: true, value: start });
+
+		try {
+			fireEvent.click(screen.getByRole('radio', { name: 'Preview' }));
+			const options = start.mock.lastCall?.[0];
+			expect(options?.types).toContain('post-editor-view');
+			fireEvent.click(screen.getByRole('radio', { name: 'Write' }));
+			expect(cancelled).toHaveBeenCalledOnce();
+			await act(async () => { await options?.update?.(); });
+			expect(document.querySelector('.post-editor-body--write')).not.toBeNull();
+		} finally {
+			Reflect.deleteProperty(document, 'startViewTransition');
+		}
+	});
+
 	it('edits the title in the top slot and inserts Markdown around the selected text', async () => {
 		mountPosts();
 		await screen.findByText('Hello');

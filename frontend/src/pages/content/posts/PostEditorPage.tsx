@@ -14,6 +14,7 @@ import {
 	useRef,
 	useState
 } from 'react';
+import { flushSync } from 'react-dom';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
 	Alert,
@@ -39,6 +40,8 @@ import PageLoading from '../../../components/PageLoading';
 import StatusTag from '../../../components/StatusTag';
 import MarkdownToolbar from './MarkdownToolbar';
 import { useMarkdownSync } from './useMarkdownSync';
+import type { SelectionInput } from '../../../lib/ui/selectionMotion';
+import { useReducedMotion } from '../../../lib/ui/useReducedMotion';
 import {
 	createPost,
 	getPost,
@@ -173,6 +176,12 @@ export default function PostEditorPage({ mode }: { mode: 'new' | 'edit' }) {
 	const [reload, setReload] = useState(0);
 	const touched = useRef<Set<keyof PostForm>>(new Set());
 	const [view, setView] = useState('split');
+	const editorBody = useRef<HTMLDivElement>(null);
+	const viewInput = useRef<SelectionInput | undefined>(undefined);
+	const viewTransition = useRef<ViewTransition | undefined>(undefined);
+	const viewRevision = useRef(0);
+	const previousView = useRef(view);
+	const reducedMotion = useReducedMotion();
 	const [taxonomy, setTaxonomy] = useState<PostTaxonomy | null>(null);
 	const [taxonomyError, setTaxonomyError] = useState<MessageKey | null>(null);
 	const [taxonomyLoading, setTaxonomyLoading] = useState(false);
@@ -199,6 +208,58 @@ export default function PostEditorPage({ mode }: { mode: 'new' | 'edit' }) {
 	const editable =
 		scope.canEdit ?? (site !== null && (site.role === 'owner' || site.role === 'editor'));
 	useUnsavedGuard(dirty || saving);
+
+	useLayoutEffect(() => {
+		const skip = () => viewTransition.current?.skipTransition();
+		window.addEventListener('resize', skip);
+		return () => {
+			window.removeEventListener('resize', skip);
+			skip();
+		};
+	}, [reducedMotion]);
+
+	useLayoutEffect(() => {
+		const previous = previousView.current;
+		previousView.current = view;
+		if (!reducedMotion || previous === view) return;
+		const animations: Animation[] = [];
+		for (const [pane, selector] of [['preview', '.post-editor-preview'], ['write', '.post-editor-source']] as const) {
+			if ((previous !== 'split' && previous !== pane) && (view === 'split' || view === pane)) {
+				const element = editorBody.current?.querySelector(selector);
+				if (typeof element?.animate === 'function') {
+					animations.push(element.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150 }));
+				}
+			}
+		}
+		return () => { for (const animation of animations) animation.cancel(); };
+	}, [view, reducedMotion]);
+
+	function changeView(next: string) {
+		const source = viewInput.current;
+		viewInput.current = undefined;
+		const active = viewTransition.current;
+		if (next === view && !active) return;
+		const revision = ++viewRevision.current;
+		if (active || reducedMotion ||
+			typeof document.startViewTransition !== 'function' ||
+			!globalThis.CSS?.supports('selector(:active-view-transition-type(post-editor-view))')) {
+			active?.skipTransition();
+			setView(next);
+			return;
+		}
+		const input = source ?? (matchMedia('(pointer: coarse)').matches ? 'touch' : 'mouse');
+		const nextTransition = document.startViewTransition({
+			types: ['post-editor-view', `post-editor-view-${input}`],
+			update: () => {
+				if (viewRevision.current === revision) flushSync(() => setView(next));
+			}
+		});
+		viewTransition.current = nextTransition;
+		const done = () => {
+			if (viewTransition.current === nextTransition) viewTransition.current = undefined;
+		};
+		void nextTransition.finished.then(done, done);
+	}
 	useLayoutEffect(() => {
 		const input = titleInput.current?.input;
 		if (!transitionTitle || !input || !baseline || !editable) return;
@@ -439,7 +500,8 @@ export default function PostEditorPage({ mode }: { mode: 'new' | 'edit' }) {
 			)}
 			<PageTabs
 				value={view}
-				onChange={setView}
+				onChange={changeView}
+				onSelectionInput={(_, input) => { viewInput.current = input; }}
 				ariaLabel={t('posts.editorMode')}
 				options={[
 					{ value: 'write', label: t('posts.write') },
@@ -562,7 +624,7 @@ export default function PostEditorPage({ mode }: { mode: 'new' | 'edit' }) {
 							onEmptyToc={emptyToc}
 							onChange={updateBody}
 						/> : null}
-						<div className={`post-editor-body post-editor-body--${view}`}>
+						<div ref={editorBody} className={`post-editor-body post-editor-body--${view}`}>
 							<Form.Item
 								name="body"
 								className="post-editor-source"
