@@ -3,6 +3,7 @@ import { describe, expect, it, vi, afterAll, afterEach, beforeEach } from 'vites
 import { render, screen, cleanup, fireEvent, act, waitFor } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import zh from '../../../../../frontend/src/lib/i18n/locales/zh-CN.json';
+import shellStyles from '../../../../../frontend/src/styles/shell.css?raw';
 
 declare const process: { env: { NODE_ENV: string | undefined } };
 
@@ -126,6 +127,16 @@ afterAll(() => {
 });
 
 describe('sidebar modes', () => {
+	it('captures only the mounted workspace while the sidebar is settled', async () => {
+		renderAt('/sites');
+		await screen.findByText('page-sites');
+		const selector = shellStyles.match(/([^{}]+)\{\s*view-transition-name:\s*workspace\s*;/)?.[1].trim();
+		expect(selector).toBeTruthy();
+		expect([...document.querySelectorAll(selector!)]).toEqual([document.getElementById('workspace')]);
+		sider()?.setAttribute('data-peeking', '');
+		expect(document.querySelector(selector!)).toBeNull();
+	});
+
 	it('anchors the top blur to the toolbar and the bottom blur beside the scrolling content', async () => {
 		renderAt('/sites');
 		await screen.findByText('page-sites');

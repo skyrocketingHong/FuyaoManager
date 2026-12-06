@@ -227,7 +227,7 @@
 }
 
 @media (min-width: 992px) and (prefers-reduced-motion: no-preference) {
-	.app-sider:not([data-peeking]) + .shell-main > .shell-content {
+	.app-sider:not([data-peeking]) + .shell-main > .workspace-surface > .shell-content {
 		view-transition-name: workspace;
 	}
 }
