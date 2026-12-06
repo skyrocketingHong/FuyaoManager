@@ -1,0 +1,23 @@
+.anchored-picker {
+	transform-origin: top left;
+}
+
+.anchored-picker[data-picker-exiting] {
+	display: block;
+	pointer-events: none;
+}
+
+/* Keep the picker mounted through Ant Design's own completion event. The
+   visible transform and option opacity are applied to the real popup by WAAPI. */
+.anchored-picker:is(
+	.ant-slide-up-appear, .ant-slide-up-enter, .ant-slide-up-leave,
+	.ant-slide-down-appear, .ant-slide-down-enter, .ant-slide-down-leave
+) {
+	animation-name: anchored-picker-presence !important;
+	animation-duration: var(--anchored-picker-duration, 250ms) !important;
+}
+
+@keyframes anchored-picker-presence {
+	from { --anchored-picker-presence: 0; }
+	to { --anchored-picker-presence: 1; }
+}

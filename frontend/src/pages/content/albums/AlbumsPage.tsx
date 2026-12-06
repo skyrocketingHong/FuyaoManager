@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Button, Empty, Input, Progress, Select, Upload, type TableRef } from 'antd';
 import { discardDraftOptions, useConfirmDialog } from '../../../lib/ui/confirmation';
 import { useFeedback } from '../../../lib/ui/feedback';
+import { useAnchoredPickerMotion } from '../../../components/useAnchoredPickerMotion';
 import { useTableRowMotion } from '../../../lib/ui/useTableRowMotion';
 import Icon from '../../../components/icons/Icon';
 import { RetryButton } from '../../../components/ActionButton';
@@ -384,11 +385,13 @@ function AlbumWorkspace({ target, canEdit }: { target?: ContentTarget; canEdit?:
 			origin,
 			values: { title: photo.title, description: photo.description, alt: photo.alt }
 		});
+	const yearMotion = useAnchoredPickerMotion();
 	const controls = (
 		<div className="album-toolbar">
 			<ContentImpactAction target={target} resource="albums" pendingChanges={dirty || busy || processing || conflict} />
 			{years.length > 0 && (
 				<Select<string>
+					{...yearMotion}
 					className="album-year-picker"
 					aria-label={t('albums.year')}
 					value={year}

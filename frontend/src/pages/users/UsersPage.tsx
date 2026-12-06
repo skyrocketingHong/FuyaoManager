@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom';
 import { Alert, Button, Empty, Input, Modal, Select, Typography, type TableRef } from 'antd';
 import { useTableRowMotion } from '../../lib/ui/useTableRowMotion';
 import { discardDraftOptions, useConfirmDialog } from '../../lib/ui/confirmation';
+import { useAnchoredPickerMotion } from '../../components/useAnchoredPickerMotion';
 import Icon from '../../components/icons/Icon';
 import { RefreshButton, RetryButton } from '../../components/ActionButton';
 import DataTable from '../../components/DataTable';
@@ -28,6 +29,8 @@ const usersOf = (data: service.AdminUserPage) => data.users;
 const userKey = (user: service.AdminUser) => user.id;
 
 export default function UsersPage() {
+	const roleMotion = useAnchoredPickerMotion();
+	const statusMotion = useAnchoredPickerMotion();
 	const confirmDialog = useConfirmDialog();
 	useSyncExternalStore(subscribeSession, sessionSnapshot);
 	const generation = currentAuthGeneration();
@@ -149,6 +152,7 @@ export default function UsersPage() {
 				className="admin-search"
 			/>
 			<Select
+				{...roleMotion}
 				className="admin-filter"
 				aria-label={t('admin.platformRole')}
 				placeholder={t('admin.allRoles')}
@@ -161,6 +165,7 @@ export default function UsersPage() {
 				]}
 			/>
 			<Select
+				{...statusMotion}
 				className="admin-filter"
 				aria-label={t('admin.status')}
 				placeholder={t('admin.statusPlaceholder')}

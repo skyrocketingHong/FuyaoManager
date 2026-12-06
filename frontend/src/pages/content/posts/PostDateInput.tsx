@@ -1,3 +1,4 @@
+import { useAnchoredPickerMotion } from '../../../components/useAnchoredPickerMotion';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { DatePicker, Input, TimePicker } from 'antd';
 import { t } from '../../../lib/i18n/index';
@@ -29,6 +30,8 @@ export default function PostDateInput({
 	disabled?: boolean;
 	label: string;
 }) {
+	const dateMotion = useAnchoredPickerMotion();
+	const timeMotion = useAnchoredPickerMotion();
 	const preferences = useSyncExternalStore(subscribeTime, timeSnapshot);
 	const [invalidWall, setInvalidWall] = useState(false);
 	useEffect(() => {
@@ -65,6 +68,7 @@ export default function PostDateInput({
 	return (
 		<div className="post-date-input">
 			<DatePicker
+				{...dateMotion}
 				id={id}
 				value={date ? toPickerDate(date) : null}
 				disabled={disabled}
@@ -78,6 +82,7 @@ export default function PostDateInput({
 				}}
 			/>
 			<TimePicker
+				{...timeMotion}
 				aria-label={`${label} ${t('posts.time')}`}
 				value={time ? toPickerTime(time) : null}
 				format="HH:mm:ss"
