@@ -1,4 +1,5 @@
 import { observeScrollEdges } from '../../lib/ui/scrollFade';
+import { pageTransitionSupported, useSharedPageTitle } from '../../lib/navigation/pageTransition';
 // SideMenu's brand → location → actions → scrolling menu → footer skeleton
 // from robot-platform; modules here consume the manager's own site metadata.
 import {
@@ -121,6 +122,9 @@ export default function AppShell({ children }: { children: ReactNode }) {
 	const decoration = usePlatformDecoration(session.status === 'authenticated' && !editor, authGeneration);
 	const siteId = match?.item.scope === 'site' ? match.siteId : null;
 	const currentSite = siteId ? siteList.sites.find((site) => site.siteId === siteId) : null;
+	const sitePath = siteId ? `/sites/${siteId}` : '';
+	const siteTitleRef = useSharedPageTitle('/sites', sitePath, !!currentSite?.name);
+	const animateOverviewReturn = match?.item.id === 'site.overview' && pageTransitionSupported(true);
 	const menuGroups: SidebarNavGroup[] = [];
 	for (const group of siteId ? siteNavGroups : platformNavGroups) {
 		const children = navItems
@@ -142,7 +146,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
 			icon: siteId ? <Icon name="arrowLeft" size={20} /> : <Icon name="layoutDashboard" size={20} />,
 			trailing: siteId ? undefined : <Icon name="chevronRight" size={14} />,
 			active: pathname === '/sites',
-			to: '/sites'
+			to: '/sites',
+			viewTransition: animateOverviewReturn || undefined
 		}
 	];
 	if (siteId)
@@ -159,7 +164,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
 	const scopeSlot = siteId && location && !sidebarExpanded
 		? (
 			<Tooltip title={location} trigger={['hover', 'focus']}>
-				<Link to={`/sites/${siteId}`} className="topbar-location">{location}</Link>
+				<Link to={sitePath} className="topbar-location" ref={siteTitleRef}>{location}</Link>
 			</Tooltip>
 		)
 		: undefined;
@@ -175,6 +180,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
 					mode={sidebarMode}
 					hoverExpand={!narrow && sidebarHoverExpand}
 					location={location}
+					locationRef={sidebarExpanded ? siteTitleRef : undefined}
 					actions={actions}
 					menuGroups={menuGroups}
 					selected={selected}

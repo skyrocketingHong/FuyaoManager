@@ -1,5 +1,5 @@
 // Layout and temporary hover expansion follow the robot-platform sidebar.
-import { useEffect, useLayoutEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState, type Ref } from 'react';
 import { Tooltip } from 'antd';
 import { t } from '../../lib/i18n/index';
 import Icon from '../icons/Icon';
@@ -9,11 +9,12 @@ import SidebarFoot from './SidebarFoot';
 import SidebarLink from './SidebarLink';
 import type { SidebarMode } from './sidebarMode';
 
-export default function Sidebar({ id, mode, hoverExpand, location, actions, menuGroups, selected }: {
+export default function Sidebar({ id, mode, hoverExpand, location, locationRef, actions, menuGroups, selected }: {
 	id: string;
 	mode: SidebarMode;
 	hoverExpand: boolean;
 	location?: string;
+	locationRef?: Ref<HTMLSpanElement>;
 	actions: SidebarAction[];
 	menuGroups: SidebarNavGroup[];
 	selected: string | null;
@@ -59,7 +60,7 @@ export default function Sidebar({ id, mode, hoverExpand, location, actions, menu
 						<Tooltip title={compact ? location : null} placement="right">
 							<h2 className="sidebar-row sidebar-location" title={compact ? undefined : location}>
 								<span className="sidebar-icon"><Icon name="globe" size={20} /></span>
-								<span className="sidebar-row-label">{location}</span>
+							<span className="sidebar-row-label" ref={locationRef}>{location}</span>
 							</h2>
 						</Tooltip>
 					)}

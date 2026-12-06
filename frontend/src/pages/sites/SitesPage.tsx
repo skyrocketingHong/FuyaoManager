@@ -3,7 +3,7 @@
  * provisioning state, offers in-browser site creation (basics, theme pick,
  * visibility defaulting to private), and retries failed provisioning.
  */
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Alert, Button, Empty, Form, Input, Modal, Select } from 'antd';
 import { api } from '../../lib/api/client';
@@ -41,6 +41,12 @@ import { discardDraftOptions, useConfirmDialog } from '../../lib/ui/confirmation
 import { useUnsavedGuard } from '../../lib/editing/useUnsavedGuard';
 import { useFeedback } from '../../lib/ui/feedback';
 import { allowSitePage } from '../../lib/navigation/workspace';
+import {
+	isVisiblePageTransitionTarget,
+	pageTransitionSupported,
+	usePageTransitionOrigin,
+	useSharedPageTitle
+} from '../../lib/navigation/pageTransition';
 
 function managementMode(site: Site): 'platform' | 'caddy' | 'unknown' {
 	if (
@@ -76,6 +82,26 @@ function siteManagementPath(site: Site): string {
 	if (allowSitePage(site, 'site.public-page')) return `${overview}/public-page`;
 	if (site.kind && site.kind !== 'theme' && site.kind !== 'public_page') return `${overview}/caddy`;
 	return overview;
+}
+
+function SiteName({ siteId, name }: { siteId: string; name: string }) {
+	const path = `/sites/${siteId}`;
+	const titleRef = useSharedPageTitle('/sites', path);
+	const link = useRef<HTMLAnchorElement>(null);
+	const returning = usePageTransitionOrigin('/sites') === path;
+	useLayoutEffect(() => {
+		const target = link.current;
+		const workspace = target?.closest('.shell-content');
+		if (returning && target && isVisiblePageTransitionTarget(target) &&
+			(document.activeElement === workspace || document.activeElement === document.body)) {
+			target.focus({ preventScroll: true });
+		}
+	}, [returning]);
+	return (
+		<div ref={titleRef}>
+			<Link ref={link} to={path} viewTransition={pageTransitionSupported(true) || undefined}>{name}</Link>
+		</div>
+	);
 }
 
 export default function SitesPage() {
@@ -358,9 +384,7 @@ export default function SitesPage() {
 										dataIndex: 'name',
 										render: (name: string, site) => (
 											<>
-												<div>
-													<Link to={`/sites/${site.siteId}`}>{name}</Link>
-												</div>
+												<SiteName siteId={site.siteId} name={name} />
 												<div className="version-text subtle">{site.slug}</div>
 											</>
 										)

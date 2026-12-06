@@ -11,7 +11,7 @@
  * the history entry, changes only the query string or hash, explicitly sets
  * the option, or when a workspace snapshot could cover navigation controls.
  */
-import { useContext } from 'react';
+import { useCallback, useContext } from 'react';
 import { createBrowserRouter, resolvePath, UNSAFE_ViewTransitionContext, type To } from 'react-router-dom';
 
 type Router = ReturnType<typeof createBrowserRouter>;
@@ -51,6 +51,23 @@ export function usePageTransitionOrigin(targetPath: string): string | undefined 
 	const transition = useContext(UNSAFE_ViewTransitionContext);
 	if (transition.isTransitioning && transition.nextLocation.pathname === targetPath)
 		return transition.currentLocation.pathname;
+}
+
+export function isVisiblePageTransitionTarget(element: HTMLElement): boolean {
+	const bounds = element.getBoundingClientRect();
+	const viewport = element.closest('.shell-content, .topbar-main, .sidebar-panel')?.getBoundingClientRect();
+	return bounds.width > 0 && bounds.height > 0 &&
+		(!viewport || (bounds.right > viewport.left && bounds.left < viewport.right &&
+			bounds.bottom > viewport.top && bounds.top < viewport.bottom));
+}
+
+export function useSharedPageTitle(firstPath: string, secondPath: string, enabled = true) {
+	const active = usePairedPageTransition(firstPath, secondPath) && enabled;
+	return useCallback((element: HTMLElement | null) => {
+		if (!active || !element || !isVisiblePageTransitionTarget(element)) return;
+		element.style.viewTransitionName = 'route-shared-title';
+		return () => { element.style.removeProperty('view-transition-name'); };
+	}, [active]);
 }
 
 export function withPageTransitions(router: Router): Router {

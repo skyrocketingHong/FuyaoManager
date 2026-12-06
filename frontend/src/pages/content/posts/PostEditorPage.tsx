@@ -1,7 +1,7 @@
 import ContentImpactAction from '../ContentImpactAction';
 import { postRouteKey } from './postRoute';
-import { initialPostTitle, usePostTitleTransition } from './postTitleTransition';
-import { pageTransitionSupported } from '../../../lib/navigation/pageTransition';
+import { initialPostTitle } from './postTitleTransition';
+import { pageTransitionSupported, useSharedPageTitle } from '../../../lib/navigation/pageTransition';
 import PostRevisionHistoryAction from './PostRevisionHistoryAction';
 import {
 	lazy,
@@ -160,16 +160,16 @@ export default function PostEditorPage({ mode }: { mode: 'new' | 'edit' }) {
 	const [restoredRevision, setRestoredRevision] = useState(false);
 	const [conflict, setConflict] = useState(false);
 	const [errorKey, setErrorKey] = useState<MessageKey | null>(null);
-	const titleTransition = usePostTitleTransition(basePath, editorPath, mode === 'edit' && !!(draft?.title || transitionTitle) && !errorKey);
+	const titleTransition = useSharedPageTitle(basePath, editorPath, mode === 'edit' && !!(draft?.title || transitionTitle) && !errorKey);
 	const titleInput = useRef<InputRef>(null);
 	const setTitleInput = useCallback((node: InputRef | null) => {
 		titleInput.current = node;
-		const cleanup = titleTransition.ref(node?.input ?? null);
+		const cleanup = titleTransition(node?.input ?? null);
 		if (node) return () => {
 			cleanup?.();
 			if (titleInput.current === node) titleInput.current = null;
 		};
-	}, [titleTransition.ref]);
+	}, [titleTransition]);
 	const [reload, setReload] = useState(0);
 	const touched = useRef<Set<keyof PostForm>>(new Set());
 	const [view, setView] = useState('split');

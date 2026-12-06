@@ -13,7 +13,7 @@ import { TablePanel } from '../../../components/Panel';
 import { useContentScope } from '../../../components/ContentScopeProvider';
 import { useAdminBatches, useAdminQuery } from '../../../lib/admin/requests';
 import { currentAuthGeneration } from '../../../lib/api/client';
-import { usePageTransitionOrigin } from '../../../lib/navigation/pageTransition';
+import { isVisiblePageTransitionTarget, usePageTransitionOrigin, useSharedPageTitle } from '../../../lib/navigation/pageTransition';
 import { usePostWorkspaceHeader } from './PostWorkspaceTabs';
 import PostSearchEmpty from './PostSearchEmpty';
 import {
@@ -32,15 +32,15 @@ import { selectedTableSort, sortColumn } from '../../../lib/table-sort';
 import { RetryButton } from '../../../components/ActionButton';
 
 import { postRouteKey } from './postRoute';
-import { isVisiblePostTitleTarget, preparePostTitleTransition, usePostTitleTransition } from './postTitleTransition';
+import { preparePostTitleTransition } from './postTitleTransition';
 
 const postsOf = (result: PostList) => result.posts;
 const postKey = (post: Post) => post.path;
 
 function PostListTitle({ post, basePath }: { post: Post; basePath: string }) {
 	const editorPath = `${basePath}/${encodeURIComponent(postRouteKey(post))}/edit`;
-	const transition = usePostTitleTransition(basePath, editorPath);
-	return <div ref={transition.ref}>{post.title}</div>;
+	const titleRef = useSharedPageTitle(basePath, editorPath);
+	return <div ref={titleRef}>{post.title}</div>;
 }
 
 export default function PostsPage() {
@@ -101,7 +101,7 @@ function PostListWorkspace({ scope }: { scope: ReturnType<typeof useContentScope
 	}, [identity]);
 	useLayoutEffect(() => {
 		const button = returnButton.current;
-		if (!button || !isVisiblePostTitleTarget(button)) return;
+		if (!button || !isVisiblePageTransitionTarget(button)) return;
 		const workspace = button.closest('.shell-content');
 		if (document.activeElement === workspace || document.activeElement === document.body)
 			button.focus({ preventScroll: true });

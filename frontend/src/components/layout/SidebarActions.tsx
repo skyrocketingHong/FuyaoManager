@@ -8,6 +8,7 @@ export interface SidebarAction {
 	icon?: ReactNode;
 	trailing?: ReactNode;
 	active?: boolean;
+	viewTransition?: boolean;
 }
 
 export default function SidebarActions({ items, ariaLabel, compact }: {
@@ -17,11 +18,12 @@ export default function SidebarActions({ items, ariaLabel, compact }: {
 }) {
 	return (
 		<div className="sidebar-actions" role="group" aria-label={ariaLabel}>
-			{items.map(({ key, to, label, icon, trailing, active }) => (
+			{items.map(({ key, to, label, icon, trailing, active, viewTransition }) => (
 				<SidebarLink
 					key={key}
 					className="sidebar-row"
 					to={to}
+					viewTransition={viewTransition}
 					aria-current={active ? 'page' : undefined}
 					tooltip={compact ? label : undefined}
 				>

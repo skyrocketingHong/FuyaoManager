@@ -259,26 +259,26 @@
 	animation: vt-fade-in var(--motion-mid) ease-out both;
 }
 
-::view-transition-group(post-editor-title) {
+::view-transition-group(route-shared-title) {
 	animation-duration: 320ms;
 	animation-timing-function: cubic-bezier(.32, .72, 0, 1);
 }
 
-::view-transition-old(post-editor-title) {
+::view-transition-old(route-shared-title) {
 	object-fit: none;
 	object-position: left center;
 	animation: vt-title-handoff 320ms linear both;
 }
 
-::view-transition-new(post-editor-title) {
+::view-transition-new(route-shared-title) {
 	animation: vt-title-reveal 320ms linear both;
 }
 
-::view-transition-old(post-editor-title):only-child {
+::view-transition-old(route-shared-title):only-child {
 	animation: vt-fade-out var(--motion-fast) ease both;
 }
 
-::view-transition-new(post-editor-title):only-child {
+::view-transition-new(route-shared-title):only-child {
 	animation: vt-fade-in var(--motion-mid) ease-out both;
 }
 
@@ -293,9 +293,9 @@
 }
 
 @media (pointer: coarse) {
-	::view-transition-group(post-editor-title),
-	::view-transition-old(post-editor-title):not(:only-child),
-	::view-transition-new(post-editor-title):not(:only-child) {
+	::view-transition-group(route-shared-title),
+	::view-transition-old(route-shared-title):not(:only-child),
+	::view-transition-new(route-shared-title):not(:only-child) {
 		animation-duration: 480ms;
 	}
 }
