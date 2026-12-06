@@ -42,7 +42,8 @@ export function animatePillBounds(
 	to: PillBounds | undefined,
 	layout: PillBounds,
 	reducedMotion: boolean,
-	closing = false
+	closing = false,
+	timing?: { duration: number; easing: string }
 ): Animation | undefined {
 	if (
 		reducedMotion ||
@@ -57,7 +58,7 @@ export function animatePillBounds(
 		return;
 	try {
 		return node.animate([frame(from, layout), frame(to, layout)], {
-			...(closing ? closeMotion : openMotion),
+			...(timing ?? (closing ? closeMotion : openMotion)),
 			fill: closing ? 'both' : 'backwards'
 		});
 	} catch {

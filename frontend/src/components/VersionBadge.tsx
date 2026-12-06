@@ -1,7 +1,8 @@
-import { Button, Popover, type ButtonProps } from 'antd';
-import type { ReactNode } from 'react';
+import type { ButtonProps } from 'antd';
+import { useState, type ReactNode } from 'react';
 import { t } from '../lib/i18n/index';
 import VersionText from './VersionText';
+import VersionPopover from './layout/VersionPopover';
 
 export default function VersionBadge({
 	version,
@@ -16,22 +17,21 @@ export default function VersionBadge({
 	onOpenChange?: (open: boolean) => void;
 	size?: ButtonProps['size'];
 }) {
+	const [open, setOpen] = useState(false);
 	return (
-		<Popover
-			trigger="click"
-			title={t('common.buildDetails')}
+		<VersionPopover
+			open={open}
+			size={size}
+			tableTitle={t('common.buildDetails')}
+			label={t('common.versionDetails', { version })}
 			content={details}
-			onOpenChange={onOpenChange}
+			onOpenChange={(next) => {
+				setOpen(next);
+				onOpenChange?.(next);
+			}}
 		>
-			<Button
-				type="text"
-				size={size}
-				className="version-badge"
-				aria-label={t('common.versionDetails', { version })}
-			>
-				{label && <span className="version-badge-label">{label}</span>}
-				<VersionText>{version}</VersionText>
-			</Button>
-		</Popover>
+			{label && <span className="version-badge-label">{label}</span>}
+			<VersionText>{version}</VersionText>
+		</VersionPopover>
 	);
 }

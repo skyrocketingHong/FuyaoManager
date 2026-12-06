@@ -4,7 +4,7 @@
  * so sizes come from a getBoundingClientRect stand-in and Element.animate is
  * replaced by a recorder whose `finished` the test settles by hand. Covered:
  * the surface morphs from the capsule's size to the details' size with the
- * platform's 420ms motion and returns over 300ms, the details fade in and take focus, Escape closes
+ * timing for the activation method, the details fade in and take focus, Escape closes
  * and returns focus to the capsule while the surface morphs back, the details
  * stay mounted but inert during that morph, an outside click closes too,
  * reduced motion and a browser without Web Animations show the final size
@@ -201,23 +201,23 @@ describe('VersionPopover', () => {
 		expect(animations[0].target).toBe(surface);
 		expect(animations[0].keyframes).toEqual([capsuleFrame, detailsFrame]);
 		expect(animations[0].options).toMatchObject({
-			duration: 420,
-			easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+			duration: 280,
+			easing: 'cubic-bezier(.32, .72, 0, 1)',
 			fill: 'backwards'
 		});
 		expect(animations[1].target).toBe(dialog()!.firstElementChild);
-		expect(animations[1].keyframes).toEqual([{ opacity: 0.35 }, { opacity: 1 }]);
-		expect(animations[1].options).toMatchObject({ duration: 210, easing: 'ease-out', fill: 'backwards' });
+		expect(animations[1].keyframes).toEqual([{ opacity: 0 }, { opacity: 1 }]);
+		expect(animations[1].options).toMatchObject({ delay: 140, duration: 140, easing: 'ease-out', fill: 'backwards' });
 
 		fireEvent.keyDown(dialog()!, { key: 'Escape' });
 		await waitFor(() => expect(capsule().getAttribute('aria-expanded')).toBe('false'));
 		expect(document.activeElement).toBe(capsule());
 		// The surface morphs back to the capsule's size; until it lands, the
 		// details stay mounted and take no focus.
-		expect(animations).toHaveLength(3);
+		expect(animations).toHaveLength(4);
 		expect(animations[2].target).toBe(surface);
 		expect(animations[2].keyframes).toEqual([detailsFrame, capsuleFrame]);
-		expect(animations[2].options).toMatchObject({ duration: 300, easing: 'ease-in-out', fill: 'both' });
+		expect(animations[2].options).toMatchObject({ duration: 180, easing: 'cubic-bezier(.32, .72, 0, 1)', fill: 'both' });
 		expect(animations[0].cancel).toHaveBeenCalled();
 		expect(dialog()).not.toBeNull();
 		expect(dialog()!.hasAttribute('inert')).toBe(true);
@@ -246,7 +246,7 @@ describe('VersionPopover', () => {
 		await waitFor(() => expect(capsule().getAttribute('aria-expanded')).toBe('true'));
 
 		expect(animations[2].cancel).toHaveBeenCalled();
-		expect(animations[3].keyframes[0]).toMatchObject({
+		expect(animations[4].keyframes[0]).toMatchObject({
 			transform: 'translate(48px, -20px) scale(0.75, 0.75)'
 		});
 		expect(dialog()!.hasAttribute('inert')).toBe(false);
@@ -299,13 +299,15 @@ describe('VersionPopover', () => {
 
 		fireEvent.click(capsule());
 		await waitFor(() => expect(dialog()).not.toBeNull());
-		expect(animations).toHaveLength(0);
-		// The details still take focus; only the motion is left out.
+		expect(animations).toHaveLength(1);
+		expect(animations[0].keyframes).toEqual([{ opacity: 0 }, { opacity: 1 }]);
+		expect(animations[0].options).toMatchObject({ duration: 150 });
 		expect(document.activeElement).toBe(dialog());
 
 		fireEvent.keyDown(dialog()!, { key: 'Escape' });
 		await waitFor(() => expect(capsule().getAttribute('aria-expanded')).toBe('false'));
-		expect(animations).toHaveLength(0);
+		expect(animations).toHaveLength(2);
+		expect(animations[1].keyframes).toEqual([{ opacity: 1 }, { opacity: 0 }]);
 		expect(document.activeElement).toBe(capsule());
 	});
 

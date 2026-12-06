@@ -1,17 +1,6 @@
-/**
- * VersionPopover: the top bar's version capsule and the details panel it opens
- * (robot-platform's libraries/ui/operationbar/StatusPopover.tsx without its
- * device capsule effects). The panel has no arrow and no antd motion; its
- * surface morphs from the capsule's position and size to its final placement,
- * and back to the capsule when it closes. The morph can be
- * interrupted from either state, and reduced motion or a browser without the
- * Web Animations API shows the final size directly.
- *
- * While closing, the panel stays mounted for the morph back but is inert, so
- * nothing inside takes focus. Escape closes the panel and returns focus to
- * the capsule. The version badges inside tables keep the plain popover.
- */
-import { Button, Popover } from 'antd';
+// Version details reuse the same retained surface for toolbar and table capsules.
+import { Button, Popover, type ButtonProps } from 'antd';
+import './version-popover.css';
 import {
 	useCallback,
 	useEffect,
@@ -22,6 +11,7 @@ import {
 	type KeyboardEvent,
 	type ReactNode
 } from 'react';
+import { surfaceEasing, type SurfaceInput } from '../../lib/ui/anchorMotion';
 import { animatePillBounds, rebasePillBounds, samePillBounds, type PillBounds } from '../../lib/ui/pillMotion';
 
 function reducedMotion() {
@@ -32,13 +22,23 @@ function hasPopupLayout(rect: DOMRect) {
 	return rect.width > 0 && rect.height > 0 && rect.right > 0 && rect.bottom > 0;
 }
 
+function timingFor(input: SurfaceInput, table: boolean, closing = false) {
+	const mobile = closing ? 375 : table ? 375 : 420;
+	return {
+		duration: input === 'touch' ? mobile : input === 'mouse' ? Math.round(mobile * 2 / 3) : closing ? 180 : table ? 190 : 210,
+		easing: surfaceEasing
+	};
+}
+
 export default function VersionPopover({
 	open,
 	loading = false,
 	onOpenChange,
 	label,
 	children,
-	content
+	content,
+	tableTitle,
+	size = 'middle'
 }: {
 	open: boolean;
 	loading?: boolean;
@@ -46,21 +46,44 @@ export default function VersionPopover({
 	label: string;
 	children: ReactNode;
 	content: ReactNode;
+	tableTitle?: string;
+	size?: ButtonProps['size'];
 }) {
 	const id = useId();
+	const table = tableTitle !== undefined;
+	const input = useRef<SurfaceInput>('mouse');
+	const initialOpacity = useRef<string | undefined>(undefined);
+	const animatedPopup = useRef<HTMLElement | undefined>(undefined);
 	const trigger = useRef<HTMLButtonElement>(null);
 	const [panel, setPanel] = useState<HTMLElement | null>(null);
-	const surface = panel?.closest<HTMLElement>('.version-popover-surface');
-	const popup = surface?.closest<HTMLElement>('.version-popover');
+	const surface = panel?.closest<HTMLElement>(table ? '.table-version-popover-surface' : '.version-popover-surface');
+	const popup = surface?.closest<HTMLElement>('.ant-popover');
 	const initial = useRef<PillBounds>(undefined);
 	const morph = useRef<Animation>(undefined);
 	const fade = useRef<Animation>(undefined);
 	const [closing, setClosing] = useState(false);
 
+	const animateSurface = useCallback((
+		node: HTMLElement, from: PillBounds | undefined, to: PillBounds | undefined, layout: PillBounds, closing = false
+	) => {
+		if (reducedMotion()) {
+			try {
+				return node.animate([{ opacity: closing ? 1 : 0 }, { opacity: closing ? 0 : 1 }], {
+					duration: 150, easing: 'ease-out', fill: closing ? 'both' : 'backwards'
+				});
+			} catch {
+				return;
+			}
+		}
+		return animatePillBounds(node, from, to, layout, false, closing, timingFor(input.current, table, closing));
+	}, [table]);
+
 	const cancel = useCallback(() => {
 		morph.current?.cancel();
 		fade.current?.cancel();
 		morph.current = fade.current = undefined;
+		animatedPopup.current?.removeAttribute('data-version-morphing');
+		animatedPopup.current = undefined;
 	}, []);
 
 	// Reduced motion switched on mid-morph ends the morph where it is.
@@ -73,8 +96,11 @@ export default function VersionPopover({
 				setClosing(false);
 			}
 		};
+		const finish = () => morph.current?.finish?.();
+		window.addEventListener('resize', finish);
 		preference?.addEventListener?.('change', onPreference);
 		return () => {
+			window.removeEventListener('resize', finish);
 			cancel();
 			preference?.removeEventListener?.('change', onPreference);
 		};
@@ -84,8 +110,7 @@ export default function VersionPopover({
 		if (!open || !panel || !surface || !popup) return;
 		let previousLayout: PillBounds | undefined;
 		// The portal can still be hidden when its ref attaches, and the details
-		// can change size once they load. With no arrow, the outer placement
-		// box matches the surface's layout and is unaffected by its transform.
+		// can change size once they load. The placement box ignores the surface transform.
 		const measure = () => {
 			const layout = popup.getBoundingClientRect();
 			if (!hasPopupLayout(layout)) return;
@@ -97,26 +122,27 @@ export default function VersionPopover({
 				: (initial.current ?? trigger.current?.getBoundingClientRect());
 			initial.current = undefined;
 			morph.current?.cancel();
-			const animation = animatePillBounds(surface, from, layout, layout, reducedMotion());
+			const animation = animateSurface(surface, from, layout, layout);
 			morph.current = animation;
+			popup.toggleAttribute('data-version-morphing', !!animation);
+			animatedPopup.current = animation ? popup : undefined;
 			if (animation) {
 				const finish = () => {
-					if (morph.current === animation) morph.current = undefined;
+					if (morph.current !== animation) return;
+					morph.current = undefined;
+					popup.removeAttribute('data-version-morphing');
 				};
 				void animation.finished.then(finish, finish);
 			}
 			if (!previous) {
 				panel.focus({ preventScroll: true });
-				if (animation) {
-					try {
-						fade.current = panel.firstElementChild?.animate([{ opacity: 0.35 }, { opacity: 1 }], {
-							duration: 210,
-							easing: 'ease-out',
-							fill: 'backwards'
-						});
-					} catch {
-						/* The details stay visible without the fade. */
-					}
+				if (animation && !reducedMotion()) {
+					const duration = timingFor(input.current, table).duration / 2;
+					fade.current = panel.firstElementChild?.animate([{ opacity: initialOpacity.current || 0 }, { opacity: 1 }], {
+						delay: duration, duration, easing: 'ease-out', fill: 'backwards'
+					});
+					void fade.current?.finished.catch(() => {});
+					initialOpacity.current = undefined;
 				}
 			}
 		};
@@ -129,7 +155,7 @@ export default function VersionPopover({
 			resizeObserver?.disconnect();
 			placementObserver.disconnect();
 		};
-	}, [open, panel, popup, surface]);
+	}, [animateSurface, open, panel, popup, surface, table]);
 
 	useLayoutEffect(() => {
 		if (!open && !closing) cancel();
@@ -139,20 +165,32 @@ export default function VersionPopover({
 		if (next === open) return;
 		if (next) {
 			initial.current = (closing ? (surface ?? trigger.current) : trigger.current)?.getBoundingClientRect();
+			initialOpacity.current = closing && panel?.firstElementChild ? getComputedStyle(panel.firstElementChild).opacity : undefined;
 			cancel();
 			setClosing(false);
 		} else if (surface && popup) {
 			const layout = popup.getBoundingClientRect();
 			const from = surface.getBoundingClientRect();
+			const details = panel?.firstElementChild;
+			const opacity = details && getComputedStyle(details).opacity;
 			cancel();
 			const animation = hasPopupLayout(layout)
-				? animatePillBounds(surface, from, trigger.current?.getBoundingClientRect(), layout, reducedMotion(), true)
+				? animateSurface(surface, from, trigger.current?.getBoundingClientRect(), layout, true)
 				: undefined;
 			if (animation) {
 				morph.current = animation;
+				popup.setAttribute('data-version-morphing', '');
+				animatedPopup.current = popup;
+				if (details && !reducedMotion()) {
+					fade.current = details.animate([{ opacity: opacity || 1 }, { opacity: 0 }], {
+						duration: timingFor(input.current, table, true).duration * 0.3, easing: 'ease-out', fill: 'both'
+					});
+					void fade.current.finished.catch(() => {});
+				}
 				setClosing(true);
 				const finish = () => {
 					if (morph.current !== animation) return;
+					popup.removeAttribute('data-version-morphing');
 					setClosing(false);
 				};
 				void animation.finished.then(finish, finish);
@@ -163,6 +201,7 @@ export default function VersionPopover({
 
 	function onEscapeKeyDown(event: KeyboardEvent<HTMLElement>) {
 		if (open && event.key === 'Escape' && !event.defaultPrevented) {
+			input.current = 'keyboard';
 			event.stopPropagation();
 			closeAndFocus();
 		}
@@ -178,18 +217,21 @@ export default function VersionPopover({
 			open={open || closing}
 			onOpenChange={changeOpen}
 			trigger="click"
-			placement="bottomRight"
+			placement={table ? 'top' : 'bottomRight'}
+			title={tableTitle}
 			fresh
-			arrow={false}
+			arrow={table}
 			motion={{ motionName: '' }}
-			classNames={{ root: 'version-popover', container: 'version-popover-surface' }}
+			classNames={table ? { root: 'table-version-popover', container: 'table-version-popover-surface' } : {
+				root: 'version-popover', container: 'version-popover-surface'
+			}}
 			content={
 				<section
 					ref={setPanel}
 					role="dialog"
 					tabIndex={-1}
 					inert={!open}
-					className="version-popover-content"
+					className={table ? undefined : 'version-popover-content'}
 					id={id}
 					aria-label={label}
 					onKeyDown={onEscapeKeyDown}
@@ -201,10 +243,10 @@ export default function VersionPopover({
 			<Button
 				ref={trigger}
 				type="text"
-				size="middle"
-				className="version-badge topbar-version"
-				data-state={open ? (loading ? 'loading' : 'expanded') : 'compact'}
-				title={label}
+				size={size}
+				className={table ? 'version-badge' : 'version-badge topbar-version'}
+				data-state={table ? undefined : open ? (loading ? 'loading' : 'expanded') : 'compact'}
+				title={table ? undefined : label}
 				aria-label={label}
 				aria-haspopup="dialog"
 				aria-expanded={open}
@@ -212,7 +254,11 @@ export default function VersionPopover({
 				onClick={() => {
 					if (closing) changeOpen(true);
 				}}
-				onKeyDown={onEscapeKeyDown}
+				onPointerDownCapture={(event) => { input.current = event.pointerType === 'mouse' ? 'mouse' : 'touch'; }}
+				onKeyDown={(event) => {
+					if (event.key === 'Enter' || event.key === ' ') input.current = 'keyboard';
+					onEscapeKeyDown(event);
+				}}
 			>
 				{children}
 			</Button>

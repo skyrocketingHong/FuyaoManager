@@ -1,0 +1,3 @@
+.table-version-popover[data-version-morphing] > .ant-popover-arrow {
+	visibility: hidden;
+}
