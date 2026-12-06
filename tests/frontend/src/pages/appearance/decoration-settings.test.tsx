@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { App, ConfigProvider } from 'antd';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { CalendarIntervalEditor } from '../../../../../frontend/src/components/CalendarIntervalEditor';
 import { calendarStartDate, type CalendarInterval } from 'fuyao-decorations/calendar';
 import DecorationSettings from '../../../../../frontend/src/pages/appearance/DecorationSettings';
@@ -12,12 +12,14 @@ import { allPresetRules, decorationEffects, holidayRules } from '../../../../../
 import { decorationSnapshot, decorationStorageKey, readDecorationRules, updateDecorationRules } from '../../../../../frontend/src/lib/ui/decorationPreferences';
 
 beforeEach(() => {
+	vi.stubEnv('NODE_ENV', 'development');
 	setLocale('en-US');
 	updateDecorationRules(() => []);
 });
 
 afterEach(() => {
 	cleanup();
+	vi.unstubAllEnvs();
 	localStorage.removeItem(decorationStorageKey);
 });
 
@@ -41,24 +43,28 @@ it('hides the whole scheduling panel when there are no available effects', () =>
 	expect(decorationSnapshot()).toHaveLength(1);
 });
 
-it('shows current layers in order and updates the selected calendar month after editing rules', async () => {
+it('shows each active layer once in the calendar and refreshes the selected day and its hours after editing', () => {
 	const first = { id: 'layer-a', effect: 'snowfall', enabled: true, schedule: { mode: 'always' } } as const;
 	const second = { ...first, id: 'layer-b', effect: 'lantern-court' };
 	updateDecorationRules(() => [first, second, { ...first, id: 'duplicate' }]);
 	const { container } = mount();
-	const names = (selector: string) => Array.from(container.querySelectorAll(selector), li => li.textContent);
-	expect(screen.getByRole('heading', { name: 'Active now' })).toBeTruthy();
-	const initial = names('.fuyao-calendar-active li');
-	expect(initial).toHaveLength(2);
-	expect(initial[0]).toBe('Snowfall');
+	const texts = (selector: string) => Array.from(container.querySelectorAll(selector), item => item.textContent);
+	const names = () => texts('.fuyao-calendar-detail .fuyao-calendar-entry-name > span:first-child');
+	const times = () => texts('.fuyao-calendar-detail .fuyao-calendar-time');
+	expect(screen.queryByRole('heading', { name: 'Active now' })).toBeNull();
+	expect(screen.getAllByText('Active now')).toHaveLength(2);
+	const initial = names();
+	expect(initial).toEqual(['Snowfall', 'Silk lantern court']);
+	expect(times()).toEqual(['All day', 'All day']);
 	fireEvent.click(screen.getByRole('button', { name: 'Next month' }));
 	const day = container.querySelector<HTMLButtonElement>('.fuyao-calendar-grid button[data-day]')!;
 	fireEvent.click(day);
-	expect(names('.fuyao-calendar-detail li')).toEqual(initial);
+	expect(names()).toEqual(initial);
+	expect(screen.queryByText('Active now')).toBeNull();
 	const month = container.querySelector('.fuyao-calendar-month')!.textContent;
-	act(() => updateDecorationRules(() => [second, first]));
-	expect(names('.fuyao-calendar-active li')).toEqual([...initial].reverse());
-	expect(names('.fuyao-calendar-detail li')).toEqual([...initial].reverse());
+	act(() => updateDecorationRules(() => [{ ...second, schedule: { mode: 'daily', start: '19:30', end: '21:45' } }, first]));
+	expect(names()).toEqual([...initial].reverse());
+	expect(times()).toEqual(['19:30–21:45', 'All day']);
 	expect(container.querySelector('.fuyao-calendar-month')!.textContent).toBe(month);
 });
 
@@ -93,6 +99,7 @@ it('uses the same layer handle for position selection and dragging, suppressing 
 	const initial = [holidayRules[0], holidayRules[4]];
 	updateDecorationRules(() => initial);
 	mount();
+	fireEvent.click(screen.getByRole('button', { name: 'Show rules' }));
 	const [first, second] = initial;
 	const handle = screen.getByRole('button', { name: /^Reorder .*, position 1 of 2$/ });
 	fireEvent.click(handle);
@@ -122,6 +129,51 @@ it('uses the same layer handle for position selection and dragging, suppressing 
 	fireEvent.keyDown(handle, { key: 'Enter' });
 	expect(readDecorationRules(localStorage)).toEqual([second, first]);
 });
+
+it('combines filters without changing rule order and edits the original row', async () => {
+	const selected = { id: 'selected', effect: 'snowfall', enabled: true,
+		schedule: { mode: 'calendar', calendar: 'gregorian', repeat: 'daily', days: 1, startTime: '08:30', endTime: '09:00' } } as const;
+	const initial = [
+		{ ...selected, id: 'lantern', effect: 'lantern-court' },
+		{ ...selected, id: 'weekly', schedule: { ...selected.schedule, repeat: 'weekly' as const, start: '2' } },
+		{ ...selected, id: 'disabled', enabled: false },
+		selected,
+		{ ...selected, id: 'evening', schedule: { ...selected.schedule, startTime: '20:00', endTime: '21:00' } }
+	];
+	updateDecorationRules(() => initial);
+	mount();
+	const disclosure = screen.getByRole('button', { name: 'Show rules' });
+	expect(disclosure.getAttribute('aria-expanded')).toBe('false');
+	expect(screen.queryByRole('table')).toBeNull();
+	fireEvent.click(disclosure);
+	const filters = screen.getByRole('group', { name: 'Schedule filters' });
+	expect(document.getElementById(disclosure.getAttribute('aria-controls')!)?.contains(filters)).toBe(true);
+	fireEvent.change(within(filters).getByRole('textbox', { name: 'Search rules' }), { target: { value: '08:30' } });
+	await choose(filters, 'Status', 'Enabled');
+	await choose(filters, 'Effect', 'Snowfall');
+	await choose(filters, 'Schedule type', 'Daily');
+	expect(screen.getByText('Showing 1 of 5 rules')).toBeTruthy();
+	expect(screen.queryByRole('button', { name: /^Reorder / })).toBeNull();
+	fireEvent.click(disclosure);
+	expect(screen.queryByRole('table')).toBeNull();
+	fireEvent.click(disclosure);
+	expect(screen.getByText('Showing 1 of 5 rules')).toBeTruthy();
+
+	const edit = screen.getByRole('button', { name: 'Edit rule 4' });
+	edit.focus();
+	fireEvent.click(edit);
+	const dialog = await screen.findByRole('dialog', { name: 'Edit rule' });
+	await choose(dialog, 'Schedule', 'Always');
+	fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+	await screen.findByText('No rules match these filters');
+	await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+	await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Search rules' })));
+	expect(decorationSnapshot().map(rule => rule.id)).toEqual(initial.map(rule => rule.id));
+	expect(decorationSnapshot()[3].schedule).toEqual({ mode: 'always' });
+	expect(decorationSnapshot()[0].schedule).toEqual(initial[0].schedule);
+	fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+	expect(screen.getByRole('button', { name: /^Reorder .*, position 1 of 5$/ })).toBeTruthy();
+}, 15000);
 
 it('imports every missing preset once and keeps edited, disabled and reordered entries', async () => {
 	const edited = { ...holidayRules[2], enabled: false, schedule: { mode: 'always' as const } };
