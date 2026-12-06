@@ -55,7 +55,7 @@ def compose(image, *args):
 
 def unit_properties(*units):
     output = command((SYSTEMCTL, "show",
-                      "--property=Id,LoadState,ActiveState,UnitFileState,Result,ExecMainStartTimestampMonotonic",
+                      "--property=Id,LoadState,ActiveState,UnitFileState",
                       *units))
     result = {}
     for entry in output.split("\n\n"):
@@ -117,10 +117,17 @@ def status(states=None, current=None):
         current = container()
     busy = next((action for action, state in states.items()
                  if state["ActiveState"] in ("activating", "active", "deactivating", "reloading")), None)
-    deploy = states["deploy"]
-    deployment = ("running" if busy == "deploy" else
-                  "failed" if deploy["ActiveState"] == "failed" else
-                  "succeeded" if deploy.get("ExecMainStartTimestampMonotonic", "0") != "0" else "idle")
+    if busy == "deploy":
+        deployment = "running"
+    else:
+        try:
+            deployment = (ROOT / "deployment-result").read_text(encoding="ascii").strip()
+        except FileNotFoundError:
+            deployment = "failed" if states["deploy"]["ActiveState"] == "failed" else "idle"
+        if deployment == "running" or states["deploy"]["ActiveState"] == "failed":
+            deployment = "failed"
+        if deployment not in ("succeeded", "failed", "idle"):
+            raise Failure("invalid deployment result")
     result = {"configured": True, "state": runtime_state(current), "deployment": deployment}
     if current is not None:
         result["image"] = current["image"]
@@ -201,13 +208,13 @@ def legacy_quiesced():
             and service.get("ActiveState") in ("inactive", "failed"))
 
 
-def record_admission(image):
-    with tempfile.NamedTemporaryFile(mode="w", encoding="ascii", dir=ADMITTED.parent, delete=False) as pending:
+def write_control_file(path, value):
+    with tempfile.NamedTemporaryFile(mode="w", encoding="ascii", dir=path.parent, delete=False) as pending:
         temporary = Path(pending.name)
         try:
-            pending.write(image + "\n")
+            pending.write(value + "\n")
             pending.flush()
-            os.replace(temporary, ADMITTED)
+            os.replace(temporary, path)
         finally:
             temporary.unlink(missing_ok=True)
 
@@ -232,7 +239,7 @@ def admit(action):
                 assert_image_loaded(image)
             except Failure:
                 return {"error": "rejected"}
-            record_admission(image)
+            write_control_file(ADMITTED, image)
         elif current is None or not IMAGE.fullmatch(current["image"]):
             return {"error": "rejected"}
         try:
@@ -286,7 +293,9 @@ def operate(action):
         fcntl.flock(lock, fcntl.LOCK_EX)
         try:
             if action == "deploy":
+                write_control_file(ROOT / "deployment-result", "running")
                 deploy()
+                write_control_file(ROOT / "deployment-result", "succeeded")
                 return 0
             current = container()
             if current is None or not IMAGE.fullmatch(current["image"]):
@@ -300,6 +309,8 @@ def operate(action):
         except (Failure, OSError, ValueError) as error:
             detail = str(error) if isinstance(error, Failure) else "operation state unavailable"
             report(f"Radar {action} failed: {detail}", error=True)
+            if action == "deploy":
+                write_control_file(ROOT / "deployment-result", "failed")
             return 1
 
 

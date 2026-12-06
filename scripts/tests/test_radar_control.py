@@ -44,6 +44,20 @@ class RadarControlTest(unittest.TestCase):
             self.assertTrue(newest["truncated"])
             self.assertTrue(newest["text"].endswith(" Radar restarted\n"))
 
+    def test_deploy_receipt_outlives_systemd_unit_unload(self):
+        states = {action: {"ActiveState": "inactive"} for action in module.ACTIONS}
+        with tempfile.TemporaryDirectory() as directory, patch.object(module, "ROOT", Path(directory)):
+            receipt = Path(directory) / "deployment-result"
+            self.assertEqual(module.status(states)["deployment"], "idle")
+            module.write_control_file(receipt, "succeeded")
+            self.assertEqual(module.status(states)["deployment"], "succeeded")
+            module.write_control_file(receipt, "running")
+            self.assertEqual(module.status(states)["deployment"], "failed")
+            states["deploy"]["ActiveState"] = "activating"
+            running = module.status(states)
+            self.assertEqual(running["deployment"], "running")
+            self.assertEqual(running["operation"], "deploy")
+
     def test_deploy_consumes_admitted_image_and_restores_previous_on_failure(self):
         with tempfile.TemporaryDirectory() as directory:
             pending = Path(directory) / "admitted"
