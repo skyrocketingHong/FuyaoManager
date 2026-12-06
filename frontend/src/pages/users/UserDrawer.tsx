@@ -1,3 +1,5 @@
+import { useAnchoredDrawerMotion, type DrawerMotionOrigin } from '../../components/useAnchoredDrawerMotion';
+import type { SurfaceInput } from '../../lib/ui/anchorMotion';
 // The reference UsersPage's editor, lifecycle confirmations and session
 // controls, adapted to passkeys and per-site memberships.
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
@@ -17,6 +19,7 @@ import { RetryButton } from '../../components/ActionButton';
 
 type Props = {
 	id: string;
+	origin?: { username: string; motion: DrawerMotionOrigin };
 	open: boolean;
 	mutation: ReturnType<typeof useAdminMutation>;
 	onClose: (discard?: boolean) => void;
@@ -27,6 +30,7 @@ type Props = {
 };
 export default function UserDrawer({
 	id,
+	origin,
 	open,
 	mutation,
 	onClose,
@@ -35,6 +39,9 @@ export default function UserDrawer({
 	onCode,
 	onDirtyChange
 }: Props) {
+	const titleRef = useRef<HTMLSpanElement>(null);
+	const closeInput = useRef<SurfaceInput | undefined>(undefined);
+	const motion = useAnchoredDrawerMotion(origin?.motion, titleRef, closeInput);
 	const confirmDialog = useConfirmDialog(id);
 	const feedback = useFeedback();
 	const session = useSyncExternalStore(subscribeSession, sessionSnapshot);
@@ -97,11 +104,19 @@ export default function UserDrawer({
 	return (
 		<Drawer
 			open={open}
-			title={user?.username ?? t('admin.manage')}
+			title={<span ref={titleRef} tabIndex={-1}>{user?.username ?? origin?.username ?? t('admin.manage')}</span>}
 			size={820}
-			styles={{ wrapper: { maxWidth: '100vw' } }}
+			styles={{ wrapper: { maxWidth: '100vw' }, mask: { pointerEvents: open ? undefined : 'none' } }}
+			{...(motion ? { motion, autoFocus: false } : {})}
 			destroyOnHidden
-			onClose={() => onClose()}
+			onClose={(event) => {
+				const native = 'nativeEvent' in event ? event.nativeEvent : event;
+				const pointer = 'pointerType' in native ? native.pointerType : undefined;
+				closeInput.current = native instanceof KeyboardEvent || 'detail' in native && native.detail === 0
+					? 'keyboard'
+					: pointer && pointer !== 'mouse' ? 'touch' : undefined;
+				onClose();
+			}}
 			afterOpenChange={(opened) => { if (!opened) onClosed(); }}
 			closable={!mutation.busy}
 			keyboard={!mutation.busy}

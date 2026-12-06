@@ -9,6 +9,7 @@ import Icon from '../../components/icons/Icon';
 import { RefreshButton, RetryButton } from '../../components/ActionButton';
 import DataTable from '../../components/DataTable';
 import UserDrawer from './UserDrawer';
+import type { DrawerMotionOrigin } from '../../components/useAnchoredDrawerMotion';
 import PageLoading from '../../components/PageLoading';
 import StatusTag from '../../components/StatusTag';
 import { TablePanel } from '../../components/Panel';
@@ -55,6 +56,7 @@ export default function UsersPage() {
 	const userParam = queryValue(params, 'user');
 	const selected = userParam && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(userParam) ? userParam : null;
 	const approvedClose = useRef<string | null>(null);
+	const drawerOrigin = useRef<{ id: string; generation: number; username: string; motion: DrawerMotionOrigin } | undefined>(undefined);
 	const account = useRef(generation);
 	const activeDrawer = account.current === generation ? selected : null;
 	const [lastDrawer, setLastDrawer] = useState<{ id: string; generation: number } | null>(null);
@@ -62,6 +64,9 @@ export default function UsersPage() {
 		setLastDrawer({ id: activeDrawer, generation });
 	}
 	const renderedDrawer = activeDrawer ?? (lastDrawer?.generation === generation ? lastDrawer.id : null);
+	const origin = drawerOrigin.current?.id === renderedDrawer && drawerOrigin.current.generation === generation
+		? drawerOrigin.current
+		: undefined;
 	const [drawerDirty, setDrawerDirty] = useState(false);
 	const [createOpen, setCreateOpen] = useState(false);
 	const [profile, setProfile] = useState<service.AdminProfile>({ username: '', displayName: '' });
@@ -88,6 +93,7 @@ export default function UsersPage() {
 			setParams({ user: null }, true);
 		}
 		setDrawerDirty(false);
+		drawerOrigin.current = undefined;
 		setLastDrawer(null);
 		setCreateOpen(false);
 		setCode(null);
@@ -250,7 +256,11 @@ export default function UsersPage() {
 								scrollLabel: t('nav.users')
 							}}
 							columns={[
-								{ title: t('admin.username'), rowScope: 'row', dataIndex: 'username', ...sortColumn('username', ordering) },
+								{
+									title: t('admin.username'), rowScope: 'row', dataIndex: 'username',
+									...sortColumn('username', ordering),
+									render: (name: string) => <span data-user-drawer-title>{name}</span>
+								},
 								{ title: t('admin.displayName'), dataIndex: 'displayName', ...sortColumn('displayName', ordering) },
 								{
 									title: t('admin.platformRole'),
@@ -284,8 +294,27 @@ export default function UsersPage() {
 												aria-label={t('admin.manageUser', { username: user.username })}
 												aria-disabled={mutation.busy || undefined}
 												onClick={(event) => {
-													if (mutation.busy) event.preventDefault();
-													else mutation.clearError();
+													if (mutation.busy) {
+														event.preventDefault();
+														return;
+													}
+													mutation.clearError();
+													if (event.defaultPrevented || event.button !== 0 || event.metaKey ||
+														event.ctrlKey || event.shiftKey || event.altKey) return;
+													const element = event.currentTarget;
+													const surface = element.closest('tr') ?? undefined;
+													const pointer = 'pointerType' in event.nativeEvent ? event.nativeEvent.pointerType : undefined;
+													drawerOrigin.current = {
+														id: user.id,
+														generation,
+														username: user.username,
+														motion: {
+															element,
+															surface,
+															title: surface?.querySelector<HTMLElement>('[data-user-drawer-title]') ?? undefined,
+															input: event.detail === 0 ? 'keyboard' : pointer && pointer !== 'mouse' ? 'touch' : 'mouse'
+														}
+													};
 												}}
 												preventScrollReset
 											>
@@ -368,14 +397,17 @@ export default function UsersPage() {
 				<UserDrawer
 					key={renderedDrawer}
 					id={renderedDrawer}
+					origin={origin}
 					open={activeDrawer === renderedDrawer}
 					mutation={mutation}
 					onClose={closeDrawer}
 					onClosed={() => {
 						setLastDrawer((current) => current?.id === renderedDrawer ? null : current);
+						if (drawerOrigin.current === origin) drawerOrigin.current = undefined;
 						queueMicrotask(() => {
 							if (generation === currentAuthGeneration() && document.activeElement === document.body) {
-								createTrigger.current?.focus({ preventScroll: true });
+								const rowTrigger = origin?.motion.element;
+								(rowTrigger?.isConnected ? rowTrigger : createTrigger.current)?.focus({ preventScroll: true });
 							}
 						});
 					}}
