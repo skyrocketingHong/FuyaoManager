@@ -4,12 +4,13 @@
  * switch) invalidates stale records even when their cleanup runs late.
  */
 // @vitest-environment jsdom
-import { describe, expect, it, beforeAll, afterEach } from 'vitest';
+import { describe, expect, it, beforeAll, afterEach, vi } from 'vitest';
 import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react';
 import { useState } from 'react';
 import { ConfigProvider } from 'antd';
 import {
 	PageHeaderProvider,
+	PageTabs,
 	usePageHeader,
 	usePageHeaderContent
 } from '../../../../frontend/src/components/PageHeader';
@@ -122,4 +123,55 @@ describe('PageHeader slots', () => {
 		rerender(<Harness scope="u1:/sites/b" pages={[]} />);
 		expect(screen.queryByText('content-a')).toBeNull();
 	});
+});
+
+it('retargets the shared segmented indicator from its displayed frame', () => {
+	const originalBounds = Element.prototype.getBoundingClientRect;
+	let currentLeft: number | undefined;
+	const bounds = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+		if (this.classList.contains('view-switch-item')) {
+			return new DOMRect(this.textContent === 'Alpha' ? 0 : 70, 0, 70, 30);
+		}
+		if (this.classList.contains('page-tabs-indicator')) {
+			return new DOMRect(currentLeft ?? Number.parseFloat(this.style.left), 0, Number.parseFloat(this.style.width) || 0, 30);
+		}
+		return originalBounds.call(this);
+	});
+	const cancel = vi.fn();
+	const animate = vi.fn((_frames: Keyframe[], _options: KeyframeAnimationOptions) => ({ cancel }));
+	const originalAnimate = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'animate');
+	Object.defineProperty(HTMLElement.prototype, 'animate', { value: animate, configurable: true });
+
+	function Switcher() {
+		const [selected, setSelected] = useState('alpha');
+		return (
+			<PageTabs
+				value={selected}
+				onChange={setSelected}
+				ariaLabel="Workspace"
+				options={[{ value: 'alpha', label: 'Alpha' }, { value: 'beta', label: 'Beta' }]}
+			/>
+		);
+	}
+
+	try {
+		const { container, unmount } = render(<Switcher />);
+		const marker = container.querySelector('.page-tabs-indicator');
+		const alpha = screen.getByRole<HTMLInputElement>('radio', { name: 'Alpha' });
+		const beta = screen.getByRole<HTMLInputElement>('radio', { name: 'Beta' });
+		fireEvent.keyDown(alpha, { key: 'ArrowRight' });
+		expect(beta.checked).toBe(true);
+		expect(animate.mock.lastCall?.[1].duration).toBe(200);
+		currentLeft = 30;
+		fireEvent.keyDown(beta, { key: 'ArrowLeft' });
+		expect(alpha.checked).toBe(true);
+		expect(cancel).toHaveBeenCalled();
+		expect(animate.mock.lastCall?.[0][0].transform).toBe('translate(30px, 0px) scale(1, 1)');
+		expect(container.querySelector('.page-tabs-indicator')).toBe(marker);
+		unmount();
+	} finally {
+		bounds.mockRestore();
+		if (originalAnimate) Object.defineProperty(HTMLElement.prototype, 'animate', originalAnimate);
+		else Reflect.deleteProperty(HTMLElement.prototype, 'animate');
+	}
 });

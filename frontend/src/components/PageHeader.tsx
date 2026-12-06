@@ -113,8 +113,7 @@ export function PageTabs({
 	onChange,
 	onSelectionInput,
 	disabled,
-	ariaLabel,
-	continuousSelection = false
+	ariaLabel
 }: {
 	value: string;
 	options: { label: ReactNode; value: string; disabled?: boolean }[];
@@ -122,7 +121,6 @@ export function PageTabs({
 	onSelectionInput?: (value: string, input: SelectionInput | undefined) => void;
 	disabled?: boolean;
 	ariaLabel: string;
-	continuousSelection?: boolean;
 }) {
 	const segmented = useRef<HTMLDivElement>(null);
 	const selection = useRef<HTMLSpanElement>(null);
@@ -137,7 +135,18 @@ export function PageTabs({
 	useLayoutEffect(() => {
 		const node = segmented.current;
 		const active = node?.querySelector('.view-switch-label[data-active]');
-		if (!node || !active) return;
+		const marker = selection.current;
+		const surface = track.current;
+		const selected = active?.closest('.view-switch-item');
+		const hideSelection = () => {
+			if (surface) delete surface.dataset.selectionReady;
+			animation.current?.cancel();
+			last.current = undefined;
+		};
+		if (!node || !active) {
+			hideSelection();
+			return;
+		}
 		const toolbar = node.closest('.topbar-main');
 		const reveal = () => {
 			for (const viewport of [node, toolbar]) {
@@ -148,14 +157,14 @@ export function PageTabs({
 				else if (target.right > bounds.right - 8) viewport.scrollLeft += target.right - bounds.right + 8;
 			}
 		};
-		const marker = selection.current;
-		const surface = track.current;
-		const selected = active.closest('.view-switch-item');
 		const position = () => {
 			reveal();
 			if (typeof marker?.animate !== 'function' || !surface || !selected) return;
 			const bounds = selected.getBoundingClientRect();
-			if (bounds.width <= 0 || bounds.height <= 0) return;
+			if (bounds.width <= 0 || bounds.height <= 0) {
+				hideSelection();
+				return;
+			}
 			const trackBounds = surface.getBoundingClientRect();
 			const target = {
 				left: bounds.left - trackBounds.left,
@@ -177,7 +186,8 @@ export function PageTabs({
 
 			const modality = input.current ?? (matchMedia('(pointer: coarse)').matches ? 'touch' : 'mouse');
 			input.current = undefined;
-			if (previous && previous.value !== value && current.width > 0 && current.height > 0) {
+			if (previous && previous.value !== value && current.width > 0 && current.height > 0 &&
+				!samePillBounds(current, bounds)) {
 				animation.current = animateSelection(marker, current, bounds, modality, reducedMotion);
 			}
 		};
@@ -211,7 +221,6 @@ export function PageTabs({
 			}}
 		/>
 	);
-	if (!continuousSelection) return control;
 	return (
 		<div
 			className="page-tabs-selection"

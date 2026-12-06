@@ -47,7 +47,6 @@ export default function PostWorkspaceTabs({ current, onSectionInput }: {
 		<PageTabs
 			value={current}
 			ariaLabel={t('posts.workspace')}
-			continuousSelection
 			onSelectionInput={onSectionInput}
 			options={[
 				{ value: 'posts', label: t('posts.articles') },
