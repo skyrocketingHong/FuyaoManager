@@ -3,7 +3,7 @@ import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Alert, Button, Input, Typography, type TableRef } from 'antd';
 import { useFeedback } from '../../../lib/ui/feedback';
-import { useTableRowMotion } from '../../../lib/ui/useTableRowMotion';
+import { useTableEditMotion, useTableRowMotion } from '../../../lib/ui/useTableRowMotion';
 import { useConfirmDialog } from '../../../lib/ui/confirmation';
 import Trans from '../../../components/i18n/Trans';
 import DataTable, { tableScrollContent } from '../../../components/DataTable';
@@ -77,7 +77,18 @@ function PostListWorkspace({ scope }: { scope: ReturnType<typeof useContentScope
 	const listIdentity = (text: string, sort?: PostListSort) =>
 		JSON.stringify([scope.key, text, pageSize, sort?.field, sort?.direction]);
 	const identity = listIdentity(query, ordering);
-	const results = useAdminBatches(identity, load, postsOf, postKey);
+	const removal = useRef<{ identity: string; generation: number; path: string }>(undefined);
+	const captureEdit = useTableEditMotion(tableRef, identity);
+	const results = useAdminBatches(identity, load, postsOf, postKey, (page, data) => {
+		if (page > 1) {
+			captureEdit();
+			return;
+		}
+		const removed = removal.current;
+		removal.current = undefined;
+		if (removed?.identity === identity && removed.generation === currentAuthGeneration() &&
+			!data.posts.some((post) => post.path === removed.path)) captureEdit();
+	});
 	const captureRows = useTableRowMotion(tableRef, identity, scope.key, 'query',
 		results.error ? 'failed' : results.data ? 'ready' : 'loading');
 	const taxonomy = useAdminQuery(
@@ -115,7 +126,10 @@ function PostListWorkspace({ scope }: { scope: ReturnType<typeof useContentScope
 			const { etag } = await getPost(target, post.path);
 			if (!current()) return;
 			await deletePost(target, post.path, etag);
-			if (current()) reload.current();
+			if (current()) {
+				removal.current = { identity, generation, path: post.path };
+				reload.current();
+			}
 		} catch (err) {
 			if (!current()) return;
 			const key = apiErrorKey(err);

@@ -442,6 +442,50 @@ it('requests another user batch only when asked', async () => {
 	expect(await screen.findByText('account-2')).toBeDefined();
 });
 
+it('animates only newly loaded users and restores keyboard focus to the paging status', async () => {
+	const next = { ...member, id: 'second', username: 'second' };
+	const reply = pending<service.AdminUserPage>();
+	vi.mocked(service.listUsers)
+		.mockResolvedValueOnce({ users: [member], total: 51, page: 1, pageSize: 50 })
+		.mockReturnValueOnce(reply.promise);
+	mount();
+	await screen.findByText('member');
+	const button = screen.getByRole('button', { name: 'Load more' });
+	const footer = button.closest('[role="status"]');
+	const nativeBounds = Element.prototype.getBoundingClientRect;
+	const bounds = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+		if (this.classList.contains('ant-table-content')) return new DOMRect(0, 0, 600, 400);
+		if (this instanceof HTMLTableRowElement && this.dataset.rowKey) {
+			return new DOMRect(0, 40 + this.sectionRowIndex * 40, 600, 40);
+		}
+		return nativeBounds.call(this);
+	});
+	const originalAnimate = Object.getOwnPropertyDescriptor(Element.prototype, 'animate');
+	const added: string[] = [];
+	Object.defineProperty(Element.prototype, 'animate', {
+		configurable: true,
+		value: function (this: HTMLElement) {
+			if (this.dataset.rowKey) added.push(this.dataset.rowKey);
+			return { cancel() {} };
+		}
+	});
+	try {
+		button.focus();
+		fireEvent.click(button);
+		await waitFor(() => expect(service.listUsers).toHaveBeenCalledTimes(2));
+		expect(screen.getByText('member')).toBeDefined();
+		await act(async () => { reply.resolve({ users: [next], total: 51, page: 2, pageSize: 50 }); });
+		expect(await screen.findByText('second')).toBeDefined();
+		expect(added).toEqual([next.id]);
+		expect(document.activeElement).toBe(footer);
+	} finally {
+		bounds.mockRestore();
+		if (originalAnimate) Object.defineProperty(Element.prototype, 'animate', originalAnimate);
+		else Reflect.deleteProperty(Element.prototype, 'animate');
+	}
+});
+
+
 it('loads audit batches and preserves the selected order on subsequent requests', async () => {
 	vi.mocked(service.listAudit).mockImplementation(async (query) => {
 		const params = new URLSearchParams(query);

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type RefObject } from 'react';
+import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import type { TableRef } from 'antd';
 import { currentAuthGeneration } from '../api/client';
 import { subscribeSession } from '../session/index';
@@ -295,4 +295,16 @@ export function useTableRowMotion(
 	}, [reduced, revision, scope, table, mode, reorder, awaitingQuery, presence, queryState]);
 
 	return capture;
+}
+
+/** Capture before an existing insert or removal commits its next rows. */
+export function useTableEditMotion(table: RefObject<TableRef | null>, scope: string) {
+	const [revision, setRevision] = useState(0);
+	const capture = useTableRowMotion(table, revision, scope);
+
+	return (event?: Event) => {
+		const next = revision + 1;
+		capture(next, event);
+		setRevision(next);
+	};
 }

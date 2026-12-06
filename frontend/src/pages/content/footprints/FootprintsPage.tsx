@@ -32,6 +32,7 @@ import { isTemporaryReadFailure } from '../../../lib/api/client';
 import { Temporal } from '../../../lib/time/temporal';
 import { discardDraftOptions, useConfirmDialog } from '../../../lib/ui/confirmation';
 import { useFeedback } from '../../../lib/ui/feedback';
+import { useTableEditMotion } from '../../../lib/ui/useTableRowMotion';
 import FootprintEditorDialog from './FootprintEditorDialog';
 
 type Entry = FootprintCity | FootprintPlace;
@@ -100,6 +101,7 @@ export default function FootprintsPage() {
 	const [editDirty, setEditDirty] = useState(false);
 	const epoch = useRef(0);
 	const tableRef = useRef<TableRef>(null);
+	const captureEdit = useTableEditMotion(tableRef, scope.key);
 	const editor = useMemo(() => new EditableDoc<{ cities: FootprintCity[] }>(), [scope.key]);
 	const state = useSyncExternalStore(editor.subscribe, editor.getSnapshot);
 	const dirty = editor.isDirty();
@@ -244,6 +246,7 @@ export default function FootprintsPage() {
 	function apply(fields: EntryFields) {
 		if (!edit || !editable) return;
 		const { cityIndex, placeIndex, creating, record } = edit;
+		if (creating) captureEdit();
 		editor.mutate(({ cities: current }) => {
 			if (record.type === 'city') {
 				const next = { ...record, ...fields };
@@ -278,14 +281,17 @@ export default function FootprintsPage() {
 			okText: t('common.remove'),
 			cancelText: t('common.cancel'),
 			okButtonProps: { danger: true },
-			onOk: () => editor.mutate(({ cities: current }) => {
-				if (placeIndex === undefined) return { cities: current.filter((_, i) => i !== cityIndex) };
-				const parent = current[cityIndex];
-				return { cities: replaceAt(current, cityIndex, {
-					...parent,
-					places: parent.places?.filter((_, i) => placeIndex !== i)
-				}) };
-			}),
+			onOk: () => {
+				captureEdit();
+				editor.mutate(({ cities: current }) => {
+					if (placeIndex === undefined) return { cities: current.filter((_, i) => i !== cityIndex) };
+					const parent = current[cityIndex];
+					return { cities: replaceAt(current, cityIndex, {
+						...parent,
+						places: parent.places?.filter((_, i) => placeIndex !== i)
+					}) };
+				});
+			},
 			afterClose: () => {
 				if (window.document.activeElement === window.document.body) {
 					tableScrollContent(tableRef.current)?.focus({ preventScroll: true });

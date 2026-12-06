@@ -3,7 +3,7 @@ import { queryChoice, queryValue, usePageQuery } from '../../lib/navigation/quer
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Link } from 'react-router-dom';
 import { Alert, Button, Empty, Input, Modal, Select, Typography, type TableRef } from 'antd';
-import { useTableRowMotion } from '../../lib/ui/useTableRowMotion';
+import { useTableEditMotion, useTableRowMotion } from '../../lib/ui/useTableRowMotion';
 import { discardDraftOptions, useConfirmDialog } from '../../lib/ui/confirmation';
 import { useAnchoredPickerMotion } from '../../components/useAnchoredPickerMotion';
 import Icon from '../../components/icons/Icon';
@@ -51,8 +51,11 @@ export default function UsersPage() {
 		(page: number, signal: AbortSignal) => service.listUsers(`${queryString}&page=${page}`, signal),
 		[queryString]
 	);
-	const query = useAdminBatches(queryString, load, usersOf, userKey);
 	const tableRef = useRef<TableRef>(null);
+	const captureEdit = useTableEditMotion(tableRef, `${generation}:${queryString}`);
+	const query = useAdminBatches(queryString, load, usersOf, userKey, (page) => {
+		if (page > 1) captureEdit();
+	});
 	const captureRows = useTableRowMotion(tableRef, queryString, String(generation), 'query',
 		query.error ? 'failed' : query.data ? 'ready' : 'loading');
 	const mutation = useAdminMutation();
@@ -256,7 +259,7 @@ export default function UsersPage() {
 							pagination={false}
 							loadMore={{
 								active: query.hasMore && !query.error,
-								loading: query.loading,
+								loading: query.loading || query.loadingMore,
 								onLoad: query.loadMore,
 								scrollLabel: t('nav.users')
 							}}

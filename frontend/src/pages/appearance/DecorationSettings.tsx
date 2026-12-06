@@ -1,6 +1,6 @@
 // Schedule table adapted from robot-platform/modules/frontend-appearance/ui/src/DecorationSettings.tsx.
 import { useRef, useState, useSyncExternalStore } from 'react';
-import { Button, Switch, type TableProps } from 'antd';
+import { Button, Switch, type TableProps, type TableRef } from 'antd';
 import { decorationEffects, presetRules, type DecorationEffect } from '../../lib/ui/decorationCatalog';
 import DataTable from '../../components/DataTable';
 import Icon from '../../components/icons/Icon';
@@ -10,6 +10,7 @@ import { t } from '../../lib/i18n/index';
 import { useConfirmDialog } from '../../lib/ui/confirmation';
 import { decorationSnapshot, subscribeDecoration, updateDecorationRules } from '../../lib/ui/decorationPreferences';
 import { sameDecorationSchedule, type DecorationRule } from '../../lib/ui/decorationSchedule';
+import { useTableEditMotion } from '../../lib/ui/useTableRowMotion';
 import { useReorder } from '../../lib/ui/useReorder';
 import { DecorationRuleForm, decorationScheduleLabel } from './DecorationRuleForm';
 import './decoration-settings.css';
@@ -23,6 +24,8 @@ function DecorationScheduleTable({ effects }: { effects: readonly DecorationEffe
 	const rules = useSyncExternalStore(subscribeDecoration, decorationSnapshot);
 	const [editor, setEditor] = useState<{ open: boolean; rule?: DecorationRule }>();
 	const addButton = useRef<HTMLButtonElement>(null);
+	const tableRef = useRef<TableRef>(null);
+	const captureEdit = useTableEditMotion(tableRef, 'decoration-rules');
 	const confirm = useConfirmDialog();
 	const reorder = useReorder(rules.length > 1, (from, to) => {
 		const rule = rules[from];
@@ -47,6 +50,7 @@ function DecorationScheduleTable({ effects }: { effects: readonly DecorationEffe
 		});
 		if (accepted) {
 			addButton.current?.focus({ preventScroll: true });
+			captureEdit();
 			updateDecorationRules((current) => current.filter(({ id }) => id !== rule.id));
 		}
 	};
@@ -92,12 +96,14 @@ function DecorationScheduleTable({ effects }: { effects: readonly DecorationEffe
 	return (
 		<TablePanel title={t('decoration.title')} contentRef={reorder.listRef}
 			actions={<div className="control-group">
-				<Button disabled={missingPresets(rules).length === 0} onClick={() => updateDecorationRules(current =>
-					[...current, ...missingPresets(current)])}>{t('decoration.importPresets')}</Button>
+				<Button disabled={missingPresets(rules).length === 0} onClick={(event) => {
+					captureEdit(event.nativeEvent);
+					updateDecorationRules(current => [...current, ...missingPresets(current)]);
+				}}>{t('decoration.importPresets')}</Button>
 				<Button ref={addButton} icon={<Icon name="plus" size={16} />}
 				onClick={() => setEditor({ open: true })}>{t('decoration.add')}</Button></div>}>
 			<ReorderFeedback reorder={reorder} />
-			<DataTable className="decoration-rules" dataSource={rules} columns={columns} rowKey="id" pagination={false}
+			<DataTable tableRef={tableRef} className="decoration-rules" dataSource={rules} columns={columns} rowKey="id" pagination={false}
 				scroll={{ x: 'max-content' }} scrollLabel={t('decoration.title')}
 				onRow={() => ({ className: 'reorder-item' })} locale={{ emptyText: t('decoration.empty') }} />
 			{editor && <DecorationRuleForm effects={effects} open={editor.open} rule={editor.rule}
@@ -107,6 +113,7 @@ function DecorationScheduleTable({ effects }: { effects: readonly DecorationEffe
 					if (editedId) {
 						updateDecorationRules((current) => current.map((rule) => rule.id === editedId ? { ...rule, ...draft } : rule));
 					} else {
+						captureEdit();
 						const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
 							byte.toString(16).padStart(2, '0')).join('');
 						updateDecorationRules((current) => [...current, { ...draft, id, enabled: true }]);

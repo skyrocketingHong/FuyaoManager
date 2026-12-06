@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from 'react';
 import { Button, Spin } from 'antd';
 import { t } from '../lib/i18n/index';
 
@@ -19,16 +20,28 @@ type LoadMoreProps = LoadMoreControls & {
  * list is the reader's cue to ask for the next batch.
  */
 export default function LoadMore({ active, loading, onLoad, rows }: LoadMoreProps) {
+	const footer = useRef<HTMLDivElement>(null);
+	const button = useRef<HTMLButtonElement>(null);
+	const restoreFocus = useRef(false);
+	useLayoutEffect(() => {
+		if (loading || !restoreFocus.current) return;
+		restoreFocus.current = false;
+		if (document.activeElement === document.body) (button.current ?? footer.current)?.focus({ preventScroll: true });
+	}, [active, loading, rows?.length]);
+
 	if (!rows?.length) return null;
 	return (
-		<div className="table-load-more" role="status" aria-live="polite">
+		<div className="table-load-more" role="status" aria-live="polite" ref={footer} tabIndex={-1}>
 			{loading ? (
 				<>
 					<Spin size="small" />
 					<span className="sr-only">{t('common.loading')}</span>
 				</>
 			) : active ? (
-				<Button size="small" onClick={onLoad}>
+				<Button size="small" ref={button} onClick={(event) => {
+					restoreFocus.current = document.activeElement === event.currentTarget;
+					onLoad();
+				}}>
 					{t('common.loadMore')}
 				</Button>
 			) : (

@@ -4,7 +4,7 @@ import { Alert, Button, Empty, Input, Progress, Select, Upload, type TableRef } 
 import { discardDraftOptions, useConfirmDialog } from '../../../lib/ui/confirmation';
 import { useFeedback } from '../../../lib/ui/feedback';
 import { useAnchoredPickerMotion } from '../../../components/useAnchoredPickerMotion';
-import { useTableRowMotion } from '../../../lib/ui/useTableRowMotion';
+import { useTableEditMotion, useTableRowMotion } from '../../../lib/ui/useTableRowMotion';
 import Icon from '../../../components/icons/Icon';
 import { RetryButton } from '../../../components/ActionButton';
 import { useContentScope } from '../../../components/ContentScopeProvider';
@@ -84,6 +84,8 @@ function AlbumWorkspace({ target, canEdit }: { target?: ContentTarget; canEdit?:
 		canEdit ?? (permissions.data?.role === 'owner' || permissions.data?.role === 'editor');
 	const years = [...new Set(index.data?.index.years ?? [])].sort((a, b) => b - a).map(String);
 	const year = selectedYear(years, params);
+	const photoTable = useRef<TableRef>(null);
+	const captureEdit = useTableEditMotion(photoTable, year);
 
 	const [snapshot, setSnapshot] = useState<{ key: string; data: AlbumSnapshot }>();
 	const [draft, setDraft] = useState<{ key: string; album: AlbumYear }>();
@@ -109,7 +111,7 @@ function AlbumWorkspace({ target, canEdit }: { target?: ContentTarget; canEdit?:
 	const dirty = !!local;
 	const busy = !!write || (reading === year && !!year);
 	const loadYear = useCallback(
-		async (key: string) => {
+		async (key: string, beforeCommit?: () => void) => {
 			if (!target || !key) return;
 			activeRead.current?.abort();
 			const read = new AbortController();
@@ -118,7 +120,10 @@ function AlbumWorkspace({ target, canEdit }: { target?: ContentTarget; canEdit?:
 			setReading(key);
 			try {
 				const data = await getAlbumYear(target, key, read.signal);
-				if (!read.signal.aborted) setSnapshot({ key, data });
+				if (!read.signal.aborted) {
+					beforeCommit?.();
+					setSnapshot({ key, data });
+				}
 			} catch (error) {
 				if (read.signal.aborted) return;
 				if (!isTemporaryReadFailure(error)) {
@@ -352,14 +357,13 @@ function AlbumWorkspace({ target, canEdit }: { target?: ContentTarget; canEdit?:
 					await deleteAlbumPhoto(target, year, photo.uuid ?? photo.filename, saved.digest, mode);
 					if (!mounted.current || currentYear.current !== year) return;
 					index.reload();
-					await loadYear(year);
+					await loadYear(year, captureEdit);
 					feedback.success(t(mode === 'detach' ? 'albums.detached' : 'albums.deleted'));
 				})
 		});
 	}
 
 	const query = search.trim().toLocaleLowerCase();
-	const photoTable = useRef<TableRef>(null);
 	const captureRows = useTableRowMotion(photoTable, query, year);
 
 	function updateSearch(value: string, event?: Event) {

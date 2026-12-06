@@ -9,9 +9,9 @@
  * reorders within the row's own group only.
  */
 import ContentImpactAction from '../ContentImpactAction';
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type HTMLAttributes, type Key } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type HTMLAttributes, type Key, type RefObject } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Alert, Button, Input, Popconfirm, type TableProps } from 'antd';
+import { Alert, Button, Input, Popconfirm, type TableProps, type TableRef } from 'antd';
 import AnchoredMenu from '../../../components/AnchoredMenu';
 import { RetryButton } from '../../../components/ActionButton';
 import { useFeedback } from '../../../lib/ui/feedback';
@@ -29,6 +29,7 @@ import { EditableDoc } from '../../../lib/editing/EditableDoc';
 import { useUnsavedGuard } from '../../../lib/editing/useUnsavedGuard';
 import { apiErrorKey } from '../../../lib/i18n/errors';
 import { t, type MessageKey } from '../../../lib/i18n/index';
+import { useTableEditMotion } from '../../../lib/ui/useTableRowMotion';
 import { useReorder } from '../../../lib/ui/useReorder';
 
 type Group = 'online' | 'offline';
@@ -66,6 +67,7 @@ function toTree(rows: FriendsRows): GroupRow[] {
 }
 
 function FriendsTable({
+	tableRef,
 	rows,
 	editable,
 	busy,
@@ -76,6 +78,7 @@ function FriendsTable({
 	onRemove,
 	onMove
 }: {
+	tableRef: RefObject<TableRef | null>;
 	rows: FriendsRows;
 	editable: boolean;
 	busy: boolean;
@@ -185,6 +188,7 @@ function FriendsTable({
 	return (
 		<TablePanel className="friends-table" contentRef={reorder.listRef}>
 			<DataTable<FriendNode>
+				tableRef={tableRef}
 				scrollLabel={t('nav.friends')}
 				rowKey={nodeKey}
 				dataSource={tree}
@@ -213,6 +217,8 @@ export default function FriendsPage() {
 	const [errorKey, setErrorKey] = useState<MessageKey | null>(null);
 	const [expandedKeys, setExpandedKeys] = useState<Key[]>(groups.map(groupRowKey));
 	const feedback = useFeedback();
+	const tableRef = useRef<TableRef>(null);
+	const captureEdit = useTableEditMotion(tableRef, scope.key);
 	// A fresh store per site keeps data and error state from surviving a
 	// switch between sites; the epoch guards late responses against that
 	// same switch.
@@ -299,11 +305,13 @@ export default function FriendsPage() {
 	// A new entry lands in the chosen group and that group opens, so the
 	// blank row is never added out of sight.
 	function addRow(group: Group) {
+		captureEdit();
 		mutate(group, (rows) => [...rows, identifyRow({ name: '', url: '' })]);
 		setExpandedKeys((keys) => (keys.includes(groupRowKey(group)) ? keys : [...keys, groupRowKey(group)]));
 	}
 
 	function removeRow(group: Group, index: number) {
+		captureEdit();
 		mutate(group, (rows) => rows.filter((_, i) => i !== index));
 	}
 
@@ -418,6 +426,7 @@ export default function FriendsPage() {
 			) : null}
 			{rows ? (
 				<FriendsTable
+					tableRef={tableRef}
 					rows={rows}
 					editable={editable}
 					busy={state.saving}

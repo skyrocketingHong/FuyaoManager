@@ -83,12 +83,15 @@ export function useAdminBatches<T extends { total: number; pageSize: number }, R
 	identity: string,
 	loadPage: (page: number, signal: AbortSignal) => Promise<T>,
 	rowsOf: (data: T) => Row[],
-	keyOf: (row: Row) => string
+	keyOf: (row: Row) => string,
+	beforePageCommit?: (page: number, data: T) => void
 ) {
 	useSyncExternalStore(subscribeSession, sessionSnapshot);
 	const scope = `${currentAuthGeneration()}:${identity}`;
 	const [cursor, setCursor] = useState({ scope: '', page: 1 });
 	const page = cursor.scope === scope ? cursor.page : 1;
+	const onPageCommit = useRef(beforePageCommit);
+	onPageCommit.current = beforePageCommit;
 	const load = useCallback((signal: AbortSignal) => loadPage(page, signal), [loadPage, page]);
 	const query = useAdminQuery(load);
 	const [cache, setCache] = useState<{ scope: string; page: number; data: T; rows: Row[] }>();
@@ -103,6 +106,7 @@ export function useAdminBatches<T extends { total: number; pageSize: number }, R
 		}
 		if (!query.data) return;
 		const data = query.data;
+		onPageCommit.current?.(page, data);
 		setCache((previous) => {
 			const incoming = rowsOf(data);
 			if (page === 1 || previous?.scope !== scope) return { scope, page, data, rows: incoming };
@@ -126,7 +130,7 @@ export function useAdminBatches<T extends { total: number; pageSize: number }, R
 		data: current?.data ?? null,
 		rows: current?.rows ?? [],
 		loading: query.loading,
-		loadingMore: query.loading && page > 1,
+		loadingMore: page > 1 && !query.error && (query.loading || (current !== undefined && current.page < page)),
 		error: query.error,
 		hasMore,
 		loadMore,
