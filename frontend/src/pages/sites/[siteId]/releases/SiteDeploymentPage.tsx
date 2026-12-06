@@ -3,29 +3,16 @@ import { useCurrentSite } from '../../../../components/layout/SiteBoundary';
 import { PageTabs, usePageHeader } from '../../../../components/PageHeader';
 import { parseContentTarget } from '../../../../lib/api/content-workflow';
 import { t, type MessageKey } from '../../../../lib/i18n/index';
-import { queryChoice, usePageQuery } from '../../../../lib/navigation/query';
+import { queryValue, usePageQuery } from '../../../../lib/navigation/query';
 import { allowSitePage, siteWorkspace } from '../../../../lib/navigation/workspace';
-import BuildsPage from '../builds/BuildsPage';
 import ThemePage from '../theme/ThemePage';
-import DeploymentTasksPage from './DeploymentTasksPage';
-import ReleasesPage from './ReleasesPage';
+import DeliveryActivity from './DeliveryActivity';
 
 const tabLabels = {
 	theme: 'nav.theme',
-	builds: 'nav.builds',
-	tasks: 'delivery.tasks',
-	releases: 'delivery.history'
+	activity: 'delivery.activity'
 } as const satisfies Record<string, MessageKey>;
 type Tab = keyof typeof tabLabels;
-
-const focusTabs: [string, Tab][] = [
-	['task', 'tasks'],
-	['buildId', 'builds'],
-	['build', 'releases'],
-	['releaseId', 'releases'],
-	['candidate', 'theme'],
-	['version', 'theme']
-];
 
 export default function SiteDeploymentPage() {
 	const site = useCurrentSite();
@@ -33,17 +20,19 @@ export default function SiteDeploymentPage() {
 	const workspace = site && siteWorkspace(site);
 	const theme = allowSitePage(site, 'site.theme');
 	const builds = allowSitePage(site, 'site.builds');
-	const tasks = !!workspace && (workspace.themeEnabled || workspace.buildable);
-	const releases = tasks || !!(workspace?.staticPackageUpload || workspace?.staticPackageHistory || workspace?.originalSiteRestorable);
-	const available = { theme, builds, tasks, releases };
+	const activity = builds || !!(workspace?.themeEnabled || workspace?.originalSiteRestorable);
+	const available = { theme, activity };
 	const tabs = (Object.keys(tabLabels) as Tab[]).filter((tab) => available[tab]);
-	const focused = focusTabs.find(([key]) => params.has(key))?.[1];
-	const requested = focused ?? (parseContentTarget(params) !== undefined ? 'tasks' : undefined);
-	const defaultTab = theme && !builds ? 'theme' : releases ? 'releases' : tabs[0] ?? 'theme';
+	const tab = queryValue(params, 'tab');
+	const requested = tab === 'theme' ? 'theme'
+		: tab === 'activity' || tab === 'builds' || tab === 'tasks' || tab === 'releases' ? 'activity'
+		: ['task', 'buildId', 'build', 'releaseId'].some((key) => params.has(key)) ? 'activity'
+		: params.has('candidate') || params.has('version') ? 'theme'
+		: parseContentTarget(params) !== undefined ? 'activity' : undefined;
+	const defaultTab = activity ? 'activity' : 'theme';
 	// Saving a first theme enables new tabs without interrupting the current action.
 	const [entryTab] = useState<Tab>(defaultTab);
-	const fallback = requested && available[requested] ? requested : available[entryTab] ? entryTab : defaultTab;
-	const view = queryChoice(params, 'tab', tabs, fallback);
+	const view = requested && available[requested] ? requested : available[entryTab] ? entryTab : defaultTab;
 	const tabList = tabs.length > 1 ? (
 		<PageTabs
 			ariaLabel={t('nav.releases')}
@@ -59,9 +48,7 @@ export default function SiteDeploymentPage() {
 		<>
 			{!header && tabList}
 			{view === 'theme' && <ThemePage key={JSON.stringify([params.get('candidate'), params.get('version')])} />}
-			{view === 'builds' && <BuildsPage />}
-			{view === 'tasks' && <DeploymentTasksPage site={site} />}
-			{view === 'releases' && <ReleasesPage />}
+			{view === 'activity' && activity && <DeliveryActivity key={site.siteId} site={site} />}
 		</>
 	);
 }

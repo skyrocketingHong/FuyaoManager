@@ -1,8 +1,8 @@
 # Tests
 
 Non-Go suites live here, organised by the directory of the code they cover:
-`tests/frontend/src/pages/sites/[siteId]/builds/` tests
-`frontend/src/pages/sites/[siteId]/builds/`. A suite that spans several
+`tests/frontend/src/pages/sites/[siteId]/releases/` tests the deployment workspace in
+`frontend/src/pages/sites/[siteId]/releases/`. A suite that spans several
 files sits next to their closest common directory. Fixtures shared across
 suites live in `fixtures/`. Go tests and their `testdata/` stay next to the
 package they test.

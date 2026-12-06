@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button } from 'antd';
 import { useNavigate } from 'react-router-dom';
-import { getSiteTheme } from '../../../../lib/api/management';
+import { getSiteTheme, type BuildTask } from '../../../../lib/api/management';
 import { deployTheme, type ThemeDeploymentSelection } from '../../../../lib/api/delivery';
 import type { ContentTargetGuard } from '../../../../lib/api/content-workflow';
 import { useConfirmDialog } from '../../../../lib/ui/confirmation';
@@ -13,11 +13,13 @@ interface Props {
 	siteId: string;
 	disabled?: boolean;
 	saveFirst?: boolean;
+	primary?: boolean;
 	contentTarget?: ContentTargetGuard | null;
 	draft?: { label: string; save: () => Promise<ThemeDeploymentSelection | null> };
+	onQueued?: (build: BuildTask) => void;
 }
 
-export default function DeployThemeButton({ siteId, contentTarget, draft, disabled, saveFirst }: Props) {
+export default function DeployThemeButton({ siteId, contentTarget, draft, disabled, saveFirst, primary, onQueued }: Props) {
 	const [busy, setBusy] = useState(false);
 	const generation = useRef(0);
 	const feedback = useFeedback();
@@ -72,7 +74,9 @@ export default function DeployThemeButton({ siteId, contentTarget, draft, disabl
 			const selection = await candidate.save();
 			if (!selection || generation.current !== token) return;
 			const build = await deployTheme(siteId, selection, contentTarget);
-			if (generation.current === token) navigate(`/sites/${encodeURIComponent(siteId)}/releases?${new URLSearchParams({ tab: 'tasks', task: build.id })}`);
+			if (generation.current !== token) return;
+			if (onQueued) onQueued(build);
+			else navigate(`/sites/${encodeURIComponent(siteId)}/releases?${new URLSearchParams({ tab: 'activity', buildId: build.id })}`);
 		} catch (error) {
 			if (generation.current === token) feedback.error(t(apiErrorKey(error) ?? 'error.generic'));
 		} finally {
@@ -81,7 +85,7 @@ export default function DeployThemeButton({ siteId, contentTarget, draft, disabl
 	}
 
 	return (
-		<Button loading={busy} disabled={disabled || contentTarget === null} onClick={() => void submit()}>
+		<Button type={primary ? 'primary' : 'default'} loading={busy} disabled={disabled || contentTarget === null} onClick={() => void submit()}>
 			{label}
 		</Button>
 	);

@@ -234,8 +234,8 @@ export async function createBuild(siteId: string, contentTarget?: import('./cont
 	return data;
 }
 
-export async function listBuilds(siteId: string): Promise<BuildTask[]> {
-	const { data } = await api<{ builds: BuildTask[] }>('GET', `/api/v1/sites/${siteId}/builds`);
+export async function listBuilds(siteId: string, signal?: AbortSignal): Promise<BuildTask[]> {
+	const { data } = await api<{ builds: BuildTask[] }>('GET', `/api/v1/sites/${siteId}/builds`, { signal });
 	return data.builds;
 }
 
@@ -265,17 +265,18 @@ export async function createRelease(siteId: string, body: ReleaseCreate): Promis
 	return data;
 }
 
-export async function listReleases(siteId: string): Promise<Release[]> {
-	const { data } = await api<{ releases: Release[] }>('GET', `/api/v1/sites/${siteId}/releases`);
+export async function listReleases(siteId: string, signal?: AbortSignal): Promise<Release[]> {
+	const { data } = await api<{ releases: Release[] }>('GET', `/api/v1/sites/${siteId}/releases`, { signal });
 	return data.releases;
 }
 
 export async function getCurrentRelease(
-	siteId: string
+	siteId: string,
+	signal?: AbortSignal
 ): Promise<{ release: Release; originUrl: string }> {
 	const { data } = await api<{ release: Release; originUrl: string }>(
 		'GET',
-		`/api/v1/sites/${siteId}/release`
+		`/api/v1/sites/${siteId}/release`, { signal }
 	);
 	return data;
 }
@@ -715,8 +716,8 @@ export async function putFootprints(
 
 // --- managed edge entry ---
 
-export async function getSiteEdge(siteId: string): Promise<SiteEdgeState> {
-	const { data } = await api<SiteEdgeState>('GET', `/api/v1/sites/${siteId}/edge`);
+export async function getSiteEdge(siteId: string, signal?: AbortSignal): Promise<SiteEdgeState> {
+	const { data } = await api<SiteEdgeState>('GET', `/api/v1/sites/${siteId}/edge`, { signal });
 	return data;
 }
 

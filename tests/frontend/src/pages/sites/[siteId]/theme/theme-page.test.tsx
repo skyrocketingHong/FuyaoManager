@@ -20,7 +20,9 @@ vi.mock('../../../../../../../frontend/src/lib/api/management', async (original)
 	getSiteTheme: vi.fn(),
 	putSiteTheme: vi.fn(),
 	createBuild: vi.fn(),
-	listBuilds: vi.fn()
+	listBuilds: vi.fn(),
+	listReleases: vi.fn(),
+	getCurrentRelease: vi.fn()
 }));
 vi.mock('../../../../../../../frontend/src/lib/sites/site-list', () => ({
 	loadSiteList: vi.fn().mockResolvedValue(undefined)
@@ -114,6 +116,8 @@ beforeEach(() => {
 	vi.mocked(service.getSite).mockResolvedValue(site);
 	vi.mocked(service.listThemes).mockResolvedValue([theme]);
 	vi.mocked(service.listBuilds).mockResolvedValue([]);
+	vi.mocked(service.listReleases).mockResolvedValue([]);
+	vi.mocked(service.getCurrentRelease).mockRejectedValue(new ApiError(404, 'no_live_release', '', null));
 });
 afterEach(() => {
 	cleanup();
@@ -146,7 +150,7 @@ it('refreshes site capabilities after saving the theme and its parameters togeth
 	const router = mount('');
 	const themeOption = await screen.findByRole('radio', { name: /Test theme/ });
 	expect(screen.queryByRole('textbox', { name: 'Heading' })).toBeNull();
-	expect(screen.queryByRole('radio', { name: en['nav.builds'] })).toBeNull();
+	expect(screen.queryByRole('radio', { name: en['delivery.activity'] })).toBeNull();
 	fireEvent.click(themeOption);
 	fireEvent.change(screen.getByRole('textbox', { name: 'Heading' }), { target: { value: 'New theme' } });
 	fireEvent.click(screen.getByRole('button', { name: 'Save selection' }));
@@ -158,7 +162,7 @@ it('refreshes site capabilities after saving the theme and its parameters togeth
 		)
 	);
 	await waitFor(() => expect(loadSiteList).toHaveBeenCalledWith(true));
-	expect(await screen.findByRole('radio', { name: en['nav.builds'] })).toBeTruthy();
+	expect(await screen.findByRole('radio', { name: en['delivery.activity'] })).toBeTruthy();
 	expect((screen.getByRole('radio', { name: en['nav.theme'] }) as HTMLInputElement).checked).toBe(true);
 	expect(router.state.location.search).toBe('');
 	expect(screen.queryByText('route-crash')).toBeNull();
@@ -237,12 +241,12 @@ it('reloads the saved selection after a preview conflict and opens the new build
 	fireEvent.click(screen.getByRole('button', { name: 'Build preview' }));
 	expect(await screen.findByText('confirme')).toBeTruthy();
 	expect(router.state.location.pathname).toBe('/sites/site/releases');
-	expect(router.state.location.search).toBe('?tab=builds&buildId=confirmed-build');
+	expect(router.state.location.search).toBe('?tab=activity&buildId=confirmed-build');
 	expect(service.createBuild).toHaveBeenNthCalledWith(1, 'site', undefined, 1);
 	expect(service.createBuild).toHaveBeenNthCalledWith(2, 'site', undefined, 2);
 });
 
-it('opens a legacy deployment receipt with its failure details and links to the matching build', async () => {
+it('opens a legacy deployment receipt with its failure details alongside the matching build', async () => {
 	const failed: service.BuildTask = {
 		...task('b41d8400-4353-4769-95f6-14cf87d61dd1', 'failed'),
 		deploymentStatus: 'failed',
@@ -254,9 +258,8 @@ it('opens a legacy deployment receipt with its failure details and links to the 
 	expect(screen.getByText(/Exit code 1/)).toBeTruthy();
 	expect(screen.getByText('Build command exited.')).toBeTruthy();
 	expect(screen.queryByText('other-ta')).toBeNull();
-	fireEvent.click(screen.getByRole('link', { name: en['delivery.openBuild'] }));
-	expect(await screen.findByText(en['builds.status.failed'])).toBeTruthy();
-	expect(router.state.location.search).toBe(`?tab=builds&buildId=${failed.id}`);
+	expect(screen.getByText(en['builds.status.failed'])).toBeTruthy();
+	expect(router.state.location.search).toBe(`?task=${failed.id}`);
 });
 
 it('deploys the confirmed candidate with its saved revision and opens its deployment receipt', async () => {
@@ -289,17 +292,15 @@ it('deploys the confirmed candidate with its saved revision and opens its deploy
 	expect(deployTheme).toHaveBeenCalledExactlyOnceWith(site.siteId, {
 		themeId: 'theme', themeVersion: '1.1.0', themeSelectionRevision: 2
 	}, undefined);
-	expect(router.state.location.search).toBe('?tab=tasks&task=published-build');
-	expect(screen.getByRole('link', { name: en['delivery.openRelease'] }).getAttribute('href')).toBe(
-		'/sites/site/releases?tab=releases&releaseId=published-release'
-	);
+	expect(router.state.location.search).toBe('?tab=activity&buildId=published-build');
+	expect(screen.getByText('publishe')).toBeTruthy();
 });
 
 it('preserves a theme draft when the user cancels switching deployment tabs', async () => {
 	vi.mocked(service.getSiteTheme).mockResolvedValue({ selection: selection(true), etag: '"theme-1"' });
 	const router = mount();
 	fireEvent.change(await screen.findByRole('textbox', { name: 'Heading' }), { target: { value: 'Unsaved heading' } });
-	fireEvent.click(screen.getByRole('radio', { name: en['nav.builds'] }));
+	fireEvent.click(screen.getByRole('radio', { name: en['delivery.activity'] }));
 	const dialog = await screen.findByRole('dialog');
 	fireEvent.click(within(dialog).getByRole('button', { name: en['draft.leaveCancel'] }));
 	await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -315,12 +316,12 @@ it('does not return to the theme tab after a pending save completes on another t
 	const router = mount('?tab=theme&candidate=theme-row&version=1.0.0');
 	fireEvent.click(await screen.findByRole('button', { name: 'Save selection' }));
 	await waitFor(() => expect(service.putSiteTheme).toHaveBeenCalledOnce());
-	fireEvent.click(screen.getByRole('radio', { name: en['nav.builds'] }));
+	fireEvent.click(screen.getByRole('radio', { name: en['delivery.activity'] }));
 	const dialog = await screen.findByRole('dialog');
 	fireEvent.click(within(dialog).getByRole('button', { name: en['draft.leaveConfirm'] }));
-	expect(await screen.findByText(en['builds.empty'])).toBeTruthy();
+	expect(await screen.findByText(en['delivery.emptyActivity'])).toBeTruthy();
 	await act(async () => finishSave({ selection: selection(true), etag: '"theme-1"' }));
-	expect(router.state.location.search).toBe('?tab=builds');
-	expect(screen.getByText(en['builds.empty'])).toBeTruthy();
+	expect(router.state.location.search).toBe('?tab=activity');
+	expect(screen.getByText(en['delivery.emptyActivity'])).toBeTruthy();
 	expect(loadSiteList).not.toHaveBeenCalled();
 });

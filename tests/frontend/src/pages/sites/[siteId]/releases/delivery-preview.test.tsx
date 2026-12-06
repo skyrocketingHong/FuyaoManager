@@ -1,15 +1,3 @@
-/**
- * Cross-site and stale-response regression: mounting the real BuildsPage in
- * jsdom with a router and switching the route parameter between two sites —
- * a late listBuilds response for the previous site must never overwrite the
- * current site's list, and unmount must stop applying responses.
- *
- * Preview window regressions: the blank window opens synchronously inside
- * the click with its opener severed, tracked per site and build; a
- * server-side close closes exactly that build's window, a failed close
- * keeps it, and a link response that lands after a site switch discards
- * only its own blank window.
- */
 // @vitest-environment jsdom
 import { describe, expect, it, vi, beforeAll, beforeEach, afterEach } from 'vitest';
 import {
@@ -21,10 +9,14 @@ import {
 	fireEvent,
 	isInaccessible
 } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useNavigate, useLocation } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useNavigate, useLocation, useParams } from 'react-router-dom';
 import { App as AntApp, ConfigProvider } from 'antd';
-import { ApiError } from '../../../../../../../frontend/src/lib/api/client';
+import { ApiError, bumpAuthGeneration } from '../../../../../../../frontend/src/lib/api/client';
+import { PageHeaderProvider, usePageHeaderContent } from '../../../../../../../frontend/src/components/PageHeader';
+import SiteBoundary from '../../../../../../../frontend/src/components/layout/SiteBoundary';
+import SiteDeploymentPage from '../../../../../../../frontend/src/pages/sites/[siteId]/releases/SiteDeploymentPage';
 import type { BuildTask, Site } from '../../../../../../../frontend/src/lib/api/management';
+import { setLocale } from '../../../../../../../frontend/src/lib/i18n/index';
 import zh from '../../../../../../../frontend/src/lib/i18n/locales/zh-CN.json';
 
 vi.mock('../../../../../../../frontend/src/lib/api/management', async (importOriginal) => {
@@ -33,6 +25,8 @@ vi.mock('../../../../../../../frontend/src/lib/api/management', async (importOri
 		...actual,
 		getSite: vi.fn(),
 		listBuilds: vi.fn(),
+		listReleases: vi.fn(),
+		getCurrentRelease: vi.fn(),
 		createBuild: vi.fn(),
 		createPreviewLink: vi.fn(),
 		closePreviewLink: vi.fn()
@@ -43,10 +37,11 @@ import {
 	createBuild,
 	createPreviewLink,
 	closePreviewLink,
+	getCurrentRelease,
 	getSite,
-	listBuilds
+	listBuilds,
+	listReleases
 } from '../../../../../../../frontend/src/lib/api/management';
-import BuildsPage from '../../../../../../../frontend/src/pages/sites/[siteId]/builds/BuildsPage';
 
 const SITE_A = '11111111-1111-1111-1111-111111111111';
 const SITE_B = '22222222-2222-2222-2222-222222222222';
@@ -60,6 +55,7 @@ const site = (id: string, name: string): Site => ({
 	description: '',
 	defaultLocale: 'zh-CN',
 	role: 'owner',
+	workspace: { themeSelectable: true, themeEnabled: true, buildable: true, deployable: true, hasCaddy: false },
 	settingsRevision: 1,
 	createdAt: '2026-01-01T00:00:00Z',
 	updatedAt: '2026-01-01T00:00:00Z'
@@ -108,9 +104,24 @@ beforeAll(() => {
 let navigateRef: ((to: string) => void) | null = null;
 let latestSearch = '';
 function NavBridge() {
- latestSearch = useLocation().search;
+	latestSearch = useLocation().search;
 	navigateRef = useNavigate();
 	return null;
+}
+
+function Header() {
+	const header = usePageHeaderContent();
+	return <header>{header?.leading}{header?.content}{header?.actions}</header>;
+}
+
+function DeploymentRoute() {
+	const { siteId = '' } = useParams();
+	return (
+		<PageHeaderProvider scope={siteId}>
+			<Header />
+			<SiteBoundary><SiteDeploymentPage /></SiteBoundary>
+		</PageHeaderProvider>
+	);
 }
 
 function mountAt(initialSite: string, search = '') {
@@ -120,7 +131,7 @@ function mountAt(initialSite: string, search = '') {
 				<MemoryRouter initialEntries={[`/sites/${initialSite}/builds${search}`]}>
 					<NavBridge />
 					<Routes>
-						<Route path="/sites/:siteId/builds" element={<BuildsPage />} />
+						<Route path="/sites/:siteId/builds" element={<DeploymentRoute />} />
 						<Route path="/login" element={<div>login</div>} />
 					</Routes>
 				</MemoryRouter>
@@ -130,8 +141,11 @@ function mountAt(initialSite: string, search = '') {
 }
 
 beforeEach(() => {
+	setLocale('zh-CN');
 	vi.mocked(getSite).mockReset();
 	vi.mocked(listBuilds).mockReset();
+	vi.mocked(listReleases).mockReset().mockResolvedValue([]);
+	vi.mocked(getCurrentRelease).mockReset().mockRejectedValue(new ApiError(404, 'no_live_release', '', null));
 	vi.mocked(createBuild).mockReset();
 	vi.mocked(createPreviewLink).mockReset();
 	vi.mocked(closePreviewLink).mockReset();
@@ -177,7 +191,14 @@ interface FakeWindow {
 }
 
 function fakeWindow(): FakeWindow {
-	return { opener: window, closed: false, close: vi.fn(), focus: vi.fn(), location: { href: '' } };
+	const popup = {
+		opener: window,
+		closed: false,
+		close: vi.fn(() => { popup.closed = true; }),
+		focus: vi.fn(),
+		location: { href: '' }
+	};
+	return popup;
 }
 
 function stubOpen(win: FakeWindow | null) {
@@ -204,7 +225,7 @@ async function confirmPopconfirm(label: string, index = 0) {
 	});
 }
 
-describe('BuildsPage stale responses', () => {
+describe('Deployment activity stale responses', () => {
 	it('a late response for site A never overwrites site B after a route switch', async () => {
 		const pending = new Map<string, (v: BuildTask[]) => void>();
 		vi.mocked(listBuilds).mockImplementation(
@@ -219,6 +240,7 @@ describe('BuildsPage stale responses', () => {
 		);
 
 		mountAt(SITE_A);
+		await waitFor(() => expect(pending.has(SITE_A)).toBe(true));
 		// Switch to site B before A's listBuilds resolves.
 		await act(async () => {
 			navigateRef?.(`/sites/${SITE_B}/builds`);
@@ -229,8 +251,7 @@ describe('BuildsPage stale responses', () => {
 
 		// Site A's response finally arrives — very late.
 		await act(async () => {
-			pending.get(SITE_A)?.([build(SITE_A, 'aaaaaaaa-build-a')]);
-			for (let i = 0; i < 12; i++) await Promise.resolve();
+			pending.get(SITE_A)!([build(SITE_A, 'aaaaaaaa-build-a')]);
 		});
 
 		// Site B's list is untouched.
@@ -245,17 +266,18 @@ describe('BuildsPage stale responses', () => {
 			() => new Promise((resolve) => (resolveList = resolve))
 		);
 		const view = mountAt(SITE_A);
+		await waitFor(() => expect(listBuilds).toHaveBeenCalledWith(SITE_A, expect.any(AbortSignal)));
 		view.unmount();
+		expect(vi.mocked(listBuilds).mock.calls[0]?.[1]?.aborted).toBe(true);
 		// The response lands after unmount; nothing may throw into React.
 		await act(async () => {
 			resolveList([build(SITE_A, 'ghost-build')]);
-			for (let i = 0; i < 12; i++) await Promise.resolve();
 		});
 		expect(document.body.textContent ?? '').not.toContain('ghost');
 	});
 });
 
-describe('BuildsPage preview windows', () => {
+describe('Deployment activity preview windows', () => {
 	it('offers no close action for a preview that is neither running nor being opened', async () => {
 		vi.mocked(getSite).mockResolvedValue(site(SITE_A, 'Site A'));
 		vi.mocked(listBuilds).mockResolvedValue([build(SITE_A, 'inactive')]);
@@ -308,7 +330,7 @@ describe('BuildsPage preview windows', () => {
 			resolveLink(previewLink('http://127.0.0.1:49203/__preview__/late'));
 		});
 		expect(win.location.href).toBe('');
-		expect(win.close).toHaveBeenCalled();
+		expect(win.close).toHaveBeenCalledTimes(1);
 	});
 	it('opens the blank window synchronously, severs the opener, navigates, and refreshes', async () => {
 		vi.mocked(getSite).mockResolvedValue(site(SITE_A, 'SiteA'));
@@ -370,7 +392,6 @@ describe('BuildsPage preview windows', () => {
 
 		await act(async () => {
 			resolveLink(previewLink('http://127.0.0.1:49201/__preview__/tok2'));
-			for (let i = 0; i < 12; i++) await Promise.resolve();
 		});
 		expect(win.location.href).toBe('http://127.0.0.1:49201/__preview__/tok2');
 	});
@@ -406,7 +427,6 @@ describe('BuildsPage preview windows', () => {
 
 		await act(async () => {
 			pending.get('aaaaaaaa-build-a')?.(previewLink('http://127.0.0.1:49202/__preview__/tok3'));
-			for (let i = 0; i < 12; i++) await Promise.resolve();
 		});
 
 		// The stale response navigated nothing and its own blank window died;
@@ -415,12 +435,31 @@ describe('BuildsPage preview windows', () => {
 		expect(win.location.href).toBe('');
 	});
 
-	it('reuses the tracked window while the preview is active instead of issuing again', async () => {
+	it('discards a pending preview when the account generation has changed', async () => {
 		vi.mocked(getSite).mockResolvedValue(site(SITE_A, 'SiteA'));
-		// First issue: the task is not yet marked active; the post-open refresh
-		// sees previewActive=true for the live origin.
-		vi.mocked(listBuilds).mockResolvedValueOnce([build(SITE_A, 'b1-active')]);
-		vi.mocked(listBuilds).mockResolvedValue([build(SITE_A, 'b1-active', true)]);
+		vi.mocked(listBuilds).mockResolvedValue([build(SITE_A, 'aaaaaaa-auth')]);
+		let resolveLink!: (value: ReturnType<typeof previewLink>) => void;
+		vi.mocked(createPreviewLink).mockReturnValue(new Promise((resolve) => { resolveLink = resolve; }));
+		const popup = fakeWindow();
+		stubOpen(popup);
+		mountAt(SITE_A);
+		fireEvent.click(await waitFor(() => findButton(zh['builds.preview'])));
+		await waitFor(() => expect(createPreviewLink).toHaveBeenCalledWith(SITE_A, 'aaaaaaa-auth'));
+		await act(async () => {
+			bumpAuthGeneration();
+			resolveLink(previewLink('http://127.0.0.1:49203/__preview__/stale'));
+		});
+		expect(popup.close).toHaveBeenCalledTimes(1);
+		expect(popup.location.href).toBe('');
+	});
+
+	it('reuses the tracked window before and after the refreshed list marks it active', async () => {
+		vi.mocked(getSite).mockResolvedValue(site(SITE_A, 'SiteA'));
+		let resolveRefresh!: (value: BuildTask[]) => void;
+		vi.mocked(listBuilds)
+			.mockResolvedValueOnce([build(SITE_A, 'b1-active')])
+			.mockReturnValueOnce(new Promise((resolve) => { resolveRefresh = resolve; }))
+			.mockResolvedValue([build(SITE_A, 'b1-active', true)]);
 		vi.mocked(createPreviewLink).mockResolvedValue(
 			previewLink('http://127.0.0.1:49203/__preview__/tok4')
 		);
@@ -438,11 +477,14 @@ describe('BuildsPage preview windows', () => {
 		await act(async () => {
 			fireEvent.click(findButton(zh['builds.preview'] as string));
 		});
+		expect(win.focus).toHaveBeenCalledTimes(1);
+		await act(async () => { resolveRefresh([build(SITE_A, 'b1-active', true)]); });
+		await act(async () => {
+			fireEvent.click(findButton(zh['builds.preview'] as string));
+		});
 
-		// The second click focused the tracked window: no new window, no new
-		// token, no extra navigation.
 		expect(vi.mocked(createPreviewLink)).toHaveBeenCalledTimes(1);
-		expect(win.focus).toHaveBeenCalled();
+		expect(win.focus).toHaveBeenCalledTimes(2);
 		expect(win.location.href).toBe('http://127.0.0.1:49203/__preview__/tok4');
 	});
 
@@ -490,7 +532,7 @@ describe('BuildsPage preview windows', () => {
 	}, 15000);
 });
 
-describe('BuildsPage generation guards', () => {
+describe('Deployment activity generation guards', () => {
 	it('a close landing after a site switch still closes its window and never refreshes the old site', async () => {
 		vi.mocked(getSite).mockImplementation(async (id: string) =>
 			site(id, id === SITE_A ? 'SiteA' : 'SiteB')
@@ -525,7 +567,6 @@ describe('BuildsPage generation guards', () => {
 
 		await act(async () => {
 			resolveClose();
-			for (let i = 0; i < 12; i++) await Promise.resolve();
 		});
 
 		// The original window closed, but the late response refreshed nothing:
@@ -596,14 +637,13 @@ describe('BuildsPage generation guards', () => {
 
 		await act(async () => {
 			resolveClose();
-			for (let i = 0; i < 12; i++) await Promise.resolve();
 		});
 		expect(win.close).toHaveBeenCalled();
 		expect(vi.mocked(closePreviewLink)).toHaveBeenCalledWith(SITE_A, 'b1-unmount');
 	});
 });
 
-describe('BuildsPage session expiry', () => {
+describe('Deployment activity session expiry', () => {
 	it('a real 401 routes the page to the login screen', async () => {
 		vi.mocked(getSite).mockResolvedValue(site(SITE_A, 'SiteA'));
 		vi.mocked(listBuilds).mockRejectedValue(new ApiError(401, 'unauthenticated', '', null));
@@ -613,33 +653,51 @@ describe('BuildsPage session expiry', () => {
 });
 
 it('pins a guarded rebuild to its returned ID and preserves the selected content while clearing obsolete filters', async () => {
-	const old = build(SITE_A,'old-fixture'), next = build(SITE_A,'new-fixture');
+	const old = build(SITE_A, 'old-fixture');
+	const next = build(SITE_A, 'new-fixture');
 	const digest = `sha256:${'a'.repeat(64)}`;
-	vi.mocked(getSite).mockResolvedValue(site(SITE_A,'Site A'));
-	vi.mocked(listBuilds).mockResolvedValue([old,next]);
+	vi.mocked(getSite).mockResolvedValue(site(SITE_A, 'Site A'));
+	vi.mocked(listBuilds).mockResolvedValue([old, next]);
 	vi.mocked(createBuild).mockResolvedValue(next);
-	mountAt(SITE_A,`?buildId=${old.id}&filter=pending&resource=friends&scope=platform&digest=${digest}`);
-	await waitFor(()=>expect(findButton(zh['builds.create']).disabled).toBe(false));
+	mountAt(SITE_A, `?buildId=${old.id}&filter=pending&resource=friends&scope=platform&digest=${digest}`);
+	await waitFor(() => expect(findButton(zh['builds.create']).disabled).toBe(false));
 	fireEvent.click(findButton(zh['builds.create']));
-	await waitFor(()=>expect(new URLSearchParams(latestSearch).get('buildId')).toBe(next.id));
+	await waitFor(() => expect(new URLSearchParams(latestSearch).get('buildId')).toBe(next.id));
 	const params = new URLSearchParams(latestSearch);
+	expect(params.get('tab')).toBe('activity');
 	expect(params.get('filter')).toBeNull();
+	expect(params.get('resource')).toBe('friends');
+	expect(params.get('scope')).toBe('platform');
 	expect(params.get('digest')).toBe(digest);
-	expect(createBuild).toHaveBeenCalledWith(SITE_A,{resource:'friends',scope:'platform',digest});
+	expect(createBuild).toHaveBeenCalledWith(SITE_A, { resource: 'friends', scope: 'platform', digest });
 });
 
 it('offers manual publication only after an automatic deployment stops using the build', async () => {
 	const ready = build(SITE_A, 'pending-build');
-	vi.mocked(getSite).mockResolvedValue({
-		...site(SITE_A, 'Site A'),
-		workspace: { themeSelectable: true, themeEnabled: true, buildable: true, deployable: true, hasCaddy: false }
-	});
+	vi.mocked(getSite).mockResolvedValue(site(SITE_A, 'Site A'));
 	vi.mocked(listBuilds)
 		.mockResolvedValueOnce([{ ...ready, deploymentStatus: 'publishing' }])
 		.mockResolvedValue([{ ...ready, deploymentStatus: 'failed' }]);
 	mountAt(SITE_A);
-	await screen.findByRole('link', { name: new RegExp(zh['delivery.publishing']) });
-	expect(screen.queryByRole('link', { name: zh['releases.publish'] })).toBeNull();
-	const publish = await screen.findByRole('link', { name: zh['releases.publish'] }, { timeout: 7000 });
-	expect(publish.getAttribute('href')).toBe(`/sites/${SITE_A}/releases?tab=releases&build=${ready.id}`);
+	await screen.findByText(zh['delivery.publishing']);
+	expect(matchingButtons(zh['releases.publish'])).toHaveLength(0);
+	const publish = await waitFor(() => findButton(zh['releases.publish']), { timeout: 7000 });
+	expect(publish.closest('tr')).toBe(screen.getByText(ready.id.slice(0, 8)).closest('tr'));
 }, 15000);
+
+it.each([
+	['builds', 'buildId'],
+	['tasks', 'task'],
+	['releases', 'build']
+])('opens only the requested activity row from a legacy %s link', async (tab, key) => {
+	const selected = { ...build(SITE_A, 'aaaaaaaa-build-a'), deploymentStatus: 'failed' as const };
+	const other = build(SITE_A, 'bbbbbbbb-build-b');
+	vi.mocked(getSite).mockResolvedValue(site(SITE_A, 'Site A'));
+	vi.mocked(listBuilds).mockResolvedValue([selected, other]);
+	mountAt(SITE_A, `?tab=${tab}&${key}=${selected.id}`);
+	await screen.findByText('aaaaaaaa');
+	expect(screen.queryByText('bbbbbbbb')).toBeNull();
+	fireEvent.click(findButton(zh['delivery.allActivity']));
+	await screen.findByText('bbbbbbbb');
+	expect(new URLSearchParams(latestSearch).get(key)).toBeNull();
+});

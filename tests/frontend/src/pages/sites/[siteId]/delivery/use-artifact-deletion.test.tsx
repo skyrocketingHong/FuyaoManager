@@ -20,6 +20,7 @@ const reload = vi.fn(async () => undefined);
 
 function Actions({ rows, kind, isOwner }: { rows: Row[]; kind: ArtifactKind; isOwner: boolean }) {
 	const deletion = useArtifactDeletion(site, isOwner, kind, rows, reload);
+	const { selection } = deletion;
 	return (
 		<>
 			{deletion.actions}
@@ -28,7 +29,12 @@ function Actions({ rows, kind, isOwner }: { rows: Row[]; kind: ArtifactKind; isO
 				rowKey="id"
 				pagination={false}
 				dataSource={rows}
-				rowSelection={deletion.rowSelection}
+				rowSelection={selection && {
+					hideSelectAll: true,
+					selectedRowKeys: selection.ids,
+					getCheckboxProps: selection.checkboxProps,
+					onChange: (keys) => selection.select(keys.map(String))
+				}}
 				columns={[
 					{ title: 'Record', dataIndex: 'id' },
 					{ title: 'Actions', render: (_, row) => deletion.rowAction(row) }
@@ -115,7 +121,7 @@ it('keeps deletion unavailable to non-owners and removes only selected historica
 	expect(row('current').queryByRole('button')).toBeNull();
 	fireEvent.click(row('failed-attempt').getByRole('checkbox', { name: 'Select record failed-attempt' }));
 	fireEvent.click(row('retired').getByRole('checkbox', { name: 'Select record retired' }));
-	fireEvent.click(screen.getByRole('button', { name: 'Delete selected (2)' }));
+	fireEvent.click(screen.getByRole('button', { name: 'Delete selected releases (2)' }));
 	const dialog = await screen.findByRole('dialog', { name: 'Permanently delete 2 selected records and their files?' });
 	expect(dialog.textContent).toContain('Rollback to the selected versions will no longer be available');
 	expect(fetchMock).not.toHaveBeenCalled();

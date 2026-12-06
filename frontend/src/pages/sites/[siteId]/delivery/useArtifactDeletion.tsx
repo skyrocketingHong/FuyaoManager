@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Alert, Button, Dropdown, Space, type TableProps } from 'antd';
+import { Alert, Button, Dropdown, Space } from 'antd';
 import { useConfirmDialog } from '../../../../lib/ui/confirmation';
 import { useFeedback } from '../../../../lib/ui/feedback';
 import Icon from '../../../../components/icons/Icon';
@@ -34,7 +34,7 @@ export function useArtifactDeletion<Row extends Artifact>(
 	isOwner: boolean,
 	kind: ArtifactKind,
 	rows: readonly Row[],
-	reload: () => Promise<void>
+	reload: () => void
 ) {
 	const feedback = useFeedback();
 	const session = useSyncExternalStore(subscribeSession, sessionSnapshot);
@@ -105,7 +105,7 @@ export function useArtifactDeletion<Row extends Artifact>(
 					if (current()) setError({ scope, key: apiErrorKey(cause) ?? 'error.generic' });
 				} finally {
 					try {
-						if (current()) await reload();
+						if (current()) reload();
 					} finally {
 						if (busyRef.current === scope) busyRef.current = undefined;
 						if (mounted.current) setDeleting((state) => (state === scope ? undefined : state));
@@ -115,23 +115,22 @@ export function useArtifactDeletion<Row extends Artifact>(
 		});
 	}
 
-	const rowSelection: TableProps<Row>['rowSelection'] = allowed
-		? {
-				selectedRowKeys: ids,
-				getCheckboxProps: (row) => ({
-					disabled: busy || !canDeleteRecord(row),
-					'aria-label': t('artifacts.select', { id: row.id })
-				}),
-				onChange: (keys) => {
-					if (keys.length > 100) feedback.warning(t('artifacts.limit'));
-					setSelection({ scope, ids: keys.slice(0, 100).map(String) });
-				}
-			}
-		: undefined;
+	const selectionActions = allowed ? {
+		ids,
+		clear: () => setSelection(undefined),
+		checkboxProps: (row: Row) => ({
+			disabled: busy || !canDeleteRecord(row),
+			'aria-label': t('artifacts.select', { id: row.id })
+		}),
+		select: (keys: string[]) => {
+			if (keys.length > 100) feedback.warning(t('artifacts.limit'));
+			setSelection({ scope, ids: keys.slice(0, 100) });
+		}
+	} : undefined;
 
 	function deletionAction(targets: string[], batch = false) {
 		const size = batch ? 'middle' : 'small';
-		const label = batch ? t('artifacts.deleteSelected', { count: targets.length }) : undefined;
+		const label = batch ? t(kind === 'builds' ? 'delivery.deleteBuilds' : 'delivery.deleteReleases', { count: targets.length }) : undefined;
 		// Without output only the record deletion remains, named on the button.
 		if (!targets.every(hasOutput)) {
 			return (
@@ -171,15 +170,8 @@ export function useArtifactDeletion<Row extends Artifact>(
 	}
 
 	return {
-		rowSelection,
-		actions: ids.length > 0 && (
-			<>
-				<Button onClick={() => setSelection(undefined)} disabled={busy}>
-					{t('artifacts.clear')}
-				</Button>
-				{deletionAction(ids, true)}
-			</>
-		),
+		selection: selectionActions,
+		actions: ids.length > 0 && deletionAction(ids, true),
 		error: error?.scope === scope && (
 			<Alert
 				type="error"

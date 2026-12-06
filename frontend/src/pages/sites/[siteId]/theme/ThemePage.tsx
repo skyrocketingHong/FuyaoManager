@@ -114,7 +114,7 @@ export default function ThemePage() {
 					if (store.dirty() || saved.savedSelected !== state.selected || !saved.revision) return null;
 					return createBuild(siteId, target, saved.revision);
 				}, (build) => {
-					if (build) setQuery({ tab: 'builds', buildId: build.id, candidate: null, version: null, filter: null });
+					if (build) setQuery({ tab: 'activity', buildId: build.id, candidate: null, version: null, filter: null });
 				})}
 			>
 				{t(store.dirty() ? 'delivery.saveAndPreview' : 'delivery.buildPreview')}

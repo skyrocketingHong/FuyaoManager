@@ -106,7 +106,7 @@ The top-bar and table overlays share the capsule-to-panel motion. On touch, the 
 
 ## Adaptation boundary
 
-The platform Theme catalog checks configured GitHub sources, installs versions, and removes registrations. Its site picker opens the exact installed version in the site's Deployments workspace. The site workspace contains theme selection and configuration, builds and previews, deployment tasks, and release history. The enabled views follow the site's workspace capabilities. Saved theme selection and the live release are displayed separately. Legacy theme and build links keep their query parameters and redirect into this workspace.
+The platform Theme catalog checks configured GitHub sources, installs versions, and removes registrations. Its site picker opens the exact installed version in the site’s Deployments workspace. Deployment activity groups each build or uploaded static package with its preview action, deployment status, and release attempts. Publish directly from an available artifact and expand its history to inspect failures or roll back. The live pointer comes from the server. Existing theme, build, task, and release links continue to open the matching view or record.
 
 The component and visual baseline comes from the robot platform's local `dev` at `12d9e487` (2026-11-28). The trigger keeps elliptical ends, and the version popover measures the placement resolved by Ant Design. Connecting shapes, pulses and progress rings serve the robot platform's device controls and status.
 

@@ -30,11 +30,17 @@ describe('content impact', () => {
 		]);
 		const fetch = vi.fn(async (path: string, init: RequestInit) => {
 			if (path === '/api/v1/sites/north' && init.method === 'GET') {
-				return Response.json({ siteId: 'north', kind: 'theme', role: 'editor' });
+				return Response.json({ siteId: 'north', kind: 'theme', role: 'editor', workspace: {
+					themeEnabled: true, themeSelectable: true, buildable: true, deployable: true, hasCaddy: true
+				} });
 			}
 			if (path === '/api/v1/sites/north/builds') {
 				return init.method === 'POST' ? Response.json({ id: 'job' }) : Response.json({ builds: [] });
 			}
+			if (path === '/api/v1/sites/north/releases') return Response.json({ releases: [] });
+			if (path === '/api/v1/sites/north/release') return Response.json({
+				code: 'no_live_release', status: 404, title: 'No live release', type: 'about:blank'
+			}, { status: 404, headers: { 'Content-Type': 'application/problem+json' } });
 			throw new Error(`Unexpected request: ${init.method} ${path}`);
 		});
 		vi.stubGlobal('fetch', fetch);
