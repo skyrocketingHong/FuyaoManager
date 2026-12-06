@@ -1,0 +1,60 @@
+#workspace:active-view-transition-type(post-workspace-tab) {
+	view-transition-name: post-workspace-scope;
+	--post-tab-duration: 280ms;
+	--post-tab-enter-x: 12px;
+	--post-tab-exit-x: -12px;
+}
+
+#workspace:active-view-transition-type(post-workspace-tab) > [data-post-workspace] {
+	view-transition-name: post-workspace-body;
+}
+
+#workspace:active-view-transition-type(post-tab-backward) {
+	--post-tab-enter-x: -12px;
+	--post-tab-exit-x: 12px;
+}
+
+#workspace:active-view-transition-type(post-tab-touch) {
+	--post-tab-duration: 420ms;
+}
+
+#workspace:active-view-transition-type(post-tab-keyboard) {
+	--post-tab-duration: 200ms;
+}
+
+#workspace::view-transition {
+	pointer-events: none;
+}
+
+#workspace::view-transition-group(post-workspace-scope),
+#workspace::view-transition-new(post-workspace-scope) {
+	animation: none;
+}
+
+#workspace::view-transition-old(post-workspace-scope) {
+	display: none;
+}
+
+#workspace::view-transition-group(post-workspace-body) {
+	animation-duration: var(--post-tab-duration);
+	animation-timing-function: ease-in-out;
+}
+
+#workspace::view-transition-old(post-workspace-body) {
+	animation: post-workspace-exit var(--post-tab-duration) ease-in-out both;
+}
+
+#workspace::view-transition-new(post-workspace-body) {
+	animation: post-workspace-enter var(--post-tab-duration) ease-in-out both;
+}
+
+@keyframes post-workspace-exit {
+	0% { opacity: 1; transform: translateX(0); }
+	30%, 100% { opacity: 0; transform: translateX(var(--post-tab-exit-x)); }
+}
+
+@keyframes post-workspace-enter {
+	0% { opacity: 0; transform: translateX(var(--post-tab-enter-x)); }
+	50% { opacity: 0; }
+	100% { opacity: 1; transform: translateX(0); }
+}

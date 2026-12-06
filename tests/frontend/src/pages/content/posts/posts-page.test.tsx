@@ -871,6 +871,40 @@ describe('PostsPage', () => {
 		expect(management.putPostVocabulary).not.toHaveBeenCalled();
 	});
 
+	it('scopes tab transitions to the workspace, rejects stale changes and honors draft blocking', async () => {
+		const { router } = mountPosts();
+		await screen.findByText('Hello');
+		const workspace = document.getElementById('workspace')!;
+		const skipped = vi.fn();
+		const start = vi.fn((_options: StartViewTransitionOptions) => ({
+			finished: new Promise<void>(() => {}),
+			ready: Promise.resolve(),
+			updateCallbackDone: Promise.resolve(),
+			skipTransition: skipped
+		}));
+		vi.stubGlobal('CSS', { ...globalThis.CSS, supports: () => true });
+		Object.defineProperty(workspace, 'startViewTransition', { configurable: true, value: start });
+
+		const categories = screen.getByRole('radio', { name: 'Categories' });
+		fireEvent.click(categories);
+		const stale = start.mock.lastCall?.[0];
+		expect(stale?.types).toContain('post-tab-forward');
+		fireEvent.click(screen.getByRole('radio', { name: 'Tags' }));
+		expect(skipped).toHaveBeenCalledOnce();
+		await act(async () => { await stale?.update?.(); });
+		expect(router.state.location.search).toBe('?tab=tags');
+		const draft = await screen.findByLabelText('Enter a tag');
+		fireEvent.change(draft, { target: { value: 'Unsaved term' } });
+		fireEvent.click(categories);
+		const blocked = start.mock.lastCall?.[0];
+		expect(blocked?.types).toContain('post-tab-backward');
+		await act(async () => { await blocked?.update?.(); });
+		expect(router.state.location.search).toBe('?tab=tags');
+		expect(skipped).toHaveBeenCalledTimes(2);
+		fireEvent.click(await screen.findByRole('button', { name: 'Keep editing' }));
+		expect((draft as HTMLInputElement).value).toBe('Unsaved term');
+	});
+
 	it('keeps matching rows and focus during live filtering, and hands a returning row back from its exit', async () => {
 		vi.mocked(management.getPostTaxonomy).mockResolvedValue({
 			...emptyTaxonomy,

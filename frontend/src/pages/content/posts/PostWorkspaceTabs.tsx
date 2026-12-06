@@ -7,6 +7,7 @@ import type { SelectionInput } from '../../../lib/ui/selectionMotion';
 
 export const postWorkspaceSections = ['posts', 'categories', 'tags', 'media'] as const;
 export type PostWorkspaceSection = (typeof postWorkspaceSections)[number];
+export type NavigatePostSection = (synchronous?: boolean) => void | Promise<void>;
 
 export const PostWorkspaceHeaderContext = createContext<{
 	fallbackTabs: ReactNode;
@@ -36,9 +37,10 @@ export function LegacyPostVocabularyRedirect() {
 	return <LegacyPostSectionRedirect section={section} />;
 }
 
-export default function PostWorkspaceTabs({ current, onSectionInput }: {
+export default function PostWorkspaceTabs({ current, onSectionInput, onNavigate }: {
 	current: PostWorkspaceSection;
 	onSectionInput?: (section: string, input: SelectionInput | undefined) => void;
+	onNavigate?: (section: PostWorkspaceSection, navigate: NavigatePostSection) => void;
 }) {
 	const { siteId } = useParams<{ siteId: string }>();
 	const navigate = useNavigate();
@@ -55,7 +57,13 @@ export default function PostWorkspaceTabs({ current, onSectionInput }: {
 				{ value: 'media', label: t('posts.media') }
 			]}
 			onChange={(value) => {
-				navigate(value === 'posts' ? base : tabDestination(base, '', value));
+				const section = postWorkspaceSections.find((candidate) => candidate === value);
+				if (!section) return;
+				const to = section === 'posts' ? base : tabDestination(base, '', section);
+				const update: NavigatePostSection = (synchronous) =>
+					navigate(to, synchronous ? { flushSync: true, viewTransition: false } : undefined);
+				if (onNavigate) onNavigate(section, update);
+				else void update();
 			}}
 		/>
 	);

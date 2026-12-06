@@ -192,7 +192,7 @@ function PostListWorkspace({ scope }: { scope: ReturnType<typeof useContentScope
 	const { headerActive, tabs, pageRef } = usePostWorkspaceHeader('posts', { content: searchBox, actions });
 
 	return (
-		<div ref={pageRef} className="page-stack page-stack--fill">
+		<div ref={pageRef} data-post-workspace={pageRef ? '' : undefined} className="page-stack page-stack--fill">
 			{!headerActive ? (
 				<div className="control-group">
 					{tabs}

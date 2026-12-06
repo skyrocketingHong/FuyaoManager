@@ -154,7 +154,7 @@ export default function PostMediaPage() {
 	);
 
 	return (
-		<div ref={pageRef} className="page-stack page-stack--fill post-media-page">
+		<div ref={pageRef} data-post-workspace={pageRef ? '' : undefined} className="page-stack page-stack--fill post-media-page">
 			{!headerActive ? (
 				<div className="control-group">
 					{tabs}

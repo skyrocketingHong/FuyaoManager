@@ -427,7 +427,7 @@ export default function PostVocabularyPage({ kind }: { kind: 'categories' | 'tag
 	) : t('taxonomy.empty');
 
 	return (
-		<div ref={pageRef} className="page-stack page-stack--fill">
+		<div ref={pageRef} data-post-workspace={pageRef ? '' : undefined} className="page-stack page-stack--fill">
 			{!headerActive ? (
 				<div className="control-group">
 					{tabs}
