@@ -47,6 +47,10 @@ Program and data are separated: replacing `current` never touches content, relea
 - `static-page/` — the standalone public landing page (deployed to its own directory, e.g. `/srv/fuyao-admin/static-page`; not part of the console bundle).
 - `caddy/manager.public.caddy.example` — the public static vhost template.
 
+## Site builds on small servers
+
+The runner executes one theme build at a time. The default 45-minute limit covers preparation, compilation, and artifact collection once the runner claims the task. Set `FUYAO_ADMIN_BUILD_TIMEOUT` in `config.env` to a positive duration such as `1h` when builds need more time. Task details distinguish a deadline, a service shutdown, and an unexpected process exit. Start a new build after a service restart interrupts a running one.
+
 ## Deploy / upgrade procedure
 
 1. Back up the database, current program and configuration, record the current pointer, and build a separate release from the repository root:

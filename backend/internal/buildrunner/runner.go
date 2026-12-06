@@ -113,7 +113,7 @@ type Runner struct {
 // NewRunner assembles the runner. It does not start workers; call Start.
 func NewRunner(cfg Config) *Runner {
 	if cfg.BuildTimeout <= 0 {
-		cfg.BuildTimeout = 15 * time.Minute
+		cfg.BuildTimeout = 45 * time.Minute
 	}
 	if cfg.ShutdownWait <= 0 {
 		cfg.ShutdownWait = 30 * time.Second
@@ -371,11 +371,7 @@ func (r *Runner) execute(id uuid.UUID) {
 		return
 	}
 	if err := r.runBuild(ctx, build); err != nil {
-		failure := model.BuildFailure{Stage: "internal", Message: err.Error()}
-		var be *buildError
-		if errors.As(err, &be) {
-			failure = be.failure
-		}
+		failure := r.buildFailure(ctx, err)
 		// Persist against a fresh context: the run context may be cancelled.
 		if fErr := r.cfg.BuildStore.MarkFailed(context.Background(), id, failure); fErr != nil {
 			r.logger.Error("persist build failure", "buildId", id, "error", fErr)
@@ -383,6 +379,25 @@ func (r *Runner) execute(id uuid.UUID) {
 		r.logger.Warn("build failed", "buildId", id, "stage", failure.Stage, "message", failure.Message)
 		return
 	}
+}
+
+func (r *Runner) buildFailure(ctx context.Context, err error) model.BuildFailure {
+	failure := model.BuildFailure{Stage: "internal", Message: err.Error()}
+	var be *buildError
+	if errors.As(err, &be) {
+		failure = be.failure
+	}
+	// CommandContext often returns the killed process's exit error when the
+	// deadline or shutdown sent the signal. The build context owns the cause.
+	switch ctx.Err() {
+	case context.DeadlineExceeded:
+		failure.ExitCode = nil
+		failure.Message = fmt.Sprintf("The build reached its %s time limit; see the task log.", r.cfg.BuildTimeout)
+	case context.Canceled:
+		failure.ExitCode = nil
+		failure.Message = "The build was interrupted by server shutdown. Start a new build when the server is ready."
+	}
+	return failure
 }
 
 // buildError carries a terminal, client-safe failure into MarkFailed. Its
@@ -509,7 +524,7 @@ func (r *Runner) runBuild(ctx context.Context, build model.Build) error {
 			// belongs inside it.
 			"FUYAO_DEPLOY_LOCK="+filepath.Join(taskDir, "deploy.lock"))
 	}
-	runPrepare := func() (string, error) {
+	runPrepare := func() error {
 		return r.runCommand(ctx, build, "prepare", themeCopy,
 			[]string{"node", "--experimental-strip-types", "$THEME/scripts/prepare-build-inputs.ts",
 				"--mode=" + r.cfg.Mode,
@@ -517,30 +532,25 @@ func (r *Runner) runBuild(ctx context.Context, build model.Build) error {
 				"--theme-config=" + filepath.Join(taskDir, "theme-config.json")},
 			prepareEnv)
 	}
-	var prepareLog string
-	var err2 error
 	if r.cfg.AlbumLock != nil && r.cfg.Mode == "production" {
 		// The production prepare regenerates album metadata; hold the same
 		// album lock the media indexer and human editors use so a build
 		// never reads half-written metadata nor overwrites a concurrent
 		// human edit.
-		err2 = r.cfg.AlbumLock(build.SiteID, func() error {
+		err = r.cfg.AlbumLock(build.SiteID, func() error {
 			if serr := seedFavicon(); serr != nil {
 				return serr
 			}
-			var inner error
-			prepareLog, inner = runPrepare()
-			return inner
+			return runPrepare()
 		})
-		err = err2
 	} else {
 		if serr := seedFavicon(); serr != nil {
 			return fail("prepare", "Failed to seed the site favicon directory from the theme defaults.")
 		}
-		prepareLog, err = runPrepare()
+		err = runPrepare()
 	}
 	if err != nil {
-		return r.commandFailure("prepare", prepareLog, err)
+		return commandFailure("prepare", err)
 	}
 	if frozenContentRoot != "" {
 		if _, err := publicationmedia.Freeze(frozenContentRoot, filepath.Join(taskDir, "publication-media"), build.SiteID, build.ID); err != nil {
@@ -570,10 +580,9 @@ func (r *Runner) runBuild(ctx context.Context, build model.Build) error {
 	}
 	buildEnv = append(buildEnv, "PATH="+pathValue)
 
-	buildLog, err := r.runCommand(ctx, build, "build", themeCopy,
-		[]string{"npm", "run", "build"}, buildEnv)
-	if err != nil {
-		return r.commandFailure("build", buildLog, err)
+	if err := r.runCommand(ctx, build, "build", themeCopy,
+		[]string{"npm", "run", "build"}, buildEnv); err != nil {
+		return commandFailure("build", err)
 	}
 
 	buildOut := filepath.Join(themeCopy, "build")

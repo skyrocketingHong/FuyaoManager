@@ -43,6 +43,7 @@ const (
 	EnvAdminUIDir        = "FUYAO_ADMIN_UI_DIR"
 	EnvPublicPageDir     = "FUYAO_ADMIN_PUBLIC_PAGE_DIR"
 	EnvBuildMode         = "FUYAO_ADMIN_BUILD_MODE"
+	EnvBuildTimeout      = "FUYAO_ADMIN_BUILD_TIMEOUT"
 	EnvRequireCaps       = "FUYAO_ADMIN_REQUIRE_CAPABILITIES"
 	EnvRequireURLs       = "FUYAO_ADMIN_REQUIRE_URL_CONVENTIONS"
 	EnvDeploymentEnabled = "FUYAO_ADMIN_DEPLOYMENT_ENABLED"
@@ -101,6 +102,7 @@ type Config struct {
 	BuildsRoot          string
 	ReleasesRoot        string
 	BuildMode           string
+	BuildTimeout        time.Duration
 	RequireCaps         []string
 	RequireURLs         []string
 	// DeploymentEnabled gates the publish pipeline and the managed edge:
@@ -167,6 +169,7 @@ func Load() (Config, error) {
 	setTTL(EnvPermitTTL, &cfg.PermitTTL, 10*time.Minute)
 	setTTL(EnvAuthCodeTTL, &cfg.AuthCodeTTL, 10*time.Minute)
 	setTTL(EnvRegistrationTTL, &cfg.RegistrationTTL, 30*time.Minute)
+	setTTL(EnvBuildTimeout, &cfg.BuildTimeout, 0)
 	if ttlErr != nil {
 		return Config{}, ttlErr
 	}

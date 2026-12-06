@@ -310,12 +310,13 @@ func runServe(ctx context.Context) error {
 		}
 	}
 	runner := buildrunner.NewRunner(buildrunner.Config{
-		BuildStore: st.Builds,
-		ThemeStore: st.Themes,
-		Pool:       pool,
-		RepoRoot:   repoRoot,
-		BuildsRoot: buildsRoot,
-		Mode:       cfg.BuildMode,
+		BuildStore:   st.Builds,
+		ThemeStore:   st.Themes,
+		Pool:         pool,
+		RepoRoot:     repoRoot,
+		BuildsRoot:   buildsRoot,
+		Mode:         cfg.BuildMode,
+		BuildTimeout: cfg.BuildTimeout,
 		ContentRoots: func(siteID uuid.UUID) (string, string, string, error) {
 			return contentStore.ContentRoot(siteID), contentStore.ConfigRoot(siteID), contentStore.FaviconRoot(siteID), nil
 		},

@@ -2,6 +2,7 @@ package config
 
 import (
 	"testing"
+	"time"
 )
 
 func setTestEnv(t *testing.T, addr, origins string) {
@@ -75,6 +76,19 @@ func TestLoadRejectsInvalidTTL(t *testing.T) {
 	t.Setenv(EnvChallengeTTL, "-5m")
 	if _, err := Load(); err == nil {
 		t.Fatal("a non-positive TTL must fail loudly")
+	}
+}
+
+func TestLoadBuildTimeoutOverride(t *testing.T) {
+	setTestEnv(t, "127.0.0.1:8787", "http://localhost:5174")
+	t.Setenv(EnvBuildTimeout, "1h15m")
+	cfg, err := Load()
+	if err != nil || cfg.BuildTimeout != 75*time.Minute {
+		t.Fatalf("build timeout = %v, err = %v", cfg.BuildTimeout, err)
+	}
+	t.Setenv(EnvBuildTimeout, "0s")
+	if _, err := Load(); err == nil {
+		t.Fatal("a non-positive build timeout must be rejected")
 	}
 }
 
