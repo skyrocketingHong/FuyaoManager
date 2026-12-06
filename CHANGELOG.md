@@ -7,6 +7,12 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the
 product uses the `Y.M.P` version scheme. API and theme-contract versions
 are maintained separately.
 
+## 0.21.4 - 2026-12-06
+
+- Preview Apple Watch challenges from the service's ICS files, expand challenge details, and view or download the source calendar.
+- Show each decoration once in the selected day's calendar, with its time slots and a live indicator for active effects today.
+- Collapse the decoration schedule and filter rules by text, status, effect, or schedule type. The schedule headings scroll with the page.
+
 ## 0.21.2 - 2026-12-06
 
 - Show builds, previews, automatic deployments, and release attempts in one site activity list. Publish or roll back from the matching artifact or release. Existing links still locate their records.
