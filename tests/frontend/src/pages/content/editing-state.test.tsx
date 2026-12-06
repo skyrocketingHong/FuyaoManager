@@ -133,7 +133,10 @@ async function mountReorderableFriends() {
 			name,
 			url: `https://${name.toLowerCase()}.test`
 		})),
-		offline: [{ name: 'Delta', url: 'https://delta.test' }]
+		offline: [
+			{ name: 'Delta', url: 'https://delta.test' },
+			{ name: 'Echo', url: 'https://echo.test' }
+		]
 	};
 	vi.mocked(api.getFriends).mockResolvedValue({ friends, digest: 'friends-v1' });
 	mount(<FriendsPage />, 'friends');
@@ -247,6 +250,20 @@ describe('editing state (R5)', () => {
 		expect(rows()).toEqual([bravo, charlie, alpha]);
 	});
 
+	it('moves an offline friend by its own visible handle with both groups expanded', async () => {
+		const { rows, items } = await mountReorderableFriends();
+		const delta = screen.getByRole('button', {
+			name: t('reorder.handle', { name: 'Delta', position: 1, total: 2 })
+		});
+		fireEvent.click(delta);
+		fireEvent.click(await screen.findByRole('menuitem', {
+			name: t('reorder.moveToPosition', { position: 2 })
+		}));
+		expect(rows()).toEqual(items);
+		expect(delta.getAttribute('aria-label')).toBe(t('reorder.handle', { name: 'Delta', position: 2, total: 2 }));
+		expect(document.activeElement).toBe(delta);
+	});
+
 	it('previews with transforms and commits the draft on pointer up while landing animates', async () => {
 		const { handle, rows, items } = await mountReorderableFriends();
 		const [alpha, bravo, charlie] = items;
@@ -271,12 +288,18 @@ describe('editing state (R5)', () => {
 		fireEvent.pointerCancel(handle, pointer);
 		expect(capture.has(7)).toBe(false);
 		expect(rows()).toEqual(items);
+		expect(animate).toHaveBeenCalledTimes(1);
+		expect(animate.mock.calls[0]).toEqual([
+			expect.arrayContaining([expect.objectContaining({ scale: 0.82 })]),
+			expect.objectContaining({ duration: 300 })
+		]);
 
 		fireEvent.pointerDown(handle, { ...pointer, clientY: 20 });
 		fireEvent.pointerUp(handle, { ...pointer, clientY: 100 });
-		expect(animate).toHaveBeenCalledExactlyOnceWith(
+		expect(animate).toHaveBeenCalledTimes(2);
+		expect(animate).toHaveBeenLastCalledWith(
 			expect.any(Array),
-			{ duration: 200, easing: 'cubic-bezier(0.2, 0, 0, 1)' }
+			expect.objectContaining({ duration: 300 })
 		);
 		fireEvent.lostPointerCapture(handle, pointer);
 		fireEvent.click(handle);

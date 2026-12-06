@@ -220,13 +220,13 @@
 	background: var(--accent);
 }
 [data-reordering] .reorder-item {
-	transition: translate 200ms cubic-bezier(0.2, 0, 0, 1);
+	transition: translate var(--reorder-duration, 200ms) ease-in-out;
 }
 [data-reordering] .reorder-item[data-lifted] {
 	position: relative;
 	z-index: 1;
 	background: var(--card);
-	scale: 1.04;
+	scale: 0.82;
 	transition: none;
 }
 @media (any-pointer: coarse) {

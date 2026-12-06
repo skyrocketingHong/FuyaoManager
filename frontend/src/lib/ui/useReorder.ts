@@ -4,7 +4,6 @@ import { flushSync } from 'react-dom';
 import { t } from '../i18n/index';
 
 const duration = 200;
-const easing = 'cubic-bezier(0.2, 0, 0, 1)';
 const reducedMotion = '(prefers-reduced-motion: reduce)';
 const dragThreshold = 5;
 
@@ -19,10 +18,15 @@ interface Drag {
 	to: number;
 	pitch: number;
 	offset: number;
+	pickup: number;
 	pointer?: {
 		id: number;
 		origin: number;
 		clientY: number;
+		clientX: number;
+		kind: string;
+		lastTime?: number;
+		velocity: number;
 		anchor: HTMLElement;
 		scroller: HTMLElement;
 		dragging: boolean;
@@ -43,9 +47,11 @@ function reorderRows(list: HTMLElement, group?: string) {
 
 function position(drag: Drag, offset: number) {
 	const { from, items, pitch, row } = drag;
-	drag.offset = Math.max(-from * pitch, Math.min((items.length - 1 - from) * pitch, offset));
+	const slot = Math.max(-from * pitch, Math.min((items.length - 1 - from) * pitch, offset));
+	const over = offset - slot;
+	drag.offset = drag.pointer ? slot + over / (1 + Math.abs(over) / pitch) : slot;
 	row.style.translate = translate(drag.offset);
-	const to = from + Math.round(drag.offset / pitch);
+	const to = from + Math.round(slot / pitch);
 	if (drag.to === to) return false;
 	drag.to = to;
 	items.forEach((item, index) => {
@@ -70,7 +76,7 @@ export function useReorder(enabled: boolean, onMove: (from: number, to: number, 
 	const onMoveRef = useRef(onMove);
 	onMoveRef.current = onMove;
 	const active = useRef<Drag>(undefined);
-	const landing = useRef<Animation>(undefined);
+	const landing = useRef(new Map<HTMLElement, Animation>());
 	const suppressMenuClick = useRef(false);
 	const instructionsId = useId();
 	const [announcement, setAnnouncement] = useState('');
@@ -89,7 +95,9 @@ export function useReorder(enabled: boolean, onMove: (from: number, to: number, 
 	function clear(drag: Drag) {
 		active.current = undefined;
 		drag.list.removeAttribute('data-reordering');
+		drag.list.style.removeProperty('--reorder-duration');
 		drag.row.removeAttribute('data-lifted');
+		drag.row.style.removeProperty('transform-origin');
 		drag.handle.setAttribute('aria-pressed', 'false');
 		for (const item of drag.items) item.style.removeProperty('translate');
 		if (drag.pointer?.frame !== undefined) window.cancelAnimationFrame(drag.pointer.frame);
@@ -98,11 +106,13 @@ export function useReorder(enabled: boolean, onMove: (from: number, to: number, 
 		}
 	}
 
-	function cancel() {
+	function cancel(animate = true) {
 		const drag = active.current;
 		if (!drag) return;
-		clear(drag);
-		if (drag.pointer?.dragging !== false) {
+		const picked = drag.pointer?.dragging !== false;
+		if (animate && picked) settle(drag.items, () => clear(drag), dragDuration(drag), drag.row, drag.pointer?.velocity);
+		else clear(drag);
+		if (picked) {
 			announce(t('reorder.cancelled', { name: drag.name }));
 		}
 	}
@@ -124,16 +134,21 @@ export function useReorder(enabled: boolean, onMove: (from: number, to: number, 
 		);
 	}
 
-	function moveTo(from: number, to: number, name: string) {
+	function moveTo(handle: HTMLElement, to: number, name: string, event: MouseEvent | globalThis.KeyboardEvent) {
 		const list = listRef.current;
-		if (!list) return;
-		const scoped = reorderRows(list);
-		const group = scoped[from]?.dataset.reorderGroup;
+		const row = handle.closest<HTMLElement>('.reorder-item');
+		if (!list || !row || !list.contains(row)) return;
+		const group = row.dataset.reorderGroup;
 		const items = reorderRows(list, group);
-		const handle = items[from]?.querySelector<HTMLElement>('.reorder-handle');
-		if (!handle || from === to || to < 0 || to >= items.length) return;
-		cancel();
-		commitOrder(handle, name, group, from, to, items.length, true);
+		const from = items.indexOf(row);
+		if (from < 0 || from === to || to < 0 || to >= items.length) return;
+		const pointer = (event as globalThis.PointerEvent).pointerType;
+		const time = event.type === 'keydown' || ('detail' in event && event.detail === 0)
+			? 150 : pointer === 'touch' || pointer === 'pen' ? 300 : duration;
+		settle(items, () => {
+			cancel(false);
+			commitOrder(handle, name, group, from, to, items.length, true);
+		}, time);
 		handle.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
 	}
 
@@ -141,31 +156,79 @@ export function useReorder(enabled: boolean, onMove: (from: number, to: number, 
 		if (active.current !== drag) return;
 		const { row, handle, name, group, from, to, items } = drag;
 		const focused = document.activeElement === handle;
-		const animate = !window.matchMedia(reducedMotion).matches && typeof row.animate === 'function';
-		const start = animate ? row.getBoundingClientRect().top : 0;
-		clear(drag);
-		commitOrder(handle, name, group, from, to, items.length, focused);
-		if (!animate || !row.isConnected) return;
+		settle(items, () => {
+			clear(drag);
+			commitOrder(handle, name, group, from, to, items.length, focused);
+		}, dragDuration(drag), row, drag.pointer?.velocity);
+	}
 
-		const offset = start - row.getBoundingClientRect().top;
-		try {
-			const animation = row.animate(
-				[{ translate: translate(offset), scale: 1.04 }, { translate: 'none', scale: 1 }],
-				{ duration, easing }
-			);
-			landing.current = animation;
-			animation.onfinish = () => {
-				if (landing.current === animation) landing.current = undefined;
-			};
-		} catch {
-			// The order has already been applied if individual transforms are unavailable.
+	function dragDuration(drag: Drag) {
+		if (!drag.pointer) return 150;
+		return drag.pointer.kind === 'touch' || drag.pointer.kind === 'pen' ? 300 : duration;
+	}
+
+	function cancelLanding() {
+		for (const animation of landing.current.values()) animation.cancel();
+		landing.current.clear();
+	}
+
+	function settle(
+		items: HTMLElement[],
+		update: () => void,
+		duration: number,
+		lifted?: HTMLElement,
+		velocity = 0
+	) {
+		const reduce = window.matchMedia(reducedMotion).matches;
+		const before = items.filter((row) => typeof row.animate === 'function').map((row) => {
+			const bounds = row.getBoundingClientRect();
+			return { row, bounds, scale: row.offsetHeight ? bounds.height / row.offsetHeight : row === lifted && !reduce ? 0.82 : 1 };
+		});
+		cancelLanding();
+		update();
+
+		const ending = before.filter(({ row }) => row.isConnected).map((start) => ({
+			...start,
+			end: start.row.getBoundingClientRect()
+		}));
+		for (const { row, bounds, scale, end } of ending) {
+			const dx = (bounds.left + bounds.right - end.left - end.right) / 2;
+			const delta = (bounds.top + bounds.bottom - end.top - end.bottom) / 2;
+			const changed = Math.abs(dx) > 0.5 || Math.abs(delta) > 0.5 || Math.abs(scale - 1) > 0.005;
+			if (!changed) continue;
+			const liftScale = scale;
+			const frame = (offset: number, size: number, progress: number, x: number): Keyframe => ({
+				offset: progress,
+				transformOrigin: 'center',
+				translate: `${x}px ${offset}px`,
+				scale: size
+			});
+			// Use the release velocity as the initial derivative of the landing position.
+			const momentum = row === lifted ? velocity * duration : 0;
+			const first = frame(delta, liftScale, 0, dx);
+			const last = frame(0, 1, 1, 0);
+			const frames = momentum ? [first, ...[0.16, 0.35, 0.65].map((progress) => {
+				const remaining = Math.exp(-7.5 * progress);
+				return frame((delta + (momentum + 7.5 * delta) * progress) * remaining,
+					1 + (liftScale - 1) * remaining, progress, dx * remaining);
+			}), last] : [first, last];
+			try {
+				const animation = row.animate(reduce ? [{ opacity: 0.55 }, { opacity: 1 }] : frames, {
+					duration: reduce ? 150 : duration,
+					easing: momentum && !reduce ? 'linear' : 'ease-in-out'
+				});
+				landing.current.set(row, animation);
+				animation.onfinish = () => {
+					if (landing.current.get(row) === animation) landing.current.delete(row);
+				};
+			} catch {
+				// The committed row is already in its final position.
+			}
 		}
 	}
 
 	function begin(handle: HTMLElement, name: string, pointer?: PointerEvent<HTMLElement>) {
 		if (active.current) return;
-		landing.current?.cancel();
-		landing.current = undefined;
 		const list = listRef.current;
 		const row = handle.closest<HTMLElement>('.reorder-item');
 		if (!list || !row) return;
@@ -175,13 +238,15 @@ export function useReorder(enabled: boolean, onMove: (from: number, to: number, 
 		if (from === -1 || items.length < 2) return;
 		const bounds = items.map((item) => item.getBoundingClientRect());
 		const first = bounds[0];
-		const pitch = bounds[1].top - first.top;
+		const firstTop = items[0].offsetTop;
+		const pitch = items[1].offsetTop - firstTop || bounds[1].top - first.top;
+		const height = items[0].offsetHeight || first.height;
 		if (
-			!(first.height > 0 && pitch > 0) ||
+			!(height > 0 && pitch > 0) ||
 			bounds.some(
 				(rect, index) =>
-					Math.abs(rect.height - first.height) > 0.5 ||
-					Math.abs(rect.top - first.top - index * pitch) > 0.5
+					Math.abs((items[index].offsetHeight || rect.height) - height) > 0.5 ||
+					Math.abs((items[index].offsetHeight ? items[index].offsetTop - firstTop : rect.top - first.top) - index * pitch) > 0.5
 			)
 		)
 			return;
@@ -198,6 +263,10 @@ export function useReorder(enabled: boolean, onMove: (from: number, to: number, 
 				id: pointer.pointerId,
 				origin: pointer.clientY - anchor.getBoundingClientRect().top,
 				clientY: pointer.clientY,
+				clientX: pointer.clientX,
+				kind: pointer.pointerType,
+				lastTime: pointer.timeStamp,
+				velocity: 0,
 				anchor,
 				scroller: scrollContainer(row),
 				dragging: false
@@ -214,6 +283,7 @@ export function useReorder(enabled: boolean, onMove: (from: number, to: number, 
 				to: from,
 				pitch,
 			offset: 0,
+			pickup: 0,
 			pointer: tracking
 		};
 		active.current = drag;
@@ -221,7 +291,17 @@ export function useReorder(enabled: boolean, onMove: (from: number, to: number, 
 	}
 
 	function lift(drag: Drag) {
+		const from = landing.current.has(drag.row) ? drag.row.getBoundingClientRect() : undefined;
+		cancelLanding();
+		const end = drag.row.getBoundingClientRect();
+		drag.pickup = from ? (from.top + from.bottom - end.top - end.bottom) / 2 : 0;
+		if (drag.pointer) {
+			const originX = Math.max(0, Math.min(end.width, drag.pointer.clientX - end.left));
+			const originY = Math.max(0, Math.min(end.height, drag.pointer.clientY - end.top - drag.pickup));
+			drag.row.style.transformOrigin = `${originX}px ${originY}px`;
+		}
 		drag.list.setAttribute('data-reordering', '');
+		drag.list.style.setProperty('--reorder-duration', `${dragDuration(drag)}ms`);
 		drag.row.setAttribute('data-lifted', '');
 		drag.handle.setAttribute('aria-pressed', 'true');
 		announce(t('reorder.picked', {
@@ -247,8 +327,14 @@ export function useReorder(enabled: boolean, onMove: (from: number, to: number, 
 		}
 	}
 
-	function movePointer(drag: Drag, clientY: number) {
+	function movePointer(drag: Drag, clientY: number, time?: number) {
 		const pointer = drag.pointer!;
+		if (time !== undefined && pointer.lastTime !== undefined && time > pointer.lastTime) {
+			const elapsed = time - pointer.lastTime;
+			if (elapsed > 80) pointer.velocity = 0;
+			else if (clientY !== pointer.clientY) pointer.velocity = Math.max(-3, Math.min(3, (clientY - pointer.clientY) / elapsed));
+		}
+		if (time !== undefined) pointer.lastTime = time;
 		pointer.clientY = clientY;
 		const offset = clientY - pointer.anchor.getBoundingClientRect().top - pointer.origin;
 		if (!pointer.dragging) {
@@ -258,7 +344,7 @@ export function useReorder(enabled: boolean, onMove: (from: number, to: number, 
 			lift(drag);
 			pointer.frame = window.requestAnimationFrame(() => scrollAtEdge(drag));
 		}
-		if (position(drag, offset)) {
+		if (position(drag, offset + drag.pickup)) {
 			announce(t('reorder.moved', { name: drag.name, position: drag.to + 1, total: drag.items.length }));
 		}
 	}
@@ -314,15 +400,18 @@ export function useReorder(enabled: boolean, onMove: (from: number, to: number, 
 		if (!drag) return;
 		const items = reorderRows(drag.list, drag.group);
 		if (!enabled || items.length !== drag.items.length || drag.items.some((item, index) => item !== items[index])) {
-			cancel();
+			cancel(false);
 		}
 	});
 
 	useEffect(() => {
 		const motion = window.matchMedia(reducedMotion);
-		const interrupt = () => cancel();
+		const interrupt = () => {
+			cancel(false);
+			cancelLanding();
+		};
 		const motionChanged = () => {
-			if (motion.matches) landing.current?.cancel();
+			if (motion.matches) cancelLanding();
 		};
 		const scrolled = () => {
 			const drag = active.current;
@@ -338,7 +427,7 @@ export function useReorder(enabled: boolean, onMove: (from: number, to: number, 
 			window.removeEventListener('scroll', scrolled, true);
 			motion.removeEventListener('change', motionChanged);
 			window.clearTimeout(announcementTimer.current);
-			landing.current?.cancel();
+			cancelLanding();
 			if (active.current) clear(active.current);
 		};
 		// The list is remounted when its content scope changes.
@@ -358,12 +447,12 @@ export function useReorder(enabled: boolean, onMove: (from: number, to: number, 
 			},
 			onPointerMove: (event: PointerEvent<HTMLElement>) => {
 				const drag = pointerDrag(event);
-				if (drag) movePointer(drag, event.clientY);
+				if (drag) movePointer(drag, event.clientY, event.timeStamp);
 			},
 			onPointerUp: (event: PointerEvent<HTMLElement>) => {
 				const drag = pointerDrag(event);
 				if (!drag) return;
-				movePointer(drag, event.clientY);
+				movePointer(drag, event.clientY, event.timeStamp);
 				if (drag.pointer?.dragging) drop(drag);
 				else clear(drag);
 			},

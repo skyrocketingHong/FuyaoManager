@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Button, Dropdown } from 'antd';
 import { t } from '../lib/i18n/index';
 import type { useReorder } from '../lib/ui/useReorder';
@@ -13,6 +13,7 @@ export function ReorderHandle({ reorder, name, index, total }: {
 	total: number;
 }) {
 	const [open, setOpen] = useState(false);
+	const handle = useRef<HTMLButtonElement>(null);
 	return (
 		<Dropdown
 			trigger={['click']}
@@ -29,10 +30,13 @@ export function ReorderHandle({ reorder, name, index, total }: {
 					label: t('reorder.moveToPosition', { position: position + 1 }),
 					disabled: index === position
 				})),
-				onClick: ({ key }) => reorder.moveTo(index, Number(key), name)
+				onClick: ({ key, domEvent }) => {
+					if (handle.current) reorder.moveTo(handle.current, Number(key), name, domEvent.nativeEvent);
+				}
 			} : undefined}
 		>
 			<Button
+				ref={handle}
 				size="small"
 				type="text"
 				className="reorder-handle"
