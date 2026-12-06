@@ -24,6 +24,79 @@ it('cycles ascending, descending and the original order for local rows', () => {
 	expect(names()).toEqual(['Beta', 'Alpha']);
 });
 
+it.each([false, true])('animates only the target local table through Ant Design sorting with reduced motion %s', (reduced) => {
+	const readMedia = window.matchMedia.bind(window);
+	const media = vi.spyOn(window, 'matchMedia').mockImplementation((query) => {
+		const result = readMedia(query);
+		return query === '(prefers-reduced-motion: reduce)' ? { ...result, matches: reduced } : result;
+	});
+	const rows = [{ id: 'b', name: 'Beta' }, { id: 'a', name: 'Alpha' }];
+	const onSort = vi.fn();
+	const onManualSort = vi.fn();
+	render(
+		<>
+			<DataTable rowKey="id" scrollLabel="Local records" pagination={false} dataSource={rows}
+				onChange={onSort} columns={[{ title: 'Name', dataIndex: 'name' }]} />
+			<DataTable rowKey="id" scrollLabel="Manual records" pagination={false} dataSource={rows}
+				manualSorting onChange={onManualSort} columns={[{ title: 'Name', dataIndex: 'name', sorter: true }]} />
+		</>
+	);
+	const local = screen.getByRole('region', { name: 'Local records' });
+	const manual = screen.getByRole('region', { name: 'Manual records' });
+	const header = within(local).getByRole('columnheader', { name: 'Name' });
+	const beta = within(local).getByText('Beta').closest('tr')!;
+	const nativeBounds = Element.prototype.getBoundingClientRect;
+	const bounds = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+		if (this === local || this === manual) return new DOMRect(0, 0, 600, 400);
+		if (this instanceof HTMLTableRowElement && this.dataset.rowKey) {
+			return new DOMRect(0, 40 + this.sectionRowIndex * 40, 600, 40);
+		}
+		return nativeBounds.call(this);
+	});
+	const originalAnimate = Object.getOwnPropertyDescriptor(Element.prototype, 'animate');
+	const animations: { node: Element; frames: Keyframe[]; duration: number }[] = [];
+	Object.defineProperty(Element.prototype, 'animate', {
+		configurable: true,
+		value: function (this: Element, frames: Keyframe[], { duration }: { duration: number }) {
+			animations.push({ node: this, frames, duration });
+			return { cancel() {} };
+		}
+	});
+	try {
+		fireEvent.click(header, { detail: 1 });
+		expect(onSort).toHaveBeenCalledTimes(1);
+		expect(header.getAttribute('aria-sort')).toBe('ascending');
+		expect(within(local).getByText('Beta').closest('tr')).toBe(beta);
+		expect(animations).toHaveLength(2);
+		const betaMotion = animations.find(({ node }) => node === beta);
+		if (reduced) {
+			expect(betaMotion).toMatchObject({ frames: [{ opacity: 0.75 }, { opacity: 1 }], duration: 150 });
+			expect(betaMotion?.frames.every((frame) => frame.translate === undefined)).toBe(true);
+		} else {
+			expect(betaMotion).toMatchObject({
+				frames: [{ translate: '0px -40px' }, { translate: 'none' }],
+				duration: 180
+			});
+		}
+
+		header.focus();
+		fireEvent.keyDown(header, { key: 'Enter', keyCode: 13 });
+		expect(onSort).toHaveBeenCalledTimes(2);
+		expect(header.getAttribute('aria-sort')).toBe('descending');
+		expect(document.activeElement).toBe(header);
+		expect(animations.slice(2).map(({ duration }) => duration)).toEqual([150, 150]);
+		fireEvent.click(within(manual).getByRole('columnheader', { name: 'Name' }), { detail: 1 });
+		expect(onManualSort).toHaveBeenCalledTimes(1);
+		expect(animations).toHaveLength(4);
+		expect(animations.every(({ node }) => local.contains(node))).toBe(true);
+	} finally {
+		media.mockRestore();
+		bounds.mockRestore();
+		if (originalAnimate) Object.defineProperty(Element.prototype, 'animate', originalAnimate);
+		else Reflect.deleteProperty(Element.prototype, 'animate');
+	}
+});
+
 it('sorts equivalent zoned timestamps at nanosecond precision', () => {
 	const later = '2026-01-02T00:00:00.000000002+08:00';
 	const earlier = '2026-01-01T16:00:00.000000001Z';

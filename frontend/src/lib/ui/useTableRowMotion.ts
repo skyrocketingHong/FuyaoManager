@@ -7,6 +7,7 @@ import { useReducedMotion } from './useReducedMotion';
 type Row = {
 	element: HTMLTableRowElement;
 	bounds: DOMRect;
+	visible: boolean;
 	opacity: number;
 	cells: number[];
 };
@@ -33,7 +34,9 @@ type Playing = {
 	dispose: () => void;
 };
 
-function measure(table: TableRef | null, playing: Map<string, Playing>): Snapshot | undefined {
+const animatedRows = new WeakMap<HTMLElement, () => void>();
+
+function measure(table: TableRef | null, reorder: boolean): Snapshot | undefined {
 	const element = table?.nativeElement;
 	const body = element?.querySelector<HTMLTableElement>(':is(.ant-table-content, .ant-table-body) > table');
 	const viewportElement = body?.parentElement;
@@ -54,13 +57,16 @@ function measure(table: TableRef | null, playing: Map<string, Playing>): Snapsho
 			const key = row.dataset.rowKey;
 			if (key === undefined) continue;
 			const bounds = row.getBoundingClientRect();
-			if (!bounds.width || !bounds.height || bounds.right <= clip.left || bounds.left >= clip.right ||
-				bounds.bottom <= clip.top || bounds.top >= clip.bottom) continue;
+			if (!bounds.width || !bounds.height) continue;
+			const visible = bounds.right > clip.left && bounds.left < clip.right &&
+				bounds.bottom > clip.top && bounds.top < clip.bottom;
+			if (!visible && !reorder) continue;
 			rows.set(key, {
 				element: row,
 				bounds,
-				opacity: playing.has(key) ? Number(getComputedStyle(row).opacity) : 1,
-				cells: Array.from(row.cells, (cell) => cell.getBoundingClientRect().width)
+				visible,
+				opacity: animatedRows.has(row) ? Number(getComputedStyle(row).opacity) : 1,
+				cells: reorder ? [] : Array.from(row.cells, (cell) => cell.getBoundingClientRect().width)
 			});
 		}
 	}
@@ -117,9 +123,11 @@ function play(
 		const animation = element.animate(frames, { duration, easing: 'ease-in-out' });
 		const entry = { animation, element, dispose };
 		collection.set(key, entry);
+		if (element instanceof HTMLTableRowElement) animatedRows.set(element, () => stop(collection, key));
 		animation.onfinish = () => {
 			if (collection.get(key) !== entry) return;
 			collection.delete(key);
+			animatedRows.delete(element);
 			dispose();
 		};
 	} catch {
@@ -131,6 +139,7 @@ function stop(playing: Map<string, Playing>, key: string) {
 	const entry = playing.get(key);
 	if (!entry) return;
 	playing.delete(key);
+	animatedRows.delete(entry.element);
 	entry.animation.cancel();
 	entry.dispose();
 }
@@ -143,26 +152,29 @@ const mobile = '(max-width: 991px)';
 
 /** Capture before an explicit table action. Commit its state normally, then animate the painted rows. */
 export function useTableRowMotion(
-	table: RefObject<TableRef | null>, revision: string | number, scope: string
+	table: RefObject<TableRef | null>, revision: string | number, scope: string,
+	mode: 'presence' | 'reorder' | 'off' = 'presence'
 ) {
 	const pending = useRef<Pending>(undefined);
 	const active = useRef(new Map<string, Playing>());
 	const exits = useRef(new Map<string, Playing>());
 	const reduced = useReducedMotion();
+	const reorder = mode === 'reorder';
 
 	function capture(nextRevision: string | number, event?: Event) {
 		pending.current = undefined;
-		if (nextRevision === revision || typeof Element.prototype.animate !== 'function') return;
+		if (mode === 'off' || nextRevision === revision || typeof Element.prototype.animate !== 'function') return;
 		pending.current = {
 			generation: currentAuthGeneration(),
 			scope,
 			revision: nextRevision,
-			start: measure(table.current, active.current),
+			start: measure(table.current, reorder),
 			keyboard: event !== undefined && (!(event instanceof MouseEvent) || event.detail === 0)
 		};
 	}
 
 	useLayoutEffect(() => {
+		if (mode === 'off') return;
 		const stopMotion = () => {
 			pending.current = undefined;
 			stopAll(active.current);
@@ -173,14 +185,14 @@ export function useTableRowMotion(
 			if (currentAuthGeneration() !== generation) stopMotion();
 		});
 		window.addEventListener('resize', stopMotion);
-		window.addEventListener('scroll', stopMotion, true);
+		if (!reorder) window.addEventListener('scroll', stopMotion, true);
 		return () => {
 			stopSession();
 			window.removeEventListener('resize', stopMotion);
-			window.removeEventListener('scroll', stopMotion, true);
+			if (!reorder) window.removeEventListener('scroll', stopMotion, true);
 			stopMotion();
 		};
-	}, [scope, reduced]);
+	}, [scope, reduced, mode, reorder]);
 
 	useLayoutEffect(() => {
 		const previous = pending.current;
@@ -191,7 +203,10 @@ export function useTableRowMotion(
 		const moving = active.current;
 		const departing = exits.current;
 		stopAll(moving);
-		const end = measure(table.current, moving);
+		// Sorting and filtering can both move the same keyed rows. Freeze their
+		// painted geometry at capture and settle the previous animation once.
+		for (const row of start?.rows.values() ?? []) animatedRows.get(row.element)?.();
+		const end = measure(table.current, reorder);
 
 		const compact = window.matchMedia(mobile).matches;
 		const pointerDuration = compact ? 270 : 180;
@@ -201,6 +216,7 @@ export function useTableRowMotion(
 		let entering = 0;
 		for (const [key, to] of end?.rows ?? []) {
 			const from = start?.rows.get(key);
+			if (reorder && (!from || !(from.visible || to.visible))) continue;
 			const returning = departing.get(key)?.element;
 			const bounds = returning ? returning.getBoundingClientRect() : from?.bounds;
 			const opacity = returning ? Number(getComputedStyle(returning).opacity) : from?.opacity;
@@ -213,14 +229,16 @@ export function useTableRowMotion(
 				continue;
 			}
 			const offset = bounds.top - (start?.viewport.top ?? viewportTop) - (to.bounds.top - viewportTop);
-			const translate = reduced || Math.abs(offset) < 0.5 ? undefined : `0px ${offset}px`;
-			if (!translate && opacity === 1) continue;
+			const moved = Math.abs(offset) >= 0.5;
+			const translate = !reduced && moved ? `0px ${offset}px` : undefined;
+			const firstOpacity = reduced && reorder && moved && opacity === 1 ? 0.75 : opacity;
+			if (!translate && firstOpacity === 1) continue;
 			to.element.classList.add('table-row-in-motion');
 			play(moving, key, to.element, [
-				{ translate, opacity }, { translate: translate ? 'none' : undefined, opacity: 1 }
+				{ translate, opacity: firstOpacity }, { translate: translate ? 'none' : undefined, opacity: 1 }
 			], duration, () => to.element.classList.remove('table-row-in-motion'));
 		}
-		if (!start) return;
+		if (!start || reorder) return;
 		for (const [key, from] of start.rows) {
 			if (end?.rows.has(key) || from.element.isConnected || departing.has(key)) continue;
 			const exit = paintExit(start, from);
@@ -228,7 +246,7 @@ export function useTableRowMotion(
 			play(departing, key, exit.frame, [{ opacity: from.opacity }, { opacity: 0 }],
 				reduced ? duration : duration * 0.3, () => exit.layer.remove());
 		}
-	}, [reduced, revision, scope, table]);
+	}, [reduced, revision, scope, table, reorder]);
 
 	return capture;
 }

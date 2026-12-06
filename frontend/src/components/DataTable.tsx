@@ -1,6 +1,7 @@
-import { useEffect, useRef, type RefObject } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { Table, type TableProps, type TableRef } from 'antd';
 import { observeScrollEdges } from '../lib/ui/scrollFade';
+import { useTableRowMotion } from '../lib/ui/useTableRowMotion';
 import { parseBrowserTimestamp } from '../lib/time/index';
 import { Temporal } from '../lib/time/temporal';
 import LoadMore, { type LoadMoreControls } from './LoadMore';
@@ -34,12 +35,37 @@ function indexedValue(row: object, dataIndex: string | number | readonly (string
 	return path.reduce<unknown>((value, key) => value && typeof value === 'object' ? (value as Record<string | number, unknown>)[key] : undefined, row);
 }
 
-function sortableColumns<Row extends object>(columns: NonNullable<TableProps<Row>['columns']>): NonNullable<TableProps<Row>['columns']> {
+function sortableColumns<Row extends object>(
+	columns: NonNullable<TableProps<Row>['columns']>,
+	captureSort?: (event: Event) => void
+): NonNullable<TableProps<Row>['columns']> {
 	return columns.map((column) => {
-		if ('children' in column && column.children) return { ...column, children: sortableColumns(column.children) };
-		if (!('dataIndex' in column) || column.dataIndex === undefined || column.sorter !== undefined) return column;
-		const index = column.dataIndex as string | number | readonly (string | number)[];
-		return { ...column, sorter: (left: Row, right: Row) => compareTableValues(indexedValue(left, index), indexedValue(right, index)) };
+		if ('children' in column) return { ...column, children: sortableColumns(column.children, captureSort) };
+		if (column.sorter === undefined && column.dataIndex !== undefined) {
+			const index = column.dataIndex as string | number | readonly (string | number)[];
+			column = { ...column, sorter: (left, right) => compareTableValues(indexedValue(left, index), indexedValue(right, index)) };
+		}
+		const sorter = column.sorter;
+		const local = typeof sorter === 'function' || (sorter && typeof sorter === 'object' && typeof sorter.compare === 'function');
+		if (!captureSort || !local) return column;
+		const onHeaderCell = column.onHeaderCell;
+		return {
+			...column,
+			onHeaderCell: (header) => {
+				const cell = onHeaderCell?.(header);
+				return {
+					...cell,
+					onClickCapture: (event) => {
+						cell?.onClickCapture?.(event);
+						captureSort(event.nativeEvent);
+					},
+					onKeyDownCapture: (event) => {
+						cell?.onKeyDownCapture?.(event);
+						if (event.key === 'Enter') captureSort(event.nativeEvent);
+					}
+				};
+			}
+		};
 	});
 }
 
@@ -56,12 +82,17 @@ export default function DataTable<Row extends object>(props: SortableTableProps<
 		columns,
 		tableRef,
 		loadMore,
+		onChange,
 		scrollLabel: label,
 		scrollFade = true,
 		...tableProps
 	} = props;
 	const internalRef = useRef<TableRef>(null);
 	const ref = tableRef ?? internalRef;
+	const sortMotion = !manualSorting && !tableProps.virtual && Boolean(columns);
+	const [sortRevision, setSortRevision] = useState(0);
+	const sortInput = useRef<Event>(undefined);
+	const captureRows = useTableRowMotion(ref, sortRevision, 'local-table-sort', sortMotion ? 'reorder' : 'off');
 	const scrollLabel = label ?? loadMore?.scrollLabel;
 	const showScrollFade = scrollFade && Boolean(label);
 	const fixedBody = Boolean(tableProps.scroll?.y);
@@ -82,14 +113,33 @@ export default function DataTable<Row extends object>(props: SortableTableProps<
 		};
 	}, [ref, scrollLabel, showScrollFade, fixedBody]);
 
+	function captureSort(event: Event) {
+		sortInput.current = event;
+		captureRows(sortRevision + 1, event);
+		queueMicrotask(() => {
+			if (sortInput.current !== event) return;
+			sortInput.current = undefined;
+			captureRows(sortRevision);
+		});
+	}
+
+	const tableChange: TableProps<Row>['onChange'] = (...args) => {
+		if (args[3].action === 'sort' && sortInput.current) {
+			sortInput.current = undefined;
+			setSortRevision(sortRevision + 1);
+		}
+		onChange?.(...args);
+	};
+
 	return (
 		<>
 			<Table<Row>
-				ref={scrollLabel || tableRef || loadMore ? ref : undefined}
+				ref={scrollLabel || tableRef || loadMore || sortMotion ? ref : undefined}
 				size="small"
 				{...tableProps}
+				onChange={sortMotion ? tableChange : onChange}
 				sortDirections={['ascend', 'descend']}
-				columns={columns && !manualSorting ? sortableColumns(columns) : columns}
+				columns={columns && !manualSorting ? sortableColumns(columns, sortMotion ? captureSort : undefined) : columns}
 				className={['data-table', className].filter(Boolean).join(' ')}
 			/>
 			{loadMore && <LoadMore {...loadMore} rows={tableProps.dataSource} />}
