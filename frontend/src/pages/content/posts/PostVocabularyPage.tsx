@@ -5,9 +5,8 @@ import { useFeedback } from '../../../lib/ui/feedback';
 import { discardDraftOptions, useConfirmDialog } from '../../../lib/ui/confirmation';
 import { useContentScope } from '../../../components/ContentScopeProvider';
 import DataTable from '../../../components/DataTable';
-import { usePageHeader } from '../../../components/PageHeader';
 import { TablePanel } from '../../../components/Panel';
-import PostWorkspaceTabs from './PostWorkspaceTabs';
+import { usePostWorkspaceHeader } from './PostWorkspaceTabs';
 import PostSearchEmpty from './PostSearchEmpty';
 import {
 	deletePostCategory,
@@ -355,7 +354,6 @@ export default function PostVocabularyPage({ kind }: { kind: 'categories' | 'tag
 		});
 	}
 
-	const tabs = <PostWorkspaceTabs current={kind} />;
 	const search = (
 		<Input.Search
 			aria-label={t('taxonomy.search')}
@@ -405,7 +403,7 @@ export default function PostVocabularyPage({ kind }: { kind: 'categories' | 'tag
 			)}
 		</div>
 	);
-	const header = usePageHeader({ leading: tabs, content: search, actions });
+	const { headerActive, tabs, pageRef } = usePostWorkspaceHeader(kind, { content: search, actions });
 	const groups = (taxonomy?.categoryGroups ?? (taxonomy ? fallbackGroups(taxonomy) : [])).filter(
 		(entry) =>
 			`${entry.name} ${entry.title} ${entry.aliases.join(' ')}`
@@ -420,8 +418,8 @@ export default function PostVocabularyPage({ kind }: { kind: 'categories' | 'tag
 	) : t('taxonomy.empty');
 
 	return (
-		<div className="page-stack page-stack--fill">
-			{!header ? (
+		<div ref={pageRef} className="page-stack page-stack--fill">
+			{!headerActive ? (
 				<div className="control-group">
 					{tabs}
 					{search}

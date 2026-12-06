@@ -5,7 +5,6 @@ import { Alert, Button, Input, Typography, type TableRef } from 'antd';
 import { useFeedback } from '../../../lib/ui/feedback';
 import { useConfirmDialog } from '../../../lib/ui/confirmation';
 import Trans from '../../../components/i18n/Trans';
-import { usePageHeader } from '../../../components/PageHeader';
 import DataTable, { tableScrollContent } from '../../../components/DataTable';
 import { timeText } from '../../../components/Widgets';
 import StatusTag from '../../../components/StatusTag';
@@ -13,7 +12,7 @@ import { TablePanel } from '../../../components/Panel';
 import { useContentScope } from '../../../components/ContentScopeProvider';
 import { useAdminBatches, useAdminQuery } from '../../../lib/admin/requests';
 import { currentAuthGeneration } from '../../../lib/api/client';
-import PostWorkspaceTabs from './PostWorkspaceTabs';
+import { usePostWorkspaceHeader } from './PostWorkspaceTabs';
 import PostSearchEmpty from './PostSearchEmpty';
 import {
 	deletePost,
@@ -151,18 +150,13 @@ function PostListWorkspace({ scope }: { scope: ReturnType<typeof useContentScope
 			</Button>
 		</div>
 	);
-	const headerTabs = <PostWorkspaceTabs current="posts" />;
-	const headerActive = usePageHeader({
-		leading: headerTabs,
-		content: searchBox,
-		actions
-	});
+	const { headerActive, tabs, pageRef } = usePostWorkspaceHeader('posts', { content: searchBox, actions });
 
 	return (
-		<div className="page-stack page-stack--fill">
+		<div ref={pageRef} className="page-stack page-stack--fill">
 			{!headerActive ? (
 				<div className="control-group">
-					{headerTabs}
+					{tabs}
 					{searchBox}
 					{actions}
 				</div>

@@ -747,9 +747,14 @@ describe('PostsPage', () => {
 		});
 		const { router } = mountPosts();
 		await screen.findByText('Hello');
-		fireEvent.click(screen.getByRole('radio', { name: 'Categories' }));
+		const categoryTab = screen.getByRole('radio', { name: 'Categories' });
+		const tabGroup = categoryTab.closest('[role="radiogroup"]');
+		categoryTab.focus();
+		fireEvent.click(categoryTab);
 		await waitFor(() => expect(router.state.location.pathname + router.state.location.search).toBe(`/sites/${ownerSite.siteId}/posts?tab=categories`));
 		expect(await screen.findByText('技术')).toBeDefined();
+		expect(screen.getByRole('radio', { name: 'Categories' })).toBe(categoryTab);
+		expect(document.activeElement).toBe(categoryTab);
 		const categoriesRegion = screen.getByRole('region', { name: 'Categories' });
 		expect(categoriesRegion.tabIndex).toBe(0);
 		categoriesRegion.focus();
@@ -759,6 +764,7 @@ describe('PostsPage', () => {
 		fireEvent.click(screen.getByRole('radio', { name: 'Tags' }));
 		await waitFor(() => expect(router.state.location.pathname + router.state.location.search).toBe(`/sites/${ownerSite.siteId}/posts?tab=tags`));
 		expect(await screen.findByText('Go')).toBeDefined();
+		expect(screen.getByRole('radio', { name: 'Tags' }).closest('[role="radiogroup"]')).toBe(tabGroup);
 		expect(screen.getByRole('region', { name: 'Tags' }).tabIndex).toBe(0);
 		fireEvent.change(screen.getByLabelText('Enter a tag'), { target: { value: 'Go' } });
 		fireEvent.click(screen.getByRole('button', { name: 'Add' }));

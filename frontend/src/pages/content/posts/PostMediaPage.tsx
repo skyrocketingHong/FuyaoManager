@@ -5,9 +5,8 @@ import { useFeedback } from '../../../lib/ui/feedback';
 import Icon from '../../../components/icons/Icon';
 import { useContentScope } from '../../../components/ContentScopeProvider';
 import DataTable from '../../../components/DataTable';
-import { usePageHeader } from '../../../components/PageHeader';
 import { TablePanel } from '../../../components/Panel';
-import PostWorkspaceTabs from './PostWorkspaceTabs';
+import { usePostWorkspaceHeader } from './PostWorkspaceTabs';
 import PostSearchEmpty from './PostSearchEmpty';
 import {
 	importPostMedia,
@@ -112,7 +111,6 @@ export default function PostMediaPage() {
 		load();
 	}
 
-	const tabs = <PostWorkspaceTabs current="media" />;
 	const actions = (
 		<div className="control-group">
 			<ContentImpactAction target={target} resource="posts" pendingChanges={progress !== null} />
@@ -141,14 +139,14 @@ export default function PostMediaPage() {
 			allowClear
 		/>
 	);
-	const header = usePageHeader({ leading: tabs, actions, content: search });
+	const { headerActive, tabs, pageRef } = usePostWorkspaceHeader('media', { actions, content: search });
 	const items = (data?.items ?? []).filter((item) =>
 		item.path.toLowerCase().includes(query.trim().toLowerCase())
 	);
 
 	return (
-		<div className="page-stack page-stack--fill post-media-page">
-			{!header ? (
+		<div ref={pageRef} className="page-stack page-stack--fill post-media-page">
+			{!headerActive ? (
 				<div className="control-group">
 					{tabs}
 					{search}

@@ -200,6 +200,39 @@
 	min-height: 30px;
 }
 
+.page-tabs-selection {
+	position: relative;
+	display: inline-flex;
+	flex: 0 0 auto;
+	isolation: isolate;
+}
+
+.page-tabs-indicator {
+	display: none;
+	position: absolute;
+	z-index: 0;
+	background: var(--accent);
+	pointer-events: none;
+	transform-origin: top left;
+}
+
+.page-tabs-selection[data-selection-ready] .page-tabs-indicator {
+	display: block;
+}
+
+.page-tabs-selection[data-selection-ready] .view-switch-item {
+	z-index: 1;
+}
+
+.page-tabs-selection[data-selection-ready] .ant-segmented-thumb {
+	visibility: hidden;
+}
+
+.page-tabs-selection[data-selection-ready] .ant-segmented-item-selected {
+	background: transparent;
+	box-shadow: none;
+}
+
 .view-switch-label {
 	display: inline-grid;
 	font-weight: 400;

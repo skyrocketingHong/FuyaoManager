@@ -18,7 +18,10 @@ import {
 	useState,
 	type ReactNode
 } from 'react';
-import { Segmented } from 'antd';
+import { Segmented, theme } from 'antd';
+import { samePillBounds, type PillBounds } from '../lib/ui/pillMotion';
+import { animateSelection, type SelectionInput } from '../lib/ui/selectionMotion';
+import { useReducedMotion } from '../lib/ui/useReducedMotion';
 
 export interface PageHeaderContent {
 	leading?: ReactNode;
@@ -108,16 +111,29 @@ export function PageTabs({
 	value,
 	options,
 	onChange,
+	onSelectionInput,
 	disabled,
-	ariaLabel
+	ariaLabel,
+	continuousSelection = false
 }: {
 	value: string;
 	options: { label: ReactNode; value: string; disabled?: boolean }[];
 	onChange: (value: string) => void;
+	onSelectionInput?: (value: string, input: SelectionInput | undefined) => void;
 	disabled?: boolean;
 	ariaLabel: string;
+	continuousSelection?: boolean;
 }) {
 	const segmented = useRef<HTMLDivElement>(null);
+	const selection = useRef<HTMLSpanElement>(null);
+	const track = useRef<HTMLDivElement>(null);
+	const animation = useRef<Animation>(undefined);
+	const last = useRef<{ value: string; bounds: PillBounds }>(undefined);
+	const input = useRef<SelectionInput>(undefined);
+	const reducedMotion = useReducedMotion();
+	const { token } = theme.useToken();
+	useLayoutEffect(() => () => animation.current?.cancel(), []);
+
 	useLayoutEffect(() => {
 		const node = segmented.current;
 		const active = node?.querySelector('.view-switch-label[data-active]');
@@ -132,15 +148,51 @@ export function PageTabs({
 				else if (target.right > bounds.right - 8) viewport.scrollLeft += target.right - bounds.right + 8;
 			}
 		};
-		const observer = new ResizeObserver(reveal);
+		const marker = selection.current;
+		const surface = track.current;
+		const selected = active.closest('.view-switch-item');
+		const position = () => {
+			reveal();
+			if (typeof marker?.animate !== 'function' || !surface || !selected) return;
+			const bounds = selected.getBoundingClientRect();
+			if (bounds.width <= 0 || bounds.height <= 0) return;
+			const trackBounds = surface.getBoundingClientRect();
+			const target = {
+				left: bounds.left - trackBounds.left,
+				top: bounds.top - trackBounds.top,
+				width: bounds.width,
+				height: bounds.height
+			};
+			const previous = last.current;
+			if (previous?.value === value && samePillBounds(previous.bounds, target)) return;
+
+			const current = marker.getBoundingClientRect();
+			animation.current?.cancel();
+			last.current = { value, bounds: target };
+			marker.style.left = `${target.left}px`;
+			marker.style.top = `${target.top}px`;
+			marker.style.width = `${target.width}px`;
+			marker.style.height = `${target.height}px`;
+			surface.dataset.selectionReady = '';
+
+			const modality = input.current ?? (matchMedia('(pointer: coarse)').matches ? 'touch' : 'mouse');
+			input.current = undefined;
+			if (previous && previous.value !== value && current.width > 0 && current.height > 0) {
+				animation.current = animateSelection(marker, current, bounds, modality, reducedMotion);
+			}
+		};
+		const observer = new ResizeObserver(position);
 		observer.observe(active);
 		observer.observe(node);
 		if (toolbar) observer.observe(toolbar);
-		reveal();
+		position();
 		return () => observer.disconnect();
-	}, [value]);
+	}, [value, reducedMotion]);
+	useLayoutEffect(() => {
+		if (reducedMotion) animation.current?.cancel();
+	}, [reducedMotion]);
 
-	return (
+	const control = (
 		<Segmented
 			ref={segmented}
 			className="topbar-tabs"
@@ -152,7 +204,28 @@ export function PageTabs({
 				label: <ViewSwitchLabel active={option.value === value}>{option.label}</ViewSwitchLabel>
 			}))}
 			disabled={disabled}
-			onChange={(next) => onChange(String(next))}
+			onChange={(next) => {
+				const selectedValue = String(next);
+				onSelectionInput?.(selectedValue, input.current);
+				onChange(selectedValue);
+			}}
 		/>
+	);
+	if (!continuousSelection) return control;
+	return (
+		<div
+			className="page-tabs-selection"
+			ref={track}
+			onPointerDownCapture={(event) => { input.current = event.pointerType === 'mouse' ? 'mouse' : 'touch'; }}
+			onKeyDownCapture={() => { input.current = 'keyboard'; }}
+		>
+			{control}
+			<span
+				className="page-tabs-indicator"
+				aria-hidden="true"
+				ref={selection}
+				style={{ borderRadius: token.borderRadiusSM, boxShadow: token.boxShadowTertiary }}
+			/>
+		</div>
 	);
 }
