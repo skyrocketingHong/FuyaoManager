@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { Table, type TableProps, type TableRef } from 'antd';
 import { observeScrollEdges } from '../lib/ui/scrollFade';
 import { useTableRowMotion } from '../lib/ui/useTableRowMotion';
@@ -83,6 +83,8 @@ export default function DataTable<Row extends object>(props: SortableTableProps<
 		tableRef,
 		loadMore,
 		onChange,
+		expandable,
+		onRow,
 		scrollLabel: label,
 		scrollFade = true,
 		...tableProps
@@ -93,6 +95,13 @@ export default function DataTable<Row extends object>(props: SortableTableProps<
 	const [sortRevision, setSortRevision] = useState(0);
 	const sortInput = useRef<Event>(undefined);
 	const captureRows = useTableRowMotion(ref, sortRevision, 'local-table-sort', sortMotion ? 'reorder' : 'off');
+	const expanded = expandable?.expandedRowKeys;
+	const treeMotion = !tableProps.virtual && Boolean(expanded && !expandable?.expandedRowRender);
+	const expansionRevision = JSON.stringify(expanded ?? []);
+	const expandInput = useRef<MouseEvent>(undefined);
+	const restoreExpandFocus = useRef<HTMLButtonElement>(undefined);
+	const captureExpansion = useTableRowMotion(ref, expansionRevision, 'tree-table', treeMotion ? 'presence' : 'off');
+
 	const scrollLabel = label ?? loadMore?.scrollLabel;
 	const showScrollFade = scrollFade && Boolean(label);
 	const fixedBody = Boolean(tableProps.scroll?.y);
@@ -112,6 +121,43 @@ export default function DataTable<Row extends object>(props: SortableTableProps<
 			content.removeAttribute('aria-label');
 		};
 	}, [ref, scrollLabel, showScrollFade, fixedBody]);
+
+	useLayoutEffect(() => {
+		const trigger = restoreExpandFocus.current;
+		restoreExpandFocus.current = undefined;
+		if (trigger?.isConnected && document.activeElement === document.body) trigger.focus({ preventScroll: true });
+	}, [expansionRevision]);
+
+	const treeRow: TableProps<Row>['onRow'] = (record, index) => {
+		const attributes = onRow?.(record, index);
+		return {
+			...attributes,
+			onClickCapture: (event) => {
+				attributes?.onClickCapture?.(event);
+				const trigger = event.target instanceof Element
+					? event.target.closest<HTMLButtonElement>('button.ant-table-row-expand-icon') : null;
+				if (!trigger || !event.currentTarget.contains(trigger)) return;
+				const native = event.nativeEvent;
+				expandInput.current = native;
+				restoreExpandFocus.current = trigger;
+				queueMicrotask(() => {
+					if (expandInput.current !== native) return;
+					expandInput.current = undefined;
+					restoreExpandFocus.current = undefined;
+				});
+			}
+		};
+	};
+
+	const treeExpandable: TableProps<Row>['expandable'] = treeMotion ? {
+		...expandable,
+		onExpandedRowsChange: (keys) => {
+			const key = keys.find((id) => !expanded?.includes(id)) ?? expanded?.find((id) => !keys.includes(id));
+			if (key !== undefined) captureExpansion(JSON.stringify(keys), expandInput.current, String(key));
+			expandInput.current = undefined;
+			expandable?.onExpandedRowsChange?.(keys);
+		}
+	} : expandable;
 
 	function captureSort(event: Event) {
 		sortInput.current = event;
@@ -134,10 +180,12 @@ export default function DataTable<Row extends object>(props: SortableTableProps<
 	return (
 		<>
 			<Table<Row>
-				ref={scrollLabel || tableRef || loadMore || sortMotion ? ref : undefined}
+				ref={scrollLabel || tableRef || loadMore || sortMotion || treeMotion ? ref : undefined}
 				size="small"
 				{...tableProps}
 				onChange={sortMotion ? tableChange : onChange}
+				expandable={treeExpandable}
+				onRow={treeMotion ? treeRow : onRow}
 				sortDirections={['ascend', 'descend']}
 				columns={columns && !manualSorting ? sortableColumns(columns, sortMotion ? captureSort : undefined) : columns}
 				className={['data-table', className].filter(Boolean).join(' ')}

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { useState, type Key } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import DataTable, { compareTableValues } from '../../../../frontend/src/components/DataTable';
@@ -133,4 +134,59 @@ it('moves the accessible scroll region from the table content to its fixed body'
 	expect(body.classList.contains('ant-table-body')).toBe(true);
 	expect(body.tabIndex).toBe(0);
 	expect(content.hasAttribute('role')).toBe(false);
+});
+
+it('expands keyed child rows from their parent and collapses them without leaving interactive copies', () => {
+	const data = [
+		{ id: 'parent', name: 'Parent', children: [{ id: 'one', name: 'First child' }, { id: 'two', name: 'Second child' }] },
+		{ id: 'next', name: 'Next' }
+	];
+	function TreeTable() {
+		const [expanded, setExpanded] = useState<readonly Key[]>([]);
+		return <DataTable rowKey="id" scrollLabel="Tree rows" pagination={false} dataSource={data}
+			columns={[{ title: 'Name', dataIndex: 'name' }]}
+			expandable={{ expandedRowKeys: expanded, onExpandedRowsChange: setExpanded }} />;
+	}
+	const { unmount } = render(<TreeTable />);
+	const table = screen.getByRole('region', { name: 'Tree rows' });
+	const trigger = within(table).getByRole('button', { expanded: false });
+	const nativeBounds = Element.prototype.getBoundingClientRect;
+	const bounds = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+		if (this === table) return new DOMRect(0, 0, 600, 400);
+		if (this instanceof HTMLTableRowElement) return new DOMRect(0, 40 + this.sectionRowIndex * 40, 600, 40);
+		return nativeBounds.call(this);
+	});
+	const originalAnimate = Object.getOwnPropertyDescriptor(Element.prototype, 'animate');
+	const animations: { element: HTMLElement; frames: Keyframe[] }[] = [];
+	Object.defineProperty(Element.prototype, 'animate', {
+		configurable: true,
+		value: function (this: HTMLElement, frames: Keyframe[]) {
+			animations.push({ element: this, frames });
+			return { cancel() {} };
+		}
+	});
+	try {
+		fireEvent.click(trigger, { detail: 1 });
+		expect(trigger.getAttribute('aria-expanded')).toBe('true');
+		expect(document.activeElement).toBe(trigger);
+		expect(within(table).getByText('Second child')).toBeDefined();
+		expect(animations.find(({ element }) => element.dataset.rowKey === 'two')?.frames[0]).toMatchObject({
+			translate: '0px -40px', opacity: 0
+		});
+		expect(animations.find(({ element }) => element.dataset.rowKey === 'next')?.frames[0].translate).toBe('0px -80px');
+
+		fireEvent.click(trigger, { detail: 1 });
+		expect(trigger.getAttribute('aria-expanded')).toBe('false');
+		expect(within(table).queryByText('Second child')).toBeNull();
+		expect(document.activeElement).toBe(trigger);
+		const exits = [...document.querySelectorAll<HTMLElement>('.table-row-exit')];
+		expect(exits).toHaveLength(2);
+		expect(exits.every((exit) => exit.inert && exit.getAttribute('aria-hidden') === 'true')).toBe(true);
+		unmount();
+		expect(document.querySelector('.table-row-exit')).toBeNull();
+	} finally {
+		bounds.mockRestore();
+		if (originalAnimate) Object.defineProperty(Element.prototype, 'animate', originalAnimate);
+		else Reflect.deleteProperty(Element.prototype, 'animate');
+	}
 });

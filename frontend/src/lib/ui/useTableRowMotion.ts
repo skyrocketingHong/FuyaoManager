@@ -40,6 +40,7 @@ type Pending = {
 	revision: string | number;
 	geometry?: Geometry;
 	visualSource?: Snapshot;
+	anchorKey?: string;
 	keyboard: boolean;
 };
 
@@ -180,7 +181,7 @@ export function useTableRowMotion(
 	const presence = mode === 'presence';
 	const renderedGeneration = currentAuthGeneration();
 
-	function capture(nextRevision: string | number, event?: Event) {
+	function capture(nextRevision: string | number, event?: Event, anchorKey?: string) {
 		const previous = pending.current;
 		pending.current = undefined;
 		if (mode === 'off' || nextRevision === revision || typeof Element.prototype.animate !== 'function') return;
@@ -196,6 +197,7 @@ export function useTableRowMotion(
 				? (start?.rows.size ? snapshotGeometry(start) : sameScope ? previous?.geometry : undefined)
 				: start,
 			visualSource: awaitingQuery ? undefined : start,
+			anchorKey,
 			keyboard: event !== undefined && (!(event instanceof MouseEvent) || event.detail === 0)
 		};
 	}
@@ -245,7 +247,8 @@ export function useTableRowMotion(
 		const end = measure(table.current, mode);
 
 		const compact = window.matchMedia(mobile).matches;
-		const pointerDuration = compact ? 270 : 180;
+		const anchor = previous.anchorKey ? end?.rows.get(previous.anchorKey)?.bounds.bottom : undefined;
+		const pointerDuration = previous.anchorKey ? (compact ? 300 : 200) : (compact ? 270 : 180);
 		const keyboardDuration = compact ? 200 : 150;
 		const duration = reduced ? 150 : previous.keyboard ? keyboardDuration : pointerDuration;
 		const viewportTop = end?.viewport.top ?? 0;
@@ -259,8 +262,11 @@ export function useTableRowMotion(
 			stop(departing, key);
 			if (!bounds) {
 				const frames: Keyframe[] = [{ opacity: 0 }];
-				if (!reduced) frames.push({ opacity: 0, offset: 0.5 + Math.min(entering++, 2) * 25 / duration });
-				frames.push({ opacity: 1 });
+				if (!reduced) {
+					frames.push({ opacity: 0, offset: 0.5 + Math.min(entering++, 2) * 25 / duration });
+					if (anchor !== undefined) frames[0].translate = `0px ${Math.min(0, anchor - to.bounds.top)}px`;
+				}
+				frames.push({ opacity: 1, translate: frames[0].translate ? 'none' : undefined });
 				play(moving, key, to.element, frames, duration, () => {});
 				continue;
 			}
@@ -277,10 +283,14 @@ export function useTableRowMotion(
 		if (!visualSource || !presence) return;
 		for (const [key, from] of visualSource.rows) {
 			if (end?.rows.has(key) || from.element.isConnected || departing.has(key)) continue;
-			const exit = paintExit(visualSource, from);
+			const exitClip = anchor === undefined || reduced ? visualSource.clip
+				: { ...visualSource.clip, top: Math.max(visualSource.clip.top, anchor) };
+			const exit = paintExit({ ...visualSource, clip: exitClip }, from);
 			if (!exit) continue;
-			play(departing, key, exit.frame, [{ opacity: from.opacity }, { opacity: 0 }],
-				reduced ? duration : duration * 0.3, () => exit.layer.remove());
+			const translate = anchor === undefined || reduced ? undefined : `0px ${Math.min(0, anchor - from.bounds.top)}px`;
+			play(departing, key, exit.frame, [
+				{ opacity: from.opacity, translate: translate ? 'none' : undefined }, { opacity: 0, translate }
+			], reduced ? duration : duration * 0.3, () => exit.layer.remove());
 		}
 	}, [reduced, revision, scope, table, mode, reorder, awaitingQuery, presence, queryState]);
 
