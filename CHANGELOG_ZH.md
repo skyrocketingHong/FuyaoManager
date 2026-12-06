@@ -6,6 +6,10 @@
 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)；产品版本采用
 `Y.M.P` 三段式，API 和主题契约版本独立维护。
 
+## 0.21.0 - 2026-12-06
+
+- 接入独立的 AppleWatchChallengeRadar Docker 服务。平台管理员可部署运维暂存的镜像、启停或重启服务，查看近期运行日志、部署日志和已发布日历。
+
 ## 0.20.4 - 2026-12-05
 
 - 平台和站点相册由管理器独立提取 EXIF、生成 WebP 缩略图。站点可使用平台相册作为内容来源。

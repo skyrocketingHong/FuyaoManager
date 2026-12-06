@@ -7,6 +7,10 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the
 product uses the `Y.M.P` version scheme. API and theme-contract versions
 are maintained separately.
 
+## 0.21.0 - 2026-12-06
+
+- Manage the independent AppleWatchChallengeRadar Docker service. Deploy an operator-staged image, start, stop or restart the service, and inspect recent runtime and deployment logs and published calendars.
+
 ## 0.20.4 - 2026-12-05
 
 - The manager processes EXIF and WebP thumbnails for platform and site albums without selecting a theme. Sites can use the platform library as their album source.
