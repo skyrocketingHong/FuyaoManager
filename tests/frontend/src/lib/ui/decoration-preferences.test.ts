@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it } from 'vitest';
 import { calendarStartDate } from 'fuyao-decorations/calendar';
 import { Temporal } from '../../../../../frontend/src/lib/time/temporal';
 import { allPresetRules, decorationEffects, holidayRules } from '../../../../../frontend/src/lib/ui/decorationCatalog';
@@ -8,14 +8,9 @@ import {
 } from '../../../../../frontend/src/lib/ui/decorationPreferences';
 import { decorationHolidays, decorationSolarTerms, normalizeDecorationSchedule, selectDecorationRules, type DecorationRule } from 'fuyao-decorations/schedule';
 
-const v1 = 'fuyao-manager-decoration:v1';
 const effects = new Set<string>(decorationEffects.map(effect => effect.id));
 const activeOn = (rules: readonly DecorationRule[], time: string) =>
 	selectDecorationRules(rules, effects, Temporal.PlainDateTime.from(time)).map(rule => rule.effect);
-const previousDefaults = ['new-year', 'labour-day', 'mid-autumn', 'memorial-day', 'national-day', 'christmas'].map(id => ({
-	id: 'holiday-' + id, enabled: true, effect: id, schedule: { mode: 'holiday', holiday: id }
-}));
-
 afterEach(() => localStorage.clear());
 
 it('loads 43 default provider presets, sharing effects across holidays and stacking overlapping dates in list order', () => {
@@ -64,116 +59,31 @@ it('applies each general holiday for one day using the same calendar as its deco
 	}
 });
 
-it('migrates dated v2 recurrences while distinguishing a stock holiday from a custom first year', () => {
-	const previousKey = 'fuyao-manager-decoration:v2';
-	const old = [
-		{ id: 'preset:fireworks:new-year', effect: 'fireworks', enabled: true,
-			schedule: { mode: 'calendar', calendar: 'gregorian', start: '2020-01-01', days: 1, repeat: 'yearly' } },
-		{ id: 'saved-custom', effect: 'fireworks', enabled: true,
-			schedule: { mode: 'calendar', calendar: 'gregorian', start: '2030-01-01', days: 1, repeat: 'yearly', count: 2 } }
-	];
-	old.push({ ...old[0], id: 'same-date-different-rule' });
-	localStorage.setItem(previousKey, JSON.stringify({ rules: old, order: old.map(rule => rule.id), hidden: holidayRules.map(rule => rule.id).filter(id => id !== old[0].id) }));
+it('initializes from the merged default presets when older schedule keys are present', () => {
+	const oldRule = { id: 'old-rule', effect: 'snowfall', enabled: false, schedule: { mode: 'always' } };
+	localStorage.setItem('fuyao-manager-decoration:v1', JSON.stringify([oldRule]));
+	const stored = JSON.stringify({ rules: [oldRule], order: [oldRule.id], hidden: holidayRules.map(rule => rule.id) });
+	localStorage.setItem('fuyao-manager-decoration:v2', stored);
+	localStorage.setItem('fuyao-manager-decoration:v3', stored);
 	const stop = initDecorationPreferences();
 	try {
-		const [template, custom, custom2020] = decorationSnapshot();
-		expect(template.schedule).toEqual({ mode: 'calendar', calendar: 'gregorian', start: '01-01', days: 1, repeat: 'yearly' });
-		expect(custom.schedule).toEqual({ ...template.schedule, since: '2030-01-01', count: 2 });
-		expect(custom2020.schedule).toEqual({ ...template.schedule, since: '2020-01-01' });
-		expect(activeOn([custom], '2029-01-01T12:00')).toEqual([]);
-		expect(activeOn([custom], '2031-01-01T12:00')).toEqual(['fireworks']);
-		expect(activeOn([custom], '2032-01-01T12:00')).toEqual([]);
-		expect(JSON.parse(localStorage.getItem(decorationStorageKey)!).rules).toEqual([template, custom, custom2020]);
-		expect(readDecorationRules(localStorage)).toEqual([template, custom, custom2020]);
+		expect(decorationSnapshot()).toEqual(holidayRules);
+		expect(readDecorationRules(localStorage)).toEqual(holidayRules);
+		expect(localStorage.getItem(decorationStorageKey)).toBeNull();
 	} finally { stop(); }
 });
 
-it('extends an untouched v1 schedule, retaining the relative order of existing holiday rows', () => {
-	localStorage.setItem(v1, JSON.stringify([...previousDefaults].reverse()));
-	const migrated = readDecorationRules(localStorage);
-	expect(migrated).toHaveLength(43);
-	expect(migrated.slice(0, 3).map(rule => rule.effect)).toEqual(['winter-village', 'snowfall', 'vermilion-tower']);
-	expect(activeOn(migrated, '2026-12-25T12:00')).toEqual(['winter-village', 'snowfall', 'santa-flight']);
-});
-
-it('preserves a custom Christmas range and duplicates its original snow only on that range', () => {
-	const custom = { id: 'my-christmas', enabled: true, effect: 'christmas',
-		schedule: { mode: 'custom', start: '2026-07-01T10:00', end: '2026-07-01T12:00' } };
-	localStorage.setItem(v1, JSON.stringify([custom]));
+it('observes the current schedule key across tabs and preserves current edits on reload', () => {
+	const chosen = holidayRules[0];
 	const stop = initDecorationPreferences();
 	try {
-		const migrated = decorationSnapshot();
-		expect(migrated.map(rule => [rule.effect, rule.schedule])).toEqual([
-			['winter-village', custom.schedule], ['snowfall', custom.schedule]
-		]);
-		expect(migrated[0].id).toBe('my-christmas');
-		expect(activeOn(migrated, '2026-07-01T10:00')).toEqual(['winter-village', 'snowfall']);
-		expect(activeOn(migrated, '2026-07-01T12:00')).toEqual([]);
-		expect(activeOn(migrated, '2026-12-25T12:00')).toEqual([]);
-		expect(readDecorationRules(localStorage)).toEqual(migrated);
-		expect(JSON.parse(localStorage.getItem(v1)!)).toEqual([custom]);
-	} finally { stop(); }
-});
-
-it('retains edited, disabled, removed and empty legacy schedules across tab reloads', () => {
-	const disabled = { ...previousDefaults[5], enabled: false };
-	const changed = { ...previousDefaults[0], effect: 'mid-autumn', schedule: { mode: 'always' } };
-	localStorage.setItem(v1, JSON.stringify([disabled, changed]));
-	const stop = initDecorationPreferences();
-	try {
-		expect(decorationSnapshot().map(rule => [rule.effect, rule.enabled])).toEqual([
-			['winter-village', false], ['snowfall', false], ['osmanthus-moon', true]
-		]);
-		updateDecorationRules(current => [current[2], current[0]]);
-		expect(readDecorationRules(localStorage).map(rule => rule.effect)).toEqual(['osmanthus-moon', 'winter-village']);
+		localStorage.setItem(decorationStorageKey, JSON.stringify({ rules: [], order: [chosen.id],
+			hidden: holidayRules.slice(1).map(rule => rule.id), disabled: [chosen.id] }));
+		window.dispatchEvent(new StorageEvent('storage', { key: decorationStorageKey, storageArea: localStorage }));
+		expect(decorationSnapshot()).toEqual([{ ...chosen, enabled: false }]);
 		updateDecorationRules(() => []);
 		expect(readDecorationRules(localStorage)).toEqual([]);
-		localStorage.removeItem(decorationStorageKey);
-		localStorage.setItem(v1, '[]');
-		expect(readDecorationRules(localStorage)).toEqual([]);
 	} finally { stop(); }
-});
-
-it('keeps the one-day Labour and National Day windows in a customized v1 list', () => {
-	localStorage.setItem(v1, JSON.stringify([previousDefaults[1], previousDefaults[4]]));
-	const migrated = readDecorationRules(localStorage);
-	expect(activeOn(migrated, '2026-05-01T12:00')).toEqual(['harbour-shift']);
-	expect(activeOn(migrated, '2026-05-02T12:00')).toEqual([]);
-	expect(activeOn(migrated, '2026-10-01T12:00')).toEqual(['vermilion-tower']);
-	expect(activeOn(migrated, '2026-10-02T12:00')).toEqual([]);
-});
-
-it.each([false, true])('retains v1 choices through a build missing festivals (snow installed: %s)', async snowInstalled => {
-	vi.resetModules();
-	vi.doMock('fuyao-decorations/catalog', async importOriginal => {
-		const catalog = await importOriginal<typeof import('fuyao-decorations/catalog')>();
-		return { ...catalog, decorationPacks: catalog.decorationPacks.filter(pack => snowInstalled && pack.id === 'decoration.snow') };
-	});
-	try {
-		const reduced = await import('../../../../../frontend/src/lib/ui/decorationPreferences');
-		localStorage.setItem(v1, JSON.stringify([previousDefaults[1], { ...previousDefaults[5], enabled: false }]));
-		const stop = reduced.initDecorationPreferences();
-		try {
-			expect(reduced.decorationSnapshot().map(rule => [rule.effect, rule.enabled])).toEqual(snowInstalled ? [['snowfall', false]] : []);
-			reduced.updateDecorationRules(current => [...current]); // Edit another preference while a pack is absent.
-			const restored = readDecorationRules(localStorage);
-			expect(restored.map(rule => [rule.effect, rule.enabled])).toEqual([
-				['harbour-shift', true], ['winter-village', false], ['snowfall', false]
-			]);
-			expect(activeOn(restored, '2026-05-02T12:00')).toEqual([]);
-		} finally { stop(); }
-		localStorage.removeItem(decorationStorageKey);
-		localStorage.setItem(v1, JSON.stringify(previousDefaults));
-		const stopStock = reduced.initDecorationPreferences();
-		try {
-			const restored = readDecorationRules(localStorage);
-			expect(restored).toHaveLength(43);
-			expect(activeOn(restored, '2026-05-02T12:00')).toEqual(['harbour-shift', 'spring-blossoms']);
-		} finally { stopStock(); }
-	} finally {
-		vi.doUnmock('fuyao-decorations/catalog');
-		vi.resetModules();
-	}
 });
 
 it('saves a solar-term ID and matches its actual civil day as it changes between years', () => {

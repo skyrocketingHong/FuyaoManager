@@ -18,6 +18,6 @@ npm run api:generate
 npm run api:check
 ```
 
-The console installs FuyaoDecorations from the versioned npm archive in `frontend/vendor/`. The package supplies the artwork, renderer, presets and schedule matching. FuyaoManager owns the settings UI, local preferences and session controls. The archive is part of the repository, so the frontend build needs no checkout of the decoration project.
+The console loads the seasonal decoration pack from `/decorations/` after sign-in. The versioned npm archive in `frontend/vendor/` supplies the fallback, so frontend builds need no checkout of the decoration project. The first use of the merged pack starts from its default presets and stores schedule edits separately from other appearance preferences.
 
-The development server proxies `/api` to the local backend. Setup and authentication are documented in the [project README](../README.md). `src/lib/api/schema.d.ts` is generated from `contracts/openapi/openapi.yaml`. Test suites live under `tests/` at the repository root and mirror `src/`; see the [tests README](../tests/README.md).
+The development server proxies `/api` and `/decorations/` to the local backend. Setup and authentication are documented in the [project README](../README.md). `src/lib/api/schema.d.ts` is generated from `contracts/openapi/openapi.yaml`. Test suites live under `tests/` at the repository root and mirror `src/`. [Tests README](../tests/README.md)

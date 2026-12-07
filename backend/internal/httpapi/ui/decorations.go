@@ -11,7 +11,7 @@ import (
 
 const decorationPrefix = "/decorations"
 
-var decorationAsset = regexp.MustCompile(`^versions/(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)/(index\.js|runtime/index\.js|style\.css|packs/decoration\.(festivals|snow)/assets/[a-z][a-z0-9-]*\.svg)$`)
+var decorationAsset = regexp.MustCompile(`^versions/(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)/(index\.js|runtime/index\.js|style\.css|packs/decoration\.(seasonal|festivals|snow)/assets/[a-z][a-z0-9-]*\.svg)$`)
 
 func serveDecoration(w http.ResponseWriter, r *http.Request, root string) {
 	w.Header().Set("X-Content-Type-Options", "nosniff")

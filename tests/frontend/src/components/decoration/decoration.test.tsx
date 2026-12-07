@@ -74,15 +74,16 @@ it('matches Mid-Autumn by the Chinese calendar and the memorial day on December 
 	expect(effectOn('2026-12-13T12:00')).toContain('memorial-day');
 });
 
-it('persists a migrated single rule independently from appearance settings and respects explicit deletion', () => {
-	localStorage.setItem(appearanceStorageKey, JSON.stringify({ decoration: { effect: 'snowfall', schedule: { mode: 'always' } } }));
+it('uses default schedules and preserves appearance preferences while saving current rules separately', () => {
+	const appearance = JSON.stringify({ mode: 'dark', decoration: { effect: 'snowfall', schedule: { mode: 'always' } } });
+	localStorage.setItem(appearanceStorageKey, appearance);
 	const stop = initDecorationPreferences();
 	try {
-		expect(decorationSnapshot()).toEqual([{ ...always, id: 'legacy' }]);
-		localStorage.setItem(appearanceStorageKey, '{"mode":"system"}');
-		expect(readDecorationRules(localStorage)).toEqual([{ ...always, id: 'legacy' }]);
+		expect(decorationSnapshot().some(rule => rule.id === 'legacy')).toBe(false);
+		updateDecorationRules(() => [always]);
+		expect(readDecorationRules(localStorage)).toEqual([always]);
+		expect(localStorage.getItem(appearanceStorageKey)).toBe(appearance);
 		updateDecorationRules(() => []);
-		localStorage.setItem(appearanceStorageKey, JSON.stringify({ decoration: { effect: 'snowfall', schedule: { mode: 'always' } } }));
 		expect(readDecorationRules(localStorage)).toEqual([]);
 	} finally {
 		stop();

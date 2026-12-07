@@ -18,6 +18,6 @@ npm run api:generate
 npm run api:check
 ```
 
-管理台从 `frontend/vendor/` 中的指定版本 npm 归档安装 FuyaoDecorations。归档提供插画、渲染器、预设与排班匹配，FuyaoManager 负责设置界面、浏览器偏好和会话控制。前端构建直接读取仓库中的归档。
+管理台在登录后从 `/decorations/` 加载四季节景包。`frontend/vendor/` 中的固定版本 npm 归档用于回退，前端构建直接使用该归档。合并包首次使用时载入当前默认预设，排班编辑与其他外观偏好独立保存。
 
-开发服务器将 `/api` 代理到本地后端。环境配置与登录方式见[项目说明](../README_ZH.md)。`src/lib/api/schema.d.ts` 由 `contracts/openapi/openapi.yaml` 生成。测试位于仓库根目录 `tests/`，镜像 `src/` 结构，见[测试说明](../tests/README_ZH.md)。
+开发服务器将 `/api` 和 `/decorations/` 代理到本地后端。环境配置与登录方式见[项目说明](../README_ZH.md)。`src/lib/api/schema.d.ts` 由 `contracts/openapi/openapi.yaml` 生成。测试位于仓库根目录 `tests/`，镜像 `src/` 结构。[测试说明](../tests/README_ZH.md)

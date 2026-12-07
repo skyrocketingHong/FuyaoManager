@@ -26,6 +26,9 @@ func TestDecorationReleasesAreIndependentOfConsole(t *testing.T) {
 	write(releases, "versions/27.0.1/index.js", "export const earlier = true;")
 	write(releases, "versions/27.0.2/index.js", "export const later = true;")
 	write(releases, "versions/27.0.2/style.css", ".decoration {}")
+	write(releases, "versions/27.0.1/packs/decoration.festivals/assets/winter-village.svg", "<svg/>")
+	write(releases, "versions/27.0.1/packs/decoration.snow/assets/summer-pond.svg", "<svg/>")
+	write(releases, "versions/27.0.2/packs/decoration.seasonal/assets/winter-village.svg", "<svg/>")
 	write(releases, "outside.html", "private")
 	if err := os.Symlink(filepath.Join(console, "secret"), filepath.Join(releases, "versions/27.0.2/runtime")); err != nil {
 		t.Fatal(err)
@@ -62,6 +65,17 @@ func TestDecorationReleasesAreIndependentOfConsole(t *testing.T) {
 	}
 	if w := get("/decorations/versions/27.0.2/style.css"); !strings.HasPrefix(w.Header().Get("Content-Type"), "text/css") {
 		t.Fatalf("style returned headers %v", w.Header())
+	}
+	for _, asset := range []string{
+		"27.0.1/packs/decoration.festivals/assets/winter-village.svg",
+		"27.0.1/packs/decoration.snow/assets/summer-pond.svg",
+		"27.0.2/packs/decoration.seasonal/assets/winter-village.svg",
+	} {
+		w := get("/decorations/versions/" + asset)
+		if w.Code != http.StatusOK || w.Header().Get("Content-Type") != "image/svg+xml" ||
+			!strings.Contains(w.Header().Get("Cache-Control"), "immutable") || !strings.Contains(w.Header().Get("Content-Security-Policy"), "sandbox") {
+			t.Fatalf("asset %s returned %d, headers %v", asset, w.Code, w.Header())
+		}
 	}
 	for _, url := range []string{"/decorations/", "/decorations/outside.html", "/decorations/%2e%2e/index.html",
 		"/decorations/versions/27.0.2/runtime/index.js", "/decorations/versions/27.0.3/index.js"} {
