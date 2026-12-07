@@ -41,6 +41,7 @@ const (
 	EnvRepoRoot          = "FUYAO_ADMIN_REPO_ROOT"
 	EnvSitesRoot         = "FUYAO_ADMIN_SITES_ROOT"
 	EnvAdminUIDir        = "FUYAO_ADMIN_UI_DIR"
+	EnvDecorationsDir    = "FUYAO_ADMIN_DECORATIONS_DIR"
 	EnvPublicPageDir     = "FUYAO_ADMIN_PUBLIC_PAGE_DIR"
 	EnvBuildMode         = "FUYAO_ADMIN_BUILD_MODE"
 	EnvBuildTimeout      = "FUYAO_ADMIN_BUILD_TIMEOUT"
@@ -88,6 +89,7 @@ type Config struct {
 	RepoRoot            string
 	SitesRoot           string
 	AdminUIDir          string
+	DecorationsDir      string
 	PublicPageDir       string
 	PreviewBind         string
 	PreviewExternalBase string
@@ -128,6 +130,7 @@ func Load() (Config, error) {
 		RepoRoot:            envDefault(EnvRepoRoot, ""),
 		SitesRoot:           envDefault(EnvSitesRoot, ""),
 		AdminUIDir:          envDefault(EnvAdminUIDir, ""),
+		DecorationsDir:      envDefault(EnvDecorationsDir, ""),
 		PublicPageDir:       strings.TrimSpace(os.Getenv(EnvPublicPageDir)),
 		PreviewBind:         envDefault(EnvPreviewBind, "127.0.0.1"),
 		PreviewExternalBase: envDefault(EnvPreviewBase, ""),

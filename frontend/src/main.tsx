@@ -7,6 +7,9 @@ import App from './App';
 import AppearanceProvider from './components/AppearanceProvider';
 import RouteErrorPage from './components/RouteErrorPage';
 import { withPageTransitions } from './lib/navigation/pageTransition';
+import { sessionSnapshot, subscribeSession } from './lib/session/index';
+import { initDecorationRuntime } from './lib/ui/decorationPreferences';
+import { loadDecorationRuntime } from './lib/ui/decorationRuntime';
 import './styles/base.css';
 import './styles/surface-geometry.css';
 import './styles/shell.css';
@@ -23,6 +26,18 @@ const router = withPageTransitions(
 	createBrowserRouter([{ path: '*', element: <App />, errorElement: <RouteErrorPage /> }])
 );
 
+void initDecorationRuntime(async () => {
+	await new Promise<void>(resolve => {
+		const ready = () => {
+			if (sessionSnapshot().status !== 'authenticated') return;
+			stop();
+			resolve();
+		};
+		const stop = subscribeSession(ready);
+		ready();
+	});
+	return loadDecorationRuntime();
+});
 ReactDOM.createRoot(document.getElementById('root')!).render(
 	<React.StrictMode>
 		<StyleProvider layer>

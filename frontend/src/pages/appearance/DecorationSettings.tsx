@@ -1,16 +1,15 @@
 // Schedule table adapted from robot-platform/modules/frontend-appearance/ui/src/DecorationSettings.tsx.
 import { useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Button, Input, Select, Switch, type InputRef, type RefSelectProps, type TableProps, type TableRef } from 'antd';
-import { decorationEffects, effectLabel, presetLabel, presetRules, type DecorationEffect } from '../../lib/ui/decorationCatalog';
+import { effectLabel, presetLabel, presetRules, type DecorationEffect } from '../../lib/ui/decorationCatalog';
 import DataTable from '../../components/DataTable';
 import Icon from '../../components/icons/Icon';
 import { TablePanel } from '../../components/Panel';
 import { ReorderFeedback, ReorderHandle } from '../../components/ReorderHandle';
 import { i18nSnapshot, subscribeI18n, t } from '../../lib/i18n/index';
 import { useConfirmDialog } from '../../lib/ui/confirmation';
-import { decorationSnapshot, subscribeDecoration, updateDecorationRules } from '../../lib/ui/decorationPreferences';
-import { mountDecorationCalendar } from 'fuyao-decorations/calendar-widget';
-import 'fuyao-decorations/calendar-widget.css';
+import { decorationState, subscribeDecoration, updateDecorationRules } from '../../lib/ui/decorationPreferences';
+import type { DecorationRuntime } from '../../lib/ui/decorationRuntime';
 import { calendarFrequencies } from 'fuyao-decorations/calendar';
 import { sameDecorationSchedule, type DecorationRule, type DecorationSchedule } from 'fuyao-decorations/schedule';
 import { useTableEditMotion } from '../../lib/ui/useTableRowMotion';
@@ -18,26 +17,34 @@ import { useReorder } from '../../lib/ui/useReorder';
 import { DecorationRuleForm, decorationScheduleLabel } from './DecorationRuleForm';
 import './decoration-settings.css';
 
-export default function DecorationSettings({ effects = decorationEffects }: { effects?: readonly DecorationEffect[] }) {
-	if (effects.length === 0) return null;
-	return <DecorationScheduleTable effects={effects} />;
+export default function DecorationSettings({ effects }: { effects?: readonly DecorationEffect[] }) {
+	const { rules, runtime } = useSyncExternalStore(subscribeDecoration, decorationState);
+	const available = effects ?? runtime?.effects;
+	if (!available?.length || !runtime) return null;
+	return <DecorationScheduleTable effects={available} rules={rules} mountDecorationCalendar={runtime.mountDecorationCalendar} />;
 }
 
-function DecorationCalendar({ effects, rules }: { effects: readonly DecorationEffect[]; rules: readonly DecorationRule[] }) {
+type CalendarProps = {
+	effects: readonly DecorationEffect[];
+	rules: readonly DecorationRule[];
+	mountDecorationCalendar: DecorationRuntime['mountDecorationCalendar'];
+};
+
+function DecorationCalendar({ effects, rules, mountDecorationCalendar }: CalendarProps) {
 	const { locale } = useSyncExternalStore(subscribeI18n, i18nSnapshot);
 	const host = useRef<HTMLDivElement>(null);
-	const widget = useRef<{ locale: string; handle: ReturnType<typeof mountDecorationCalendar> }>(null);
+	const widget = useRef<{ locale: string; mount: typeof mountDecorationCalendar; handle: ReturnType<typeof mountDecorationCalendar> }>(null);
 	const labels = useMemo(() => new Map(effects.map(effect => [effect.id, effectLabel(effect)])), [effects, locale]);
 
 	useLayoutEffect(() => {
 		if (!host.current) return;
-		if (widget.current?.locale === locale) {
+		if (widget.current?.locale === locale && widget.current.mount === mountDecorationCalendar) {
 			widget.current.handle.update({ rules, labels });
 		} else {
 			widget.current?.handle.destroy();
-			widget.current = { locale, handle: mountDecorationCalendar(host.current, { rules, labels, locale }) };
+			widget.current = { locale, mount: mountDecorationCalendar, handle: mountDecorationCalendar(host.current, { rules, labels, locale }) };
 		}
-	}, [rules, labels, locale]);
+	}, [rules, labels, locale, mountDecorationCalendar]);
 	useLayoutEffect(() => () => {
 		widget.current?.handle.destroy();
 		widget.current = null;
@@ -53,8 +60,7 @@ function scheduleKind(schedule: DecorationSchedule) {
 	return schedule.mode;
 }
 
-function DecorationScheduleTable({ effects }: { effects: readonly DecorationEffect[] }) {
-	const rules = useSyncExternalStore(subscribeDecoration, decorationSnapshot);
+function DecorationScheduleTable({ effects, rules, mountDecorationCalendar }: CalendarProps) {
 	const { locale } = useSyncExternalStore(subscribeI18n, i18nSnapshot);
 	const [editor, setEditor] = useState<{ open: boolean; trigger: HTMLElement; rule?: DecorationRule }>();
 	const [expanded, setExpanded] = useState(false);
@@ -198,7 +204,7 @@ function DecorationScheduleTable({ effects }: { effects: readonly DecorationEffe
 
 	return (
 		<div className="decoration-schedule-layout">
-			<DecorationCalendar effects={effects} rules={rules} />
+			<DecorationCalendar effects={effects} rules={rules} mountDecorationCalendar={mountDecorationCalendar} />
 			<TablePanel className="decoration-schedule-panel" title={t('decoration.title')} contentRef={reorder.listRef}
 				tags={<span className="subtle">{t('decoration.ruleCount', { count: rules.length })}</span>}
 				actions={<div className="control-group">

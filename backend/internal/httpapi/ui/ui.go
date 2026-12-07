@@ -35,6 +35,12 @@ const amapFrameCSP = "default-src 'none'; sandbox allow-scripts; frame-ancestors
 // reload); hashed assets under /assets/ may be cached. A restrictive CSP
 // keeps the console self-contained (antd requires inline styles).
 func Handler(api http.Handler, uiDir string, previewHost ...string) http.Handler {
+	return HandlerWithDecorations(api, uiDir, "", previewHost...)
+}
+
+// HandlerWithDecorations serves operator-installed browser releases from a
+// directory independent of the console's own release pointer.
+func HandlerWithDecorations(api http.Handler, uiDir, decorationsDir string, previewHost ...string) http.Handler {
 	root, err := filepath.Abs(uiDir)
 	if err != nil {
 		panic("resolve UI dir: " + err.Error())
@@ -52,6 +58,10 @@ func Handler(api http.Handler, uiDir string, previewHost ...string) http.Handler
 		}
 		if strings.HasPrefix(r.URL.Path, "/api/") || r.URL.Path == "/api" || strings.HasPrefix(r.URL.Path, "/preview/") || r.URL.Path == "/preview" {
 			api.ServeHTTP(w, r)
+			return
+		}
+		if r.URL.Path == decorationPrefix || strings.HasPrefix(r.URL.Path, decorationPrefix+"/") {
+			serveDecoration(w, r, decorationsDir)
 			return
 		}
 		if r.URL.Path == amapproxy.FramePath {

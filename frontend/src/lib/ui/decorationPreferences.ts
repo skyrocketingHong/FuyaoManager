@@ -1,6 +1,7 @@
 import { normalizeCalendarInterval } from 'fuyao-decorations/calendar';
 import { appearanceStorageKey } from '../theme/index';
-import { allPresetRules, holidayRules, presetRuleId } from './decorationCatalog';
+import { allPresetRules, holidayRules, presetRuleId, presetRules } from './decorationCatalog';
+import { bundledDecorationRuntime, loadDecorationRuntime, type DecorationRuntime } from './decorationRuntime';
 import {
 	normalizeDecorationDateRange, normalizeDecorationSchedule, sameDecorationSchedule, type DecorationRule
 } from 'fuyao-decorations/schedule';
@@ -8,8 +9,11 @@ import {
 export const decorationStorageKey = 'fuyao-manager-decoration:v3';
 const previousCalendarKey = 'fuyao-manager-decoration:v2';
 const previousKey = 'fuyao-manager-decoration:v1';
-const presets = new Map(allPresetRules.map(rule => [rule.id, rule]));
-const defaults = new Set(holidayRules.map(rule => rule.id));
+const bundledPresets = new Map(allPresetRules.map(rule => [rule.id, rule]));
+let allPresets = allPresetRules;
+let defaultPresets = holidayRules;
+let presets = bundledPresets;
+let defaults = new Set(holidayRules.map(rule => rule.id));
 const emptyRules: readonly DecorationRule[] = [];
 const token = '[a-z][a-z0-9]*(?:-[a-z0-9]+)*';
 const effectId = new RegExp(`^${token}$`);
@@ -19,7 +23,7 @@ const isRuleId = (id: unknown): id is string => typeof id === 'string' && (/^[\w
 
 function normalizeSavedSchedule(value: unknown, id: string, effect: string) {
 	// The original festival templates all used 2020 as their nominal year.
-	const preset = presets.get(id);
+	const preset = bundledPresets.get(id) ?? presets.get(id);
 	if (preset?.effect === effect && value && typeof value === 'object' && 'start' in value &&
 		typeof value.start === 'string' && value.start.startsWith('2020-')) {
 		const template = normalizeCalendarInterval(value, { preset: true });
@@ -56,7 +60,7 @@ type SavedSchedule = {
 	explicitSelection?: true;
 };
 const initial: SavedSchedule = { rules: [], order: [], hidden: [], disabled: [] };
-const suppressed: SavedSchedule = { ...initial, hidden: [...defaults] };
+const suppressed = (): SavedSchedule => ({ ...initial, hidden: [...defaults] });
 
 function readIds(value: unknown, valid: (id: unknown) => id is string): string[] {
 	return Array.isArray(value) ? [...new Set(value.filter(valid))] : [];
@@ -64,7 +68,7 @@ function readIds(value: unknown, valid: (id: unknown) => id is string): string[]
 
 function resolve(saved: SavedSchedule): readonly DecorationRule[] {
 	const selected = new Set(saved.order);
-	const rules = new Map(allPresetRules.filter(rule => !saved.hidden.includes(rule.id) &&
+	const rules = new Map(allPresets.filter(rule => !saved.hidden.includes(rule.id) &&
 		(selected.has(rule.id) || !saved.explicitSelection && defaults.has(rule.id)))
 		.map(rule => [rule.id, rule]));
 	for (const rule of saved.rules) {
@@ -86,7 +90,7 @@ function saveRules(next: readonly DecorationRule[], previous = initial): SavedSc
 	const ids = new Set(next.map(rule => rule.id));
 	const absent = (id: string) => isPreset(id) && !presets.has(id);
 	const hidden = previous.hidden.filter(absent);
-	for (const rule of holidayRules) if (!ids.has(rule.id)) hidden.push(rule.id);
+	for (const rule of defaultPresets) if (!ids.has(rule.id)) hidden.push(rule.id);
 	const stored = previous.rules.filter(rule => absent(rule.id));
 	const disabled = previous.disabled.filter(absent);
 	for (const rule of next) {
@@ -153,7 +157,7 @@ function readSaved(storage: Pick<Storage, 'getItem'>, migrated?: (saved: SavedSc
 		const stored = current ?? storage.getItem(previousCalendarKey);
 		if (stored !== null) {
 			const saved = JSON.parse(stored);
-			if (!saved || !Array.isArray(saved.rules) || !Array.isArray(saved.hidden) || !Array.isArray(saved.order)) return suppressed;
+			if (!saved || !Array.isArray(saved.rules) || !Array.isArray(saved.hidden) || !Array.isArray(saved.order)) return suppressed();
 			const converted: SavedSchedule = {
 				rules: normalizeDecorationRules(saved.rules), order: readIds(saved.order, isRuleId),
 				hidden: readIds(saved.hidden, isPreset), disabled: readIds(saved.disabled, isPreset),
@@ -175,7 +179,7 @@ function readSaved(storage: Pick<Storage, 'getItem'>, migrated?: (saved: SavedSc
 		migrated?.(saved);
 		return saved;
 	} catch {
-		return suppressed;
+		return suppressed();
 	}
 }
 
@@ -190,15 +194,18 @@ function persist(saved: SavedSchedule) {
 
 function browserSchedule(writeMigration = false): SavedSchedule {
 	try { return readSaved(window.localStorage, writeMigration ? persist : undefined); }
-	catch { return suppressed; }
+	catch { return suppressed(); }
 }
 
 let saved = browserSchedule();
-let rules = resolve(saved);
+let snapshot: { runtime: DecorationRuntime | null; rules: readonly DecorationRule[] } = {
+	runtime: bundledDecorationRuntime, rules: resolve(saved)
+};
 const listeners = new Set<() => void>();
 const emit = () => { for (const listener of listeners) listener(); };
 
-export const decorationSnapshot = () => rules;
+export const decorationSnapshot = () => snapshot.rules;
+export const decorationState = () => snapshot;
 
 export function subscribeDecoration(listener: () => void): () => void {
 	listeners.add(listener);
@@ -207,8 +214,8 @@ export function subscribeDecoration(listener: () => void): () => void {
 
 export function initDecorationPreferences(): () => void {
 	const sync = () => {
-		saved = browserSchedule(true);
-		rules = resolve(saved);
+		saved = browserSchedule(snapshot.runtime !== null);
+		snapshot = { ...snapshot, rules: resolve(saved) };
 		emit();
 	};
 	const changed = (event: StorageEvent) => {
@@ -219,11 +226,31 @@ export function initDecorationPreferences(): () => void {
 	return () => window.removeEventListener('storage', changed);
 }
 
+let runtimeSelection: Promise<void> | undefined;
+
+export function initDecorationRuntime(load = loadDecorationRuntime) {
+	if (runtimeSelection) return runtimeSelection;
+	snapshot = { ...snapshot, runtime: null };
+	runtimeSelection = load().then(runtime => {
+		if (runtime && runtime !== bundledDecorationRuntime) {
+			allPresets = presetRules(runtime.effects, true);
+			defaultPresets = presetRules(runtime.effects);
+			presets = new Map(allPresets.map(rule => [rule.id, rule]));
+			defaults = new Set(defaultPresets.map(rule => rule.id));
+		}
+		saved = browserSchedule(runtime !== null);
+		snapshot = { runtime, rules: resolve(saved) };
+		emit();
+	});
+	emit();
+	return runtimeSelection;
+}
+
 export function updateDecorationRules(update: (current: readonly DecorationRule[]) => readonly DecorationRule[]): void {
-	const next = update(rules);
-	if (next === rules) return;
+	const next = update(snapshot.rules);
+	if (next === snapshot.rules) return;
 	saved = saveRules(normalizeDecorationRules(next), saved);
-	rules = resolve(saved);
+	snapshot = { ...snapshot, rules: resolve(saved) };
 	persist(saved);
 	emit();
 }

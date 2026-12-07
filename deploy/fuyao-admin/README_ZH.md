@@ -119,3 +119,16 @@ systemctl restart fuyao-admin         # 重启（构建执行器会恢复中断�
 fuyao-admin login-code --username fuyao   # 身份确认/恢复码（在服务器执行）
 fuyao-admin revoke-sessions --username fuyao
 ```
+
+## 装饰模块独立更新
+
+启用独立更新时，设置 `FUYAO_ADMIN_DECORATIONS_DIR=/srv/fuyao-admin/decorations`。目录应独立于控制台发布目录，由运维账号写入、服务账号只读。浏览器会以同源应用代码运行已安装模块，站点上传和其他用户可写内容应保存在独立目录。
+
+完成一次服务端配置和控制台更新后，使用 FuyaoDecorations 的发布工具安装并激活浏览器版本。
+
+```sh
+node tools/publish-browser.mjs /srv/fuyao-admin/decorations browser-dist/27.0.3
+curl -fsS https://manager.fuyaoskyrocket.ing/decorations/current.json
+```
+
+指针应返回已安装的版本。回滚时执行 `node tools/publish-browser.mjs /srv/fuyao-admin/decorations --activate <上一版本>`，将占位符替换为实际版本号。保留历史版本目录供已打开的页面读取。新开页面读取当前指针，加载失败时使用控制台内置装饰包。后续激活装饰版本无需重建控制台或重启服务。

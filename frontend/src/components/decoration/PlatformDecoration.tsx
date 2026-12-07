@@ -2,17 +2,13 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState, useSyncExterna
 import { Button, Tooltip } from 'antd';
 import { t } from '../../lib/i18n/index';
 import { Temporal } from '../../lib/time/temporal';
-import { decorationSnapshot, subscribeDecoration } from '../../lib/ui/decorationPreferences';
-import { decorationEffects, effectLabel } from '../../lib/ui/decorationCatalog';
+import { decorationState, subscribeDecoration } from '../../lib/ui/decorationPreferences';
+import { effectLabel } from '../../lib/ui/decorationCatalog';
+import type { DecorationRuntime } from '../../lib/ui/decorationRuntime';
 import { useReducedMotion } from '../../lib/ui/useReducedMotion';
-import { selectDecorationRules } from 'fuyao-decorations/schedule';
-import { mountDecoration, supportsReducedMotion } from 'fuyao-decorations';
-import 'fuyao-decorations/style.css';
 import Icon from '../icons/Icon';
 
-const availableEffects = new Set<string>(decorationEffects.map(({ id }) => id));
 const forcedColors = '(forced-colors: active)';
-const staticEffects = new Set([...availableEffects].filter(supportsReducedMotion));
 const unavailable = () => '';
 const noSubscription = () => () => {};
 const isDocumentVisible = () => !document.hidden;
@@ -45,7 +41,9 @@ function observeSchedule(checkTime: boolean, changed: () => void) {
 	};
 }
 
-function DecorationLayer({ id, paused, reduced }: { id: string; paused: boolean; reduced: boolean }) {
+function DecorationLayer({ id, paused, reduced, mountDecoration }: {
+	id: string; paused: boolean; reduced: boolean; mountDecoration: DecorationRuntime['mountDecoration'];
+}) {
 	const element = useRef<HTMLDivElement>(null);
 	const renderer = useRef<ReturnType<typeof mountDecoration>>(null);
 	useLayoutEffect(() => {
@@ -54,17 +52,17 @@ function DecorationLayer({ id, paused, reduced }: { id: string; paused: boolean;
 		const scene = mountDecoration(host, id, { reducedMotion: reduced, paused: host.hasAttribute('data-paused') });
 		renderer.current = scene;
 		return () => { scene.destroy(); renderer.current = null; };
-	}, [id, reduced]);
-	useLayoutEffect(() => { renderer.current?.setPaused(paused); }, [paused, id, reduced]);
+	}, [id, reduced, mountDecoration]);
+	useLayoutEffect(() => { renderer.current?.setPaused(paused); }, [paused, id, reduced, mountDecoration]);
 	return <div ref={element} className="platform-decoration" data-effect={id} data-paused={paused || undefined} aria-hidden="true" inert />;
 }
 
 // Adapted from robot-platform/frontend/components/platform/PlatformDecoration.tsx.
 export function usePlatformDecoration(eligible: boolean, sessionGeneration: number, suspended = false) {
-	const rules = useSyncExternalStore(subscribeDecoration, decorationSnapshot);
-	const enabled = eligible && rules.some((rule) => rule.enabled && availableEffects.has(rule.effect));
+	const { rules, runtime } = useSyncExternalStore(subscribeDecoration, decorationState);
+	const enabled = Boolean(eligible && runtime && rules.some((rule) => rule.enabled && runtime.availableEffects.has(rule.effect)));
 	const visible = useSyncExternalStore(enabled ? observeVisibility : noSubscription, isDocumentVisible, notVisible);
-	const checkTime = rules.some((rule) => rule.enabled && availableEffects.has(rule.effect) &&
+	const checkTime = rules.some((rule) => rule.enabled && runtime?.availableEffects.has(rule.effect) &&
 		(rule.schedule.mode !== 'always' || Boolean(rule.dateRange)));
 	const subscribe = useCallback((changed: () => void) => observeSchedule(checkTime, changed), [checkTime]);
 	const reduced = useReducedMotion();
@@ -74,14 +72,14 @@ export function usePlatformDecoration(eligible: boolean, sessionGeneration: numb
 		return checkTime ? Temporal.Now.plainDateTimeISO().toString({ smallestUnit: 'minute' }) : 'always';
 	}, unavailable);
 	const active = useMemo(() => {
-		if (!minute) return [];
+		if (!minute || !runtime) return [];
 		const now = minute === 'always' ? undefined : Temporal.PlainDateTime.from(minute);
-		return selectDecorationRules(rules, reduced ? staticEffects : availableEffects, now).map(rule => rule.effect);
-	}, [minute, reduced, rules]);
+		return runtime.selectDecorationRules(rules, reduced ? runtime.staticEffects : runtime.availableEffects, now).map(rule => rule.effect);
+	}, [minute, reduced, rules, runtime]);
 	const [pausedSession, setPausedSession] = useState<number>();
 	const paused = pausedSession === sessionGeneration;
 	const hidden = suspended || paused || !visible;
-	const single = active.length === 1 && decorationEffects.find(({ id }) => id === active[0]);
+	const single = active.length === 1 && runtime?.effects.find(({ id }) => id === active[0]);
 	const label = single
 		? t(paused ? 'decoration.resume' : 'decoration.pause', { effect: effectLabel(single) })
 		: t(paused ? 'decoration.resumeAll' : 'decoration.pauseAll');
@@ -93,9 +91,9 @@ export function usePlatformDecoration(eligible: boolean, sessionGeneration: numb
 					onClick={() => setPausedSession(paused ? undefined : sessionGeneration)} />
 			</Tooltip>
 		),
-		overlay: active.length > 0 && (
+		overlay: active.length > 0 && runtime && (
 			<div className="platform-decoration-stage" aria-hidden="true" inert>
-				{active.map(id => <DecorationLayer key={id} id={id} paused={hidden} reduced={reduced} />)}
+				{active.map(id => <DecorationLayer key={id} id={id} paused={hidden} reduced={reduced} mountDecoration={runtime.mountDecoration} />)}
 			</div>
 		)
 	};

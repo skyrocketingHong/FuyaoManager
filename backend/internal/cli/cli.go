@@ -592,7 +592,7 @@ func runServe(ctx context.Context) error {
 		if parsed, err := url.Parse(cfg.PreviewExternalBase); err == nil && parsed.Scheme == "https" {
 			previewHost = parsed.Hostname()
 		}
-		handler = httpapi.WithUI(handler, cfg.AdminUIDir, previewHost)
+		handler = httpapi.WithUIDecorations(handler, cfg.AdminUIDir, cfg.DecorationsDir, previewHost)
 		// The console's map picker talks to AMap through a same-origin service
 		// path (the SDK appends it to its service host); the proxy in front of
 		// the console forwards to fixed AMap upstreams and adds the stored

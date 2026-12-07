@@ -120,3 +120,16 @@ systemctl restart fuyao-admin         # restart (build executor recovers interru
 fuyao-admin login-code --username fuyao   # identity-confirmation / recovery code (on the server)
 fuyao-admin revoke-sessions --username fuyao
 ```
+
+## Independent decoration releases
+
+Set `FUYAO_ADMIN_DECORATIONS_DIR=/srv/fuyao-admin/decorations` when enabling independent decoration updates. Use an operator-owned directory outside the console release tree, readable by the service and writable only by the release operator. The browser treats the installed modules as trusted same-origin application code. Keep site uploads and other user-writable content out of that directory.
+
+After the one-time backend configuration and console update, use the FuyaoDecorations publish tool to install and activate a browser release.
+
+```sh
+node tools/publish-browser.mjs /srv/fuyao-admin/decorations browser-dist/27.0.3
+curl -fsS https://manager.fuyaoskyrocket.ing/decorations/current.json
+```
+
+The pointer should return the installed version. Use `node tools/publish-browser.mjs /srv/fuyao-admin/decorations --activate <previous-version>` with the actual prior version to roll back. Keep prior version directories for old tabs. A fresh tab reads the current pointer, and the console uses its bundled decorations if no usable release is available. Subsequent decoration activations need no console build or service restart.

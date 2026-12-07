@@ -47,6 +47,10 @@ export default defineConfig({
 				target: 'http://127.0.0.1:8787',
 				changeOrigin: false
 			},
+			'/decorations/': {
+				target: 'http://127.0.0.1:8787',
+				changeOrigin: false
+			},
 			// The Places map picker talks to AMap through the console's own service
 			// path; the backend proxies it and adds the stored security code.
 			'/_AMapService': {

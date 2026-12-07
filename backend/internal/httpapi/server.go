@@ -37,3 +37,6 @@ func New(st *store.Store, wa *webauthnlib.WebAuthn, cfg Config, logger *slog.Log
 // WithUI serves the built admin console for non-API paths and delegates
 // everything under /api/ and /preview/ to the management API.
 var WithUI = ui.Handler
+
+// WithUIDecorations also serves the operator-installed decoration releases.
+var WithUIDecorations = ui.HandlerWithDecorations
