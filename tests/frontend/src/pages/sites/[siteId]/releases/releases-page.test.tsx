@@ -146,6 +146,16 @@ function row(id: string) {
 	return within(recordRow(id));
 }
 
+async function openPublish(id: string) {
+	await screen.findByText(id.slice(0, 8));
+	const button = await waitFor(() => {
+		const action = getVisibleButton(recordRow(id), en['releases.publish']) as HTMLButtonElement;
+		expect(action.disabled).toBe(false);
+		return action;
+	});
+	fireEvent.click(button);
+}
+
 async function confirm(label: string) {
 	const dialog = await screen.findByRole('dialog', { name: label });
 	await act(async () => {
@@ -242,7 +252,7 @@ it('shows a persisted publish failure on the artifact and lets the same artifact
 		throw new ApiError(422, 'internal_error', '', null, failed);
 	});
 	mount();
-	fireEvent.click(await screen.findByRole('button', { name: en['releases.publish'] }));
+	await openPublish(build.id);
 	await confirm(en['releases.publish']);
 	await screen.findByText('failed-r');
 	expect(row(failed.id).getByText(/sitemap\.xml/)).toBeTruthy();
@@ -250,10 +260,11 @@ it('shows a persisted publish failure on the artifact and lets the same artifact
 });
 
 it('shows a 409 release conflict for the selected build', async () => {
-	vi.mocked(listBuilds).mockResolvedValue([succeededBuild('conflict-build')]);
+	const build = succeededBuild('conflict-build');
+	vi.mocked(listBuilds).mockResolvedValue([build]);
 	vi.mocked(createRelease).mockRejectedValue(new ApiError(409, 'release_build_conflict', '', null));
 	mount();
-	fireEvent.click(await screen.findByRole('button', { name: en['releases.publish'] }));
+	await openPublish(build.id);
 	await confirm(en['releases.publish']);
 	expect(await screen.findByText(en['error.releaseBuildConflict'])).toBeTruthy();
 });
