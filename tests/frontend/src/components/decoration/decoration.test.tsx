@@ -115,9 +115,13 @@ it('adds a rule, renders random six-way snow and resumes the same particles with
 	const flakes = [...overlay.querySelectorAll<SVGSVGElement>('.platform-snow-crystal')];
 	expect(overlay.getAttribute('aria-hidden')).toBe('true');
 	expect(overlay.hasAttribute('inert')).toBe(true);
-	expect(flakes).toHaveLength(Math.max(24, Math.min(80, Math.round(window.innerWidth / 24))));
-	expect(flakes.every((flake) => flake.querySelectorAll('.crystal-arm').length === 6)).toBe(true);
-	expect(new Set(flakes.map((flake) => flake.firstElementChild?.getAttribute('d'))).size).toBeGreaterThan(1);
+	expect(flakes).toHaveLength(Math.max(36, Math.min(108, Math.round(window.innerWidth / 16))));
+	const dust = flakes.filter((flake) => flake.hasAttribute('data-snow-dust'));
+	const crystals = flakes.filter((flake) => !flake.hasAttribute('data-snow-dust'));
+	expect(dust.length).toBeGreaterThan(0);
+	expect(crystals.length).toBeGreaterThan(0);
+	expect(crystals.every((flake) => flake.querySelectorAll('.crystal-arm').length === 6)).toBe(true);
+	expect(new Set(crystals.map((flake) => flake.firstElementChild?.getAttribute('d'))).size).toBeGreaterThan(1);
 	const savedRules = localStorage.getItem(decorationStorageKey);
 	fireEvent.click(screen.getByRole('button', { name: 'Pause Snowfall' }));
 	expect(overlay.hasAttribute('data-paused')).toBe(true);
@@ -212,8 +216,12 @@ it('stacks the winter village with the random six-arm snow crystals, preserving 
 	expect(layers()[0].querySelector('.holiday-base')?.getAttribute('src')).toContain('winter-village-base.png');
 	expect(layers()[0].querySelector('.holiday-detail')?.getAttribute('src')).toContain('winter-village-detail.png');
 	const flakes = [...layers()[1].querySelectorAll<SVGSVGElement>('.platform-snow-crystal')];
-	expect(flakes).toHaveLength(Math.max(24, Math.min(80, Math.round(window.innerWidth / 24))));
-	expect(new Set(flakes.map(flake => flake.firstElementChild?.getAttribute('d'))).size).toBeGreaterThan(1);
+	expect(flakes).toHaveLength(Math.max(36, Math.min(108, Math.round(window.innerWidth / 16))));
+	const dust = flakes.filter(flake => flake.hasAttribute('data-snow-dust'));
+	const crystals = flakes.filter(flake => !flake.hasAttribute('data-snow-dust'));
+	expect(dust.length).toBeGreaterThan(0);
+	expect(crystals.length).toBeGreaterThan(0);
+	expect(new Set(crystals.map(flake => flake.firstElementChild?.getAttribute('d'))).size).toBeGreaterThan(1);
 	expect(new Set(flakes.map(flake => flake.getAttribute('width'))).size).toBeGreaterThan(1);
 	const near = flakes.filter(flake => flake.hasAttribute('data-near'));
 	expect(near.length).toBeGreaterThan(0);
@@ -221,8 +229,10 @@ it('stacks the winter village with the random six-arm snow crystals, preserving 
 	const far = flakes.filter(flake => !flake.hasAttribute('data-near'));
 	expect(far.some(flake => flake.querySelector('.snow-glint'))).toBe(true);
 	expect(far.some(flake => !flake.querySelector('.snow-glint'))).toBe(true);
-	expect([...flakes[0].querySelectorAll('.crystal-arm')].map(arm => arm.getAttribute('transform')))
+	expect([...crystals[0].querySelectorAll('.crystal-arm')].map(arm => arm.getAttribute('transform')))
 		.toEqual([0, 60, 120, 180, 240, 300].map(angle => `rotate(${angle})`));
+	expect(layers()[1].querySelector('.platform-snowbank-crest')).not.toBeNull();
+	expect(layers()[1].querySelectorAll('.platform-frost')).toHaveLength(4);
 	act(() => setAlwaysEffects('snowfall', 'winter-village'));
 	expect(layers().map(node => node.dataset.effect)).toEqual(['snowfall', 'winter-village']);
 	expect(layers()[0].querySelector('.platform-snow-crystal')).toBe(flakes[0]);
@@ -248,7 +258,8 @@ it('keeps illustrations and the memorial grayscale static under reduced motion, 
 	const { container } = render(<Layers />);
 	expect([...container.querySelectorAll<HTMLElement>('.platform-decoration')].map(node => node.dataset.effect))
 		.toEqual(['lantern-court', 'fireworks', 'memorial-day']);
-	expect(container.querySelectorAll('.holiday-scene img:not([hidden])')).toHaveLength(2);
+	expect(container.querySelectorAll('.holiday-scene img.decoration-illustration')).toHaveLength(2);
+	expect(container.querySelector('.holiday-scene [hidden]')).toBeNull();
 	act(() => { forced = true; window.dispatchEvent(new Event('focus')); });
 	expect(container.querySelector('.platform-decoration')).toBeNull();
 	expect(screen.queryByRole('button')).toBeNull();
