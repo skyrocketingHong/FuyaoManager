@@ -208,7 +208,9 @@ it('stacks the winter village with the random six-arm snow crystals, preserving 
 	const { container, rerender } = render(<Layers />);
 	const layers = () => [...container.querySelectorAll<HTMLElement>('.platform-decoration')];
 	expect(layers().map(node => node.dataset.effect)).toEqual(['winter-village', 'snowfall']);
-	expect(layers()[0].querySelector('img')?.getAttribute('src')).toContain('winter-village.svg');
+	expect(layers()[0].querySelector('img')?.getAttribute('src')).toContain('winter-village.png');
+	expect(layers()[0].querySelector('.holiday-base')?.getAttribute('src')).toContain('winter-village-base.png');
+	expect(layers()[0].querySelector('.holiday-detail')?.getAttribute('src')).toContain('winter-village-detail.png');
 	const flakes = [...layers()[1].querySelectorAll<SVGSVGElement>('.platform-snow-crystal')];
 	expect(flakes).toHaveLength(Math.max(24, Math.min(80, Math.round(window.innerWidth / 24))));
 	expect(new Set(flakes.map(flake => flake.firstElementChild?.getAttribute('d'))).size).toBeGreaterThan(1);

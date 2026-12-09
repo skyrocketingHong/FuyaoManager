@@ -11,7 +11,7 @@ import (
 
 const decorationPrefix = "/decorations"
 
-var decorationAsset = regexp.MustCompile(`^versions/(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)/(index\.js|runtime/index\.js|style\.css|packs/decoration\.(seasonal|festivals|snow)/assets/[a-z][a-z0-9-]*\.svg)$`)
+var decorationAsset = regexp.MustCompile(`^versions/(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)/(index\.js|runtime/index\.js|style\.css|packs/decoration\.(seasonal|festivals|snow)/assets/[a-z][a-z0-9-]*\.(svg|png))$`)
 
 func serveDecoration(w http.ResponseWriter, r *http.Request, root string) {
 	w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -48,6 +48,8 @@ func serveDecoration(w http.ResponseWriter, r *http.Request, root string) {
 	case ".svg":
 		w.Header().Set("Content-Type", "image/svg+xml")
 		w.Header().Set("Content-Security-Policy", "sandbox; script-src 'none'; object-src 'none'; frame-ancestors 'none'")
+	case ".png":
+		w.Header().Set("Content-Type", "image/png")
 	}
 	if name != "current.json" {
 		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")

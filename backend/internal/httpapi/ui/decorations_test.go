@@ -29,6 +29,9 @@ func TestDecorationReleasesAreIndependentOfConsole(t *testing.T) {
 	write(releases, "versions/27.0.1/packs/decoration.festivals/assets/winter-village.svg", "<svg/>")
 	write(releases, "versions/27.0.1/packs/decoration.snow/assets/summer-pond.svg", "<svg/>")
 	write(releases, "versions/27.0.2/packs/decoration.seasonal/assets/winter-village.svg", "<svg/>")
+	write(releases, "versions/27.1.2/packs/decoration.seasonal/assets/winter-village.png", "\x89PNG\r\n\x1a\n")
+	write(releases, "versions/27.1.2/packs/decoration.seasonal/assets/winter-village-base.png", "\x89PNG\r\n\x1a\n")
+	write(releases, "versions/27.1.2/packs/decoration.seasonal/assets/winter-village-detail.png", "\x89PNG\r\n\x1a\n")
 	write(releases, "outside.html", "private")
 	if err := os.Symlink(filepath.Join(console, "secret"), filepath.Join(releases, "versions/27.0.2/runtime")); err != nil {
 		t.Fatal(err)
@@ -75,6 +78,17 @@ func TestDecorationReleasesAreIndependentOfConsole(t *testing.T) {
 		if w.Code != http.StatusOK || w.Header().Get("Content-Type") != "image/svg+xml" ||
 			!strings.Contains(w.Header().Get("Cache-Control"), "immutable") || !strings.Contains(w.Header().Get("Content-Security-Policy"), "sandbox") {
 			t.Fatalf("asset %s returned %d, headers %v", asset, w.Code, w.Header())
+		}
+	}
+	for _, asset := range []string{
+		"27.1.2/packs/decoration.seasonal/assets/winter-village.png",
+		"27.1.2/packs/decoration.seasonal/assets/winter-village-base.png",
+		"27.1.2/packs/decoration.seasonal/assets/winter-village-detail.png",
+	} {
+		w := get("/decorations/versions/" + asset)
+		if w.Code != http.StatusOK || w.Header().Get("Content-Type") != "image/png" ||
+			!strings.Contains(w.Header().Get("Cache-Control"), "immutable") {
+			t.Fatalf("png asset %s returned %d, headers %v", asset, w.Code, w.Header())
 		}
 	}
 	for _, url := range []string{"/decorations/", "/decorations/outside.html", "/decorations/%2e%2e/index.html",
