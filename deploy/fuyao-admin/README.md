@@ -128,7 +128,7 @@ Set `FUYAO_ADMIN_DECORATIONS_DIR=/srv/fuyao-admin/decorations` when enabling ind
 After the one-time backend configuration and console update, use the FuyaoDecorations publish tool to install and activate a browser release.
 
 ```sh
-node tools/publish-browser.mjs /srv/fuyao-admin/decorations browser-dist/27.1.5
+node tools/publish-browser.mjs /srv/fuyao-admin/decorations browser-dist/27.1.8
 curl -fsS https://manager.fuyaoskyrocket.ing/decorations/current.json
 ```
 
