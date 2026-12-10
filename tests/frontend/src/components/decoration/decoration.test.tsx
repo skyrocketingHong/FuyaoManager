@@ -193,14 +193,17 @@ it('preserves the same snow and sleigh nodes across pages and suspends them in t
 	expect(layers.every(layer => !layer.hasAttribute('data-paused'))).toBe(true);
 });
 
-it('mounts the two blossom species, maple and osmanthus, and the stationary summer pond', () => {
+it('mounts the PNG blossom and autumn sprite scenes and the multi-layer summer pond', () => {
 	setAlwaysEffects('spring-blossoms', 'summer-pond', 'autumn-leaves');
 	const { container } = render(<Layers />);
 	const petals = container.querySelectorAll('.spring-blossoms .season-particle');
 	const leaves = container.querySelectorAll('.autumn-leaves .season-particle');
-	expect(petals).toHaveLength(32);
-	expect(leaves).toHaveLength(28);
-	expect(container.querySelector('.pond-left .pond-frog')?.getAttribute('src')).toContain('viewBox(6000,0,1200,150)');
+	expect(petals).toHaveLength(36);
+	expect(leaves).toHaveLength(32);
+	expect(container.querySelector('.spring-blossoms')?.getAttribute('data-season-atlas')).toBe('png');
+	expect(container.querySelector('.autumn-leaves')?.getAttribute('data-season-atlas')).toBe('png');
+	expect(container.querySelector('.pond-left .pond-koi')?.getAttribute('src')).toContain('summer-pond-koi.png');
+	expect(container.querySelector('.pond-left .pond-frog')?.getAttribute('src')).toContain('summer-pond-frog.png');
 	expect(container.querySelector('.pond-bank .season-particle')).toBeNull();
 });
 
