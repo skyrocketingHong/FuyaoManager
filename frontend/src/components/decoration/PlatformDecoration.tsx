@@ -41,20 +41,57 @@ function observeSchedule(checkTime: boolean, changed: () => void) {
 	};
 }
 
-function DecorationLayer({ id, paused, reduced, mountDecoration }: {
-	id: string; paused: boolean; reduced: boolean; mountDecoration: DecorationRuntime['mountDecoration'];
+type Scene = ReturnType<DecorationRuntime['mountDecoration']>;
+
+/** The longest run of layers that already rise in the stacking order keeps its nodes, so only the others move. */
+function toMove(positions: number[]) {
+	const ends: number[] = [];
+	const lengths = positions.map(position => {
+		let length = 0;
+		while (ends[length] !== undefined && ends[length] < position) length += 1;
+		ends[length] = position;
+		return length;
+	});
+	const settled = new Set<number>();
+	for (let index = positions.length - 1, length = ends.length - 1; index >= 0 && length >= 0; index -= 1) {
+		if (lengths[index] === length) { settled.add(index); length -= 1; }
+	}
+	return positions.map((_, index) => !settled.has(index));
+}
+
+// Every effect mounts into the one stage, because the module blends the layers and the perimeter
+// frames of a single container. The module appends each new layer itself, so a change of the
+// stacking order moves the layers that are out of place and leaves the other scenes running.
+function DecorationStage({ order, paused, reduced, mountDecoration }: {
+	order: string[]; paused: boolean; reduced: boolean; mountDecoration: DecorationRuntime['mountDecoration'];
 }) {
 	const element = useRef<HTMLDivElement>(null);
-	const renderer = useRef<ReturnType<typeof mountDecoration>>(null);
+	const scenes = useRef(new Map<string, Scene>());
+	useLayoutEffect(() => {
+		const mounted = scenes.current;
+		return () => { for (const scene of mounted.values()) scene.destroy(); mounted.clear(); };
+	}, [reduced, mountDecoration]);
 	useLayoutEffect(() => {
 		const host = element.current;
 		if (!host) return;
-		const scene = mountDecoration(host, id, { reducedMotion: reduced, paused: host.hasAttribute('data-paused') });
-		renderer.current = scene;
-		return () => { scene.destroy(); renderer.current = null; };
-	}, [id, reduced, mountDecoration]);
-	useLayoutEffect(() => { renderer.current?.setPaused(paused); }, [paused, id, reduced, mountDecoration]);
-	return <div ref={element} className="platform-decoration" data-effect={id} data-paused={paused || undefined} aria-hidden="true" inert />;
+		const mounted = scenes.current;
+		for (const [id, scene] of mounted) if (!order.includes(id)) { scene.destroy(); mounted.delete(id); }
+		for (const id of order) {
+			if (!mounted.has(id)) mounted.set(id, mountDecoration(host, id, { reducedMotion: reduced, paused }));
+		}
+		const layers = order.map(id => host.querySelector(`:scope > .fuyao-decoration[data-fuyao-effect="${id}"]`));
+		const children: (Element | null)[] = [...host.children];
+		const moving = toMove(layers.map(layer => children.indexOf(layer)));
+		let anchor: Node | null = null;
+		for (let index = order.length - 1; index >= 0; index -= 1) {
+			const layer = layers[index];
+			if (!layer) continue;
+			if (moving[index] && layer.nextSibling !== anchor) host.insertBefore(layer, anchor);
+			anchor = layer;
+		}
+	}, [order, paused, reduced, mountDecoration]);
+	useLayoutEffect(() => { for (const scene of scenes.current.values()) scene.setPaused(paused); }, [paused, reduced, mountDecoration]);
+	return <div ref={element} className="platform-decoration-stage" aria-hidden="true" inert />;
 }
 
 // Adapted from robot-platform/frontend/components/platform/PlatformDecoration.tsx.
@@ -92,9 +129,7 @@ export function usePlatformDecoration(eligible: boolean, sessionGeneration: numb
 			</Tooltip>
 		),
 		overlay: active.length > 0 && runtime && (
-			<div className="platform-decoration-stage" aria-hidden="true" inert>
-				{active.map(id => <DecorationLayer key={id} id={id} paused={hidden} reduced={reduced} mountDecoration={runtime.mountDecoration} />)}
-			</div>
+			<DecorationStage order={active} paused={hidden} reduced={reduced} mountDecoration={runtime.mountDecoration} />
 		)
 	};
 }

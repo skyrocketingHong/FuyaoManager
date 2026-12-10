@@ -241,7 +241,7 @@
 
 /* The document transition paints above fixed layers. Keep the live decoration
    above the workspace cross-fade and discard its frozen outgoing image. */
-.platform-decoration-stage:has(> .platform-decoration:not([data-paused])) {
+.platform-decoration-stage:has(> .fuyao-decoration:not([data-paused])) {
 	view-transition-name: platform-decoration;
 }
 

@@ -121,7 +121,8 @@ describe('page change transitions', () => {
 	});
 
 	it('composites only the live decoration above the workspace snapshot', () => {
-		expect(shellStyles).toMatch(/\.platform-decoration-stage[^{}]*\{\s*view-transition-name:\s*platform-decoration/);
+		// The module pauses its own layers, so the stage joins the transition while one of them shows.
+		expect(shellStyles).toMatch(/\.platform-decoration-stage:has\(> \.fuyao-decoration:not\(\[data-paused\]\)\)\s*\{\s*view-transition-name:\s*platform-decoration/);
 		expect(shellStyles).toMatch(/::view-transition-group\(platform-decoration\)\s*\{\s*z-index:\s*1;\s*animation:\s*none/);
 		expect(shellStyles).toMatch(/::view-transition-old\(platform-decoration\)\s*\{\s*display:\s*none/);
 		expect(shellStyles).toMatch(/::view-transition-new\(platform-decoration\)\s*\{\s*animation:\s*none/);

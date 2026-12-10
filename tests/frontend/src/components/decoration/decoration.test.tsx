@@ -11,6 +11,7 @@ import * as session from '../../../../../frontend/src/lib/session/index';
 import * as siteList from '../../../../../frontend/src/lib/sites/site-list';
 import { appearanceStorageKey } from '../../../../../frontend/src/lib/theme/index';
 import { Temporal } from '../../../../../frontend/src/lib/time/temporal';
+import { bundledDecorationRuntime } from '../../../../../frontend/src/lib/ui/decorationRuntime';
 import {
 	decorationSnapshot, decorationStorageKey, initDecorationPreferences, readDecorationRules, updateDecorationRules
 } from '../../../../../frontend/src/lib/ui/decorationPreferences';
@@ -18,6 +19,10 @@ import { normalizeDecorationSchedule, selectDecorationRules, type DecorationRule
 
 const snowfall = new Set(['snowfall']);
 const always: DecorationRule = { id: 'always', effect: 'snowfall', enabled: true, schedule: { mode: 'always' } };
+// The module appends its layers straight into the stage of the host.
+const layersOf = (container: HTMLElement) => [...container.querySelectorAll<HTMLElement>('.fuyao-decoration')];
+const stackedIn = (stage: HTMLElement) => [...stage.children].filter(
+	(node): node is HTMLElement => node.classList.contains('fuyao-decoration'));
 
 afterEach(() => {
 	cleanup();
@@ -111,10 +116,14 @@ it('adds a rule, renders random six-way snow and resumes the same particles with
 	await screen.findByRole('switch', { name: 'Enable rule 1', checked: true });
 	await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
-	const overlay = container.querySelector('.platform-decoration')!;
+	const stage = container.querySelector<HTMLElement>('.platform-decoration-stage')!;
+	const overlay = stage.querySelector<HTMLElement>('.fuyao-decoration[data-fuyao-effect="snowfall"]')!;
 	const flakes = [...overlay.querySelectorAll<SVGSVGElement>('.platform-snow-crystal')];
+	expect(overlay.parentElement).toBe(stage);
+	expect(stage.getAttribute('aria-hidden')).toBe('true');
+	expect(stage.hasAttribute('inert')).toBe(true);
 	expect(overlay.getAttribute('aria-hidden')).toBe('true');
-	expect(overlay.hasAttribute('inert')).toBe(true);
+	expect(overlay.inert).toBe(true);
 	expect(flakes).toHaveLength(Math.max(36, Math.min(108, Math.round(window.innerWidth / 16))));
 	const dust = flakes.filter((flake) => flake.hasAttribute('data-snow-dust'));
 	const crystals = flakes.filter((flake) => !flake.hasAttribute('data-snow-dust'));
@@ -130,7 +139,8 @@ it('adds a rule, renders random six-way snow and resumes the same particles with
 	expect(overlay.querySelector('.platform-snow-crystal')).toBe(flakes[0]);
 	expect(localStorage.getItem(decorationStorageKey)).toBe(savedRules);
 	fireEvent.click(screen.getByRole('switch', { name: 'Enable rule 1' }));
-	await waitFor(() => expect(container.querySelector('.platform-decoration')).toBeNull());
+	await waitFor(() => expect(container.querySelector('.platform-decoration-stage')).toBeNull());
+	expect(layersOf(container)).toEqual([]);
 });
 
 function Layers({ eligible = true, generation = 1 }: { eligible?: boolean; generation?: number }) {
@@ -166,7 +176,7 @@ it('preserves the same snow and sleigh nodes across pages and suspends them in t
 	const stage = container.querySelector('.platform-decoration-stage')!;
 	const snow = stage.querySelector('.platform-snow-crystal');
 	const sleigh = stage.querySelector('.santa-flight img');
-	const layers = [...stage.querySelectorAll('.platform-decoration')];
+	const layers = layersOf(container);
 	expect(snow).not.toBeNull();
 	expect(sleigh).not.toBeNull();
 	expect(layers).toHaveLength(2);
@@ -213,8 +223,8 @@ it('stacks the winter village with the random six-arm snow crystals, preserving 
 	let step = 0;
 	vi.spyOn(Math, 'random').mockImplementation(() => (++step % 13) / 13);
 	const { container, rerender } = render(<Layers />);
-	const layers = () => [...container.querySelectorAll<HTMLElement>('.platform-decoration')];
-	expect(layers().map(node => node.dataset.effect)).toEqual(['winter-village', 'snowfall']);
+	const layers = () => layersOf(container);
+	expect(layers().map(node => node.dataset.fuyaoEffect)).toEqual(['winter-village', 'snowfall']);
 	expect(layers()[0].querySelector('img')?.getAttribute('src')).toContain('winter-village.png');
 	expect(layers()[0].querySelector('.holiday-base')?.getAttribute('src')).toContain('winter-village-base.png');
 	expect(layers()[0].querySelector('.holiday-detail')?.getAttribute('src')).toContain('winter-village-detail.png');
@@ -237,7 +247,7 @@ it('stacks the winter village with the random six-arm snow crystals, preserving 
 	expect(layers()[1].querySelector('.platform-snowbank-crest')).not.toBeNull();
 	expect(layers()[1].querySelectorAll('.platform-frost')).toHaveLength(4);
 	act(() => setAlwaysEffects('snowfall', 'winter-village'));
-	expect(layers().map(node => node.dataset.effect)).toEqual(['snowfall', 'winter-village']);
+	expect(layers().map(node => node.dataset.fuyaoEffect)).toEqual(['snowfall', 'winter-village']);
 	expect(layers()[0].querySelector('.platform-snow-crystal')).toBe(flakes[0]);
 	const persisted = localStorage.getItem(decorationStorageKey);
 	fireEvent.click(screen.getByRole('button', { name: 'Pause decorations' }));
@@ -259,11 +269,79 @@ it('keeps illustrations and the memorial grayscale static under reduced motion, 
 	}));
 	setAlwaysEffects('snowfall', 'lantern-court', 'fireworks', 'memorial-day');
 	const { container } = render(<Layers />);
-	expect([...container.querySelectorAll<HTMLElement>('.platform-decoration')].map(node => node.dataset.effect))
-		.toEqual(['lantern-court', 'fireworks', 'memorial-day']);
+	expect(layersOf(container).map(node => node.dataset.fuyaoEffect)).toEqual(['lantern-court', 'fireworks', 'memorial-day']);
 	expect(container.querySelectorAll('.holiday-scene img.decoration-illustration')).toHaveLength(2);
 	expect(container.querySelector('.holiday-scene [hidden]')).toBeNull();
 	act(() => { forced = true; window.dispatchEvent(new Event('focus')); });
-	expect(container.querySelector('.platform-decoration')).toBeNull();
+	expect(layersOf(container)).toEqual([]);
 	expect(screen.queryByRole('button')).toBeNull();
+});
+
+it('keeps the plates of a motion-only effect under reduced motion and leaves out its petals', () => {
+	const original = window.matchMedia;
+	vi.spyOn(window, 'matchMedia').mockImplementation(query => ({ ...original(query), matches: query === '(prefers-reduced-motion: reduce)' }));
+	setAlwaysEffects('spring-blossoms', 'summer-pond');
+	const { container } = render(<Layers />);
+	const stage = container.querySelector<HTMLElement>('.platform-decoration-stage')!;
+	expect(stackedIn(stage).map(layer => layer.dataset.fuyaoEffect)).toEqual(['spring-blossoms', 'summer-pond']);
+	const frames = [...container.querySelectorAll<HTMLElement>('.fuyao-perimeter-frame')];
+	expect(frames.map(frame => [frame.dataset.frameEffect, frame.hasAttribute('data-reduced')])).toEqual([['spring-blossoms', true], ['summer-pond', true]]);
+	expect(container.querySelector('.fuyao-perimeter-frame[data-frame-effect="spring-blossoms"] .perimeter-top')).not.toBeNull();
+	expect(container.querySelector('.fuyao-decoration[data-fuyao-effect="spring-blossoms"] .season-particle')).toBeNull();
+});
+
+it('mounts every layer straight into the stage, where the effects with plates share one perimeter stage', () => {
+	setLocale('en-US');
+	setAlwaysEffects('spring-blossoms', 'snowfall', 'summer-pond');
+	const { container } = render(<Layers />);
+	const stage = container.querySelector<HTMLElement>('.platform-decoration-stage')!;
+	const perimeter = () => [...stage.children].filter(node => node.matches('.fuyao-perimeter-stage'));
+	const frames = () => [...stage.querySelectorAll<HTMLElement>('.fuyao-perimeter-stage > .fuyao-perimeter-frame')];
+	expect(stackedIn(stage).map(layer => layer.dataset.fuyaoEffect)).toEqual(['spring-blossoms', 'snowfall', 'summer-pond']);
+	expect(layersOf(container).every(layer => layer.parentElement === stage)).toBe(true);
+	// The stage holds the layers of the module and its perimeter stage, and nothing else.
+	expect([...stage.children].every(node => node.matches('.fuyao-decoration, .fuyao-perimeter-stage'))).toBe(true);
+	expect(perimeter()).toHaveLength(1);
+	expect(frames().map(frame => frame.dataset.frameEffect)).toEqual(['spring-blossoms', 'summer-pond']);
+	const plates = (effect: string) =>
+		[...container.querySelectorAll(`.fuyao-perimeter-frame[data-frame-effect="${effect}"] > img`)].map(img => img.className);
+	expect(plates('spring-blossoms')).toEqual(['perimeter-left', 'perimeter-right', 'perimeter-bottom', 'perimeter-top']);
+	expect(plates('summer-pond')).toEqual(['perimeter-left', 'perimeter-right', 'perimeter-top']);
+
+	fireEvent.click(screen.getByRole('button', { name: 'Pause decorations' }));
+	expect(stackedIn(stage).every(layer => layer.hasAttribute('data-paused'))).toBe(true);
+	expect(frames().every(frame => frame.hasAttribute('data-paused'))).toBe(true);
+	fireEvent.click(screen.getByRole('button', { name: 'Resume decorations' }));
+	expect(stackedIn(stage).some(layer => layer.hasAttribute('data-paused'))).toBe(false);
+	expect(frames().some(frame => frame.hasAttribute('data-paused'))).toBe(false);
+
+	// The module removes its perimeter stage once the last effect with plates is destroyed.
+	act(() => setAlwaysEffects('snowfall'));
+	expect(container.querySelector('.platform-decoration-stage')).toBe(stage);
+	expect([...stage.children].map(node => node.className)).toEqual(['fuyao-decoration']);
+	expect(stackedIn(stage)[0].dataset.fuyaoEffect).toBe('snowfall');
+});
+
+it('moves the existing layers into a new stacking order and mounts only an effect that was absent', () => {
+	const mount = vi.spyOn(bundledDecorationRuntime, 'mountDecoration');
+	setAlwaysEffects('winter-village', 'snowfall', 'santa-flight', 'lantern-court');
+	const { container } = render(<Layers />);
+	const stage = container.querySelector<HTMLElement>('.platform-decoration-stage')!;
+	const stacked = () => stackedIn(stage);
+	const mounted = stacked();
+	expect(stacked().map(layer => layer.dataset.fuyaoEffect)).toEqual(['winter-village', 'snowfall', 'santa-flight', 'lantern-court']);
+	expect(mount).toHaveBeenCalledTimes(4);
+
+	// The bottom layer moves to the top and the top layer to the bottom.
+	act(() => setAlwaysEffects('lantern-court', 'snowfall', 'santa-flight', 'winter-village'));
+	expect(stacked()).toEqual([mounted[3], mounted[1], mounted[2], mounted[0]]);
+	expect(mount).toHaveBeenCalledTimes(4);
+
+	// An effect joins in the middle while another one leaves.
+	act(() => setAlwaysEffects('lantern-court', 'snowfall', 'autumn-leaves', 'winter-village'));
+	expect(stacked().map(layer => layer.dataset.fuyaoEffect)).toEqual(['lantern-court', 'snowfall', 'autumn-leaves', 'winter-village']);
+	expect(stacked()[0]).toBe(mounted[3]);
+	expect(stacked()[1]).toBe(mounted[1]);
+	expect(stacked()[3]).toBe(mounted[0]);
+	expect(mount).toHaveBeenCalledTimes(5);
 });

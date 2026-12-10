@@ -127,7 +127,7 @@ fuyao-admin revoke-sessions --username fuyao
 完成一次服务端配置和控制台更新后，使用 FuyaoDecorations 的发布工具安装并激活浏览器版本。
 
 ```sh
-node tools/publish-browser.mjs /srv/fuyao-admin/decorations browser-dist/27.1.10
+node tools/publish-browser.mjs /srv/fuyao-admin/decorations browser-dist/27.2.0
 curl -fsS https://manager.fuyaoskyrocket.ing/decorations/current.json
 ```
 
