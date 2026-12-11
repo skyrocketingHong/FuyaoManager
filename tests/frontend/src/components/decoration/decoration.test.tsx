@@ -245,7 +245,7 @@ it('stacks the winter village with the random six-arm snow crystals, preserving 
 	expect([...crystals[0].querySelectorAll('.crystal-arm')].map(arm => arm.getAttribute('transform')))
 		.toEqual([0, 60, 120, 180, 240, 300].map(angle => `rotate(${angle})`));
 	expect(layers()[1].querySelector('.platform-snowbank-crest')).not.toBeNull();
-	expect(layers()[1].querySelectorAll('.platform-frost')).toHaveLength(4);
+	expect(layers()[1].querySelectorAll('.platform-frost')).toHaveLength(0);
 	act(() => setAlwaysEffects('snowfall', 'winter-village'));
 	expect(layers().map(node => node.dataset.fuyaoEffect)).toEqual(['snowfall', 'winter-village']);
 	expect(layers()[0].querySelector('.platform-snow-crystal')).toBe(flakes[0]);
@@ -269,7 +269,7 @@ it('keeps illustrations and the memorial grayscale static under reduced motion, 
 	}));
 	setAlwaysEffects('snowfall', 'lantern-court', 'fireworks', 'memorial-day');
 	const { container } = render(<Layers />);
-	expect(layersOf(container).map(node => node.dataset.fuyaoEffect)).toEqual(['lantern-court', 'fireworks', 'memorial-day']);
+	expect(layersOf(container).map(node => node.dataset.fuyaoEffect)).toEqual(['snowfall', 'lantern-court', 'fireworks', 'memorial-day']);
 	expect(container.querySelectorAll('.holiday-scene img.decoration-illustration')).toHaveLength(2);
 	expect(container.querySelector('.holiday-scene [hidden]')).toBeNull();
 	act(() => { forced = true; window.dispatchEvent(new Event('focus')); });
@@ -286,7 +286,7 @@ it('keeps the plates of a motion-only effect under reduced motion and leaves out
 	expect(stackedIn(stage).map(layer => layer.dataset.fuyaoEffect)).toEqual(['spring-blossoms', 'summer-pond']);
 	const frames = [...container.querySelectorAll<HTMLElement>('.fuyao-perimeter-frame')];
 	expect(frames.map(frame => [frame.dataset.frameEffect, frame.hasAttribute('data-reduced')])).toEqual([['spring-blossoms', true], ['summer-pond', true]]);
-	expect(container.querySelector('.fuyao-perimeter-frame[data-frame-effect="spring-blossoms"] .perimeter-top')).not.toBeNull();
+	expect(container.querySelector('.fuyao-perimeter-frame[data-frame-effect="spring-blossoms"] .perimeter-top-left')).not.toBeNull();
 	expect(container.querySelector('.fuyao-decoration[data-fuyao-effect="spring-blossoms"] .season-particle')).toBeNull();
 });
 
@@ -302,11 +302,11 @@ it('mounts every layer straight into the stage, where the effects with plates sh
 	// The stage holds the layers of the module and its perimeter stage, and nothing else.
 	expect([...stage.children].every(node => node.matches('.fuyao-decoration, .fuyao-perimeter-stage'))).toBe(true);
 	expect(perimeter()).toHaveLength(1);
-	expect(frames().map(frame => frame.dataset.frameEffect)).toEqual(['spring-blossoms', 'summer-pond']);
+	expect(frames().map(frame => frame.dataset.frameEffect)).toEqual(['spring-blossoms', 'snowfall', 'summer-pond']);
 	const plates = (effect: string) =>
 		[...container.querySelectorAll(`.fuyao-perimeter-frame[data-frame-effect="${effect}"] > img`)].map(img => img.className);
-	expect(plates('spring-blossoms')).toEqual(['perimeter-left', 'perimeter-right', 'perimeter-bottom', 'perimeter-top']);
-	expect(plates('summer-pond')).toEqual(['perimeter-left', 'perimeter-right', 'perimeter-top']);
+	expect(plates('spring-blossoms')).toEqual(['perimeter-left', 'perimeter-right', 'perimeter-bottom-left', 'perimeter-bottom-right', 'perimeter-top-left', 'perimeter-top-right']);
+	expect(plates('summer-pond')).toEqual(['perimeter-left', 'perimeter-right', 'perimeter-top-left', 'perimeter-top-right']);
 
 	fireEvent.click(screen.getByRole('button', { name: 'Pause decorations' }));
 	expect(stackedIn(stage).every(layer => layer.hasAttribute('data-paused'))).toBe(true);
@@ -315,11 +315,14 @@ it('mounts every layer straight into the stage, where the effects with plates sh
 	expect(stackedIn(stage).some(layer => layer.hasAttribute('data-paused'))).toBe(false);
 	expect(frames().some(frame => frame.hasAttribute('data-paused'))).toBe(false);
 
-	// The module removes its perimeter stage once the last effect with plates is destroyed.
+	// Snowfall keeps its plates, and the stage leaves once the last effect with plates is destroyed.
 	act(() => setAlwaysEffects('snowfall'));
 	expect(container.querySelector('.platform-decoration-stage')).toBe(stage);
-	expect([...stage.children].map(node => node.className)).toEqual(['fuyao-decoration']);
+	expect([...stage.children].map(node => node.className)).toEqual(['fuyao-perimeter-stage', 'fuyao-decoration']);
 	expect(stackedIn(stage)[0].dataset.fuyaoEffect).toBe('snowfall');
+	expect(frames().map(frame => frame.dataset.frameEffect)).toEqual(['snowfall']);
+	act(() => setAlwaysEffects());
+	expect(container.querySelector('.platform-decoration-stage')).toBeNull();
 });
 
 it('moves the existing layers into a new stacking order and mounts only an effect that was absent', () => {
