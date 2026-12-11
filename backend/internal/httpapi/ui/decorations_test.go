@@ -32,6 +32,11 @@ func TestDecorationReleasesAreIndependentOfConsole(t *testing.T) {
 	write(releases, "versions/27.1.2/packs/decoration.seasonal/assets/winter-village.png", "\x89PNG\r\n\x1a\n")
 	write(releases, "versions/27.1.2/packs/decoration.seasonal/assets/winter-village-base.png", "\x89PNG\r\n\x1a\n")
 	write(releases, "versions/27.1.2/packs/decoration.seasonal/assets/winter-village-detail.png", "\x89PNG\r\n\x1a\n")
+	write(releases, "versions/27.2.1/packs/decoration.seasonal/assets/season/winter/snowfall-top.png", "\x89PNG\r\n\x1a\n")
+	write(releases, "versions/27.2.1/packs/decoration.seasonal/assets/festival/winter-village/winter-village.svg", "<svg/>")
+	write(releases, "versions/27.2.1/packs/decoration.seasonal/assets/season/winter/extra/snowfall.png", "\x89PNG\r\n\x1a\n")
+	write(releases, "versions/27.2.1/packs/decoration.seasonal/assets/Season/winter/snowfall-detail.png", "\x89PNG\r\n\x1a\n")
+	write(releases, "versions/27.2.1/packs/decoration.seasonal/assets/season_x/winter/snowfall.png", "\x89PNG\r\n\x1a\n")
 	write(releases, "outside.html", "private")
 	if err := os.Symlink(filepath.Join(console, "secret"), filepath.Join(releases, "versions/27.0.2/runtime")); err != nil {
 		t.Fatal(err)
@@ -73,6 +78,7 @@ func TestDecorationReleasesAreIndependentOfConsole(t *testing.T) {
 		"27.0.1/packs/decoration.festivals/assets/winter-village.svg",
 		"27.0.1/packs/decoration.snow/assets/summer-pond.svg",
 		"27.0.2/packs/decoration.seasonal/assets/winter-village.svg",
+		"27.2.1/packs/decoration.seasonal/assets/festival/winter-village/winter-village.svg",
 	} {
 		w := get("/decorations/versions/" + asset)
 		if w.Code != http.StatusOK || w.Header().Get("Content-Type") != "image/svg+xml" ||
@@ -84,6 +90,7 @@ func TestDecorationReleasesAreIndependentOfConsole(t *testing.T) {
 		"27.1.2/packs/decoration.seasonal/assets/winter-village.png",
 		"27.1.2/packs/decoration.seasonal/assets/winter-village-base.png",
 		"27.1.2/packs/decoration.seasonal/assets/winter-village-detail.png",
+		"27.2.1/packs/decoration.seasonal/assets/season/winter/snowfall-top.png",
 	} {
 		w := get("/decorations/versions/" + asset)
 		if w.Code != http.StatusOK || w.Header().Get("Content-Type") != "image/png" ||
@@ -92,7 +99,10 @@ func TestDecorationReleasesAreIndependentOfConsole(t *testing.T) {
 		}
 	}
 	for _, url := range []string{"/decorations/", "/decorations/outside.html", "/decorations/%2e%2e/index.html",
-		"/decorations/versions/27.0.2/runtime/index.js", "/decorations/versions/27.0.3/index.js"} {
+		"/decorations/versions/27.0.2/runtime/index.js", "/decorations/versions/27.0.3/index.js",
+		"/decorations/versions/27.2.1/packs/decoration.seasonal/assets/season/winter/extra/snowfall.png",
+		"/decorations/versions/27.2.1/packs/decoration.seasonal/assets/Season/winter/snowfall-detail.png",
+		"/decorations/versions/27.2.1/packs/decoration.seasonal/assets/season_x/winter/snowfall.png"} {
 		w := get(url)
 		if w.Code != http.StatusNotFound || w.Header().Get("Cache-Control") != "no-store" {
 			t.Fatalf("%s returned %d, headers %v", url, w.Code, w.Header())
