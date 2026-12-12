@@ -1,167 +1,179 @@
-[English](./README.md) | **简体中文**
+<p align="center">
+  <a href="README.md">English</a> | 简体中文
+</p>
 
-# FuyaoManager
+<p align="center">
+  <img src="frontend/public/favicon.svg" alt="FuyaoManager 图标" width="88">
+</p>
 
-<div align="center">
+<h1 align="center">FuyaoManager</h1>
 
-[![License](https://img.shields.io/badge/license-AGPL--3.0--only-blue.svg)](./LICENSE)
-[![Go](https://img.shields.io/badge/Go-1.27-00ADD8.svg)](https://go.dev/)
-[![React](https://img.shields.io/badge/React-19-61DAFB.svg)](https://react.dev/)
-[![Ant Design](https://img.shields.io/badge/Ant_Design-6-1677ff.svg)](https://ant.design/)
+<p align="center">
+  自托管的静态网站内容管理与发布平台。
+</p>
 
-</div>
+<p align="center">
+  <a href="https://github.com/skyrocketingHong/FuyaoManager/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/skyrocketingHong/FuyaoManager/ci.yml?branch=main&amp;label=CI" alt="CI 状态"></a>
+  <img src="https://img.shields.io/badge/Go-1.27-00ADD8?logo=go&amp;logoColor=white" alt="Go 1.27">
+  <img src="https://img.shields.io/badge/React-19-61DAFB?logo=react&amp;logoColor=000000" alt="React 19">
+  <img src="https://img.shields.io/badge/Ant_Design-6-1677ff?logo=antdesign&amp;logoColor=white" alt="Ant Design 6">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0--only-blue" alt="AGPL-3.0-only 许可证"></a>
+</p>
 
-FuyaoManager 是自托管的站点与内容管理平台：管理站点、内容、媒体任务、主题登记、冻结快照构建、私有预览、发布、回滚，以及受管的反向代理边缘。主题是通过版本化契约接入的外部项目——第一个主题是
-[FuyaoHomepage](https://github.com/skyrocketingHong/FuyaoHomepage)（主题 ID `fuyao-homepage`，适配器 `node22-sveltekit-static`）。
+FuyaoManager 是一套自托管的多站点内容管理与发布平台。你可以在同一个后台里写博客、整理相册、记录足迹、维护友链，再调用独立的外部主题构建静态网站，完成私有预览、一键上线和随时回滚，同时把 Caddy 反向代理配置和平台自身更新一并管起来。
 
-本仓库于 2026-11-12 从 FuyaoHomepage 拆分而来，保留了平台开发历史；见
-[docs/SOURCE_MIGRATION.md](./docs/SOURCE_MIGRATION.md)（英文）。
+主题作为独立项目通过版本化契约接入平台。首个接入的主题是 [FuyaoHomepage](https://github.com/skyrocketingHong/FuyaoHomepage)（主题 ID 为 `fuyao-homepage`）；即使暂未安装任何主题，FuyaoManager 也能正常启动并运行。
 
-## 特性
+## 核心功能
 
-- **CI 构建与网页更新**：GitHub Actions 发布 Linux 程序包，独立 systemd 更新管理器负责服务器拉取、校验部署、通道、钉定、自动更新及失败回退。管理员在前端管理更新并核对持久任务回执，详见 [CI 构建与更新](./docs/CI_UPDATES_ZH.md)。
-
-- **Apple Watch 挑战雷达**：在管理台部署运维暂存的 Docker 镜像、管理服务启停、查阅近期日志，并预览已发布日历中的挑战。见[服务安装](./deploy/fuyao-admin/README_ZH.md#apple-watch-挑战雷达)。
-
-- **平台内容与站点工作区**：共享博客、相册、地点及友链，逐站独立选择来源、配置主题、冻结构建、预览和受管 Caddy 发布。见[内容工作区](./docs/CONTENT_WORKSPACES_ZH.md)。
-- **静态网站受控接管**：保留复杂源规则、保护管理入口，由 root 密封服务文件，协调激活和失败恢复，不提供通用 root shell。
-- **流量快照**：可选复用运维绑定的 loopback 来源展示 Cloudflare 最新单日统计，明确缓存状态。
-
-- **用户管理及审计**：管理员管理账号生命周期、逐站授权、密钥及会话撤销、登记和恢复验证码，并检索操作记录。见 [管理说明](./docs/ADMINISTRATION_ZH.md)。
-- **管理台设置**：日间和夜间模式、主题颜色、内容区背景色、展示时区及日期格式，设置保存在浏览器中。
-
-- **通行密钥认证**：日常登录使用 discoverable 通行密钥（WebAuthn，要求用户验证）；Cookie 会话配合 CSRF 与 Origin 校验。首次运行由 `fuyao-admin init-admin` 签发一次性码，浏览器兑换后绑定通行密钥完成激活——账号在当前 RP 下无凭据时，兑换只获得短有效期受限登记会话，完成绑定仪式后才放开业务。`fuyao-admin login-code` 保留为运维批准的恢复入口。
-- **网页建站**：逐站内容、配置与 favicon 目录落盘，供应状态显式记录，支持幂等重试。
-- **内容权威源**：文章支持 Markdown 预览、生成目录、分类标签管理及数据库媒体；友链、社交链接、可视化站点配置（高德安全码只写不读）、足迹点位通过受限内容库管理，支持摘要 ETag 和原子写入。
-- **相册与媒体任务**：管理器独立为平台和站点相册提取 EXIF、生成缩略图。站点可选择平台相册作为内容来源，构建时冻结所选相册，删除受发布引用保护。
-- **主题登记**：可由运维登记本地主题，或由平台管理员检查并安装受信 GitHub 来源；逐站选择配合 If-Match。见[管理说明](./docs/ADMINISTRATION_ZH.md#从-github-安装主题)。
-- **构建**：由主题自身准备冻结输入快照，构建运行在任务私有源码副本中（绝不写注册源），记录逐文件源码清单，校验能力与 URL 约定。
-- **私有预览**：逐构建的环回 origin，一次性入口令牌；关闭预览撤销令牌、停止监听并释放端口。
-- **发布与回滚**：契约校验的 release 元数据、密封只读产物、逐站发布锁内原子切换 live 指针，支持失败重试、历史回滚和静态产物批量清理。
-- **受管边缘**：由数据库状态渲染 Caddy 片段，逐站公开/私有与显式接口绑定，经固定运维命令应用并支持最后良好状态回退。默认运行隔离：`FUYAO_ADMIN_DEPLOYMENT_ENABLED` 关闭（默认）时不应用边缘，部署类 API 返回 `503 deployment_disabled`。
-- **账号设置**：从账号下拉自行修改用户名（`PATCH /api/v1/account/profile`）；改名后通行密钥与登录码继续有效。
-- **登录页**：连续极光背景，可暂停；系统要求减少动态时保持静止。
-- **管理台**：React 19 + 官方 Ant Design 6，支持中英文、明暗主题、空心动态图标、三档分组侧栏和顶栏页面插槽。
+- **共享内容库与独立站点工作区**：在一个后台里统一维护博客、相册、足迹和友链，既可以让多个站点共享平台内容库，也可以按站点分别使用独立内容。文章支持 Markdown 预览、自动目录、分类标签和媒体管理；相册自动提取 EXIF 信息并生成缩略图。
+- **外部主题与隔离构建**：支持运维从本地登记主题，也支持管理员直接从受信的 GitHub 仓库安装主题。每次构建都会冻结当前内容快照并在独立副本中执行，不会改动原始主题文件。
+- **私有预览、上线与回滚**：每次构建完成后，都可以启动带一次性访问令牌的临时私有预览，确认效果后再正式切换线上版本。历史发布版本保持只读，随时可以一键回滚或清理不再需要的构建产物。
+- **Caddy 托管与既有站点接管**：根据平台状态渲染并应用 Caddy 配置，按站点控制公网或内网访问。服务器上原有的静态网站也可以在保留既有规则的前提下纳入统一管理，并可选展示 Cloudflare 每日流量快照。
+- **通行密钥认证与权限审计**：日常登录直接使用通行密钥（Passkey），首次初始化和账号找回通过命令行签发一次性验证码。管理员可以管理用户账号、分配逐站权限、随时撤销登录会话和通行密钥，并按条件检索操作日志。
+- **CI 构包与网页端更新**：通过 GitHub Actions 构建并发布经过校验的 Linux 程序包，由独立的 systemd 更新管理器在服务器侧负责下载、校验、版本通道、固定版本以及启动失败自动回退，管理员直接在控制台操作更新并查看任务记录。
+- **伴生服务管理**：支持在管理台管理已配置的伴生服务（如 Apple Watch 挑战雷达），包括部署运维暂存的 Docker 镜像、控制服务启停、查看近期日志及预览已发布的日历文件。
+- **现代管理台**：基于 React 19 和 Ant Design 6 构建，提供中英文切换、浅色和深色主题、可折叠的分组侧栏，以及保存在浏览器中的个人外观、时区和日期格式设置。
 
 ## 技术栈
 
-| 层     | 选型                                                     |
-| ------ | -------------------------------------------------------- |
-| 后端   | Go 1.27、PostgreSQL 18（pgx）、JSON Schema draft 2020-12 |
-| 管理台 | TypeScript、React 19、Vite 8、Ant Design 6、空心动态图标、Simple Icons |
-| 契约   | OpenAPI 3.0（管理 API）、JSON Schema（主题契约）         |
-| 边缘   | Caddy（受管片段，仅渲染——绝不执行用户输入）              |
+| 层级 | 选型 |
+| :--- | :--- |
+| 后端 | Go 1.27、PostgreSQL 18（`pgx`）、JSON Schema draft 2020-12 |
+| 管理台 | TypeScript、React 19、Vite 8、Ant Design 6、Kubai Line 图标、Simple Icons |
+| 契约 | OpenAPI 3.0（管理接口）、JSON Schema（主题契约） |
+| 反向代理 | Caddy（由数据库状态渲染受管配置） |
 
 ## 环境要求
 
-- Go 1.27+
-- Node.js 22.13 或更高版本（管理台构建和相册处理）
-- PostgreSQL 18（本地或远程；迁移由 CLI 应用）
-- 一个待登记的主题项目（如已安装依赖的 FuyaoHomepage 检出）——平台自身在没有主题时正常启动并显示空主题目录。
+- Go 1.27 或更高版本
+- Node.js 22.13 或更高版本（用于构建前端和运行相册索引）
+- PostgreSQL 18（本地或远程均可，数据库迁移通过 CLI 执行）
+- 可选：一个符合主题契约的外部主题（例如已安装依赖的 [FuyaoHomepage](https://github.com/skyrocketingHong/FuyaoHomepage)）；未登记主题时平台仍可正常启动并显示空主题目录
 
 ## 快速开始
 
-```bash
-# 管理台（frontend/）
-cd frontend && npm install
-npm run api:generate   # 由 ../contracts/openapi/openapi.yaml 生成类型
-npm run build
+1. 构建前端管理台：
 
-# 后端（backend/）
+```bash
+cd frontend
+npm install
+npm run api:generate
+npm run build
+```
+
+2. 准备后端依赖、执行数据库迁移、创建首个管理员并启动服务：
+
+```bash
 cd ../backend
 npm --prefix album-indexer ci --ignore-scripts
-export FUYAO_ADMIN_DATABASE_URL='postgres://fuyao:...@127.0.0.1:5432/fuyao_admin?sslmode=disable'
+export FUYAO_ADMIN_DATABASE_URL='postgres://fuyao:password@127.0.0.1:5432/fuyao_admin?sslmode=disable'
 go run ./cmd/fuyao-admin migrate
-go run ./cmd/fuyao-admin init-admin --username admin --display-name 管理员   # 打印一次性码
+go run ./cmd/fuyao-admin init-admin --username admin --display-name 管理员
 go run ./cmd/fuyao-admin serve
-# 管理台开发服务器：cd frontend && npm run dev（/api 代理到 127.0.0.1:8787）
+```
 
-# 登记主题（运维路径；主题根必须通过契约校验）
+3. 如需前端本地开发热更新，另开终端启动 Vite 开发服务器（自动将 `/api` 代理到 `127.0.0.1:8787`）：
+
+```bash
+npm run frontend:dev
+```
+
+4. 在浏览器中打开管理台，输入 `init-admin` 打印的一次性初始化码并绑定通行密钥，即可进入后台。
+
+5. 如需立即构建站点，可登记一个本地主题：
+
+```bash
+cd backend
 go run ./cmd/fuyao-admin register-theme \
   --db "$FUYAO_ADMIN_DATABASE_URL" \
   --contracts ../contracts/theme \
   --root /path/to/FuyaoHomepage/site
 ```
 
-在管理台兑换一次性码并绑定通行密钥后创建站点、选择主题、写入内容、构建、预览、发布。
+## 常用命令
 
-## 命令索引
+前端与接口契约命令在仓库根目录执行：
 
-根 `package.json` 转发到独立锁文件的前端包：
+| 命令 | 用途 |
+| :--- | :--- |
+| `npm run frontend:dev` | 启动 Vite 开发服务器（端口 5174，代理 `/api` 到后端） |
+| `npm run frontend:build` | 执行 TypeScript 类型检查并生成前端生产构建 |
+| `npm run frontend:check` / `frontend:test` | 运行类型检查 / Vitest 前端测试 |
+| `npm run api:generate` / `api:check` / `api:lint` | 生成 OpenAPI 类型定义、检查契约漂移、校验 OpenAPI 规范 |
 
-| 命令                                              | 用途                                     |
-| ------------------------------------------------- | ---------------------------------------- |
-| `npm run frontend:dev`                            | Vite 开发服务器（端口 5174，代理到 API） |
-| `npm run frontend:build`                          | 类型检查 + 生产构建                      |
-| `npm run frontend:check` / `frontend:test`        | 类型检查 / vitest                        |
-| `npm run api:generate` / `api:check` / `api:lint` | OpenAPI 类型、漂移检查、redocly lint     |
+后端 CLI 命令在 `backend/` 目录执行（或直接使用编译后的 `fuyao-admin`）：
 
-后端（在 `backend/` 内执行）：
+| 命令 | 用途 |
+| :--- | :--- |
+| `fuyao-admin migrate` | 执行全部数据库迁移 |
+| `fuyao-admin serve` | 启动管理 API（设置 `FUYAO_ADMIN_UI_DIR` 时同时提供管理台页面） |
+| `fuyao-admin init-admin` | 创建首个管理员并打印一次性初始化码 |
+| `fuyao-admin login-code` | 为已有账号签发一次性验证或恢复码 |
+| `fuyao-admin revoke-sessions` | 撤销指定用户的活跃登录会话 |
+| `fuyao-admin register-theme` | 校验并登记或刷新本地主题 |
+| `fuyao-admin validate-theme` | 按主题契约检查主题目录 |
 
-| 命令                          | 用途                                                       |
-| ----------------------------- | ---------------------------------------------------------- |
-| `fuyao-admin migrate`         | 应用全部 SQL 迁移                                          |
-| `fuyao-admin serve`           | 启动管理 API（设置 `FUYAO_ADMIN_UI_DIR` 时同时服务管理台） |
-| `fuyao-admin init-admin`      | 首次运行身份签发；打印一次性初始化码（兑换后绑定通行密钥） |
-| `fuyao-admin login-code`      | 为已有管理员签发身份确认/恢复码                            |
-| `fuyao-admin revoke-sessions` | 撤销用户会话                                               |
-| `fuyao-admin register-theme`  | 登记或刷新主题目录条目                                     |
-| `fuyao-admin validate-theme`  | 依契约校验主题根                                           |
+后端集成测试与前端测试的详细运行方式见 [backend/README_ZH.md](./backend/README_ZH.md) 与 [tests/README_ZH.md](./tests/README_ZH.md)。
 
-## 构建验证
+## 系统架构
 
-```bash
-# 后端（需要 PostgreSQL 测试库；见 backend/README.md）
-cd backend
-gofmt -l . && go vet ./... && go build ./...
-FUYAO_ADMIN_TEST_DSN='postgres://fuyao_test@/fuyao_mvp_test?host=/tmp/pgsock&port=55432&sslmode=disable' \
-  go test ./... -count=1
-
-# 真实主题联调（可选；不设时六个真实构建测试跳过）
-FUYAO_TEST_THEME_ROOT=/path/to/FuyaoHomepage/site \
-  go test ./internal/httpapi/server -count=1 -run 'TestBuildPreviewClosedLoop|TestPublishRollbackClosedLoop'
+```mermaid
+flowchart LR
+  Console["管理台（React + Ant Design）"] -->|/api| API["Go 管理服务"]
+  API --> DB["PostgreSQL：文章、站点与发布记录"]
+  API --> Store["内容库：相册、足迹、友链与配置"]
+  API --> Builder["构建执行器与相册索引器"]
+  Builder --> Preview["私有预览（令牌门控）"]
+  Builder --> Releases["只读发布与原子切换"]
+  API --> Edge["受管 Caddy 边缘代理"]
 ```
 
-## 架构
-
-```
-管理台 (React) ──/api──▶ Go 管理 API ──▶ PostgreSQL（站点、主题、构建、发布、任务）
-                            │
-                            ├─ 内容库（逐站目录树：content/、config/、favicon/）
-                            ├─ 构建执行器（注册主题根的任务副本、
-                            │   冻结快照、密封产物）
-                            ├─ 预览 origin（环回、逐构建、令牌门控）
-                            ├─ 发布管理器（密封 release、原子 live 指针）
-                            ├─ 媒体任务（管理器自带相册索引器）
-                            └─ 边缘管理器（渲染并应用受管 Caddy 片段）
-```
-
-权威契约位于 `contracts/`：`openapi/openapi.yaml`（HTTP 面，配套生成的 TypeScript 类型与路由覆盖测试）与 `theme/`（manifest、build-input、release 三份 JSON Schema 及公开 fixtures，Go 校验器与主题 Node 工具消费同一份契约）。
-
-管理台外壳负责基于会话的导航、操作栏和路由错误边界。页面管理工作区和编辑状态，共享控件参考[管理系统界面设计与交互指南](./docs/ADMIN_UI_GUIDE_ZH.md)。本仓的具体实现和适配差异见[管理台实现参考](./docs/UI_REFERENCE_ZH.md)。后端 HTTP 路由按同样的职责原则组织。平台、账号、站点、站点内容和发布分别在 [`backend/internal/httpapi/`](./backend/internal/httpapi/server/routes.go) 声明路由组，由中心路由器组装并应用公共 HTTP 中间件。各路由显式声明所需的会话、CSRF 和操作条件。
-
-内容与发布各有权威来源。文章、分类、标签及文章媒体以 PostgreSQL 为准，其他内容沿用各自的文件契约。构建执行器按任务冻结选定的内容来源和主题输入，预览与发布消费冻结产物。部署控制器管理应用更新，站点发布指针决定对外提供哪份静态产物。
+- **契约约束**：`contracts/openapi/openapi.yaml` 定义管理台 HTTP 接口，`contracts/theme/` 定义主题清单、构建输入和发布元数据的 JSON Schema，由后端和外部主题共同遵守。
+- **内容与构建分离**：文章、分类、标签和文章媒体统一存放在 PostgreSQL，相册、足迹、友链和站点配置则保存在各自的文件目录中。每次构建先冻结所选内容快照再调用主题，预览和发布只读取这份冻结产物。
+- **程序更新与站点发布解耦**：平台自身的程序与管理台升级由独立的更新管理器负责，各站点对外展示哪一版静态内容则由各自的发布指针控制。
 
 ## 项目结构
 
 ```text
-backend/               Go 服务、CLI、存储与测试
-frontend/src/pages/    路由页面，按路由路径逐级分目录；页面专属控件、逻辑与样式随页存放
-frontend/src/components/  共用控件与应用框架
-tests/                  镜像 frontend/src 的前端测试与共用夹具
-contracts/             HTTP 与主题契约
-scripts/               仓库维护和版本工具
-deploy/                服务及反向代理模板
-docs/                  管理、内容和部署说明
+FuyaoManager/
+├── backend/       # Go 管理服务、CLI、PostgreSQL 存储、相册索引器与 Go 测试
+├── frontend/      # React + TypeScript + Ant Design 管理台
+├── contracts/     # OpenAPI 接口定义与主题 JSON Schema 契约
+├── deploy/        # systemd 单元、环境样例、公网静态页与 Caddy 部署模板
+├── docs/          # 管理、内容工作区、Caddy、CI 更新与界面设计文档
+├── scripts/       # 仓库维护与版本同步脚本
+└── tests/         # 镜像 frontend/src 的前端测试套件与共用夹具
 ```
 
 ## 部署
 
-服务器模板（systemd 单元、环境样例、Caddy apply 辅助脚本）位于
-[deploy/fuyao-admin/](./deploy/fuyao-admin/)；该处双语 README 说明小内存构建约束与受管片段拓扑。2026-11-12 已切换至独立 FuyaoManager 构建：公网入口提供独立静态页，Tailscale 入口经同一 HTTPS 域名提供管理台。部署使用目标服务器配置及经验证的 CI 程序包。
+生产部署模板（包括 systemd 服务单元、环境变量样例、公网入口静态页和 Caddy 辅助脚本）位于 [deploy/fuyao-admin/](./deploy/fuyao-admin/)。线上部署直接使用经过校验的 CI 构建包，并支持在同一 HTTPS 域名下，向公网返回独立静态提示页、仅允许内网入口（如 Tailscale）访问真实管理台。
+
+## 相关文档
+
+| 文档 | 说明 |
+| :--- | :--- |
+| [CONFIGURATION_ZH.md](./CONFIGURATION_ZH.md) | 环境变量与运行时配置说明 |
+| [CHANGELOG_ZH.md](./CHANGELOG_ZH.md) | 版本更新记录 |
+| [docs/CONTENT_WORKSPACES_ZH.md](./docs/CONTENT_WORKSPACES_ZH.md) | 平台内容库、逐站内容来源与发布流程 |
+| [docs/ADMINISTRATION_ZH.md](./docs/ADMINISTRATION_ZH.md) | 账号管理、权限、操作日志、平台设置与 GitHub 主题安装 |
+| [docs/CADDY_INTEGRATION_ZH.md](./docs/CADDY_INTEGRATION_ZH.md) | Caddy 站点托管、接管规则与预览入口 |
+| [docs/CI_UPDATES_ZH.md](./docs/CI_UPDATES_ZH.md) | CI 构建包与服务端应用更新机制 |
+| [docs/ADMIN_UI_GUIDE_ZH.md](./docs/ADMIN_UI_GUIDE_ZH.md) | 管理系统通用界面与交互设计指南 |
+| [docs/UI_REFERENCE_ZH.md](./docs/UI_REFERENCE_ZH.md) | FuyaoManager 管理台实现与适配参考 |
+| [contracts/theme/README_ZH.md](./contracts/theme/README_ZH.md) | 主题契约规范说明 |
+| [deploy/fuyao-admin/README_ZH.md](./deploy/fuyao-admin/README_ZH.md) | 生产目录布局、低内存构建与伴生服务部署 |
+| [backend/README_ZH.md](./backend/README_ZH.md) | 后端开发与 Go 测试说明 |
+| [frontend/README_ZH.md](./frontend/README_ZH.md) | 管理台结构与开发命令 |
+| [tests/README_ZH.md](./tests/README_ZH.md) | 前端测试结构与夹具说明 |
 
 ## 许可证
 
-[AGPL-3.0-only](./LICENSE)。主题项目保留各自许可证。
+FuyaoManager 采用 [AGPL-3.0-only](./LICENSE) 许可证。外部主题项目保留各自的许可证。
+
+## AI 辅助开发
 
 本项目在开发过程中使用生成式 AI 协助编码。
+
+[![Vibe PR](https://raw.githubusercontent.com/fenxer/llm-things/main/stickers/vibe-pr.svg)](https://github.com/fenxer/llm-things/blob/main/stickers/vibe-pr.svg)
