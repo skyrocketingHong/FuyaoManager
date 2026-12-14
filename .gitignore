@@ -147,7 +147,6 @@ node_modules
 .agent
 .agents
 cf-analytics-worker/.wrangler
-AGENTS.md
 
 # 本地真实配置。仓库只允许提交显式 example/sample 文件。
 config/*
@@ -210,6 +209,3 @@ site/static/wp-content/**
 
 # Python maintenance tests
 scripts/**/__pycache__/
-
-# Agent instructions are kept locally.
-[Aa][Gg][Ee][Nn][Tt][Ss].[Mm][Dd]
