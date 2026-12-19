@@ -72,6 +72,11 @@ type liveCaddyFixture struct {
 
 func startEntranceCaddy(t *testing.T, configure func(*entrancePolicy)) liveCaddyFixture {
 	t.Helper()
+	return startIsolatedCaddy(t, configure, false)
+}
+
+func startIsolatedCaddy(t *testing.T, configure func(*entrancePolicy), resume bool) liveCaddyFixture {
+	t.Helper()
 	binary := os.Getenv("FUYAO_TEST_CADDY")
 	if binary == "" {
 		t.Skip("FUYAO_TEST_CADDY is unset")
@@ -115,11 +120,18 @@ func startEntranceCaddy(t *testing.T, configure func(*entrancePolicy)) liveCaddy
 	}
 	raw, _ := json.Marshal(config)
 	for path, data := range map[string]string{master: fmt.Sprintf("{\n admin unix/%s\n auto_https off\n persist_config off\n}\nimport %q\nimport %q\n", sock, aggregate, original), aggregate: "# FuyaoManager managed entrances\n", original: body, filepath.Join(web, "index.html"): "original website", filepath.Join(filepath.Dir(registry), "entrances.json"): string(raw)} {
+		if resume && path == master {
+			data = strings.Replace(data, " persist_config off\n", "", 1)
+		}
 		if err := os.WriteFile(path, []byte(data), 0640); err != nil {
 			t.Fatal(err)
 		}
 	}
-	command := exec.CommandContext(ctx, binary, "run", "--config", master, "--adapter", "caddyfile")
+	args := []string{"run", "--config", master, "--adapter", "caddyfile"}
+	if resume {
+		args = append(args, "--resume")
+	}
+	command := exec.CommandContext(ctx, binary, args...)
 	command.Env = runner.env
 	if err := command.Start(); err != nil {
 		t.Fatal(err)

@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -198,5 +199,74 @@ func TestNativeCaddyAppETagAndPatch(t *testing.T) {
 	hash, _ := canonicalConfigDigest(now, nil)
 	if err != nil || !matchesActive(candidate, hash) {
 		t.Fatalf("unexpected native readback: %v", err)
+	}
+}
+
+type appTestRunner struct{ isolatedCaddy }
+
+func (r appTestRunner) sourceJSON(ctx context.Context, path string) ([]byte, error) {
+	return r.Adapt(ctx, path)
+}
+func (r appTestRunner) resuming(context.Context) bool { return true }
+func (r appTestRunner) activeJSON(ctx context.Context) ([]byte, string, error) {
+	return adminConfig(ctx, r.socket, "", nil)
+}
+func (r appTestRunner) patchApps(ctx context.Context, etag string, data []byte) error {
+	_, _, err := adminConfig(ctx, r.socket, etag, data)
+	return err
+}
+func (r appTestRunner) validateNative(ctx context.Context, data []byte) error {
+	cmd := exec.CommandContext(ctx, r.binary, "validate", "--config", "-")
+	cmd.Env = r.env
+	cmd.Stdin = bytes.NewReader(data)
+	return cmd.Run()
+}
+
+func TestNativeAppLifecycleWithAutosave(t *testing.T) {
+	f := startIsolatedCaddy(t, nil, true)
+	r := appTestRunner{f.runner}
+	f.engine.runner = r
+	base := filepath.Dir(r.socket)
+	raw, err := os.ReadFile("../../../deploy/fuyao-admin/caddy/apps.example.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var p appPolicy
+	if err = json.Unmarshal(raw, &p); err != nil {
+		t.Fatal(err)
+	}
+	p.MasterFile = filepath.Join(base, "Caddyfile")
+	if err = f.engine.writeRecord(filepath.Join(filepath.Dir(f.engine.registryRoot), "apps.json"), p); err != nil {
+		t.Fatal(err)
+	}
+	view := f.run(t, Request{Operation: "apps-read"})
+	if !view.Apps.Durable || len(view.Apps.Sections) != 2 {
+		t.Fatal("expected enabled app sections")
+	}
+	for _, settings := range []string{`{"grace_period":"4s","servers":{"srv0":{"max_header_bytes":65536}}}`, `{}`} {
+		change := &AppChange{Name: "http", JSON: settings}
+		check := f.run(t, Request{Operation: "apps-validate", ExpectedDigest: view.SourceDigest, App: change})
+		change.Preview = check.Apps.Preview
+		after := f.run(t, Request{Operation: "apps-apply", ExpectedDigest: view.SourceDigest, App: change})
+		view = f.run(t, Request{Operation: "apps-read"})
+		if view.Apps.LastApplied != change.Preview || view.SourceDigest != after.SourceDigest {
+			t.Fatal("receipt mismatch")
+		}
+		saved, err := os.ReadFile(filepath.Join(base, "config", "caddy", "autosave.json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		expected, err := canonicalConfigDigest(saved, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		source, err := r.sourceJSON(f.ctx, p.MasterFile)
+		if err != nil {
+			t.Fatal(err)
+		}
+		composed, err := f.engine.withApps(source)
+		if err != nil || !matchesActive(composed, expected) {
+			t.Fatalf("autosave diverged from site reload: %v", err)
+		}
 	}
 }
