@@ -103,6 +103,22 @@ paths:
                   version: { type: string }
                   commit: { type: string }
                   builtAt: { type: string }
+  /api/v1/admin/server:
+    get:
+      operationId: getHostInfo
+      summary: Sample system resources visible to the running manager process
+      tags: [Services]
+      x-required-platform-role: admin
+      x-min-backend-version: 0.22.0
+      security: [{ sessionCookie: [] }]
+      responses:
+        '200':
+          description: Host and process snapshot. Missing measurements are unavailable.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HostSnapshot' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
   /api/v1/admin/caddy/apps:
     get:
       operationId: getCaddyApps
@@ -6491,6 +6507,59 @@ components:
             $ref: '#/components/schemas/Problem'
 
   schemas:
+    HostSnapshot:
+      type: object
+      required: [sampledAt, platform, architecture, logicalCPUs, disks, networks, processUptime, goVersion, maxProcs, goroutines, heapBytes]
+      properties:
+        sampledAt: { type: string, format: date-time }
+        platform: { type: string }
+        architecture: { type: string }
+        os: { type: string }
+        kernel: { type: string }
+        uptime: { type: integer, description: System uptime in seconds. }
+        cpuModel: { type: string }
+        logicalCPUs: { type: integer }
+        cpuPercent: { type: number, minimum: 0, maximum: 100 }
+        load: { type: array, items: { type: number }, minItems: 3, maxItems: 3 }
+        memoryTotal: { type: integer }
+        memoryAvailable: { type: integer }
+        swapTotal: { type: integer }
+        swapFree: { type: integer }
+        disks:
+          type: array
+          description: One record per visible filesystem. Storage and memory sizes are in bytes.
+          items:
+            type: object
+            required: [roles, total, used, available, files, freeFiles]
+            properties:
+              roles:
+                type: array
+                items: { type: string, enum: [system, manager, builds, releases, docker] }
+              total: { type: integer }
+              used: { type: integer }
+              available: { type: integer }
+              files: { type: integer }
+              freeFiles: { type: integer }
+        networks:
+          type: array
+          items:
+            type: object
+            required: [name, received, sent]
+            properties:
+              name: { type: string }
+              received: { type: integer }
+              sent: { type: integer }
+              receiveRate: { type: number, description: Received bytes per second over the sample. }
+              sendRate: { type: number, description: Sent bytes per second over the sample. }
+        processUptime: { type: integer, description: Manager uptime in seconds. }
+        goVersion: { type: string }
+        maxProcs: { type: integer }
+        goroutines: { type: integer }
+        heapBytes: { type: integer }
+        rss: { type: integer }
+        groupMemory: { type: integer }
+        groupMemoryLimit: { type: integer }
+        groupCPUs: { type: number }
     CaddyApps:
       type: object
       required: [durable, sections]

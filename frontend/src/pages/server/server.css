@@ -1,0 +1,33 @@
+.server-page {
+	font-variant-numeric: tabular-nums;
+}
+.server-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+	gap: var(--space-4);
+}
+.server-grid .panel {
+	min-inline-size: 0;
+}
+.server-facts {
+	display: grid;
+	gap: var(--space-2);
+	margin: 0;
+}
+.ant-progress + .server-facts {
+	margin-block-start: var(--space-4);
+}
+.server-facts > div {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--tag-gap) var(--space-4);
+	justify-content: space-between;
+}
+.server-facts dt {
+	color: var(--muted-foreground);
+}
+.server-facts dd {
+	margin: 0;
+	overflow-wrap: anywhere;
+	font-weight: 500;
+}

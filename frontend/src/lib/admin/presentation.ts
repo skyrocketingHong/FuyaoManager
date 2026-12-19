@@ -1,4 +1,4 @@
-import { t, type MessageKey } from '../i18n/index';
+import { i18nSnapshot, t, type MessageKey } from '../i18n/index';
 import { formatTime } from '../time/index';
 import type { Site } from '../api/management';
 
@@ -104,4 +104,17 @@ export function changeValueText(field: string | undefined, value: string | undef
 	if (field === 'status' && ['pending', 'active', 'disabled', 'deleted'].includes(value))
 		return t(`admin.status.${value}` as MessageKey);
 	return value;
+}
+
+export function bytes(value?: number) {
+	if (value == null) return t('host.unavailable');
+	const units = ['B', 'KiB', 'MiB', 'GiB', 'TiB', 'PiB'];
+	let unit = 0;
+	while (value >= 1024 && unit < units.length - 1) {
+		value /= 1024;
+		unit++;
+	}
+	return (
+		value.toLocaleString(i18nSnapshot().locale, { maximumFractionDigits: 2 }) + ' ' + units[unit]
+	);
 }

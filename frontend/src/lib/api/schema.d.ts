@@ -21,6 +21,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/server": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Sample system resources visible to the running manager process */
+        get: operations["getHostInfo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/caddy/apps": {
         parameters: {
             query?: never;
@@ -2709,6 +2726,52 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        HostSnapshot: {
+            /** Format: date-time */
+            sampledAt: string;
+            platform: string;
+            architecture: string;
+            os?: string;
+            kernel?: string;
+            /** @description System uptime in seconds. */
+            uptime?: number;
+            cpuModel?: string;
+            logicalCPUs: number;
+            cpuPercent?: number;
+            load?: number[];
+            memoryTotal?: number;
+            memoryAvailable?: number;
+            swapTotal?: number;
+            swapFree?: number;
+            /** @description One record per visible filesystem. Storage and memory sizes are in bytes. */
+            disks: {
+                roles: ("system" | "manager" | "builds" | "releases" | "docker")[];
+                total: number;
+                used: number;
+                available: number;
+                files: number;
+                freeFiles: number;
+            }[];
+            networks: {
+                name: string;
+                received: number;
+                sent: number;
+                /** @description Received bytes per second over the sample. */
+                receiveRate?: number;
+                /** @description Sent bytes per second over the sample. */
+                sendRate?: number;
+            }[];
+            /** @description Manager uptime in seconds. */
+            processUptime: number;
+            goVersion: string;
+            maxProcs: number;
+            goroutines: number;
+            heapBytes: number;
+            rss?: number;
+            groupMemory?: number;
+            groupMemoryLimit?: number;
+            groupCPUs?: number;
+        };
         CaddyApps: {
             /** @description Whether Caddy persists and resumes accepted configurations. */
             durable: boolean;
@@ -4385,6 +4448,28 @@ export interface operations {
                     "text/plain": string;
                 };
             };
+        };
+    };
+    getHostInfo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Host and process snapshot. Missing measurements are unavailable. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostSnapshot"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
         };
     };
     getCaddyApps: {

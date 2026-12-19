@@ -44,6 +44,7 @@ const navIcons: Partial<Record<string, IconName>> = {
 	appearance: 'monitor',
 	users: 'usersRound',
 	logs: 'scrollText',
+	server: 'panelsTopLeft',
 	updates: 'rocket',
 	radar: 'layoutGrid',
 	'site.settings': 'settings',

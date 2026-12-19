@@ -32,6 +32,14 @@ export const navItems: readonly NavItem[] = [
 		adminOnly: true
 	},
 	{
+		id: 'server',
+		path: '/server',
+		scope: 'platform',
+		group: 'administration',
+		titleKey: 'nav.server',
+		adminOnly: true
+	},
+	{
 		id: 'updates',
 		path: '/updates',
 		scope: 'platform',
