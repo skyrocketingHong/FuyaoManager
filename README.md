@@ -32,6 +32,8 @@ Themes are external projects connected through versioned contracts. The first th
 - **Managed Caddy routing and site takeover**: Render and apply Caddy configuration from platform state to control public or private site access. Existing static sites on the server can be brought under management while keeping their routing rules, with optional daily Cloudflare traffic snapshots.
 - **Passkey sign-in, permissions, and audit logs**: Everyday sign-in uses passkeys (WebAuthn), while one-time CLI codes handle initial admin setup and account recovery. Administrators manage user accounts, per-site memberships, session and passkey revocation, and searchable operation logs.
 - **CI bundles and web-based updates**: GitHub Actions publishes verified Linux application bundles, and an independent systemd updater handles server-side downloads, integrity checks, release channels, version pinning, and automatic rollback on startup failure.
+- **Caddy application settings** use forms generated from delegated schemas or native JSON. Validate changes, compare them with active values, verify the runtime and restore prior settings.
+- **Server resources and cleanup** show system, process, storage and network measurements. Administrators can remove approved idle Docker images and old packages while protecting active and rollback versions.
 - **Companion service management**: Deploy operator-staged Docker images, start or stop services, inspect recent logs, and preview published calendar files for integrated companion services such as Apple Watch Challenge Radar.
 - **Web console**: Built with React 19 and Ant Design 6, supporting English and Simplified Chinese, light and dark themes, a collapsible grouped sidebar, and browser-saved display, time zone, and date-format preferences.
 
@@ -42,7 +44,7 @@ Themes are external projects connected through versioned contracts. The first th
 | Backend | Go 1.27, PostgreSQL 18 (`pgx`), JSON Schema draft 2020-12 |
 | Console | TypeScript, React 19, Vite 8, Ant Design 6, Kubai Line icons, Simple Icons |
 | Contracts | OpenAPI 3.2.1 (management API), JSON Schema (theme contracts) |
-| Reverse proxy | Caddy (managed configuration rendered from database state) |
+| Reverse proxy | Caddy (site sources and native app settings) |
 
 ## Requirements
 

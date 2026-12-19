@@ -7,6 +7,13 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the
 product uses the `Y.M.P` version scheme. API and theme-contract versions
 are maintained separately.
 
+## 0.22.0 - 2026-12-20
+
+- Align navigation, toolbar interactions, clipped table text, select menus and input focus with the [console design guide](./docs/ADMIN_UI_GUIDE.md). Expand the sidebar temporarily on narrow screens. A successful sign-in or passkey binding starts a wave from its trigger unless reduced motion is active.
+- Administrators can inspect [system and process metrics](./docs/ADMINISTRATION.md#server-resources), filesystems and network interfaces and [remove unused images and releases](./docs/CI_UPDATES.md#remove-old-images-and-manager-releases). Removal is irreversible and disabled until the matching updater and operator permissions are in place.
+- Edit [delegated Caddy app settings](./docs/CADDY_INTEGRATION.md#application-subconfigurations) as forms or JSON, validate, apply, verify and restore them. Existing website controls remain available. Update the controller and snapshot wrapper, register allowed fields, and verify autosave and startup recovery before enabling writes.
+- Upgrade the management contract to OpenAPI 3.2.1 and display QUERY and additional methods in the API catalogue. Keep existing `/api/v1` paths, theme protocols and database schema.
+
 ## 0.21.4 - 2026-12-06
 
 - Preview Apple Watch challenges from the service's ICS files, expand challenge details, and view or download the source calendar.
