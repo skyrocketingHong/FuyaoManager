@@ -107,3 +107,17 @@ it('rejects malformed documents and never follows external references', () => {
 		$ref: 'https://example.invalid/schema'
 	});
 });
+
+it('lists OpenAPI 3.2 query and additional methods without treating extensions as routes', () => {
+	const catalog = parseApiCatalog({
+		openapi: '3.2.1',
+		paths: { '/items': {
+			query: { operationId: 'queryItems' },
+			additionalOperations: { PURGE: { operationId: 'purgeItems' } },
+			'x-not-a-method': { operationId: 'ignored' }
+		} }
+	});
+	expect(catalog.operations.map(({ id, method }) => [id, method])).toEqual([
+		['queryItems', 'QUERY'], ['purgeItems', 'PURGE']
+	]);
+});

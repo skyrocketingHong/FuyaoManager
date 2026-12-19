@@ -41,7 +41,7 @@ Themes are external projects connected through versioned contracts. The first th
 | :---- | :----- |
 | Backend | Go 1.27, PostgreSQL 18 (`pgx`), JSON Schema draft 2020-12 |
 | Console | TypeScript, React 19, Vite 8, Ant Design 6, Kubai Line icons, Simple Icons |
-| Contracts | OpenAPI 3.0 (management API), JSON Schema (theme contracts) |
+| Contracts | OpenAPI 3.2.1 (management API), JSON Schema (theme contracts) |
 | Reverse proxy | Caddy (managed configuration rendered from database state) |
 
 ## Requirements

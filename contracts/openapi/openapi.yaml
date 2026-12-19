@@ -1,4 +1,4 @@
-openapi: 3.0.3
+openapi: 3.2.1
 info:
   title: FuyaoManager Management API
   version: 0.1.0
@@ -47,8 +47,8 @@ info:
     The server binds loopback only. The default development origin is
     http://localhost:5174 with relying-party ID `localhost`.
 servers:
-  - url: http://localhost:8787
-    description: Local development server (loopback binding only)
+  - url: /
+    description: Same-origin management service
 
 tags:
   - name: Updates
@@ -87,6 +87,11 @@ paths:
       tags: [Updates]
       security: []
       responses:
+        '404':
+          description: The isolated preview host deliberately does not serve management APIs.
+          content:
+            text/plain:
+              schema: { type: string }
         '200':
           description: Running build identity
           content:
@@ -405,6 +410,8 @@ paths:
       security: [{ sessionCookie: [], csrfHeader: [] }]
       responses:
         '200': { $ref: '#/components/responses/CaddyState' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
         default: { $ref: '#/components/responses/Problem' }
   /api/v1/sites/{siteId}/caddy/convert:
     parameters:
@@ -1243,6 +1250,11 @@ paths:
         - sessionCookie: []
         - {}
       responses:
+        '404':
+          description: The isolated preview host deliberately does not serve management APIs.
+          content:
+            text/plain:
+              schema: { type: string }
         '200':
           description: Session state. `user` and `csrfToken` are present only when authenticated.
           content:
@@ -2106,6 +2118,8 @@ paths:
               simple:
                 value:
                   {
+                    'path': '',
+                    'digest': '',
                     'category': 'tech',
                     'slug': 'hello-world',
                     'title': 'Hello World',
@@ -6498,7 +6512,7 @@ components:
         previous:
           oneOf:
             - $ref: '#/components/schemas/PlatformUpdateVersion'
-            - enum: [null]
+            - type: 'null'
         managed: { type: boolean }
     PlatformCaddyUpdateState:
       type: object
@@ -6543,20 +6557,20 @@ components:
         previous:
           oneOf:
             - $ref: '#/components/schemas/PlatformUpdateVersion'
-            - enum: [null]
+            - type: 'null'
         versions:
           type: array
           items: { $ref: '#/components/schemas/PlatformUpdateVersion' }
         task:
           oneOf:
             - $ref: '#/components/schemas/PlatformUpdateTask'
-            - enum: [null]
+            - type: 'null'
         caddy:
           $ref: '#/components/schemas/PlatformCaddyUpdateState'
         frontend:
           oneOf:
             - $ref: '#/components/schemas/PlatformUpdateComponent'
-            - enum: [null]
+            - type: 'null'
           description: |
             The console release behind the updater's console pointer
             (`ui/current`), absent or null while the installation has no
@@ -6728,7 +6742,7 @@ components:
         management:
           oneOf:
             - $ref: '#/components/schemas/CaddyManagement'
-            - enum: [null]
+            - type: 'null'
         capabilities:
           type: object
           required: [convert, edit, validate, deploy]
@@ -6760,8 +6774,8 @@ components:
         [revision, appliedRevision, validatedRevision, sourceDigest, settings, history, updatedAt]
       properties:
         revision: { type: integer, format: int64 }
-        appliedRevision: { type: integer, format: int64, nullable: true }
-        validatedRevision: { type: integer, format: int64, nullable: true }
+        appliedRevision: { type: [integer, 'null'], format: int64 }
+        validatedRevision: { type: [integer, 'null'], format: int64 }
         sourceDigest: { type: string }
         settings: { $ref: '#/components/schemas/CaddySettings' }
         updatedAt: { type: string, format: date-time }
@@ -6838,7 +6852,7 @@ components:
                   id: { type: string, format: uuid }
                   rpId: { type: string }
                   createdAt: { type: string, format: date-time }
-                  lastUsedAt: { type: string, format: date-time, nullable: true }
+                  lastUsedAt: { type: [string, 'null'], format: date-time }
                   backupEligible: { type: boolean }
                   backupState: { type: boolean }
                   currentRp: { type: boolean }
@@ -6889,11 +6903,11 @@ components:
           $ref: '#/components/schemas/AuditDetails'
         id: { type: string, format: uuid }
         createdAt: { type: string, format: date-time }
-        actorId: { type: string, format: uuid, nullable: true }
+        actorId: { type: [string, 'null'], format: uuid }
         actorName: { type: string }
         operation: { type: string }
         resourceId: { type: string }
-        siteId: { type: string, format: uuid, nullable: true }
+        siteId: { type: [string, 'null'], format: uuid }
         method: { type: string }
         route: { type: string }
         peerIp: { type: string }
@@ -6983,7 +6997,7 @@ components:
         theme:
           oneOf:
             - $ref: '#/components/schemas/ArtifactTheme'
-            - enum: [null]
+            - type: 'null'
         themeConfig:
           type: object
           description: The frozen theme configuration captured at creation.
@@ -7004,24 +7018,22 @@ components:
         failure:
           oneOf:
             - $ref: '#/components/schemas/BuildFailure'
-            - enum: [null]
+            - type: 'null'
           description: Present (non-null) only for `failed` tasks; null while queued, running, or succeeded.
         inputDigests:
           oneOf:
             - $ref: '#/components/schemas/ThemeInputDigests'
             - $ref: '#/components/schemas/StaticPackageDigests'
-            - enum: [null]
+            - type: 'null'
         sourceDigest:
-          type: string
-          nullable: true
+          type: [string, 'null']
           description: Aggregate SHA-256 over the task's private source copy (every copied file's path and digest, sorted) once the copy is materialized; broader than the manifest digest, which covers theme.json only.
         sourceFileCount:
-          type: integer
-          nullable: true
+          type: [integer, 'null']
           description: Number of source files the task's private copy recorded.
         createdAt: { type: string, format: date-time }
-        startedAt: { type: string, format: date-time, nullable: true }
-        finishedAt: { type: string, format: date-time, nullable: true }
+        startedAt: { type: [string, 'null'], format: date-time }
+        finishedAt: { type: [string, 'null'], format: date-time }
         previewActive:
           type: boolean
           description: |
@@ -7106,19 +7118,18 @@ components:
         theme:
           oneOf:
             - $ref: '#/components/schemas/ArtifactTheme'
-            - enum: [null]
+            - type: 'null'
         inputDigests:
           oneOf:
             - $ref: '#/components/schemas/ThemeInputDigests'
             - $ref: '#/components/schemas/StaticPackageDigests'
-            - enum: [null]
+            - type: 'null'
         routes:
           type: object
           required: [spaFallback, urlConventions]
           properties:
             spaFallback:
-              type: string
-              nullable: true
+              type: [string, 'null']
               description: The SPA fallback file mirrored from the theme manifest (null when the theme declares none).
             urlConventions:
               type: array
@@ -7133,19 +7144,17 @@ components:
         failure:
           oneOf:
             - $ref: '#/components/schemas/ReleaseFailure'
-            - enum: [null]
+            - type: 'null'
           description: Present (non-null) only for `failed` attempts; null otherwise.
         createdBy: { type: string, format: uuid }
         createdAt: { type: string, format: date-time }
         activatedAt:
-          type: string
+          type: [string, 'null']
           format: date-time
-          nullable: true
           description: When the release last became live.
         supersededAt:
-          type: string
+          type: [string, 'null']
           format: date-time
-          nullable: true
           description: When a newer publish or rollback replaced this release.
 
     Problem:
@@ -7234,8 +7243,6 @@ components:
             - photo_in_use
             - reference_scan_failed
             - edge_unavailable
-            - deployment_disabled
-            - username_taken
             - internal_error
         detail:
           type: string
@@ -7471,7 +7478,7 @@ components:
       required: [from, to]
       properties:
         from: { type: string, minLength: 1 }
-        to: { type: string, nullable: true, minLength: 1 }
+        to: { type: [string, 'null'], minLength: 1 }
     PostTagRenameResult:
       type: object
       required: [changed, vocabulary, digest]
@@ -8192,8 +8199,7 @@ components:
           required: [spaFallback, urlConventions, requiredArtifacts]
           properties:
             spaFallback:
-              type: string
-              nullable: true
+              type: [string, 'null']
               description: SPA fallback page inside a release, or null when every route is prerendered.
             urlConventions:
               type: array
@@ -8205,8 +8211,7 @@ components:
               items:
                 type: string
         configSchema:
-          type: object
-          nullable: true
+          type: [object, 'null']
           description: The theme's own JSON Schema (draft 2020-12) document the per-site themeConfig must satisfy; null when the theme declares none (only `{}` is valid).
         manifestDigest:
           type: string
@@ -8275,8 +8280,7 @@ components:
         selected:
           type: boolean
         theme:
-          type: object
-          nullable: true
+          type: [object, 'null']
           description: The selected catalog entry identity; null when no selection exists yet.
           required: [themeId, version, manifestDigest]
           properties:
@@ -8288,17 +8292,15 @@ components:
               type: string
               pattern: '^[0-9a-f]{64}$'
         themeConfig:
-          type: object
-          nullable: true
+          type: [object, 'null']
           description: The saved configuration, already validated against the theme's schema; null when no selection exists yet.
         revision:
           type: integer
           format: int64
           minimum: 0
         updatedAt:
-          type: string
+          type: [string, 'null']
           format: date-time
-          nullable: true
 
     SiteThemeSelectionPut:
       type: object

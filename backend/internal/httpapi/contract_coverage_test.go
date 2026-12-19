@@ -1,12 +1,13 @@
 package httpapi
 
 import (
-	"bufio"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
+
+	"gopkg.in/yaml.v3"
 )
 
 // repoRoot resolves the repository root from this test file's location.
@@ -58,46 +59,50 @@ func TestRouteContractCoverage(t *testing.T) {
 	}
 }
 
-// parseOpenAPIOperations extracts the "METHOD path -> operationId" mapping
-// from the contract with a small line-state scan: path keys sit at two-space
-// indentation, HTTP verbs at four, operationId at six. The file's formatting
-// is enforced by redocly lint in CI, so the indentation contract is stable.
+// Read Path Item objects rather than relying on indentation or key order.
+// OpenAPI 3.2 adds QUERY and additionalOperations alongside standard methods.
 func parseOpenAPIOperations(t *testing.T, path string) map[string]string {
 	t.Helper()
-	file, err := os.Open(path)
+	raw, err := os.ReadFile(path)
 	if err != nil {
-		t.Fatalf("open contract: %v", err)
+		t.Fatal(err)
 	}
-	defer file.Close()
-
+	var spec struct {
+		OpenAPI string                          `yaml:"openapi"`
+		Paths   map[string]map[string]yaml.Node `yaml:"paths"`
+	}
+	if err := yaml.Unmarshal(raw, &spec); err != nil {
+		t.Fatal(err)
+	}
+	if spec.OpenAPI != "3.2.1" {
+		t.Fatalf("unexpected OpenAPI version %q", spec.OpenAPI)
+	}
 	ops := map[string]string{}
-	currentPath := ""
-	currentMethod := ""
-	scanner := bufio.NewScanner(file)
-	for scanner.Scan() {
-		line := scanner.Text()
-		switch {
-		case strings.HasPrefix(line, "  /"):
-			currentPath = strings.TrimSuffix(strings.TrimPrefix(line, "  "), ":")
-			currentMethod = ""
-		case strings.HasPrefix(line, "    get:"),
-			strings.HasPrefix(line, "    post:"),
-			strings.HasPrefix(line, "    put:"),
-			strings.HasPrefix(line, "    patch:"),
-			strings.HasPrefix(line, "    delete:"):
-			currentMethod = strings.TrimSuffix(strings.TrimSpace(line), ":")
-		case strings.HasPrefix(line, "      operationId:"):
-			if currentPath == "" || currentMethod == "" {
-				t.Fatalf("operationId outside a path operation at %q", line)
+	for path, item := range spec.Paths {
+		register := func(method string, node yaml.Node) {
+			var operation struct {
+				ID string `yaml:"operationId"`
 			}
-			id := strings.TrimSpace(strings.TrimPrefix(line, "      operationId:"))
-			ops[strings.ToUpper(currentMethod)+" "+currentPath] = id
-		case strings.HasPrefix(line, "components:"):
-			return ops
+			key := strings.ToUpper(method) + " " + path
+			if err := node.Decode(&operation); err != nil || operation.ID == "" || ops[key] != "" {
+				t.Fatalf("invalid or duplicate OpenAPI operation %s", key)
+			}
+			ops[key] = operation.ID
 		}
-	}
-	if err := scanner.Err(); err != nil {
-		t.Fatalf("scan contract: %v", err)
+		for method, node := range item {
+			switch method {
+			case "get", "post", "put", "patch", "delete", "head", "options", "trace", "query":
+				register(method, node)
+			case "additionalOperations":
+				var additional map[string]yaml.Node
+				if err := node.Decode(&additional); err != nil {
+					t.Fatal(err)
+				}
+				for verb, value := range additional {
+					register(verb, value)
+				}
+			}
+		}
 	}
 	return ops
 }

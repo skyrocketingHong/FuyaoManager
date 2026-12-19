@@ -36,7 +36,7 @@ FuyaoManager 项目约定。
 
 - `contracts/openapi/openapi.yaml` 是管理 HTTP 接口权威；新增或修改路由必须同次更新 `internal/httpapi/server` 的 `RouteSpec` 表与该文件并重新生成类型（`api:generate`），`TestRouteContractCoverage` 强制一致。
 - HTTP 路由登记按领域归入 `internal/httpapi/server/routes_*.go` 或已有领域登记函数，由 `server/routes.go` 的 `Routes()` 统一组装供路由器及契约测试消费。各定义显式保留会话、CSRF 和业务准入链。
-- OpenAPI 3.0 可空引用字段用 `oneOf: [$ref, enum: [null]]`；非引用可空用显式 `type` + `nullable: true`；禁止 `allOf` + `nullable`。
+- OpenAPI 3.2.1 使用 JSON Schema 2020-12。可空引用用 `oneOf` 加 `type: 'null'` 分支，其他可空类型用 `type: [string, 'null']` 等联合类型。禁止 `nullable`。
 - `contracts/theme/` 是主题构建契约唯一权威（manifest / build-input / release 三份 JSON Schema，draft 2020-12，公开安全 fixtures，双语 README）。修改任一 schema 必须同次更新 fixtures、`internal/themecontract` 与 `internal/cli` 测试，并同步主题仓的契约副本（由 FuyaoHomepage 的同步工具消费）。
 - 枚举单一事实源是 `manifest.schema.json`；受信适配器仅 `node22-sveltekit-static`；主题清单不得引用任意命令、脚本或 Git 主题源。
 - 契约版本与主题版本分别表达；协议标识（`fuyao.theme.*`）与首主题 ID 不随平台改名变化。

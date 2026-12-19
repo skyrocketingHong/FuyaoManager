@@ -41,7 +41,7 @@ FuyaoManager 是一套自托管的多站点内容管理与发布平台。你可�
 | :--- | :--- |
 | 后端 | Go 1.27、PostgreSQL 18（`pgx`）、JSON Schema draft 2020-12 |
 | 管理台 | TypeScript、React 19、Vite 8、Ant Design 6、Kubai Line 图标、Simple Icons |
-| 契约 | OpenAPI 3.0（管理接口）、JSON Schema（主题契约） |
+| 契约 | OpenAPI 3.2.1（管理接口）、JSON Schema（主题契约） |
 | 反向代理 | Caddy（由数据库状态渲染受管配置） |
 
 ## 环境要求

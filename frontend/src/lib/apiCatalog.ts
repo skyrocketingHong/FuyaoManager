@@ -102,9 +102,12 @@ export function parseApiCatalog(value: unknown): ApiCatalog {
 	const operations: ApiOperation[] = [];
 	for (const [path, rawPath] of Object.entries(object(document.paths))) {
 		const pathItem = object(resolve(rawPath, document));
-		for (const method of ['get', 'post', 'put', 'patch', 'delete', 'options', 'head', 'trace']) {
-			if (!pathItem[method] || typeof pathItem[method] !== 'object') continue;
-			const operation = object(pathItem[method]);
+		const methods = ['get', 'post', 'put', 'patch', 'delete', 'options', 'head', 'trace', 'query'];
+		const entries = methods.map((method) => [method, pathItem[method]] as const);
+		entries.push(...Object.entries(object(pathItem.additionalOperations)));
+		for (const [method, rawOperation] of entries) {
+			if (!rawOperation || typeof rawOperation !== 'object' || Array.isArray(rawOperation)) continue;
+			const operation = object(rawOperation);
 			const merged = new Map<string, ApiParameter>();
 			for (const list of [pathItem.parameters, operation.parameters]) {
 				if (!Array.isArray(list)) continue;

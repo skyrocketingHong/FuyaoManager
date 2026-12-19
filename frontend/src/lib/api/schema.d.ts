@@ -3239,7 +3239,7 @@ export interface components {
              * @description Stable error code for this response.
              * @enum {string}
              */
-            code: "unauthenticated" | "update_unavailable" | "update_rejected" | "preview_closed" | "caddy_unavailable" | "caddy_invalid" | "catalog_unavailable" | "site_kind_mismatch" | "last_admin" | "last_owner" | "last_passkey" | "self_management" | "account_conflict" | "csrf_token_invalid" | "origin_rejected" | "forbidden" | "not_found" | "invalid_site_id" | "invalid_permit" | "permit_used" | "permit_expired" | "bootstrap_closed" | "challenge_invalid" | "credential_rejected" | "validation_error" | "invalid_json" | "invalid_if_match" | "precondition_required" | "precondition_failed" | "request_too_large" | "unsupported_media_type" | "theme_not_found" | "theme_in_use" | "theme_install_busy" | "invalid_theme_config" | "theme_contracts_unavailable" | "no_theme_selected" | "invalid_id" | "preview_unavailable" | "build_runner_unavailable" | "build_not_succeeded" | "build_not_found" | "artifact_not_found" | "artifact_protected" | "artifact_referenced" | "artifact_cleanup_incomplete" | "artifact_cleanup_unavailable" | "publish_unavailable" | "deployment_disabled" | "build_not_publishable" | "release_build_conflict" | "release_not_found" | "release_not_rollbackable" | "no_live_release" | "invalid_code" | "username_taken" | "code_used" | "code_expired" | "code_locked" | "code_purpose_mismatch" | "rate_limited" | "slug_taken" | "provisioning_unavailable" | "passkey_unavailable" | "edge_apply_failed" | "content_unavailable" | "content_exists" | "invalid_content_path" | "photo_in_use" | "reference_scan_failed" | "edge_unavailable" | "deployment_disabled" | "username_taken" | "internal_error";
+            code: "unauthenticated" | "update_unavailable" | "update_rejected" | "preview_closed" | "caddy_unavailable" | "caddy_invalid" | "catalog_unavailable" | "site_kind_mismatch" | "last_admin" | "last_owner" | "last_passkey" | "self_management" | "account_conflict" | "csrf_token_invalid" | "origin_rejected" | "forbidden" | "not_found" | "invalid_site_id" | "invalid_permit" | "permit_used" | "permit_expired" | "bootstrap_closed" | "challenge_invalid" | "credential_rejected" | "validation_error" | "invalid_json" | "invalid_if_match" | "precondition_required" | "precondition_failed" | "request_too_large" | "unsupported_media_type" | "theme_not_found" | "theme_in_use" | "theme_install_busy" | "invalid_theme_config" | "theme_contracts_unavailable" | "no_theme_selected" | "invalid_id" | "preview_unavailable" | "build_runner_unavailable" | "build_not_succeeded" | "build_not_found" | "artifact_not_found" | "artifact_protected" | "artifact_referenced" | "artifact_cleanup_incomplete" | "artifact_cleanup_unavailable" | "publish_unavailable" | "deployment_disabled" | "build_not_publishable" | "release_build_conflict" | "release_not_found" | "release_not_rollbackable" | "no_live_release" | "invalid_code" | "username_taken" | "code_used" | "code_expired" | "code_locked" | "code_purpose_mismatch" | "rate_limited" | "slug_taken" | "provisioning_unavailable" | "passkey_unavailable" | "edge_apply_failed" | "content_unavailable" | "content_exists" | "invalid_content_path" | "photo_in_use" | "reference_scan_failed" | "edge_unavailable" | "internal_error";
             detail?: string;
             /** @description Blocking references when theme version removal returns `theme_in_use`. */
             references?: components["schemas"]["ThemeVersionReference"][];
@@ -4296,6 +4296,15 @@ export interface operations {
                     };
                 };
             };
+            /** @description The isolated preview host deliberately does not serve management APIs. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
         };
     };
     getPlatformUpdates: {
@@ -4669,6 +4678,8 @@ export interface operations {
         requestBody?: never;
         responses: {
             200: components["responses"]["CaddyState"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
             default: components["responses"]["Problem"];
         };
     };
@@ -5531,6 +5542,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SessionInfo"];
+                };
+            };
+            /** @description The isolated preview host deliberately does not serve management APIs. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
                 };
             };
             default: components["responses"]["Problem"];
