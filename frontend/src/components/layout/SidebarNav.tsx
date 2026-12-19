@@ -1,5 +1,7 @@
 // The grouped scroll region follows the robot-platform sidebar layout.
-import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { ProgressiveBlur } from './ProgressiveBlur';
+import { observeScrollEdges } from '../../lib/ui/scrollFade';
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { animateSelection, type SelectionInput } from '../../lib/ui/selectionMotion';
 import { useReducedMotion } from '../../lib/ui/useReducedMotion';
 import SidebarLink from './SidebarLink';
@@ -16,12 +18,17 @@ export interface SidebarNavGroup {
 	items: SidebarNavItem[];
 }
 
-function NavigationGroup({ group, selected, compact }: {
+function NavigationGroup({
+	group,
+	selected,
+	compact
+}: {
 	group: SidebarNavGroup;
 	selected: string | null;
 	compact: boolean;
 }) {
-	const headingLines = compact && /^(\p{Script=Han}{2,3}?)(\p{Script=Han}{2,3})$/u.exec(group.label);
+	const headingLines =
+		compact && /^(\p{Script=Han}{2,3}?)(\p{Script=Han}{2,3})$/u.exec(group.label);
 
 	return (
 		<div className="sidebar-group">
@@ -32,7 +39,9 @@ function NavigationGroup({ group, selected, compact }: {
 							<span className="sidebar-group-line">{headingLines[1]}</span>
 							<span className="sidebar-group-line">{headingLines[2]}</span>
 						</>
-					) : group.label}
+					) : (
+						group.label
+					)}
 				</span>
 			</p>
 			<ul className="sidebar-nav-list" aria-label={group.label}>
@@ -54,7 +63,12 @@ function NavigationGroup({ group, selected, compact }: {
 	);
 }
 
-export default function SidebarNav({ groups, selected, compact, label }: {
+export default function SidebarNav({
+	groups,
+	selected,
+	compact,
+	label
+}: {
 	groups: SidebarNavGroup[];
 	selected: string | null;
 	compact: boolean;
@@ -67,6 +81,9 @@ export default function SidebarNav({ groups, selected, compact, label }: {
 	const input = useRef<SelectionInput>(undefined);
 	const reducedMotion = useReducedMotion();
 
+	useEffect(() => {
+		if (nav.current) return observeScrollEdges(nav.current);
+	}, []);
 	useLayoutEffect(() => () => moving.current?.cancel(), []);
 	useLayoutEffect(() => {
 		const scroller = nav.current;
@@ -74,7 +91,8 @@ export default function SidebarNav({ groups, selected, compact, label }: {
 		if (!scroller || !marker) return;
 		const row = scroller.querySelector<HTMLElement>('.sidebar-row[aria-current="page"]');
 		const before = previous.current;
-		const modality = input.current ?? (window.matchMedia('(pointer: coarse)').matches ? 'touch' : 'mouse');
+		const modality =
+			input.current ?? (window.matchMedia('(pointer: coarse)').matches ? 'touch' : 'mouse');
 		input.current = undefined;
 		previous.current = row ? { row, compact } : undefined;
 		if (!row) {
@@ -88,14 +106,28 @@ export default function SidebarNav({ groups, selected, compact, label }: {
 		let top = row.offsetTop;
 		const bounds = scroller.getBoundingClientRect();
 		const target = row.getBoundingClientRect();
-		const scrollDelta = target.top < bounds.top ? target.top - bounds.top
-			: target.bottom > bounds.bottom ? target.bottom - bounds.bottom : 0;
+		const scrollDelta =
+			target.top < bounds.top
+				? target.top - bounds.top
+				: target.bottom > bounds.bottom
+					? target.bottom - bounds.bottom
+					: 0;
 		if (scrollDelta) scroller.scrollTop += scrollDelta;
 		marker.style.setProperty('--sidebar-selection-top', `${top}px`);
 		const to = marker.getBoundingClientRect();
-		if (before && before.row !== row && before.row.isConnected && before.compact === compact &&
+		if (
+			before &&
+			before.row !== row &&
+			before.row.isConnected &&
+			before.compact === compact &&
 			before.row.closest('.sidebar-group') === row.closest('.sidebar-group') &&
-			!scrollDelta && from.width && from.height && to.width && to.height && typeof marker.animate === 'function') {
+			!scrollDelta &&
+			from.width &&
+			from.height &&
+			to.width &&
+			to.height &&
+			typeof marker.animate === 'function'
+		) {
 			moving.current = animateSelection(marker, from, to, modality, reducedMotion, 'vertical');
 		}
 
@@ -103,7 +135,8 @@ export default function SidebarNav({ groups, selected, compact, label }: {
 		let height = scroller.clientHeight;
 		const observer = new ResizeObserver(() => {
 			const next = row.offsetTop;
-			if (next === top && width === scroller.clientWidth && height === scroller.clientHeight) return;
+			if (next === top && width === scroller.clientWidth && height === scroller.clientHeight)
+				return;
 			top = next;
 			width = scroller.clientWidth;
 			height = scroller.clientHeight;
@@ -117,23 +150,39 @@ export default function SidebarNav({ groups, selected, compact, label }: {
 	}, [compact, selected, reducedMotion]);
 
 	return (
-		<nav ref={nav} className="sidebar-nav" aria-label={label}
-			onClickCapture={(event) => {
-				if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-				const pointer = (event.nativeEvent as PointerEvent).pointerType;
-				input.current = event.detail === 0 ? 'keyboard'
-					: pointer === 'touch' || pointer === 'pen' ? 'touch' : 'mouse';
-			}}>
-			<span ref={indicator} className="sidebar-selection" aria-hidden="true"
-				hidden={!groups.some(({ items }) => items.some(({ to }) => to === selected))} />
-			{groups.map((group) => (
-				<NavigationGroup
-					key={group.key}
-					group={group}
-					selected={group.items.some(({ to }) => to === selected) ? selected : null}
-					compact={compact}
+		<div className="sidebar-scroll">
+			<nav
+				ref={nav}
+				className="sidebar-nav"
+				aria-label={label}
+				onClickCapture={(event) => {
+					if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+					const pointer = (event.nativeEvent as PointerEvent).pointerType;
+					input.current =
+						event.detail === 0
+							? 'keyboard'
+							: pointer === 'touch' || pointer === 'pen'
+								? 'touch'
+								: 'mouse';
+				}}
+			>
+				<span
+					ref={indicator}
+					className="sidebar-selection"
+					aria-hidden="true"
+					hidden={!groups.some(({ items }) => items.some(({ to }) => to === selected))}
 				/>
-			))}
-		</nav>
+				{groups.map((group) => (
+					<NavigationGroup
+						key={group.key}
+						group={group}
+						selected={group.items.some(({ to }) => to === selected) ? selected : null}
+						compact={compact}
+					/>
+				))}
+			</nav>
+			<ProgressiveBlur edge="top" />
+			<ProgressiveBlur edge="bottom" />
+		</div>
 	);
 }

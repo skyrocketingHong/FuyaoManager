@@ -144,7 +144,7 @@
 .scroll-edge-blur::before {
 	--edge-tint: color-mix(
 		in oklab,
-		var(--content-surface, var(--background)) var(--appearance-opacity, 60%),
+		var(--edge-color, var(--content-surface, var(--background))) var(--appearance-opacity, 60%),
 		transparent
 	);
 	content: '';

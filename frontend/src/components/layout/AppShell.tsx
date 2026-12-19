@@ -11,7 +11,7 @@ import {
 	useSyncExternalStore,
 	type ReactNode
 } from 'react';
-import { Link, useLocation, useNavigationType } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { Layout, Tooltip } from 'antd';
 import Icon, { type IconName } from '../icons/Icon';
 import { i18nSnapshot, subscribeI18n, t } from '../../lib/i18n/index';
@@ -74,13 +74,17 @@ export default function AppShell({ children }: { children: ReactNode }) {
 	const siteList = useSyncExternalStore(subscribeSiteList, siteListSnapshot);
 	const { sidebarHoverExpand } = useSyncExternalStore(subscribeTheme, themeSnapshot);
 	useSyncExternalStore(subscribeI18n, i18nSnapshot);
-	const { pathname } = useLocation();
-	const navigation = useNavigationType();
+	const { pathname, key } = useLocation();
+	// React Router uses POP for both Back and Forward. Compare the browser
+	// entry indices at commit time, after any draft blocker has resolved.
+	const previousIndex = useRef(0);
 	useLayoutEffect(() => {
 		const root = document.documentElement;
-		root.dataset.pageDirection = navigation === 'POP' ? 'back' : 'forward';
+		const index = window.history.state?.idx ?? 0;
+		root.dataset.pageDirection = index < previousIndex.current ? 'back' : 'forward';
+		previousIndex.current = index;
 		return () => { delete root.dataset.pageDirection; };
-	}, [navigation]);
+	}, [key]);
 	const workspaceRef = useRef<HTMLElement>(null);
 	const previousPath = useRef(pathname);
 	useLayoutEffect(() => {

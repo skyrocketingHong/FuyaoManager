@@ -141,9 +141,19 @@ describe('sidebar modes', () => {
 		renderAt('/sites');
 		await screen.findByText('page-sites');
 		const topbar = document.querySelector('.topbar');
-		const top = document.querySelector(".scroll-edge-blur[data-edge='top']");
-		const bottom = document.querySelector(".scroll-edge-blur[data-edge='bottom']");
+		const top = document.querySelector(".shell-main .scroll-edge-blur[data-edge='top']");
+		const bottom = document.querySelector(".shell-main .scroll-edge-blur[data-edge='bottom']");
 
+		const menu = document.querySelector<HTMLElement>('.sidebar-scroll > .sidebar-nav')!;
+		expect(menu.parentElement?.querySelectorAll('.scroll-edge-blur[aria-hidden="true"]')).toHaveLength(2);
+		Object.defineProperties(menu, { clientHeight: { value: 120 }, scrollHeight: { value: 340 } });
+		fireEvent.scroll(menu);
+		expect(menu.hasAttribute('data-scroll-fade-bottom')).toBe(true);
+		expect(menu.hasAttribute('data-scroll-fade-top')).toBe(false);
+		menu.scrollTop = 220;
+		fireEvent.scroll(menu);
+		expect(menu.hasAttribute('data-scroll-fade-bottom')).toBe(false);
+		expect(menu.hasAttribute('data-scroll-fade-top')).toBe(true);
 		expect(top?.parentElement).toBe(topbar);
 		expect(bottom?.previousElementSibling).toBe(document.getElementById('workspace'));
 		expect(top?.getAttribute('aria-hidden')).toBe('true');

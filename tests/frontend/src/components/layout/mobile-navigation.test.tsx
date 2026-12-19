@@ -375,7 +375,12 @@ it('keeps modifier-key brand clicks native and ignores a plain click to the curr
 	const input = (await screen.findByRole('textbox', { name: 'draft-value' })) as HTMLInputElement;
 	fireEvent.change(input, { target: { value: 'unsaved' } });
 	const link = sidebar().querySelector('.sidebar-brand a')!;
-	const record = vi.fn((event: MouseEvent) => event.defaultPrevented);
+	const record = vi.fn((event: MouseEvent) => {
+		const preventedByApp = event.defaultPrevented;
+		// Observe the application decision before jsdom tries a real tab navigation.
+		event.preventDefault();
+		return preventedByApp;
+	});
 	document.body.addEventListener('click', record);
 	try {
 		fireEvent.click(link, { ctrlKey: true });
@@ -398,6 +403,8 @@ it('keeps site links and current page visible in the rail and filters admin-only
 	expect(await screen.findByText('page-sites')).toBeDefined();
 	expect(screen.queryByRole('link', { name: zh['nav.users'] })).toBeNull();
 	expect(screen.queryByRole('link', { name: zh['nav.logs'] })).toBeNull();
+	expect(screen.queryByRole('link', { name: zh['nav.server'] })).toBeNull();
+	expect(screen.queryByRole('link', { name: zh['nav.caddyApps'] })).toBeNull();
 	expect(screen.getByRole('link', { name: zh['nav.appearance'] })).toBeDefined();
 });
 
