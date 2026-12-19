@@ -21,6 +21,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/server/storage/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "images" | "releases";
+            };
+            cookie?: never;
+        };
+        /** Inspect Docker images or local Manager releases and identify protected entries */
+        get: operations["getServerStorage"];
+        put?: never;
+        /**
+         * Remove selected unreferenced items after rechecking the complete inventory
+         * @description The privileged supervisor rechecks the inventory and refuses protected IDs.
+         *     A successful request returns a per-item receipt. If the outcome is unknown,
+         *     read the original receipt before considering another removal.
+         */
+        post: operations["removeServerStorage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/server": {
         parameters: {
             query?: never;
@@ -2726,6 +2751,29 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        StorageInventory: {
+            enabled: boolean;
+            revision?: string;
+            items: {
+                id: string;
+                label: string;
+                /** @description Logical item size. Docker layers may be shared. */
+                bytes: number;
+                /** Format: date-time */
+                createdAt?: string;
+                /** @enum {string} */
+                protected?: "current" | "previous" | "console" | "previousConsole" | "dependency" | "unmanaged" | "container" | "shared" | "policy" | "reserved";
+            }[];
+            last?: {
+                /** Format: date-time */
+                startedAt: string;
+                /** Format: date-time */
+                completedAt?: string;
+                selected: string[];
+                removed: string[];
+                failed: string[];
+            };
+        };
         HostSnapshot: {
             /** Format: date-time */
             sampledAt: string;
@@ -3369,7 +3417,7 @@ export interface components {
              * @description Stable error code for this response.
              * @enum {string}
              */
-            code: "unauthenticated" | "update_unavailable" | "update_rejected" | "preview_closed" | "caddy_unavailable" | "caddy_invalid" | "caddy_deployment_disabled" | "caddy_validation_failed" | "caddy_capability_denied" | "operator_registration_required" | "source_config_changed" | "site_kind_unsupported" | "caddy_runtime_uncertain" | "caddy_state_conflict" | "catalog_unavailable" | "site_kind_mismatch" | "last_admin" | "last_owner" | "last_passkey" | "self_management" | "account_conflict" | "csrf_token_invalid" | "origin_rejected" | "forbidden" | "not_found" | "invalid_site_id" | "invalid_permit" | "permit_used" | "permit_expired" | "bootstrap_closed" | "challenge_invalid" | "credential_rejected" | "validation_error" | "invalid_json" | "invalid_if_match" | "precondition_required" | "precondition_failed" | "request_too_large" | "unsupported_media_type" | "theme_not_found" | "theme_in_use" | "theme_install_busy" | "invalid_theme_config" | "theme_contracts_unavailable" | "no_theme_selected" | "invalid_id" | "preview_unavailable" | "build_runner_unavailable" | "build_not_succeeded" | "build_not_found" | "artifact_not_found" | "artifact_protected" | "artifact_referenced" | "artifact_cleanup_incomplete" | "artifact_cleanup_unavailable" | "publish_unavailable" | "deployment_disabled" | "build_not_publishable" | "release_build_conflict" | "release_not_found" | "release_not_rollbackable" | "no_live_release" | "invalid_code" | "username_taken" | "code_used" | "code_expired" | "code_locked" | "code_purpose_mismatch" | "rate_limited" | "slug_taken" | "provisioning_unavailable" | "passkey_unavailable" | "edge_apply_failed" | "content_unavailable" | "content_exists" | "invalid_content_path" | "photo_in_use" | "reference_scan_failed" | "edge_unavailable" | "internal_error";
+            code: "unauthenticated" | "update_unavailable" | "update_rejected" | "storage_changed" | "storage_unavailable" | "preview_closed" | "caddy_unavailable" | "caddy_invalid" | "caddy_deployment_disabled" | "caddy_validation_failed" | "caddy_capability_denied" | "operator_registration_required" | "source_config_changed" | "site_kind_unsupported" | "caddy_runtime_uncertain" | "caddy_state_conflict" | "catalog_unavailable" | "site_kind_mismatch" | "last_admin" | "last_owner" | "last_passkey" | "self_management" | "account_conflict" | "csrf_token_invalid" | "origin_rejected" | "forbidden" | "not_found" | "invalid_site_id" | "invalid_permit" | "permit_used" | "permit_expired" | "bootstrap_closed" | "challenge_invalid" | "credential_rejected" | "validation_error" | "invalid_json" | "invalid_if_match" | "precondition_required" | "precondition_failed" | "request_too_large" | "unsupported_media_type" | "theme_not_found" | "theme_in_use" | "theme_install_busy" | "invalid_theme_config" | "theme_contracts_unavailable" | "no_theme_selected" | "invalid_id" | "preview_unavailable" | "build_runner_unavailable" | "build_not_succeeded" | "build_not_found" | "artifact_not_found" | "artifact_protected" | "artifact_referenced" | "artifact_cleanup_incomplete" | "artifact_cleanup_unavailable" | "publish_unavailable" | "deployment_disabled" | "build_not_publishable" | "release_build_conflict" | "release_not_found" | "release_not_rollbackable" | "no_live_release" | "invalid_code" | "username_taken" | "code_used" | "code_expired" | "code_locked" | "code_purpose_mismatch" | "rate_limited" | "slug_taken" | "provisioning_unavailable" | "passkey_unavailable" | "edge_apply_failed" | "content_unavailable" | "content_exists" | "invalid_content_path" | "photo_in_use" | "reference_scan_failed" | "edge_unavailable" | "internal_error";
             detail?: string;
             /** @description Blocking references when theme version removal returns `theme_in_use`. */
             references?: components["schemas"]["ThemeVersionReference"][];
@@ -4253,6 +4301,17 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description Inventory and the latest local cleanup receipt for this category. */
+        ServerStorage: {
+            headers: {
+                /** @description Strong inventory revision when enabled. */
+                ETag?: string;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["StorageInventory"];
+            };
+        };
         /** @description Delegated sections only. An empty list indicates no application settings have been delegated. */
         CaddyApps: {
             headers: {
@@ -4448,6 +4507,57 @@ export interface operations {
                     "text/plain": string;
                 };
             };
+        };
+    };
+    getServerStorage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "images" | "releases";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["ServerStorage"];
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    removeServerStorage: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description CSRF token bound to the session. */
+                "X-CSRF-Token": components["parameters"]["CSRFTokenHeader"];
+                /** @description The exact strong ETag of this inventory. */
+                "If-Match": string;
+            };
+            path: {
+                kind: "images" | "releases";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    ids: string[];
+                };
+            };
+        };
+        responses: {
+            200: components["responses"]["ServerStorage"];
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            412: components["responses"]["Problem"];
+            428: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
         };
     };
     getHostInfo: {

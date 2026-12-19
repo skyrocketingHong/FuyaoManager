@@ -102,6 +102,21 @@ func extractArchive(archive, dir string) error {
 }
 
 func verifyRelease(dir, repository string, expected Version) (Manifest, error) {
+	m, err := inspectRelease(dir, repository, expected)
+	if err != nil {
+		return m, err
+	}
+	for _, name := range executableNames {
+		if err := os.Chmod(filepath.Join(dir, name), 0755); err != nil {
+			return m, err
+		}
+	}
+	return m, nil
+}
+
+var executableNames = []string{"fuyao-admin", "fuyao-manager-updater", "fuyao-caddy-control", "fuyao-caddy-inventory", "fuyao-caddy-register"}
+
+func inspectRelease(dir, repository string, expected Version) (Manifest, error) {
 	m, err := readManifest(dir)
 	if err != nil {
 		return m, err
@@ -150,7 +165,7 @@ func verifyRelease(dir, repository string, expected Version) (Manifest, error) {
 	if len(seen) != len(m.Files) {
 		return m, errors.New("release file missing")
 	}
-	for _, name := range []string{"fuyao-admin", "fuyao-manager-updater", "fuyao-caddy-control", "fuyao-caddy-inventory", "fuyao-caddy-register"} {
+	for _, name := range executableNames {
 		if !seen[name] {
 			return m, errors.New("release executable missing")
 		}
@@ -162,9 +177,6 @@ func verifyRelease(dir, repository string, expected Version) (Manifest, error) {
 		_ = binary.Close()
 		if !valid {
 			return m, errors.New("release executable architecture invalid")
-		}
-		if err := os.Chmod(filepath.Join(dir, name), 0755); err != nil {
-			return m, err
 		}
 	}
 	for _, name := range []string{"frontend/dist/index.html", "contracts/openapi/openapi.yaml", "backend/go.mod"} {

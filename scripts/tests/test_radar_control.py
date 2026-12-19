@@ -76,6 +76,23 @@ class RadarControlTest(unittest.TestCase):
                 self.assertEqual(verify.call_args_list, [call(CANDIDATE), call(CURRENT)])
                 self.assertEqual([args.args[0] for args in compose.call_args_list], [CANDIDATE, CURRENT])
 
+    def test_successful_deployment_reserves_its_rollback_image(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            pending = root / "admitted"
+            pending.write_text(CANDIDATE, encoding="ascii")
+            with (
+                patch.object(module, "ROOT", root),
+                patch.object(module, "ADMITTED", pending),
+                patch.object(module, "legacy_quiesced", return_value=True),
+                patch.object(module, "assert_image_loaded"),
+                patch.object(module, "container", return_value={"image": CURRENT, "state": "running"}),
+                patch.object(module, "compose"),
+                patch.object(module, "report"),
+            ):
+                module.deploy()
+                self.assertEqual(module.read_image(root / "previous-image"), CURRENT)
+
     def test_active_legacy_timer_blocks_deploy_before_docker(self):
         with tempfile.TemporaryDirectory() as directory:
             pending = Path(directory) / "admitted"

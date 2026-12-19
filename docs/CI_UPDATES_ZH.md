@@ -54,3 +54,24 @@ fuyao-manager-updater stage ARCHIVE NEW_RELEASE_DIR OWNER/REPO COMMIT RUN_ID ATT
 首次接入由运维人员执行。`/usr/bin/caddy` 应解析到普通可执行文件 `<更新器根目录>/caddy/caddy`。该文件及其父目录须由 root 持有，组和其他用户无写权限。如果 `/usr/bin/caddy` 属于发行版软件包，使用包管理器的 diversion 或 alternatives 机制保留原安装。先备份原程序，保留权限复制到受管路径，再将原执行路径指向受管文件。选择维护窗口重启 `caddy.service`，确认其 MainPID 使用受管程序。systemd 单元须授予服务绑定所配置端口的权限。沿用 `/etc/caddy/Caddyfile` 完整配置和 `/run/caddy/admin.sock` 私有管理套接字。
 
 点击「检查 Caddy 版本」，再点击「更新 Caddy」。更新器按已检查的 GitHub Release 核对压缩包 SHA-256。在 Caddy 配置部署共用锁内，更新器比对非标准模块，以服务账号校验并适配完整配置。旧程序保存在 `<更新器根目录>/caddy/caddy.previous`。原子替换并重启后，更新器检查运行中程序与生效配置。若自定义安装的模块或适配结果会变化，需由运维人员维护。重启失败时，在「活动」查看原任务的恢复结果。若需人工恢复，修复服务后点击「检查 Caddy 版本」，核验已恢复的目标版本或上一版。
+
+## 清理旧镜像与程序版本
+
+平台管理员打开“服务器”，在“Docker 镜像”或“程序版本”中刷新清单。先核对名称、标识、大小和保护原因，再选中要删除的条目。每批最多 50 项。确认框列出本批完整标识，默认焦点位于取消按钮。删除后请核对每一项回执和磁盘可用量。镜像标称大小包含共享层，不能作为实际释放量。失败或连接中断时先刷新清单，按原标识核对上次清理，不自动重发。
+
+更新器的[配置示例](../deploy/fuyao-admin/updater.example.json)默认关闭这两种清理能力。上线前备份现有配置、程序和回退指针，安装同版更新器，由运维在 root 持有的配置内设置 `storage`，重启独立更新器后重新读取清单。启用前核对主题来源和历史构建依赖。以下配置仅展示授权形式，按实际仓库替换。
+
+```json
+{
+  "storage": {
+    "releases": true,
+    "dockerRepositories": ["registry.example.test/team/service"],
+    "keepImages": ["registry.example.test/team/service:rollback"]
+  }
+}
+```
+
+- `dockerRepositories` 按 Docker 返回的仓库名完全匹配，不含标签，不支持通配符。空列表关闭镜像清理。`keepImages` 可填完整标签、镜像 ID 或仓库摘要。管理服务只访问更新器的固定能力。仅更新器经本机 Unix socket 查询 Docker Engine，禁止向管理服务授予 Docker socket 或通用 sudo。
+- 镜像清理保护运行及停止容器的引用、未授权仓库、没有唯一标签的镜像、额外摘要、运维保留项和 Radar 的待部署、已受理及回滚镜像。管理 Radar 前先更新固定控制程序，首次迁移时将原回退镜像放入 `keepImages`。后续成功部署记录上一镜像。删除按完整镜像 ID 进行，不强制删除，不递归清理父镜像，不处理缓存、容器或卷。
+- `releases` 仅允许处理更新器版本目录下符合 CI 身份的完整程序包。程序和控制台各自的当前与回退版本、主题登记及历史构建仍引用的目录受保护。非标准目录、缺少可信清单、包含异常链接或无法通过摘要校验的版本不可删除。更新、回滚或恢复待处理时不受理清理。程序包与站点发布、备份和日志分开管理。
+- 删除前重新核对管理员会话、CSRF、清单强 ETag、整批对象及占用。更新器在 `update/cleanup-images.json` 和 `update/cleanup-releases.json` 分别保留最近一次清理回执。中断时可能只完成部分条目，未核实的条目显示“待核对”。撤销能力时恢复原配置并重启更新器。删除不可撤销，需要时从可信来源重新取得对应镜像或程序包。

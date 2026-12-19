@@ -462,6 +462,8 @@ func (m *Manager) refreshCatalog(ctx context.Context) {
 
 func (m *Manager) Handler() http.Handler {
 	mux := http.NewServeMux()
+	mux.HandleFunc("POST /storage/list", m.storageHandler)
+	mux.HandleFunc("POST /storage/remove", m.storageHandler)
 	mux.HandleFunc("GET /info", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-store")

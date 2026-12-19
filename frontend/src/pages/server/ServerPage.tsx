@@ -3,7 +3,7 @@ import { Alert, Empty, Progress, Switch } from 'antd';
 import { RefreshButton, RetryButton } from '../../components/ActionButton';
 import DataTable from '../../components/DataTable';
 import { Panel, TablePanel } from '../../components/Panel';
-import { usePageHeader } from '../../components/PageHeader';
+import { PageTabs, usePageHeader } from '../../components/PageHeader';
 import PageLoading from '../../components/PageLoading';
 import StatusTag from '../../components/StatusTag';
 import { useAdminQuery } from '../../lib/admin/requests';
@@ -11,6 +11,8 @@ import { bytes, timeText } from '../../lib/admin/presentation';
 import { api } from '../../lib/api/client';
 import type { components } from '../../lib/api/schema';
 import { i18nSnapshot, t } from '../../lib/i18n';
+import { queryChoice, usePageQuery } from '../../lib/navigation/query';
+import StoragePage from './StoragePage';
 import './server.css';
 
 type Snapshot = components['schemas']['HostSnapshot'];
@@ -199,6 +201,27 @@ function Metrics({ data }: { data: Snapshot }) {
 }
 
 export default function ServerPage() {
+	const [params, setParams] = usePageQuery();
+	const tabs = ['overview', 'images', 'releases'] as const;
+	const tab = queryChoice(params, 'tab', tabs, 'overview');
+	const leading = (
+		<PageTabs
+			value={tab}
+			ariaLabel={t('nav.server')}
+			options={tabs.map((value) => ({ value, label: t(`storage.${value}`) }))}
+			onChange={(value) => setParams({ tab: value === 'overview' ? null : value })}
+		/>
+	);
+	const header = usePageHeader({ leading });
+	return (
+		<>
+			{!header && leading}
+			{tab === 'overview' ? <Overview /> : <StoragePage key={tab} kind={tab} />}
+		</>
+	);
+}
+
+function Overview() {
 	const { data, error, loading, reload } = useAdminQuery(load, { retainOnError: true });
 	const [auto, setAuto] = useState(true);
 	useEffect(() => {

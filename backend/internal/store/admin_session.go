@@ -30,3 +30,18 @@ func (s *Store) withActiveAdminSession(ctx context.Context, auth AuthSession, ch
 	}
 	return change(tx)
 }
+
+// WithReleaseCleanup blocks registration changes until the updater finishes
+// consuming the protected source paths. No source path reaches the browser.
+func (s *Store) WithReleaseCleanup(ctx context.Context, auth AuthSession, remove func([]model.Theme) error) error {
+	return s.withActiveAdminSession(ctx, auth, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, "LOCK TABLE themes IN SHARE MODE"); err != nil {
+			return err
+		}
+		themes, err := listThemes(ctx, tx)
+		if err != nil {
+			return err
+		}
+		return remove(themes)
+	})
+}

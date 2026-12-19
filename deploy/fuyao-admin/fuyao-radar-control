@@ -276,6 +276,8 @@ def deploy():
     report(f"Deploying {image}")
     try:
         compose(image, *wait_args)
+        if previous and previous["image"] != image:
+            write_control_file(ROOT / "previous-image", previous["image"])
         report(f"Deployed {image}")
     except Failure:
         report(f"Deployment failed for {image}; restoring previous container", error=True)

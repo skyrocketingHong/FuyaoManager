@@ -113,3 +113,24 @@ The **Caddy** section in Platform updates checks the installed daemon against th
 Enrollment is an operator action. The updater expects `/usr/bin/caddy` to resolve to the regular executable `<updater root>/caddy/caddy`. That executable and its ancestors must be root-owned and unwritable by group or others. Use the host package manager’s diversion or alternatives mechanism when it owns `/usr/bin/caddy`. First preserve the installed binary, copy it with its permissions to the managed path, and point the original executable path there. Restart `caddy.service` in a maintenance window and confirm that its MainPID is running the managed executable. The service needs permission to bind its configured ports via the systemd unit. Keep the complete configuration at `/etc/caddy/Caddyfile` and the private admin socket at `/run/caddy/admin.sock`.
 
 Choose **Check Caddy version**, then **Update Caddy**. The updater verifies the archive SHA-256 against the checked GitHub release, compares nonstandard modules, and validates and adapts the full configuration as the service user under the shared Caddy deployment lock. It keeps the previous binary at `<updater root>/caddy/caddy.previous`, replaces the executable atomically, restarts Caddy and checks the running executable and active configuration. Custom installations whose modules or adapted configuration would change require operator maintenance. For a failed restart, refresh **Activity** to read the original result. If recovery requires intervention, restore Caddy as the operator and choose **Check Caddy version** to verify the repaired target or previous version.
+
+## Remove old images and Manager releases
+
+Open **Server** as a platform administrator and refresh **Docker images** or **Manager releases**. Check names, IDs, sizes and protection reasons before selecting up to 50 items. The confirmation lists the full selection and initially focuses Cancel. Check each result and the available disk space afterwards. Logical image sizes include shared layers. After a failure or interruption, refresh the inventory and match the original IDs to the last receipt before making another selection. The console never automatically resubmits a removal.
+
+The [updater example](../deploy/fuyao-admin/updater.example.json) disables both capabilities. Back up configuration, packages and rollback pointers, install the matching updater, set `storage` in the root-owned configuration and restart the independent updater. Check registered theme sources and historical build dependencies, then read the inventory again. Replace the sample repository with one approved for the installation.
+
+```json
+{
+  "storage": {
+    "releases": true,
+    "dockerRepositories": ["registry.example.test/team/service"],
+    "keepImages": ["registry.example.test/team/service:rollback"]
+  }
+}
+```
+
+- Match `dockerRepositories` exactly as reported by Docker, without tags or wildcards. An empty list disables image cleanup. Use full tags, image IDs or repository digests in `keepImages`. The management service calls a fixed updater capability. Only the updater accesses Docker Engine through the local Unix socket. Never grant the application access to the Docker socket or general sudo.
+- Protect references held by running and stopped containers, repositories outside policy, images without a unique tag, additional digests, operator reservations and Radar's staged, admitted and rollback images. Install the matching Radar controller and reserve any existing rollback image in `keepImages` before enabling that repository. Later successful deployments record the previous image. Delete by full image ID with force and recursive parent deletion disabled. Caches, containers and volumes stay intact.
+- `releases` covers verified CI packages in the updater's release tree. Preserve the current and previous service and console releases, theme sources and historical build dependencies. Unmanaged directories, missing manifests, unexpected links and digest failures block removal. The operation lock excludes updates, rollbacks and pending recovery. Website releases, backups and logs stay separate.
+- Admission rechecks the administrator session, CSRF token, strong inventory ETag, the entire selection and current references. The updater retains the latest receipts in `update/cleanup-images.json` and `update/cleanup-releases.json`. An interruption can leave a partial batch. Unverified entries remain marked. Restore the previous settings and restart the updater to revoke cleanup. Deletions cannot be undone. Reacquire an exact image or package from a trusted source if needed.

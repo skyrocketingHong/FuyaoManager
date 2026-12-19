@@ -7,6 +7,8 @@ func (a *API) routesPlatform() []RouteSpec {
 		{http.MethodGet, "/api/v1/version", "getApplicationVersion", a.handleApplicationVersion},
 		{http.MethodGet, "/api/v1/admin/updates", "getPlatformUpdates", a.requireFullScope(a.adminRoute(a.handlePlatformUpdates))},
 		{http.MethodPost, "/api/v1/admin/updates", "managePlatformUpdates", a.requireFullScope(a.withCSRF(a.adminRoute(a.handleUpdateAction)))},
+		{http.MethodGet, storageAPI, "getServerStorage", a.requireFullScope(a.adminRoute(a.handleStorage))},
+		{http.MethodPost, storageAPI, "removeServerStorage", a.requireFullScope(a.withCSRF(a.adminRoute(a.handleStorage)))},
 		{http.MethodGet, hostAPI, "getHostInfo", a.requireFullScope(a.adminRoute(a.handleHostInfo))},
 		{http.MethodGet, caddyAppsAPI, "getCaddyApps", a.requireFullScope(a.adminRoute(a.handleCaddyApps))},
 		{http.MethodPost, caddyAppsAPI + "/validate", "validateCaddyApp", a.requireFullScope(a.withCSRF(a.adminRoute(a.handleCaddyApps)))},

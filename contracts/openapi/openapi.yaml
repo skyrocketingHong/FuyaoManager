@@ -103,6 +103,68 @@ paths:
                   version: { type: string }
                   commit: { type: string }
                   builtAt: { type: string }
+  /api/v1/admin/server/storage/{kind}:
+    parameters:
+      - name: kind
+        in: path
+        required: true
+        schema: { type: string, enum: [images, releases] }
+    get:
+      operationId: getServerStorage
+      summary: Inspect Docker images or local Manager releases and identify protected entries
+      tags: [Services]
+      x-required-platform-role: admin
+      x-min-backend-version: 0.22.0
+      security: [{ sessionCookie: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/ServerStorage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+    post:
+      operationId: removeServerStorage
+      summary: Remove selected unreferenced items after rechecking the complete inventory
+      description: |
+        The privileged supervisor rechecks the inventory and refuses protected IDs.
+        A successful request returns a per-item receipt. If the outcome is unknown,
+        read the original receipt before considering another removal.
+      tags: [Services]
+      x-required-platform-role: admin
+      x-min-backend-version: 0.22.0
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters:
+        - $ref: '#/components/parameters/CSRFTokenHeader'
+        - name: If-Match
+          in: header
+          required: true
+          description: The exact strong ETag of this inventory.
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [ids]
+              properties:
+                ids:
+                  type: array
+                  minItems: 1
+                  maxItems: 50
+                  uniqueItems: true
+                  items: { type: string, pattern: '^(sha256:)?[0-9a-f]{64}$' }
+      responses:
+        '200': { $ref: '#/components/responses/ServerStorage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '412': { $ref: '#/components/responses/Problem' }
+        '428': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
   /api/v1/admin/server:
     get:
       operationId: getHostInfo
@@ -6419,6 +6481,15 @@ components:
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
+    ServerStorage:
+      description: Inventory and the latest local cleanup receipt for this category.
+      headers:
+        ETag:
+          description: Strong inventory revision when enabled.
+          schema: { type: string }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/StorageInventory' }
     CaddyApps:
       description: Delegated sections only. An empty list indicates no application settings have been delegated.
       headers:
@@ -6507,6 +6578,34 @@ components:
             $ref: '#/components/schemas/Problem'
 
   schemas:
+    StorageInventory:
+      type: object
+      required: [enabled, items]
+      properties:
+        enabled: { type: boolean }
+        revision: { type: string }
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, label, bytes]
+            properties:
+              id: { type: string }
+              label: { type: string }
+              bytes: { type: integer, description: Logical item size. Docker layers may be shared. }
+              createdAt: { type: string, format: date-time }
+              protected:
+                type: string
+                enum: [current, previous, console, previousConsole, dependency, unmanaged, container, shared, policy, reserved]
+        last:
+          type: object
+          required: [startedAt, selected, removed, failed]
+          properties:
+            startedAt: { type: string, format: date-time }
+            completedAt: { type: string, format: date-time }
+            selected: { type: array, items: { type: string } }
+            removed: { type: array, items: { type: string } }
+            failed: { type: array, items: { type: string } }
     HostSnapshot:
       type: object
       required: [sampledAt, platform, architecture, logicalCPUs, disks, networks, processUptime, goVersion, maxProcs, goroutines, heapBytes]
@@ -7358,6 +7457,8 @@ components:
             - unauthenticated
             - update_unavailable
             - update_rejected
+            - storage_changed
+            - storage_unavailable
             - preview_closed
             - caddy_unavailable
             - caddy_invalid

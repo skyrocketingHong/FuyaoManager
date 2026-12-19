@@ -17,12 +17,13 @@ var shaPattern = regexp.MustCompile(`^[a-f0-9]{40}$`)
 var repositoryPattern = regexp.MustCompile(`^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$`)
 
 type Config struct {
-	Repository     string `json:"repository"`
-	Root           string `json:"root"`
-	Socket         string `json:"socket"`
-	Group          string `json:"group"`
-	HealthURL      string `json:"healthUrl"`
-	PrepareCommand string `json:"prepareCommand"`
+	Storage        StoragePolicy `json:"storage,omitempty"`
+	Repository     string        `json:"repository"`
+	Root           string        `json:"root"`
+	Socket         string        `json:"socket"`
+	Group          string        `json:"group"`
+	HealthURL      string        `json:"healthUrl"`
+	PrepareCommand string        `json:"prepareCommand"`
 }
 
 func (c Config) Validate() error {

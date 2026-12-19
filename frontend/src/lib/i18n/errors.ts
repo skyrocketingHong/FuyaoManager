@@ -3,6 +3,8 @@ import type { MessageKey } from './index';
 import { ApiError } from '../api/client';
 
 const codeToKey: Record<string, MessageKey> = {
+	storage_unavailable: 'storage.unavailable',
+	storage_changed: 'storage.changed',
 	radar_unavailable: 'radar.unavailable',
 	radar_operation_busy: 'radar.operationBusy',
 	radar_operation_rejected: 'radar.operationRejected',
