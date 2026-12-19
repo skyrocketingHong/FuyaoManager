@@ -1,3 +1,4 @@
+import { useLoginWave } from '../../components/auth/useLoginWave';
 import AuthLayout from '../../components/auth/AuthLayout';
 import { authDestination, requestedWorkspace } from '../../lib/navigation/query';
 /**
@@ -74,15 +75,18 @@ function CodeRedeemForm({ onDone, busy, blocked = false, onBusyChange }: {
 	blocked?: boolean;
 	onBusyChange: (busy: boolean) => void;
 }) {
+	const wave = useLoginWave();
 	const [errorKey, setErrorKey] = useState<MessageKey | null>(null);
 	const session = useSyncExternalStore(subscribeSession, sessionSnapshot);
 
 	async function handleExchange(values: CodeForm) {
 		if (busy || blocked) return;
+		const play = wave.prepare();
 		onBusyChange(true);
 		setErrorKey(null);
 		try {
 			onDone(await signInWithCode(values.code.trim()));
+			play?.();
 		} catch (err) {
 			setErrorKey(apiErrorKey(err) ?? 'error.generic');
 		} finally {
@@ -102,7 +106,7 @@ function CodeRedeemForm({ onDone, busy, blocked = false, onBusyChange }: {
 			>
 				<Input autoComplete="one-time-code" placeholder="XXXX-XXXX-XXXX-XXXX" allowClear />
 			</Form.Item>
-			<Button type={session.platformInitialized ? 'default' : 'primary'} htmlType="submit" block loading={busy}>
+			<Button {...wave.button} type={session.platformInitialized ? 'default' : 'primary'} htmlType="submit" block loading={busy}>
 				{t('login.action')}
 			</Button>
 			{session.platformInitialized ? (
@@ -120,6 +124,7 @@ export default function LoginPage() {
 	const session = useSyncExternalStore(subscribeSession, sessionSnapshot);
 	const [busy, setBusy] = useState(false);
 	const [redeeming, setRedeeming] = useState(false);
+	const wave = useLoginWave();
 	const [errorKey, setErrorKey] = useState<MessageKey | null>(null);
 	const [showRecovery, setShowRecovery] = useState(false);
 	const recoveryId = useId();
@@ -130,11 +135,13 @@ export default function LoginPage() {
 
 	async function handlePasskey() {
 		if (busy || redeeming) return;
+		const play = wave.prepare();
 		setBusy(true);
 		setErrorKey(null);
 		try {
 			await signInWithPasskey();
 			navigate(next ?? '/sites', { replace: true });
+			play?.();
 		} catch (err) {
 			setErrorKey(webauthnErrorKey(err));
 		} finally {
@@ -160,6 +167,7 @@ export default function LoginPage() {
 					<Alert type="error" showIcon title={t(errorKey)} style={{ marginBottom: 16 }} />
 				) : null}
 				<Button
+					{...wave.button}
 					type="primary"
 					block
 					loading={busy}

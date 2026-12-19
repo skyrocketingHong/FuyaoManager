@@ -463,3 +463,12 @@ code,
 		justify-content: center;
 	}
 }
+
+.auth-login-wave {
+	position: fixed;
+	inset: 0;
+	z-index: 100;
+	inline-size: 100%;
+	block-size: 100%;
+	pointer-events: none;
+}

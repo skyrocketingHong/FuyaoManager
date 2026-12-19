@@ -1,3 +1,4 @@
+import { useLoginWave } from '../../components/auth/useLoginWave';
 import AuthLayout from '../../components/auth/AuthLayout';
 import { authDestination, requestedWorkspace } from '../../lib/navigation/query';
 /**
@@ -40,6 +41,7 @@ export default function BindPasskeyPage() {
 	const navigate = useNavigate();
 	const next = requestedWorkspace(useLocation().search);
 	const session = useSyncExternalStore(subscribeSession, sessionSnapshot);
+	const wave = useLoginWave();
 	const [busy, setBusy] = useState(false);
 	const [errorKey, setErrorKey] = useState<MessageKey | null>(null);
 
@@ -51,11 +53,13 @@ export default function BindPasskeyPage() {
 
 	async function handleBind() {
 		if (busy || !usable) return;
+		const play = wave.prepare();
 		setBusy(true);
 		setErrorKey(null);
 		try {
 			await bindPasskey();
 			navigate(next ?? '/sites', { replace: true });
+			play?.();
 		} catch (err) {
 			// Stay on the page with a retry entry; never loop the authenticator
 			// prompt automatically.
@@ -68,7 +72,7 @@ export default function BindPasskeyPage() {
 	return (
 		<AuthLayout>
 			<Card title={t('bind.title')} className="auth-card">
-				<Typography.Paragraph>
+				<Typography.Paragraph data-wave-private="">
 					{t('bind.description', { username: session.user?.username ?? '' })}
 				</Typography.Paragraph>
 				{!usable ? (
@@ -83,6 +87,7 @@ export default function BindPasskeyPage() {
 					<Alert type="error" showIcon title={t(errorKey)} style={{ marginBottom: 16 }} />
 				) : null}
 				<Button
+					{...wave.button}
 					type="primary"
 					block
 					loading={busy}
