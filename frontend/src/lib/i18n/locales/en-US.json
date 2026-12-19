@@ -1,4 +1,6 @@
 {
+	"storage.backups": "Local backups {size} (read-only)",
+	"storage.eligible": "{count} eligible, nominal size {size}",
 	"storage.title": "Storage cleanup",
 	"storage.overview": "Overview",
 	"storage.images": "Docker images",

@@ -517,7 +517,7 @@ describe('sidebar shell', () => {
 		);
 	});
 
-	it.each(['/users', '/logs'])(
+	it.each(['/users', '/logs', '/server', '/server?tab=images', '/caddy'])(
 		'blocks a member deep link to %s and hides management menus',
 		async (path) => {
 			mockSession = { ...mockSession, user: { ...alice, platformRole: 'member' } };

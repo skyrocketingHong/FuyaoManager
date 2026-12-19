@@ -183,3 +183,35 @@ func (m *Manager) removeRelease(item StorageItem, refs []string) error {
 	}
 	return nil
 }
+
+// Count regular-file lengths only. The backup directory and its contents are
+// never storage items, and symlinks never extend the accounting scope.
+func backupBytes(ctx context.Context, root string) *int64 {
+	base := filepath.Join(root, "backups")
+	info, err := os.Lstat(base)
+	if err != nil || !info.IsDir() {
+		return nil
+	}
+	var total int64
+	err = filepath.WalkDir(base, func(_ string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		if !entry.Type().IsRegular() {
+			return nil
+		}
+		file, err := entry.Info()
+		if err != nil {
+			return err
+		}
+		total += file.Size()
+		return nil
+	})
+	if err != nil {
+		return nil
+	}
+	return &total
+}

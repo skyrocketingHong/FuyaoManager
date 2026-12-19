@@ -47,10 +47,11 @@ type StorageReceipt struct {
 }
 
 type StorageView struct {
-	Enabled  bool            `json:"enabled"`
-	Items    []StorageItem   `json:"items"`
-	Revision string          `json:"revision,omitempty"`
-	Last     *StorageReceipt `json:"last,omitempty"`
+	BackupBytes *int64          `json:"backupBytes,omitempty"`
+	Enabled     bool            `json:"enabled"`
+	Items       []StorageItem   `json:"items"`
+	Revision    string          `json:"revision,omitempty"`
+	Last        *StorageReceipt `json:"last,omitempty"`
 }
 
 // References can only add protections. No local path or Docker argument is
@@ -79,6 +80,7 @@ func (m *Manager) storageInventory(ctx context.Context, req StorageRequest) (Sto
 		view.Enabled = m.cfg.Storage.Releases
 		if view.Enabled {
 			view.Items, err = m.releaseInventory(ctx, req.References)
+			view.BackupBytes = backupBytes(ctx, m.cfg.Root)
 		}
 	case StorageImages:
 		view.Enabled = len(m.cfg.Storage.DockerRepositories) > 0

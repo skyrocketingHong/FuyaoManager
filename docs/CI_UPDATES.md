@@ -116,7 +116,7 @@ Choose **Check Caddy version**, then **Update Caddy**. The updater verifies the 
 
 ## Remove old images and Manager releases
 
-Open **Server** as a platform administrator and refresh **Docker images** or **Manager releases**. Check names, IDs, sizes and protection reasons before selecting up to 50 items. The confirmation lists the full selection and initially focuses Cancel. Check each result and the available disk space afterwards. Logical image sizes include shared layers. After a failure or interruption, refresh the inventory and match the original IDs to the last receipt before making another selection. The console never automatically resubmits a removal.
+Open **Server** as a platform administrator and refresh **Docker images** or **Manager releases**. Check names, IDs, sizes and protection reasons before selecting up to 50 items. The confirmation lists the full selection and initially focuses Cancel. Check each result and the available disk space afterwards. Logical image sizes include shared layers. The releases tab reports local backup file lengths separately. Backups are read-only and never selectable. After a failure or interruption, refresh the inventory and match the original IDs to the last receipt before making another selection. The console never automatically resubmits a removal.
 
 The [updater example](../deploy/fuyao-admin/updater.example.json) disables both capabilities. Back up configuration, packages and rollback pointers, install the matching updater, set `storage` in the root-owned configuration and restart the independent updater. Check registered theme sources and historical build dependencies, then read the inventory again. Replace the sample repository with one approved for the installation.
 

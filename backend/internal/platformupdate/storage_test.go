@@ -210,3 +210,21 @@ func TestDockerInventoryUsesAllContainersAndNoForce(t *testing.T) {
 		t.Fatal(err, deletes.Load())
 	}
 }
+
+func TestBackupTotalsExcludeExternalTargetsAndNeverEnterCleanup(t *testing.T) {
+	m, _ := storageFixture(t)
+	base := filepath.Join(m.cfg.Root, "backups")
+	if err := os.Mkdir(base, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(base, "backup"), []byte("saved"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(m.cfg.Root, "releases"), filepath.Join(base, "outside")); err != nil {
+		t.Fatal(err)
+	}
+	view, err := m.storage(t.Context(), StorageRequest{Kind: StorageReleases}, false)
+	if err != nil || view.BackupBytes == nil || *view.BackupBytes != 5 || len(view.Items) != 7 {
+		t.Fatal("unexpected storage accounting", view.BackupBytes, err)
+	}
+}

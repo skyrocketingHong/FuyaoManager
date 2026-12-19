@@ -7,7 +7,7 @@ import { bytes, timeText } from '../../lib/admin/presentation';
 import { t } from '../../lib/i18n';
 import { useConfirmDialog } from '../../lib/ui/confirmation';
 import { RefreshButton, RetryButton } from '../../components/ActionButton';
-import { MetaStack } from '../../components/Metadata';
+import { InlineMeta, MetaStack } from '../../components/Metadata';
 import { TableText } from '../../components/TableText';
 import { TablePanel } from '../../components/Panel';
 import { usePageHeader } from '../../components/PageHeader';
@@ -150,6 +150,19 @@ export default function StoragePage({ kind }: { kind: 'images' | 'releases' }) {
 		);
 	if (!view) return <PageLoading />;
 	if (!view.enabled) return <Empty description={t('storage.off')} />;
+	const eligible = view.items.filter((item) => !item.protected);
+	const stats = (
+		<InlineMeta
+			className="subtle"
+			items={[
+				t('storage.eligible', {
+					count: eligible.length,
+					size: bytes(eligible.reduce((sum, item) => sum + item.bytes, 0))
+				}),
+				view.backupBytes != null && t('storage.backups', { size: bytes(view.backupBytes) })
+			]}
+		/>
+	);
 	return (
 		<div className="page-stack">
 			{!header && (
@@ -169,7 +182,7 @@ export default function StoragePage({ kind }: { kind: 'images' | 'releases' }) {
 			)}
 			{selected.length > 50 && <Alert type="warning" showIcon title={t('storage.tooMany')} />}
 			<span className="subtle">{t(`storage.scope.${kind}`)}</span>
-			<TablePanel title={title}>
+			<TablePanel title={title} tags={stats}>
 				<DataTable<Item>
 					rowKey="id"
 					dataSource={view.items}

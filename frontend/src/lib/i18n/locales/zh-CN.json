@@ -1,4 +1,6 @@
 {
+	"storage.backups": "本地备份 {size}（只读）",
+	"storage.eligible": "可选 {count} 项，标称大小 {size}",
 	"storage.title": "存储清理",
 	"storage.overview": "运行概况",
 	"storage.images": "Docker 镜像",

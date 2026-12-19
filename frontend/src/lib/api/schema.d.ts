@@ -2754,6 +2754,8 @@ export interface components {
         StorageInventory: {
             enabled: boolean;
             revision?: string;
+            /** @description Read-only logical size of local backup files when available. */
+            backupBytes?: number;
             items: {
                 id: string;
                 label: string;
