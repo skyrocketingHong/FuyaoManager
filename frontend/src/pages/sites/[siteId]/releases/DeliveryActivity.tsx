@@ -54,7 +54,7 @@ function failureDetail(failure: NonNullable<Release['failure']>) {
 		failure.missingArtifacts?.length && `${t('releases.failureMissing.artifacts')}: ${failure.missingArtifacts.join(', ')}`,
 		failure.missingCapabilities?.length && `${t('releases.failureMissing.capabilities')}: ${failure.missingCapabilities.join(', ')}`,
 		failure.missingUrlConventions?.length && `${t('releases.failureMissing.urlConventions')}: ${failure.missingUrlConventions.join(', ')}`
-	].filter(Boolean).join(' · ');
+	].filter(Boolean).join('\n');
 }
 
 function releaseStatus(release: Release, currentId?: string) {
@@ -85,13 +85,13 @@ function recordDetails(row: DeliveryRow) {
 			<Typography.Text code copyable={{ text: record.id }}>{record.id}</Typography.Text>
 			{row.kind === 'build' && row.record.theme && (
 				<>
-					<span>{t('builds.siteSettingsRevision')} · {row.record.siteSettingsRevision}</span>
-					<span>{t('builds.themeRevision')} · {row.record.themeSelectionRevision}</span>
+					<span>{t('builds.siteSettingsRevision')} {row.record.siteSettingsRevision}</span>
+					<span>{t('builds.themeRevision')} {row.record.themeSelectionRevision}</span>
 				</>
 			)}
 			{digest && <><span>{t('builds.inputDigests')}</span><VersionText>{digest}</VersionText></>}
 			{row.kind === 'release' && row.record.reasons.length > 0 && (
-				<span>{t('releases.reasons')} · {row.record.reasons.join(', ')}</span>
+				<span>{t('releases.reasons')} {row.record.reasons.join(', ')}</span>
 			)}
 		</div>
 	);
@@ -417,7 +417,7 @@ export default function DeliveryActivity({ site }: { site: Site }) {
 			{(!loaded || (focused && focusedRows.length === 0 && loading)) && !error
 				? <PageLoading spec="page" label={t('common.loading')} />
 				: loaded && <>
-				{current && <Alert type="success" showIcon title={`${t('releases.current')} · ${artifactLabel(current.release)}`} />}
+				{current && <Alert type="success" showIcon title={t('releases.current')} description={artifactLabel(current.release)} />}
 				{focused && focusedRows.length === 0 && !error ? (
 					<Alert type="info" showIcon title={t(releaseId ? 'error.releaseNotFound' : taskId ? 'delivery.taskNotFound' : 'error.buildNotFound')} />
 				) : <TablePanel className="fill-height">

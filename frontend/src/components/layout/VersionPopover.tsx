@@ -11,8 +11,8 @@ import {
 	type KeyboardEvent,
 	type ReactNode
 } from 'react';
-import { surfaceEasing, type SurfaceInput } from '../../lib/ui/anchorMotion';
-import { animatePillBounds, rebasePillBounds, samePillBounds, type PillBounds } from '../../lib/ui/pillMotion';
+import { type SurfaceInput } from '../../lib/ui/anchorMotion';
+import { pillMotionDuration, animatePillBounds, rebasePillBounds, samePillBounds, type PillBounds } from '../../lib/ui/pillMotion';
 
 function reducedMotion() {
 	return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -22,12 +22,8 @@ function hasPopupLayout(rect: DOMRect) {
 	return rect.width > 0 && rect.height > 0 && rect.right > 0 && rect.bottom > 0;
 }
 
-function timingFor(input: SurfaceInput, table: boolean, closing = false) {
-	const mobile = closing ? 375 : table ? 375 : 420;
-	return {
-		duration: input === 'touch' ? mobile : input === 'mouse' ? Math.round(mobile * 2 / 3) : closing ? 180 : table ? 190 : 210,
-		easing: surfaceEasing
-	};
+function timingFor(input: SurfaceInput, closing = false) {
+	return pillMotionDuration(input === 'touch', input === 'keyboard', closing);
 }
 
 export default function VersionPopover({
@@ -52,6 +48,7 @@ export default function VersionPopover({
 	const id = useId();
 	const table = tableTitle !== undefined;
 	const input = useRef<SurfaceInput>('mouse');
+	const initialSurfaceOpacity = useRef(0);
 	const initialOpacity = useRef<string | undefined>(undefined);
 	const animatedPopup = useRef<HTMLElement | undefined>(undefined);
 	const trigger = useRef<HTMLButtonElement>(null);
@@ -64,19 +61,19 @@ export default function VersionPopover({
 	const [closing, setClosing] = useState(false);
 
 	const animateSurface = useCallback((
-		node: HTMLElement, from: PillBounds | undefined, to: PillBounds | undefined, layout: PillBounds, closing = false
+		node: HTMLElement, from: PillBounds | undefined, layout: PillBounds, opacity: number, closing = false
 	) => {
 		if (reducedMotion()) {
 			try {
-				return node.animate([{ opacity: closing ? 1 : 0 }, { opacity: closing ? 0 : 1 }], {
-					duration: 150, easing: 'ease-out', fill: closing ? 'both' : 'backwards'
+				return node.animate([{ opacity }, { opacity: closing ? 0 : 1 }], {
+					duration: 120, easing: 'ease-out', fill: closing ? 'both' : 'backwards'
 				});
 			} catch {
 				return;
 			}
 		}
-		return animatePillBounds(node, from, to, layout, false, closing, timingFor(input.current, table, closing));
-	}, [table]);
+		return animatePillBounds(node, from, trigger.current?.getBoundingClientRect(), layout, closing, timingFor(input.current, closing), opacity);
+	}, []);
 
 	const cancel = useCallback(() => {
 		morph.current?.cancel();
@@ -119,10 +116,12 @@ export default function VersionPopover({
 			previousLayout = layout;
 			const from = previous
 				? rebasePillBounds(surface.getBoundingClientRect(), previous, layout)
-				: (initial.current ?? trigger.current?.getBoundingClientRect());
+				: initial.current;
+			const opacity = previous ? Number(getComputedStyle(surface).opacity || 1) : initialSurfaceOpacity.current;
+			initialSurfaceOpacity.current = 0;
 			initial.current = undefined;
 			morph.current?.cancel();
-			const animation = animateSurface(surface, from, layout, layout);
+			const animation = animateSurface(surface, from, layout, opacity);
 			morph.current = animation;
 			popup.toggleAttribute('data-version-morphing', !!animation);
 			animatedPopup.current = animation ? popup : undefined;
@@ -137,10 +136,11 @@ export default function VersionPopover({
 			if (!previous) {
 				panel.focus({ preventScroll: true });
 				if (animation && !reducedMotion()) {
-					const duration = timingFor(input.current, table).duration / 2;
-					fade.current = panel.firstElementChild?.animate([{ opacity: initialOpacity.current || 0 }, { opacity: 1 }], {
-						delay: duration, duration, easing: 'ease-out', fill: 'backwards'
-					});
+					const below = layout.top >= (trigger.current?.getBoundingClientRect().top ?? 0);
+					fade.current = panel.firstElementChild?.animate([
+						{ opacity: initialOpacity.current || 0, transform: below ? 'translateY(-4px)' : 'translateY(4px)' },
+						{ opacity: 1, transform: 'translateY(0px)' }
+					], { duration: timingFor(input.current), easing: 'ease-out', fill: 'backwards' });
 					void fade.current?.finished.catch(() => {});
 					initialOpacity.current = undefined;
 				}
@@ -164,18 +164,20 @@ export default function VersionPopover({
 	function changeOpen(next: boolean) {
 		if (next === open) return;
 		if (next) {
-			initial.current = (closing ? (surface ?? trigger.current) : trigger.current)?.getBoundingClientRect();
+			initial.current = closing ? surface?.getBoundingClientRect() : undefined;
+			initialSurfaceOpacity.current = closing && surface ? Number(getComputedStyle(surface).opacity || 1) : 0;
 			initialOpacity.current = closing && panel?.firstElementChild ? getComputedStyle(panel.firstElementChild).opacity : undefined;
 			cancel();
 			setClosing(false);
 		} else if (surface && popup) {
 			const layout = popup.getBoundingClientRect();
 			const from = surface.getBoundingClientRect();
+			const surfaceOpacity = Number(getComputedStyle(surface).opacity || 1);
 			const details = panel?.firstElementChild;
 			const opacity = details && getComputedStyle(details).opacity;
 			cancel();
 			const animation = hasPopupLayout(layout)
-				? animateSurface(surface, from, trigger.current?.getBoundingClientRect(), layout, true)
+				? animateSurface(surface, from, layout, surfaceOpacity, true)
 				: undefined;
 			if (animation) {
 				morph.current = animation;
@@ -183,7 +185,7 @@ export default function VersionPopover({
 				animatedPopup.current = popup;
 				if (details && !reducedMotion()) {
 					fade.current = details.animate([{ opacity: opacity || 1 }, { opacity: 0 }], {
-						duration: timingFor(input.current, table, true).duration * 0.3, easing: 'ease-out', fill: 'both'
+						duration: timingFor(input.current, true) * 0.7, easing: 'ease-out', fill: 'both'
 					});
 					void fade.current.finished.catch(() => {});
 				}
@@ -213,6 +215,12 @@ export default function VersionPopover({
 	}
 
 	return (
+		<>
+		{!table && (open || closing) && (
+			<div className="version-popover-backdrop" aria-hidden="true"
+				onPointerDown={event => { event.preventDefault(); event.stopPropagation(); }}
+				onClick={event => { event.preventDefault(); event.stopPropagation(); closeAndFocus(); }} />
+		)}
 		<Popover
 			open={open || closing}
 			onOpenChange={changeOpen}
@@ -263,5 +271,6 @@ export default function VersionPopover({
 				{children}
 			</Button>
 		</Popover>
+		</>
 	);
 }

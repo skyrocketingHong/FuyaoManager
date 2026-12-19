@@ -183,9 +183,9 @@ describe('page change transitions', () => {
 	});
 
 	it.each([
-		['the system asks to reduce motion', 'prefers-reduced-motion'],
-		['the workspace is narrow', 'max-width']
-	])('switches instantly when %s', async (_description, preference) => {
+		['the system asks to reduce motion', 'prefers-reduced-motion', 0],
+		['the workspace is narrow', 'max-width', 1]
+	] as const)('respects the workspace transition policy when %s', async (_description, preference, calls) => {
 		const startViewTransition = installViewTransition();
 		vi.spyOn(window, 'matchMedia').mockImplementation(
 			(query: string) =>
@@ -205,7 +205,7 @@ describe('page change transitions', () => {
 		await act(async () => {
 			fireEvent.click(screen.getByRole('link', { name: 'to-users' }));
 		});
-		expect(startViewTransition).not.toHaveBeenCalled();
+		expect(startViewTransition).toHaveBeenCalledTimes(calls);
 		await waitFor(() => expect(shownLocation()).toBe('/users'));
 	});
 

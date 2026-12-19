@@ -1,0 +1,153 @@
+/* 同级并列的短元数据：line 画细竖线并裁掉折行后行首的竖线，space 只留间距。 */
+.inline-meta {
+	--inline-meta-gap: 12px;
+	--inline-meta-rule: 1px;
+	display: block;
+	min-inline-size: 0;
+	max-inline-size: 100%;
+	overflow-x: clip;
+}
+
+.inline-meta-items {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	row-gap: 4px;
+	/* 行首条目的外边距、竖线和内边距挂到外壳之外，折行后每行首项都从外壳边缘开始。 */
+	margin-inline-start: calc((var(--inline-meta-gap) + var(--inline-meta-rule)) * -1);
+}
+
+.inline-meta-item {
+	min-inline-size: 0;
+	overflow-wrap: anywhere;
+}
+
+.inline-meta-items > .inline-meta-item {
+	margin-inline-start: calc(var(--inline-meta-gap) / 2);
+	padding-inline-start: calc(var(--inline-meta-gap) / 2);
+	border-inline-start: var(--inline-meta-rule) solid transparent;
+}
+
+/* 不支持 overflow: clip 的环境裁不掉行首的竖线，改为只留间距。 */
+@supports (overflow-x: clip) {
+	.inline-meta-items > .inline-meta-item {
+		border-inline-start-color: var(--border);
+	}
+}
+
+.inline-meta--space {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px var(--inline-meta-gap);
+	overflow: visible;
+}
+
+/* 下拉选中后的显示：名称、次级标识与状态标签排在同一行，沿用控件自身的行高与省略。 */
+.option-label-secondary {
+	color: var(--muted-foreground);
+	font-size: 12px;
+}
+
+/* 下拉选项：首行放主名称、次级标识与右侧状态，可选第二行补充信息。 */
+.option-item {
+	display: grid;
+	gap: 2px;
+	min-inline-size: 0;
+	max-inline-size: 100%;
+}
+
+.option-item-main {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	min-inline-size: 0;
+}
+
+.option-item-leading {
+	display: flex;
+	flex: 1 1 auto;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 4px 8px;
+	min-inline-size: 0;
+}
+
+.option-item-primary,
+.option-item-secondary {
+	min-inline-size: 0;
+	overflow-wrap: anywhere;
+}
+
+.option-item-secondary,
+.option-item-description {
+	color: var(--muted-foreground);
+	font-size: 12px;
+}
+
+.option-item-description {
+	line-height: 1.45;
+	min-inline-size: 0;
+	overflow-wrap: anywhere;
+}
+
+.option-item-status {
+	flex: 0 0 auto;
+}
+
+/* 主副两行：首行主信息，次行说明、后果或时间。 */
+.meta-stack {
+	display: grid;
+	gap: 2px;
+	min-inline-size: 0;
+}
+
+.meta-stack-primary,
+.meta-stack-secondary {
+	min-inline-size: 0;
+}
+
+.meta-stack-secondary {
+	color: var(--muted-foreground);
+	font-size: 12px;
+	line-height: 1.45;
+	overflow-wrap: anywhere;
+}
+
+.meta-stack[data-secondary-tone='warning'] .meta-stack-secondary {
+	color: var(--warning, var(--status-warning));
+}
+
+.meta-stack[data-secondary-tone='danger'] .meta-stack-secondary {
+	color: var(--danger, var(--status-danger));
+}
+
+/* 弹窗、抽屉与详情页的主副标题：动作或主题在前，目标对象在后。 */
+.dialog-title {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 8px;
+	min-inline-size: 0;
+}
+
+.dialog-title--stacked {
+	display: grid;
+	gap: 2px;
+}
+
+.dialog-title-title,
+.dialog-title-subject {
+	min-inline-size: 0;
+}
+
+.dialog-title-title {
+	font-weight: 600;
+}
+
+.dialog-title-subject {
+	color: var(--muted-foreground);
+	font-weight: 400;
+	overflow-wrap: anywhere;
+}

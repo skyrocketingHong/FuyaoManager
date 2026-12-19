@@ -7,10 +7,11 @@ import {
 	useId,
 	useLayoutEffect,
 	useRef,
+	useState,
 	useSyncExternalStore,
 	type ReactNode
 } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigationType } from 'react-router-dom';
 import { Layout, Tooltip } from 'antd';
 import Icon, { type IconName } from '../icons/Icon';
 import { i18nSnapshot, subscribeI18n, t } from '../../lib/i18n/index';
@@ -73,6 +74,12 @@ export default function AppShell({ children }: { children: ReactNode }) {
 	const { sidebarHoverExpand } = useSyncExternalStore(subscribeTheme, themeSnapshot);
 	useSyncExternalStore(subscribeI18n, i18nSnapshot);
 	const { pathname } = useLocation();
+	const navigation = useNavigationType();
+	useLayoutEffect(() => {
+		const root = document.documentElement;
+		root.dataset.pageDirection = navigation === 'POP' ? 'back' : 'forward';
+		return () => { delete root.dataset.pageDirection; };
+	}, [navigation]);
 	const workspaceRef = useRef<HTMLElement>(null);
 	const previousPath = useRef(pathname);
 	useLayoutEffect(() => {
@@ -92,13 +99,31 @@ export default function AppShell({ children }: { children: ReactNode }) {
 
 	const { mode: desktopMode, toggle: toggleDesktopMode } = useDesktopSidebarMode();
 	const narrow = useNarrowSidebar();
-	const sidebarMode = narrow ? 'icons' : desktopMode;
+	const [overlay, setOverlay] = useState(false);
+	const sidebarToggle = useRef<HTMLButtonElement>(null);
+	const showingOverlay = narrow && overlay;
+	const sidebarMode = narrow ? (showingOverlay ? 'expanded' : 'icons') : desktopMode;
+	useLayoutEffect(() => setOverlay(false), [narrow, pathname]);
+	function dismissOverlay() {
+		setOverlay(false);
+		sidebarToggle.current?.focus({ preventScroll: true });
+	}
+	useEffect(() => {
+		if (!showingOverlay) return;
+		const escape = (event: KeyboardEvent) => {
+			if (event.key === 'Escape' && !event.defaultPrevented &&
+				!(event.target instanceof Element && event.target.closest('[role="menu"], [role="dialog"]'))) dismissOverlay();
+		};
+		window.addEventListener('keydown', escape);
+		return () => window.removeEventListener('keydown', escape);
+	}, [showingOverlay]);
 	const sidebarId = useId();
 	const sidebarExpanded = sidebarMode === 'expanded';
 	const sidebarAction = t(sidebarExpanded ? 'app.collapseSidebar' : 'app.expandSidebar');
-	const sidebarButton = !narrow && (
+	const sidebarButton = (
 		<button
 			type="button"
+			ref={sidebarToggle}
 			className="sidebar-mode-button"
 			aria-label={sidebarAction}
 			aria-expanded={sidebarExpanded}
@@ -106,7 +131,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
 			title={sidebarAction}
 			onClick={(event) => {
 				event.currentTarget.focus({ preventScroll: true });
-				toggleDesktopMode(event.detail === 0);
+				if (narrow) setOverlay(!showingOverlay);
+				else toggleDesktopMode(event.detail === 0);
 			}}
 		>
 			<Icon name={sidebarExpanded ? 'panelLeftClose' : 'panelLeftOpen'} size={18} />
@@ -171,7 +197,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
 			<a className="skip-workspace" href="#workspace">
 				{t('app.skipWorkspace')}
 			</a>
-			<Layout className="app-shell" data-sidebar={sidebarMode}>
+			<Layout className="app-shell" data-sidebar={sidebarMode} data-sidebar-overlay={showingOverlay ? '' : undefined}>
 				<Sidebar
 					id={sidebarId}
 					mode={sidebarMode}
@@ -185,12 +211,13 @@ export default function AppShell({ children }: { children: ReactNode }) {
 				<Layout className="shell-main">
 					<TopBar
 						compactNavigation={narrow}
+						dismissOverlay={showingOverlay ? dismissOverlay : undefined}
 						navigationSlot={sidebarButton}
 						scopeSlot={scopeSlot}
 						decorationSlot={decoration.control}
 						pageName={pageName}
 					/>
-					<div className="workspace-surface">
+					<div className="workspace-surface" inert={showingOverlay}>
 						<Layout.Content id="workspace" ref={workspaceRef} tabIndex={-1} aria-label={pageName} className="shell-content">
 							{children}
 						</Layout.Content>

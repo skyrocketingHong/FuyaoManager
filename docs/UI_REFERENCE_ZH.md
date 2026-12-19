@@ -6,9 +6,9 @@
 
 已确认的布局、设计令牌、组件用法、交互、可访问性或浏览器兼容变更可跨项目使用时，在同一变更中直接修订或新增指南的中英文对应条款，同步章节、要求、示例与链接。FuyaoManager 的实现决策与例外记录在本参考中。
 
-FuyaoManager 的侧栏有 208px 展开和 52px 图标栏两档，按浏览器保存。历史隐藏档恢复为图标栏。品牌、当前站点、固定链接、独立滚动分组与页脚依次排列。当前站点用地球图标，站点总览用仪表盘图标。图标栏的四、五、六字中文分组标题依次按 2+2、2+3、3+3 断行。两档图标均居中于距起始边 26px 的轴线。导航行高为 40px，粗指针设备上为 44px。登录账号固定在页脚，菜单向上展开。桌面端可在平台设置启用悬停临时展开。低于 992px 时，左侧固定显示 52px 图标栏，隐藏展收按钮，工作区在侧栏旁独立纵向滚动。回到宽屏时恢复已保存的侧栏模式。当前链接用 `aria-current` 和字重标出，可滚动导航区共用一个背景指示器，跨组切换时桌面鼠标用 280ms、触屏用 420ms、键盘用 200ms。系统要求减少动态时用 150ms 淡化。
+侧栏沿用同一棵导航树。桌面展开宽 208px，图标栏宽 52px，图标槽宽 24px，中心距起始边 26px。浏览器保存桌面选择，旧隐藏档映射为图标栏。导航行高 40px，粗指针下为 44px。站点标识使用地球，站点总览使用仪表盘。分组标题固定高 36px，四至六字按 2+2、2+3、3+3 分行。账号固定在页脚。桌面悬停预览默认关闭。低于 992px 时保留图标栏，顶栏按钮在正文上方临时展开侧栏。按 Esc、点击外部或导航后收起，恢复宽屏时沿用桌面偏好。
 
-桌面端的侧栏切换按钮位于操作栏起始端，之后排列作用域、页签、筛选和操作。右侧胶囊区固定，应用版本位于最右端。版本浮层显示当前页面、前端版本、后端版本和提交。浮层从胶囊展开并收回，反向操作从当前画面续接，Esc 收起后焦点返回触发按钮。操作栏高 36px，控件靠栏底对齐，控件与下方内容区的距离等于工作区四侧的 12px 间隔。操作栏在工作区可用宽度内保持单行。窄屏上的作用域和页面工具在左侧横向滚动，鼠标纵向滚轮可移动到被遮住的控件。普通路径切换时，桌面工作区淡出 100ms、淡入 200ms。文章和站点导航在来源与目标可配对时接续标题，窄屏也可启用。文章页签以单一胶囊表示选中，正文在浏览器支持时使用局部 View Transition，其余环境用方向入场。侧栏悬停展开、替换导航及常规查询更新即时落位。登录页和通行密钥绑定页的极光以 7.2 秒循环，并支持暂停及减少动态。
+顶栏高 44px，粗指针下为 56px。切换按钮和最右侧版本入口固定，作用域、页签、筛选和操作在窄屏横滚。工作区四边留 12px，底部兼顾安全区。侧栏和页签底板只在同组内移动，桌面 280ms，窄屏 420ms，键盘取四分之三。路径和常规查询页签切换只移动正文，桌面 300ms、窄屏 450ms。文章页签保留局部过渡，文章和站点保留可配对标题。减少动态时不移动正文，选中底板淡入 150ms。
 
 设计令牌由现有 Ant Design 主题和 CSS 变量共同驱动，运动时长分 100、200、300 毫秒三档（`--motion-fast`、`--motion-mid`、`--motion-slow`），版本浮层按触发方式调整时长。标签、普通控件和大型浮层使用 6、12、20px 三档语义圆角。卡片、列表外框和浮层在浏览器支持时使用连续圆角，其他浏览器沿用圆弧。输入与选择控件在 992px 及以上高 34px，更窄时保持 44px。常规卡片用描边与底色分层，表单和档案可在宽容器内按 8:4 或 6:6 分列，窄屏回到自然文档流；表单栅格最多两列，列距 20px。独立列表使用 `TablePanel` 与 `DataTable`。列表内容区统一绘制外框，表格负责列布局、滚动和表头，分隔线位于相邻数据行之间，长值保留完整内容。需要横向滚动的表格提供有名称的键盘可聚焦区域。工作区和表格内容区仅在边缘还有隐藏内容时渐隐，到达末端时平滑撤去渐隐，系统要求减少动态时立即更新，强制高对比模式下取消渐隐。状态标签有成功、警告、危险、信息和中性五种语义，颜色独立于强调色，底色与描边混入所在表面；标签可换行，表格单元格内保持单行。加载状态默认播报“加载中”。编号和版本使用等宽文本，字段名和危险后果保持可见。平台设置可为内容区选择个人底色：主题底色占 90%，个人颜色混入 10%。
 
@@ -32,7 +32,13 @@ API 参考页使用折叠列表，展开的接口可通过 URL 分享。详情�
 
 应用在入口用 `StyleProvider layer` 管理 CSS 级联，通过 `AppearanceProvider` 把同一套配色送入 `ConfigProvider` 和 CSS 变量，Ant Design `App` 提供当前主题下的反馈与确认。Ant Design 基础圆角为 4、8、12px，共享表面轮廓为 6、12、20px。普通文字、主操作填充、选中态和焦点分别使用各自的语义色，状态色独立于强调色。操作栏内容溢出时提供具名的可聚焦滚动区，减少透明度及强制配色使用实色表面。
 
-按钮组使用 `--control-gap`（8px），只读标签组使用 `--tag-gap`（4px），紧凑面板标题区换行时行距为 4px。相册表格的拖柄固定在起始列。装饰排班完整列表的拖柄随表格横向滚动。行内动作只在当前记录的状态下可用时渲染；可用但被阻断的按钮经 `ActionButton` 的 `disabledReason` 说明原因。
+复合输入只在外沿绘制一圈 2px 焦点线，间隔 2px。下拉按钮宽度由布局决定，菜单按字体实测。触发器能放下全部文字时等宽，否则使用最长与最短文字宽度的均值，加上内边距和勾选空间。仅实际溢出的单行文字滚动，悬停、后台、离屏或减少动态时暂停。列表单元格用 `TableText` 保留可复制原文，仅溢出时进入 Tab 顺序并在悬停或聚焦时显示全文。
+
+并列属性用 `InlineMeta`，说明和状态用 `MetaStack`，确认框的动作与对象用 `DialogTitle`，下拉项和选中值分别用 `OptionItem` 与 `OptionLabel`。整页状态放页头，单卡状态放卡头，同一状态只显示一次。
+
+登录与绑定页保留 7.2 秒极光。仅在用户主动认证成功后播放全屏波纹。点击位置决定波源，键盘操作使用按钮中心。波纹按需加载，排除输入、账号和已认证工作区。暂停、减少动态、强制配色、后台或缺少 WebGL 2 时跳过。随包保留 [distortion-waves 的 MIT 许可](../frontend/public/licenses/distortion-waves.txt)。
+
+按钮组使用 `--control-gap`（8px），只读标签组使用 `--tag-gap`（4px），紧凑面板标题区换行时行距为 4px。相册和装饰排班的排序手柄固定在起始列。行内动作只在当前记录的状态下可用时渲染；可用但被阻断的按钮经 `ActionButton` 的 `disabledReason` 说明原因。
 
 点击相册缩略图可打开全屏灯箱，点击标题可查看或编辑照片资料。灯箱读取当前作用域中最大的衍生图，沿用列表筛选和排序结果，支持双指缩放、键盘翻页和滑动切换。桌面端在左侧放置缩略图，在照片下方展示拍摄参数。手机端将缩略图移至底部，通过“详情”查看拍摄资料。灯箱使用 [Ramka](https://github.com/arturbien/ramka)，其 [MIT 许可证与第三方声明](../frontend/public/licenses/ramka.txt) 随控制台分发。
 
@@ -49,7 +55,7 @@ API 参考页使用折叠列表，展开的接口可通过 URL 分享。详情�
 
 管理台使用 Kubai Line v2.1.0 的 MIT 许可轮廓图层与动效定义，图标表 `components/icons/kubai/line-icons.ts` 由同一版本的 `icons-line` 生成；动效引擎 `line-motion.js` 按 Kubai Icons License 使用，不再使用 CSS 位移。两份许可随前端发布在 `/licenses/kubai-icons.txt` 与 `/licenses/kubai-icons-license.txt`。Ant Design 内部的控件语义图标由组件维护，Simple Icons 和项目资源用于品牌标识。
 
-共有的前端依赖按机器人平台 `12d9e487` 的声明基线同步，继续使用兼容版本范围。
+依赖声明以 [frontend/package.json](../frontend/package.json) 为准。
 
 | 依赖 | 声明基线 |
 | --- | --- |
@@ -75,14 +81,17 @@ API 参考页使用折叠列表，展开的接口可通过 URL 分享。详情�
 | 加载态 | 版本详情已打开，`GET /api/v1/version` 尚未返回 | 顶栏空间充足时出现四根加载条，详情中显示加载提示 |
 | 展开态 | 版本详情已打开，请求已结束 | 成功时显示运行服务版本和提交，失败时显示版本未知 |
 
-胶囊表面的宽度、高度和圆角沿用 AppBench Motion 的 540ms 弹簧过渡 `--spring: cubic-bezier(.34,1.56,.64,1)`。请求等待期间，四根加载条按 550ms 的 `ease-in-out` 往复，从左到右依次延时 0、120、240、80ms。窄屏下仍可在详情中查看加载提示。已有缓存时，再次打开直接进入展开态。减少动态时直接切换形态，加载条保持静止。
+版本入口保持同一按钮和焦点。紧凑态与展开态高 32px，读取版本时增至 34px。宽高以 420ms 弹簧曲线过渡，圆角为 240ms，颜色为 200ms。四根加载条以 550ms 为一段交替三次，随后静止。加载结果仅由版本请求决定。
 
-详情浮层仍独立使用 420ms 展开和 300ms 收起。展开后焦点移入详情，按 Esc 关闭后回到胶囊。 [VersionPopover](../frontend/src/components/layout/VersionPopover.tsx) · [PlatformVersion](../frontend/src/components/layout/PlatformVersion.tsx) · [顶栏样式](../frontend/src/styles/statusbar/statusbar.css)
+详情从锚点重叠区向内偏移 6px，以 93% 比例展开，大浮层为 96%。鼠标、触屏、键盘展收分别为 240/160、300/210、180/120ms。减少动态时仅淡变 120ms。Esc 返回触发按钮。点击顶栏浮层外部仅收起详情。 [VersionPopover](../frontend/src/components/layout/VersionPopover.tsx) · [PlatformVersion](../frontend/src/components/layout/PlatformVersion.tsx)
 
 ## 源码对应关系
 
 | 来自 robot-platform 的实现 | FuyaoManager 中的落点 |
 | --- | --- |
+| `libraries/ui-sdk/src/TableText.tsx`, `InlineMeta.tsx`, `MetaStack.tsx`, `OptionItem.tsx`, `OptionLabel.tsx`, `libraries/ui/DialogTitle.tsx` | [TableText](../frontend/src/components/TableText.tsx) · [Metadata](../frontend/src/components/Metadata.tsx) |
+| `libraries/ui/PlatformTheme.tsx`, `overflowText.ts` | [select](../frontend/src/lib/theme/select.ts) · [overflowText](../frontend/src/lib/ui/overflowText.ts) |
+| `frontend/components/platform/login/loginWaveEngine.ts`, `LoginWaveOverlay.tsx` | [loginWave](../frontend/src/components/auth/loginWave.ts) · [useLoginWave](../frontend/src/components/auth/useLoginWave.ts) |
 | `docs/架构规范/前端页面布局规范.md`（`b1db1edd`）与 `libraries/ui/styles/panel.css` | `styles/pages.css` 的响应式 12 列网格、常规面板与独立列表 |
 | `frontend/components/platform/sidebar/SideMenu.tsx` 与 `frontend/styles/sidebar/sidebar.css`（`68c35993`） | `Sidebar`、`sidebarMode.ts` 与 `styles/sidebar/sidebar.css` 的侧栏双态、固定图标轴和选中指示器 |
 | `frontend/lib/workspaceNavigation.ts`（`4d5a679e`） | `lib/navigation/query.ts`，由页面校验并更新查询参数 |
@@ -108,7 +117,7 @@ API 参考页使用折叠列表，展开的接口可通过 URL 分享。详情�
 
 平台主题目录负责检查已配置的 GitHub 来源、安装版本和删除登记。选择站点后，在该站点的部署工作区打开指定版本。部署记录按构建或上传的网站包组织，同行提供预览、部署状态和发布操作。展开记录可查阅历次发布、失败原因及回滚。当前生效版本以服务端发布指针为准。旧主题、构建、部署任务及发布链接继续定位原视图或记录。
 
-组件和视觉基线核对至 robot-platform 本地 `dev` 的 `12d9e487`（2026-11-28）。胶囊端部保持椭圆，版本详情依 Ant Design 的实际位置测量。设备胶囊的连接填充、脉冲和进度环用于机器人平台的控制与状态界面。
+通用组件与设计指南核对至 robot-platform 的 `dev` 提交 `ed3db37a`，前端版本为 `27.58.0`。仓库独立构建，不依赖同级检出。
 
 后端参考 `43f0f670`、`2b49c132`、`b5223cb8` 按业务归属整理 HTTP 登记，保留同包的运行状态和现有 OpenAPI 契约。源项目的账号授权预设和工作区归档回退（`bd11ea24`、`12d9e487`）基于其工作区及归档模型。FuyaoManager 由平台角色、站点成员角色和工作区能力共同控制访问。整体职责与数据走向见[架构](../README_ZH.md#架构)。
 

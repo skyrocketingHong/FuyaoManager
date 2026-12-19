@@ -1,3 +1,16 @@
 .table-version-popover[data-version-morphing] > .ant-popover-arrow {
 	visibility: hidden;
 }
+
+/* The toolbar is above the workspace. Catch the complete click even over embedded content. */
+.version-popover-backdrop {
+	position: fixed;
+	inset: 0;
+	z-index: 2;
+}
+.topbar-session:has(.version-popover-backdrop) {
+	z-index: 4;
+}
+.topbar-session .version-popover-backdrop ~ .topbar-version {
+	z-index: 3;
+}

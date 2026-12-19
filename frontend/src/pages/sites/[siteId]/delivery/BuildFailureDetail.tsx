@@ -1,3 +1,4 @@
+import { InlineMeta } from '../../../../components/Metadata';
 import { Typography } from 'antd';
 import type { BuildTask } from '../../../../lib/api/management';
 import { t, type MessageKey } from '../../../../lib/i18n/index';
@@ -26,8 +27,10 @@ export default function BuildFailureDetail({ failure }: { failure: NonNullable<B
 	return (
 		<div>
 			<Typography.Text type="danger">
-				{t('builds.failureStage')} · {key ? t(key) : failure.stage}
-				{failure.exitCode !== undefined && !legacyTermination && ` · ${t('builds.exitCode')} ${failure.exitCode}`}
+				<InlineMeta items={[
+					`${t('builds.failureStage')} ${key ? t(key) : failure.stage}`,
+					failure.exitCode !== undefined && !legacyTermination && `${t('builds.exitCode')} ${failure.exitCode}`
+				]} />
 			</Typography.Text>
 			<div>{failure.stage === 'content' ? t('delivery.contentChanged') : legacyTermination ? t('builds.legacyTermination') : failure.message}</div>
 		</div>

@@ -23,7 +23,7 @@ export function useFeedback() {
 		function open({ id, type, content, description, persistent }: Feedback) {
 			if (!active) return;
 			const key = id ? `${owner}:${id}` : `${owner}:${++serial}`;
-			const kind = type === 'error' || persistent ? 'notification' : 'message';
+			const kind = type === 'error' || persistent || description ? 'notification' : 'message';
 			const previous = notices.get(key);
 			const notice = { kind } as const;
 			notices.set(key, notice);
@@ -50,7 +50,7 @@ export function useFeedback() {
 			void message.open({
 				key,
 				type,
-				content: description ? `${content} · ${description}` : content,
+				content,
 				onClose
 			});
 		}

@@ -94,6 +94,7 @@ export default function SidebarNav({ groups, selected, compact, label }: {
 		marker.style.setProperty('--sidebar-selection-top', `${top}px`);
 		const to = marker.getBoundingClientRect();
 		if (before && before.row !== row && before.row.isConnected && before.compact === compact &&
+			before.row.closest('.sidebar-group') === row.closest('.sidebar-group') &&
 			!scrollDelta && from.width && from.height && to.width && to.height && typeof marker.animate === 'function') {
 			moving.current = animateSelection(marker, from, to, modality, reducedMotion, 'vertical');
 		}

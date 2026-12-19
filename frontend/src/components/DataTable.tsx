@@ -1,3 +1,4 @@
+import { textColumns } from './TableText';
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { Table, type TableProps, type TableRef } from 'antd';
 import { observeScrollEdges } from '../lib/ui/scrollFade';
@@ -187,7 +188,8 @@ export default function DataTable<Row extends object>(props: SortableTableProps<
 				expandable={treeExpandable}
 				onRow={treeMotion ? treeRow : onRow}
 				sortDirections={['ascend', 'descend']}
-				columns={columns && !manualSorting ? sortableColumns(columns, sortMotion ? captureSort : undefined) : columns}
+				tableLayout={tableProps.tableLayout ?? 'fixed'}
+				columns={columns && textColumns(manualSorting ? columns : sortableColumns(columns, sortMotion ? captureSort : undefined))}
 				className={['data-table', className].filter(Boolean).join(' ')}
 			/>
 			{loadMore && <LoadMore {...loadMore} rows={tableProps.dataSource} />}

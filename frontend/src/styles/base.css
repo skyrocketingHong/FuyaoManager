@@ -22,8 +22,12 @@
 	/* The control height plus the room above it for focus rings. The controls
 	   rest on the bar's bottom edge (statusbar.css), so their distance to the
 	   first content is the workspace inset alone, as on the other three sides. */
-	--topbar-height: calc(var(--topbar-control-height) + var(--space-1));
+	--topbar-height: calc(var(--topbar-control-height) + var(--space-4));
 	--topbar-control-height: 32px;
+}
+
+@media (pointer: coarse) {
+	:root { --topbar-control-height: 44px; }
 }
 
 :is(.control-group, .tag-group) {
@@ -113,14 +117,22 @@ svg {
 	outline-offset: 2px;
 }
 
-@supports selector(:has(:focus-visible)) {
-	:where(.ant-input-affix-wrapper, .ant-input-number, .ant-picker, .ant-select):has(:is(input, textarea):focus-visible) {
-		outline: 2px solid var(--focus-ring, var(--primary-border, Highlight));
-		outline-offset: 2px;
-	}
-	:where(.ant-input-affix-wrapper, .ant-input-number, .ant-picker, .ant-select) :is(input, textarea):focus-visible {
-		outline: none;
-	}
+/* The field owns the focus ring. Some inner editors clip an outline to two vertical strokes. */
+:root :is(
+  input:not([type]), input:is([type="text"], [type="search"], [type="password"], [type="number"],
+    [type="tel"], [type="email"], [type="url"], [type="date"], [type="datetime-local"], [type="time"], [type="month"], [type="week"]),
+  textarea, select, .ant-input-affix-wrapper, .ant-input-number, .ant-picker,
+  .ant-select:not(.ant-select-customize-input)
+):not(:disabled):focus-within {
+  outline: 2px solid var(--focus-ring, var(--primary, Highlight));
+  outline-offset: 2px;
+  box-shadow: none;
+}
+:root :is(
+  .ant-input-affix-wrapper, .ant-input-number, .ant-picker, .ant-select:not(.ant-select-customize-input)
+):focus-within :is(input, textarea):focus {
+  outline: none;
+  box-shadow: none;
 }
 
 @media (forced-colors: active) {

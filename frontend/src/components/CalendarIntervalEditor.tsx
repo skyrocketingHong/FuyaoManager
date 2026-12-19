@@ -109,7 +109,7 @@ export function calendarIntervalLabel(rule: CalendarInterval): string {
 	}) : t('calendar.allDay');
 	return [repeat !== 'once' && t(`calendar.repeat.${repeat}`), month && (calendar === 'lunar' ? t('calendar.lunarMonthOnly', { month }) : month),
 		pattern, rule.days > 1 && t('calendar.daySpan', { days: rule.days }), hours, rule.count && t('calendar.totalCount', { count: rule.count })]
-		.filter(Boolean).join(' · ');
+		.filter(Boolean).join(i18nSnapshot().locale === 'zh-CN' ? '，' : ', ');
 }
 
 export function CalendarIntervalEditor({ id, value, error, onChange }: {

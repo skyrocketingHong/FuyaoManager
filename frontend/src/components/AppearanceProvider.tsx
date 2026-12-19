@@ -4,7 +4,10 @@
  * hand-written shell styles never drift apart. The mode comes from the
  * persisted day/night store; locale feeds the antd locale pack.
  */
-import { useLayoutEffect, useMemo, useSyncExternalStore, type ReactNode } from 'react';
+import { observeOverflowText } from '../lib/ui/overflowText';
+import { selectConfig } from '../lib/theme/select';
+import '../styles/overflow-text.css';
+import { useEffect, useLayoutEffect, useMemo, useSyncExternalStore, type ReactNode } from 'react';
 import { App as AntApp, ConfigProvider } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
 import enUS from 'antd/locale/en_US';
@@ -36,8 +39,15 @@ export default function AppearanceProvider({ children }: { children: ReactNode }
 		document.documentElement.style.setProperty('--appearance-opacity', `${opacity}%`);
 	}, [opacity]);
 
+	useEffect(() => {
+		if (typeof IntersectionObserver === 'function' && typeof ResizeObserver === 'function') {
+			return observeOverflowText(document.body);
+		}
+	}, []);
+
 	return (
 		<ConfigProvider
+			select={selectConfig}
 			locale={locale === 'zh-CN' ? zhCN : enUS}
 			theme={reducedMotion ? { ...appearance.config, token: { ...appearance.config.token, motion: false } } : appearance.config}
 			modal={{ classNames: { footer: 'dialog-actions' } }}

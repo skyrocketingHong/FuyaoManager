@@ -3,7 +3,8 @@ import type { PillBounds } from './pillMotion';
 export type SelectionInput = 'keyboard' | 'mouse' | 'touch';
 
 export function selectionDuration(input: SelectionInput) {
-	return input === 'keyboard' ? 200 : input === 'touch' ? 420 : 280;
+	const duration = matchMedia('(max-width: 991px)').matches ? 420 : 280;
+	return input === 'keyboard' ? duration * 0.75 : duration;
 }
 
 export function animateSelection(
@@ -14,6 +15,7 @@ export function animateSelection(
 	reducedMotion: boolean,
 	axis: 'horizontal' | 'vertical' = 'horizontal'
 ) {
+	if (matchMedia('(forced-colors: active)').matches) return;
 	if (reducedMotion) return indicator.animate([{ opacity: 0.45 }, { opacity: 1 }], { duration: 150 });
 
 	const horizontal = axis === 'horizontal';
@@ -21,18 +23,15 @@ export function animateSelection(
 	const span = horizontal ? 'width' : 'height';
 	const crossStart = horizontal ? 'top' : 'left';
 	const crossSpan = horizontal ? 'height' : 'width';
-	const fromEnd = from[start] + from[span];
-	const toEnd = to[start] + to[span];
-	const forward = to[start] + toEnd >= from[start] + fromEnd;
-	const near = from[start] + (to[start] - from[start]) * (forward ? 0.35 : 0.65);
-	const far = fromEnd + (toEnd - fromEnd) * (forward ? 0.65 : 0.35);
-	const crossSize = (from[crossSpan] + to[crossSpan]) * 0.5 * 0.85;
-	const crossCenter = (from[crossStart] + from[crossSpan] / 2 + to[crossStart] + to[crossSpan] / 2) / 2;
+	// robot-platform libraries/ui/selectionMotion.ts. Bound the stretch for distant targets.
+	const stretch = Math.min(Math.abs(to[start] - from[start]) * 0.35, to[span] * 0.6);
+	const length = to[span] + stretch;
+	const crossSize = to[crossSpan] * 0.85;
 	const midpoint = {
 		...to,
-		[start]: near,
-		[span]: far - near,
-		[crossStart]: crossCenter - crossSize / 2,
+		[start]: (from[start] + to[start]) / 2 + (from[span] + to[span]) / 4 - length / 2,
+		[span]: length,
+		[crossStart]: (from[crossStart] + to[crossStart]) / 2 + (from[crossSpan] + to[crossSpan]) / 4 - crossSize / 2,
 		[crossSpan]: crossSize
 	};
 	const frame = (bounds: PillBounds, offset: number) => ({
@@ -41,7 +40,7 @@ export function animateSelection(
 	});
 	return indicator.animate([
 		frame(from, 0),
-		frame(midpoint, 0.5),
+		frame(midpoint, 0.46),
 		frame(to, 1)
 	], { duration: selectionDuration(input), easing: 'ease-in-out' });
 }

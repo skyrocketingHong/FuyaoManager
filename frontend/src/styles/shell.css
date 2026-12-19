@@ -6,6 +6,8 @@
 	--scroll-edge-depth: calc(var(--topbar-height) + var(--scroll-edge-fade-depth));
 	/* Keep the first table header at or below its sticky offset. */
 	--workspace-top-inset: var(--scroll-edge-depth);
+	--workspace-motion: 300ms;
+	--workspace-enter: 16px;
 }
 .app-shell.ant-layout {
 	--sidebar-expanded-width: 208px;
@@ -29,7 +31,7 @@
 	container-type: inline-size;
 }
 .shell-content {
-	--workspace-bottom-inset: var(--space-4);
+	--workspace-bottom-inset: max(var(--space-4), env(safe-area-inset-bottom, 0px));
 	flex: 1;
 	min-height: 0;
 	min-width: 0;
@@ -83,6 +85,33 @@
 	}
 	.app-shell.ant-layout {
 		--sidebar-width: var(--sidebar-rail-width);
+		--sidebar-expanded-width: min(208px, 100dvw - var(--topbar-control-height) - 24px);
+	}
+	.app-shell[data-sidebar-overlay] .app-sider {
+		z-index: 32;
+	}
+	.app-shell .sidebar-panel {
+		inline-size: var(--sidebar-rail-width);
+	}
+	.app-shell[data-sidebar-overlay] .sidebar-panel {
+		inline-size: var(--sidebar-expanded-width);
+	}
+	.sidebar-backdrop {
+		position: fixed;
+		inset: 0;
+		z-index: 2;
+		background: color-mix(in srgb, var(--foreground) 12%, transparent);
+	}
+	.app-shell[data-sidebar-overlay] .topbar-navigation {
+		z-index: 3;
+		transform: translateX(calc(var(--sidebar-expanded-width) - var(--sidebar-rail-width)));
+	}
+	.app-shell[data-sidebar-overlay] .sidebar-mode-button {
+		background: var(--card);
+	}
+	@media (prefers-reduced-motion: no-preference) {
+		.app-shell .sidebar-panel { transition: inline-size 300ms ease-in-out; }
+		.app-shell .topbar-navigation { transition: transform 300ms ease-in-out; }
 	}
 	.shell-content {
 		overflow-x: hidden;
@@ -226,7 +255,7 @@
 	view-transition-name: none;
 }
 
-@media (min-width: 992px) and (prefers-reduced-motion: no-preference) {
+@media (prefers-reduced-motion: no-preference) {
 	.app-sider:not([data-peeking]) + .shell-main > .workspace-surface > .shell-content {
 		view-transition-name: workspace;
 	}
@@ -275,15 +304,27 @@
 }
 /* The scroll surface extends under the top bar; the snapshot leaves the
    bar's zone out of the cross-fade. */
+:root[data-page-direction='back'] { --workspace-enter: -16px; }
+:root:has(.app-shell :focus-visible) { --workspace-motion: 225ms; }
+@media (max-width: 991px) {
+	:root { --workspace-motion: 450ms; }
+	:root:has(.app-shell :focus-visible) { --workspace-motion: 337.5ms; }
+}
+@keyframes workspace-enter {
+	from { opacity: 0; transform: translateX(var(--workspace-enter)); }
+}
 ::view-transition-group(workspace) {
 	clip-path: inset(var(--scroll-edge-depth) 0 0);
-	animation-duration: var(--motion-mid);
+	animation-duration: var(--workspace-motion);
+}
+@media (max-width: 991px) {
+	::view-transition-group(workspace) { clip-path: inset(0); }
 }
 ::view-transition-old(workspace) {
 	animation: vt-fade-out var(--motion-fast) ease both;
 }
 ::view-transition-new(workspace) {
-	animation: vt-fade-in var(--motion-mid) ease-out both;
+	animation: workspace-enter var(--workspace-motion) ease-in-out both;
 }
 
 ::view-transition-group(route-shared-title) {

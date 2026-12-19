@@ -1,3 +1,4 @@
+import { OptionItem, OptionLabel } from '../../../components/Metadata';
 import { useCallback, useState } from 'react';
 import { Alert, Button, Empty, Select } from 'antd';
 import AnchoredDrawer, { drawerButtonOrigin } from '../../../components/AnchoredDrawer';
@@ -80,11 +81,15 @@ function Revisions(props: Props & { active: boolean }) {
 	if (query.error) return <Alert type="error" showIcon title={t(query.error)} action={<RetryButton onClick={query.reload} />} />;
 	if (!query.data) return <PageLoading />;
 	if (!query.data.length) return <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('workflow.noHistory')} />;
-	const revisionId = query.data.find((item) => item.id === selected)?.id ?? query.data[0].id;
+	const revision = query.data.find((item) => item.id === selected) ?? query.data[0];
+	const revisionId = revision.id;
 	return (
 		<div className="page-stack">
 			<Select aria-label={t('workflow.revision')} value={revisionId} onChange={setSelected}
-				options={query.data.map((item) => ({ value: item.id, label: `${timeText(item.createdAt)} · ${item.title}` }))} />
+				style={{ width: '100%' }}
+				options={query.data.map((item) => ({ value: item.id, label: `${item.title} ${timeText(item.createdAt)}`, item }))}
+				optionRender={({ data: { item } }) => <OptionItem primary={item.title} secondary={timeText(item.createdAt)} />}
+				labelRender={() => <OptionLabel primary={revision.title} secondary={timeText(revision.createdAt)} />} />
 			<RevisionComparison {...props} revisionId={revisionId} />
 		</div>
 	);

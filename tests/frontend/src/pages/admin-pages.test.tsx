@@ -273,7 +273,7 @@ it('requires confirmation before elevating a platform role', async () => {
 		'Platform administrator'
 	);
 	expect(service.setUserRole).not.toHaveBeenCalled();
-	const confirmation = await screen.findByRole('dialog', { name: 'Change platform role · member' });
+	const confirmation = await screen.findByRole('dialog', { name: 'Change platform role member' });
 	fireEvent.click(within(confirmation).getByRole('button', { name: 'Change platform role' }));
 	await waitFor(() => expect(service.setUserRole).toHaveBeenCalledWith(member.id, 'admin'));
 });
@@ -292,7 +292,7 @@ it('revokes a specific session only after confirmation', async () => {
 	const row = within(sessions).getByText('Full access').closest('tr')!;
 	fireEvent.click(getVisibleButton(row, 'Revoke'));
 	expect(service.revokeSessions).not.toHaveBeenCalled();
-	const confirmation = await screen.findByRole('dialog', { name: 'Revoke · member' });
+	const confirmation = await screen.findByRole('dialog', { name: 'Revoke member' });
 	fireEvent.click(within(confirmation).getByRole('button', { name: 'Revoke' }));
 	await waitFor(() =>
 		expect(service.revokeSessions).toHaveBeenCalledWith(

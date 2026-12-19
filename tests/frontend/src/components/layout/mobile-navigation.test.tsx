@@ -263,11 +263,25 @@ it('forces the narrow rail and restores the saved desktop mode without losing th
 	const nav = sidebar().querySelector('nav');
 	expect(sidebar().dataset.mode).toBe('icons');
 	expect(sidebar().hasAttribute('data-compact')).toBe(true);
-	expect(document.querySelector('.sidebar-mode-button')).toBeNull();
+	expect(screen.getByRole('button', { name: zh['app.expandSidebar'] }).closest('.topbar-scroll')).toBeNull();
 	const hover = new MouseEvent('pointerover', { bubbles: true });
 	Object.defineProperty(hover, 'pointerType', { value: 'mouse' });
 	fireEvent(sidebar(), hover);
 	expect(sidebar().hasAttribute('data-peeking')).toBe(false);
+	const toggle = screen.getByRole('button', { name: zh['app.expandSidebar'] });
+	fireEvent.click(toggle);
+	expect(sidebar().dataset.mode).toBe('expanded');
+	expect(toggle.getAttribute('aria-expanded')).toBe('true');
+	expect(sidebar().querySelector('nav')).toBe(nav);
+	expect(input.closest('[inert]')).not.toBeNull();
+	fireEvent.keyDown(toggle, { key: 'Escape' });
+	expect(sidebar().dataset.mode).toBe('icons');
+	expect(document.activeElement).toBe(toggle);
+	expect(input.closest('[inert]')).toBeNull();
+	fireEvent.click(toggle);
+	fireEvent.click(document.querySelector('.sidebar-backdrop')!);
+	expect(toggle.getAttribute('aria-expanded')).toBe('false');
+	expect(localStorage.getItem(sidebarModeStorageKey)).toBe('expanded');
 
 	resizeViewport(false);
 	expect(sidebar().dataset.mode).toBe('expanded');
@@ -281,7 +295,7 @@ it('forces the narrow rail and restores the saved desktop mode without losing th
 	expect(sidebar().dataset.mode).toBe('icons');
 	expect(sidebar().querySelector('nav')).toBe(nav);
 	expect(screen.getByRole('textbox', { name: 'draft-value' })).toBe(input);
-	expect(document.querySelector('.sidebar-mode-button')).toBeNull();
+	expect(screen.getByRole('button', { name: zh['app.expandSidebar'] }).closest('.topbar-scroll')).toBeNull();
 	expect(localStorage.getItem(sidebarModeStorageKey)).toBe('expanded');
 	expect(input.value).toBe('unsaved');
 });
@@ -292,7 +306,7 @@ it('keeps the site scope link in the scrolling controls on a narrow viewport', a
 	const scope = screen.getByRole('link', { name: siteAbc.name });
 	expect(scope.getAttribute('href')).toBe('/sites/abc');
 	expect(scope.closest('.topbar-scroll')).not.toBeNull();
-	expect(document.querySelector('.sidebar-mode-button')).toBeNull();
+	expect(screen.getByRole('button', { name: zh['app.expandSidebar'] }).closest('.topbar-scroll')).toBeNull();
 	expect(localStorage.getItem(sidebarModeStorageKey)).toBeNull();
 });
 

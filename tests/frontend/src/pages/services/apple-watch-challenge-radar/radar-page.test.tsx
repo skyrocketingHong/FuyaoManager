@@ -139,7 +139,7 @@ it('previews published challenges, preserves the ICS source and reloads the sele
 	const challenge = await screen.findByText('Winter challenge, part 2');
 	const row = challenge.closest('tr')!;
 	expect(row.textContent).toContain('2026-12-30 – 2027-01-01');
-	expect(screen.getByText('2026-11-01').getAttribute('datetime')).toBe('2026-11-01');
+	expect(screen.getByText('2026-11-01').closest('time')?.getAttribute('datetime')).toBe('2026-11-01');
 	fireEvent.click(within(row).getByRole('button', button('Expand row')));
 	const description = await screen.findByText(/Complete a workout/, { selector: 'p' });
 	expect(description.textContent).toBe('Complete a workout\n<img alt="preview remains text">;');

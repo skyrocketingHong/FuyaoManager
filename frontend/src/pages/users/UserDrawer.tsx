@@ -1,3 +1,4 @@
+import { DialogTitle } from '../../components/Metadata';
 import { useAnchoredDrawerMotion, type DrawerMotionOrigin } from '../../components/useAnchoredDrawerMotion';
 import type { SurfaceInput } from '../../lib/ui/anchorMotion';
 // The reference UsersPage's editor, lifecycle confirmations and session
@@ -87,7 +88,7 @@ export default function UserDrawer({
 	) {
 		let completed = false;
 		void confirmDialog({
-			title: `${t(title)} · ${user?.username ?? ''}`,
+			title: <DialogTitle title={t(title)} subject={user?.username} />,
 			content: t(content),
 			okText: t(title),
 			cancelText: t('admin.cancel'),

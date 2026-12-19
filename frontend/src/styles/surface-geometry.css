@@ -12,6 +12,26 @@
 	--popup-exit-easing: cubic-bezier(0.4, 0, 1, 1);
 }
 
+:where(.platform-select) { width: 11rem; max-width: 100%; }
+:where(.ant-form-item-control-input-content, .field) > :where(.platform-select) { width: 100%; }
+.platform-select-popup[data-select-sized] {
+  width: var(--select-width) !important;
+  min-width: 0 !important;
+}
+.platform-select-popup .option-item-leading {
+  flex-wrap: nowrap;
+  justify-content: space-between;
+}
+.platform-select-popup .option-item-primary { flex: 1 1 auto; }
+.platform-select-popup .option-item-secondary { flex: 0 1 auto; }
+.platform-select-popup :is(.ant-select-item-option-content, .option-item-primary, .option-item-secondary, .option-item-description) {
+  display: block;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 :is(.status-tag, .ant-tag) {
 	border-radius: var(--radius-sm);
 	corner-shape: var(--surface-corner-shape);

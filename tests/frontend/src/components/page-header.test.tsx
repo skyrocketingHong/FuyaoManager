@@ -161,7 +161,7 @@ it('retargets the shared segmented indicator from its displayed frame', () => {
 		const beta = screen.getByRole<HTMLInputElement>('radio', { name: 'Beta' });
 		fireEvent.keyDown(alpha, { key: 'ArrowRight' });
 		expect(beta.checked).toBe(true);
-		expect(animate.mock.lastCall?.[1].duration).toBe(200);
+		expect(animate.mock.lastCall?.[1].duration).toBe(210);
 		currentLeft = 30;
 		fireEvent.keyDown(beta, { key: 'ArrowLeft' });
 		expect(alpha.checked).toBe(true);

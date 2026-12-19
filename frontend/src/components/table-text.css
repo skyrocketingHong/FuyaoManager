@@ -1,0 +1,24 @@
+.table-text {
+	display: block;
+	min-inline-size: 0;
+	max-inline-size: 100%;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+.ant-table-row-expand-icon + .table-text {
+	display: inline-block;
+	max-inline-size: calc(100% - 3em);
+	vertical-align: middle;
+}
+.table-text:focus-visible {
+	outline: 2px solid var(--primary);
+	outline-offset: -2px;
+}
+.table-text-full {
+	display: block;
+	max-block-size: min(50dvh, 24rem);
+	overflow: auto;
+	overflow-wrap: anywhere;
+	white-space: pre-wrap;
+}

@@ -1,3 +1,5 @@
+import { TableText } from '../../components/TableText';
+import { MetaStack, InlineMeta } from '../../components/Metadata';
 // Schedule table adapted from robot-platform/modules/frontend-appearance/ui/src/DecorationSettings.tsx.
 import { useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Button, Input, Select, Switch, type InputRef, type RefSelectProps, type TableProps, type TableRef } from 'antd';
@@ -130,11 +132,11 @@ function DecorationScheduleTable({ effects, rules, mountDecorationCalendar }: Ca
 		!current.some(rule => rule.id === preset.id ||
 			(!rule.dateRange && rule.effect === preset.effect && sameDecorationSchedule(rule.schedule, preset.schedule))));
 	const columns: NonNullable<TableProps<RuleRow>['columns']> = [
-		{ title: t('decoration.effect'), key: 'effect', render: (_, row) => row.name },
+		{ title: t('decoration.effect'), key: 'effect', width: 164, render: (_, row) => row.name },
 		{
 			title: t('decoration.schedule'), key: 'schedule', render: (_, { preset, schedule, range }) => (
-				<>{preset && preset !== schedule && <strong>{preset} · </strong>}{schedule}
-					{range && <span className="subtle"> · {range}</span>}</>
+				<MetaStack primary={<TableText>{preset || schedule}</TableText>}
+					secondary={<InlineMeta items={[preset && preset !== schedule && schedule, range]} />} />
 			)
 		},
 		{
@@ -147,7 +149,7 @@ function DecorationScheduleTable({ effects, rules, mountDecorationCalendar }: Ca
 			)
 		},
 		{
-			title: t('admin.actions'), key: 'actions', render: (_, row) => (
+			title: t('admin.actions'), key: 'actions', width: 156, render: (_, row) => (
 				<div className="control-group">
 					<Button type="link" size="small" aria-label={t('decoration.editRule', { position: row.index + 1 })}
 						onClick={event => setEditor({ open: true, trigger: event.currentTarget, rule: row.rule })}>{t('posts.edit')}</Button>
@@ -159,7 +161,7 @@ function DecorationScheduleTable({ effects, rules, mountDecorationCalendar }: Ca
 	];
 	if (canReorder) columns.unshift({
 		title: <span className="sr-only">{t('decoration.reorder')}</span>, key: 'reorder', className: 'decoration-row-reorder',
-		width: 48, align: 'center',
+		width: 48, align: 'center', fixed: 'start',
 		render: (_, { name, index }) => <ReorderHandle reorder={reorder} name={name} index={index} total={rules.length} />
 	});
 
@@ -220,7 +222,7 @@ function DecorationScheduleTable({ effects, rules, mountDecorationCalendar }: Ca
 					{canReorder && <ReorderFeedback reorder={reorder} />}
 					<DataTable id={scheduleId} title={() => filters} tableRef={tableRef} className="decoration-rules"
 						dataSource={visibleRows} columns={columns} rowKey={({ rule }) => rule.id} pagination={false}
-						scroll={{ x: 'max-content' }} scrollLabel={t('decoration.title')}
+						scroll={{ x: 760 }} scrollLabel={t('decoration.title')}
 						onRow={canReorder ? () => ({ className: 'reorder-item' }) : undefined}
 						locale={{ emptyText: t(filtering ? 'decoration.noMatches' : 'decoration.empty') }} />
 				</> : <div id={scheduleId} hidden />}

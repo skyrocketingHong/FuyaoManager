@@ -597,7 +597,7 @@ function CaddySiteEditor({ siteId }: { siteId: string }) {
 														)}
 														{item.settings.entrance.upstream && (
 															<span>
-																{t('caddy.upstream')} · {item.settings.entrance.upstream}
+																{t('caddy.upstream')} <code>{item.settings.entrance.upstream}</code>
 															</span>
 														)}
 													</>

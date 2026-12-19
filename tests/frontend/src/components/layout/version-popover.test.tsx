@@ -150,13 +150,14 @@ function reduceMotion(matches: boolean) {
 const capsule = () => screen.getByRole('button', { name: label });
 const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]');
 const capsuleFrame = {
-	transform: 'translate(144px, -40px) scale(0.4, 0.3333333333333333)',
-	transformOrigin: 'top left',
-	overflow: 'clip'
+	transform: `translate(${192 * (1 - 0.93)}px, -6px) scale(0.93, 0.93)`,
+	transformOrigin: '0 0',
+	opacity: 0
 };
 const detailsFrame = {
-	...capsuleFrame,
-	transform: 'translate(0px, 0px) scale(1, 1)'
+	transform: 'translate(0px, 0px) scale(1, 1)',
+	transformOrigin: '0 0',
+	opacity: 1
 };
 
 beforeEach(() => {
@@ -199,15 +200,17 @@ describe('VersionPopover', () => {
 		expect(surface).not.toBeNull();
 		expect(animations).toHaveLength(2);
 		expect(animations[0].target).toBe(surface);
-		expect(animations[0].keyframes).toEqual([capsuleFrame, detailsFrame]);
+		expect(animations[0].keyframes).toEqual([capsuleFrame, { opacity: 1, offset: 0.45 }, detailsFrame]);
 		expect(animations[0].options).toMatchObject({
-			duration: 280,
-			easing: 'cubic-bezier(.32, .72, 0, 1)',
+			duration: 240,
+			easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
 			fill: 'backwards'
 		});
 		expect(animations[1].target).toBe(dialog()!.firstElementChild);
-		expect(animations[1].keyframes).toEqual([{ opacity: 0 }, { opacity: 1 }]);
-		expect(animations[1].options).toMatchObject({ delay: 140, duration: 140, easing: 'ease-out', fill: 'backwards' });
+		expect(animations[1].keyframes).toEqual([
+			{ opacity: 0, transform: 'translateY(-4px)' }, { opacity: 1, transform: 'translateY(0px)' }
+		]);
+		expect(animations[1].options).toMatchObject({ duration: 240, easing: 'ease-out', fill: 'backwards' });
 
 		fireEvent.keyDown(dialog()!, { key: 'Escape' });
 		await waitFor(() => expect(capsule().getAttribute('aria-expanded')).toBe('false'));
@@ -217,7 +220,7 @@ describe('VersionPopover', () => {
 		expect(animations).toHaveLength(4);
 		expect(animations[2].target).toBe(surface);
 		expect(animations[2].keyframes).toEqual([detailsFrame, capsuleFrame]);
-		expect(animations[2].options).toMatchObject({ duration: 180, easing: 'cubic-bezier(.32, .72, 0, 1)', fill: 'both' });
+		expect(animations[2].options).toMatchObject({ duration: 120, easing: 'cubic-bezier(0.32, 0.72, 0, 1)', fill: 'both' });
 		expect(animations[0].cancel).toHaveBeenCalled();
 		expect(dialog()).not.toBeNull();
 		expect(dialog()!.hasAttribute('inert')).toBe(true);
@@ -278,6 +281,7 @@ describe('VersionPopover', () => {
 		expect(animations).toHaveLength(3);
 		expect(animations[2].keyframes).toEqual([
 			{ ...detailsFrame, transform: 'translate(98px, 30px) scale(0.75, 0.75)' },
+			{ opacity: 1, offset: 0.45 },
 			detailsFrame
 		]);
 	});
@@ -288,7 +292,9 @@ describe('VersionPopover', () => {
 		fireEvent.click(capsule());
 		await waitFor(() => expect(dialog()).not.toBeNull());
 
-		fireEvent.mouseDown(document.body);
+		const backdrop = document.querySelector('.version-popover-backdrop')!;
+		expect(fireEvent.pointerDown(backdrop)).toBe(false);
+		fireEvent.click(backdrop);
 		await waitFor(() => expect(capsule().getAttribute('aria-expanded')).toBe('false'));
 	});
 
@@ -301,7 +307,7 @@ describe('VersionPopover', () => {
 		await waitFor(() => expect(dialog()).not.toBeNull());
 		expect(animations).toHaveLength(1);
 		expect(animations[0].keyframes).toEqual([{ opacity: 0 }, { opacity: 1 }]);
-		expect(animations[0].options).toMatchObject({ duration: 150 });
+		expect(animations[0].options).toMatchObject({ duration: 120 });
 		expect(document.activeElement).toBe(dialog());
 
 		fireEvent.keyDown(dialog()!, { key: 'Escape' });

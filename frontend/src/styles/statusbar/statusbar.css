@@ -86,6 +86,9 @@
 	min-width: 0;
 }
 .topbar-main {
+	/* Keep a 2px focus ring and its 2px gap inside the scroll viewport. */
+	padding-block: 4px;
+	margin-block: -4px;
 	display: flex;
 	flex-wrap: nowrap;
 	align-items: center;
@@ -279,11 +282,6 @@
 }
 
 @media (pointer: coarse) {
-	.topbar {
-		--topbar-control-height: 44px;
-		min-height: 52px;
-	}
-
 	.topbar-tabs .view-switch-item {
 		min-height: 40px;
 		align-content: center;
@@ -307,11 +305,11 @@
 	inset: 0;
 	z-index: -1;
 	box-sizing: border-box;
-	inline-size: calc(100% - 8px);
-	block-size: calc(100% - 8px);
+	inline-size: calc(100% - 4px);
+	block-size: 32px;
 	margin: auto;
 	border: 1px solid var(--border);
-	border-radius: calc((var(--topbar-control-height) - 8px) / 2);
+	border-radius: 16px;
 	background: var(--card);
 	pointer-events: none;
 }
@@ -322,14 +320,16 @@
 
 .topbar .ant-btn.topbar-version[data-state='loading']::before {
 	inline-size: 100%;
-	block-size: 100%;
-	border-radius: var(--radius);
+	block-size: 34px;
+	border-radius: 17px;
+	background: color-mix(in srgb, var(--status-info) 9%, var(--card));
+	border-color: color-mix(in srgb, var(--status-info) 38%, var(--border));
 }
 
 .topbar .ant-btn.topbar-version[data-state='expanded']::before {
-	inline-size: calc(100% - 4px);
-	block-size: calc(100% - 4px);
-	border-radius: calc((var(--topbar-control-height) - 4px) / 2);
+	inline-size: 100%;
+	block-size: 32px;
+	border-radius: 16px;
 }
 
 .topbar-version-caption {
@@ -367,11 +367,11 @@
 
 @media (prefers-reduced-motion: no-preference) {
 	.topbar .ant-btn.topbar-version::before {
-		transition: inline-size 540ms var(--spring), block-size 540ms var(--spring), border-radius 540ms var(--spring);
+		transition: inline-size 420ms var(--spring), block-size 420ms var(--spring), border-radius 240ms ease-out, background 200ms ease-out, border-color 200ms ease-out;
 	}
 
 	.topbar-version-wave i {
-		animation: topbar-version-wave 550ms ease-in-out infinite alternate;
+		animation: topbar-version-wave 550ms ease-in-out 3 alternate;
 	}
 
 	.topbar-version-wave i:nth-child(2) { animation-delay: 120ms; }
@@ -399,4 +399,7 @@
 	box-sizing: border-box;
 	width: max-content;
 	max-width: calc(100dvw - 48px);
+	max-block-size: calc(100dvh - var(--topbar-height) - 48px);
+	overflow: auto;
+	overscroll-behavior: contain;
 }

@@ -41,7 +41,7 @@ export default function EntranceFields({
 			<Form.Item
 				label={t('caddy.entranceHosts')}
 				htmlFor={id + '-hosts'}
-				tooltip={t('caddy.entranceScope') + ' · ' + options.domains.join(', ')}
+				tooltip={<>{t('caddy.entranceScope')}<br />{options.domains.join(', ')}</>}
 			>
 				<Select
 					id={id + '-hosts'}
@@ -70,7 +70,7 @@ export default function EntranceFields({
 						value: l.id,
 						label:
 							l.protocol.toUpperCase() +
-							' · ' +
+							' ' +
 							(l.ip.includes(':') ? '[' + l.ip + ']' : l.ip) +
 							':' +
 							l.port

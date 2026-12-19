@@ -1,7 +1,7 @@
 /**
  * Page change transitions (robot-platform's useWorkspaceNavigation `commit`
  * and the view-transition rules in libraries/ui/styles/stage.css): a
- * a navigation between pages cross-fades the desktop workspace. The sidebar
+ * navigation between pages animates the workspace. The sidebar
  * and top bar stay live while their route-specific contents update.
  *
  * react-router runs the transition for a navigation that passes
@@ -76,7 +76,7 @@ export function withPageTransitions(router: Router): Router {
 		const choice = options && 'viewTransition' in options ? options.viewTransition : undefined;
 		if (to === null || typeof to === 'number' || options?.replace || choice !== undefined)
 			return navigate(to, options);
-		if (pageTransitionSupported() && isPageChange(to, router.state.location.pathname))
+		if (pageTransitionSupported(true) && isPageChange(to, router.state.location.pathname))
 			return navigate(to, { ...options, viewTransition: true } as NavigateOptions);
 		return navigate(to, options);
 	}) as Router['navigate'];

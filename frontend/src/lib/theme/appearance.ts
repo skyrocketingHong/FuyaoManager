@@ -27,6 +27,7 @@ export interface Palette {
 	info: string;
 }
 
+export const fontFamily = "'PingFang SC', 'Microsoft YaHei', sans-serif";
 const ACCENT = '#1677ff';
 
 export const palettes: Record<AppearanceMode, Palette> = {
@@ -158,7 +159,6 @@ export function appearanceTheme(
 	const controlBorder = onSurfaces(p.controlBorder, 3);
 	const primary = readableColor(accentColor, '#ffffff');
 	const primaryHover = readableColor(mixColor(primary, '#ffffff', 0.12), '#ffffff');
-	const fontFamily = "'PingFang SC', 'Microsoft YaHei', sans-serif";
 	const fieldColors = { hoverBorderColor: primaryBorder, activeBorderColor: primaryText };
 
 	const variables: Record<string, string> = {

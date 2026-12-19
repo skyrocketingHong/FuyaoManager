@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { matchRoute } from '.';
+import { pageTransitionSupported } from './pageTransition';
 
 // Ported from robot-platform's workspaceNavigation: each stable workspace
 // keeps its path and validates its own query-driven subviews.
@@ -31,7 +32,10 @@ export function usePageQuery() {
 			}
 			const next = params.size ? `?${params}` : '';
 			if (next !== search)
-				return navigate({ pathname, search: next, hash }, { replace, preventScrollReset: true, flushSync });
+				return navigate({ pathname, search: next, hash }, {
+					replace, preventScrollReset: true, flushSync,
+					viewTransition: !replace && 'tab' in values && params.get('tab') !== new URLSearchParams(search).get('tab') && pageTransitionSupported(true)
+				});
 		},
 		[pathname, search, hash, navigate]
 	);

@@ -84,7 +84,7 @@ it('uses the actual toolbar height and ends the top fade at the desktop pin offs
 	// bottom inset so all four edges sit at the same distance.
 	expect(tokens).toContain('--scroll-edge-fade-depth: var(--space-4)');
 	expect(rule(shellCss, '.shell-content')).toContain('padding-inline: var(--space-4)');
-	expect(rule(shellCss, '.shell-content')).toContain('--workspace-bottom-inset: var(--space-4)');
+	expect(rule(shellCss, '.shell-content')).toContain('--workspace-bottom-inset: max(var(--space-4), env(safe-area-inset-bottom, 0px))');
 	expect(tokens).toContain('--scroll-edge-depth: calc(var(--topbar-height) + var(--scroll-edge-fade-depth))');
 	expect(rule(shellCss, '::view-transition-group(workspace)')).toContain('clip-path: inset(var(--scroll-edge-depth) 0 0)');
 	expect(top).toContain('--edge-direction: to bottom');
@@ -101,7 +101,7 @@ it('uses the actual toolbar height and ends the top fade at the desktop pin offs
 
 it('rests the bar controls on its bottom edge so their gap to the content is the shared inset', () => {
 	// Bar height = control height + the room above it; nothing below the controls.
-	expect(rule(baseCss, ':root')).toContain('--topbar-height: calc(var(--topbar-control-height) + var(--space-1))');
+	expect(rule(baseCss, ':root')).toContain('--topbar-height: calc(var(--topbar-control-height) + var(--space-4))');
 	const bar = rule(statusbarCss, '.topbar');
 	expect(bar).toContain('height: var(--topbar-height)');
 	expect(bar).toContain('align-items: flex-end');

@@ -1,3 +1,4 @@
+import { InlineMeta } from '../../components/Metadata';
 import { queryValue, usePageQuery } from '../../lib/navigation/query';
 // Layout and component calls from robot-platform/modules/frontend-api-catalog/ui/src/ApiPage.tsx.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -189,9 +190,10 @@ export default function ApiPage() {
 			<span className="text-caption subtle" role="status">
 				{t('api.count', { total: catalog.operations.length, shown: operations.length })}
 			</span>
-			<span className="text-caption subtle">
-				{t('api.contractVersion')} <code>{catalog.version}</code> · OpenAPI <code>{catalog.openapi}</code>
-			</span>
+			<InlineMeta className="text-caption subtle" items={[
+				<>{t('api.contractVersion')} <code>{catalog.version}</code></>,
+				<>OpenAPI <code>{catalog.openapi}</code></>
+			]} />
 		</span>
 	);
 	const header = usePageHeader({ leading: summary, content: filters, actions });
