@@ -2,9 +2,18 @@
 # Both executables and this wrapper are root-owned and service-immutable.
 set -euo pipefail
 [ "$#" -eq 0 ] || exit 64
-if ! /usr/bin/env -i PATH=/usr/bin:/bin HOME=/var/lib/caddy \
-    /usr/sbin/runuser -u caddy -- /usr/bin/caddy adapt \
-    --config /etc/caddy/Caddyfile --adapter caddyfile 2>/dev/null \
+inventory_source() {
+    if [[ -e /etc/fuyao-caddy-control/apps.json || -e /var/lib/fuyao-caddy-control/apps/state.json ]]; then
+        /usr/bin/env -i PATH=/usr/bin:/bin /usr/sbin/runuser -u caddy -- \
+            /usr/bin/curl -q --silent --fail --max-time 15 --unix-socket /run/caddy/admin.sock \
+            http://127.0.0.1/config/
+    else
+        /usr/bin/env -i PATH=/usr/bin:/bin HOME=/var/lib/caddy \
+            /usr/sbin/runuser -u caddy -- /usr/bin/caddy adapt \
+            --config /etc/caddy/Caddyfile --adapter caddyfile
+    fi
+}
+if ! inventory_source 2>/dev/null \
     | /usr/bin/env -i PATH=/usr/bin:/bin \
         /usr/local/libexec/fuyao-caddy-inventory 2>/dev/null; then
     printf '%s\n' 'Caddy inventory unavailable' >&2

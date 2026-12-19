@@ -1,5 +1,5 @@
-// Package caddymanage applies only root-registered, finite settings to an
-// immutable single-site Caddyfile template. It never accepts Caddy source,
+// Package caddymanage applies root-registered site templates and schema-bound
+// Caddy application settings. It never accepts Caddy source,
 // filesystem paths, upstreams, commands or arbitrary headers from HTTP.
 package caddymanage
 
@@ -45,19 +45,21 @@ type Capabilities struct {
 	SecurityHeaders bool `json:"securityHeaders"`
 }
 type Request struct {
-	OriginalDigest      string   `json:"originalDigest,omitempty"`
-	Operation           string   `json:"operation"`
-	SiteKey             string   `json:"siteKey"`
-	ExpectedDigest      string   `json:"expectedDigest,omitempty"`
-	Settings            Settings `json:"settings,omitempty"`
-	ValidationID        string   `json:"validationId,omitempty"`
-	RevisionID          string   `json:"revisionId,omitempty"`
-	SiteID              string   `json:"siteId,omitempty"`
-	ReleaseID           string   `json:"releaseId,omitempty"`
-	ManifestDigest      string   `json:"manifestDigest,omitempty"`
-	MediaManifestDigest string   `json:"mediaManifestDigest,omitempty"`
+	App                 *AppChange `json:"app,omitempty"`
+	OriginalDigest      string     `json:"originalDigest,omitempty"`
+	Operation           string     `json:"operation"`
+	SiteKey             string     `json:"siteKey"`
+	ExpectedDigest      string     `json:"expectedDigest,omitempty"`
+	Settings            Settings   `json:"settings,omitempty"`
+	ValidationID        string     `json:"validationId,omitempty"`
+	RevisionID          string     `json:"revisionId,omitempty"`
+	SiteID              string     `json:"siteId,omitempty"`
+	ReleaseID           string     `json:"releaseId,omitempty"`
+	ManifestDigest      string     `json:"manifestDigest,omitempty"`
+	MediaManifestDigest string     `json:"mediaManifestDigest,omitempty"`
 }
 type Result struct {
+	Apps                   *AppDocument      `json:"apps,omitempty"`
 	OriginalRoot           string            `json:"originalRoot,omitempty"`
 	OriginalDigest         string            `json:"originalDigest,omitempty"`
 	PreviousRootRevisionID string            `json:"previousRootRevisionId,omitempty"`
@@ -155,7 +157,26 @@ func DecodeRequest(reader io.Reader) (Request, error) {
 	if err != nil || len(data) > maxRequestBytes {
 		return value, ErrInvalidRequest
 	}
-	if err := strictJSON(data, &value); err != nil {
+	if caddyconfig.ValidateJSON(data) != nil || strictJSON(data, &value) != nil {
+		return value, ErrInvalidRequest
+	}
+	if oneOf(value.Operation, "apps-read", "apps-validate", "apps-apply") {
+		if value.Operation == "apps-read" {
+			if value != (Request{Operation: value.Operation}) {
+				return value, ErrInvalidRequest
+			}
+			return value, nil
+		}
+		if value != (Request{Operation: value.Operation, App: value.App, ExpectedDigest: value.ExpectedDigest}) ||
+			!digestPattern.MatchString(value.ExpectedDigest) || value.App == nil || !keyPattern.MatchString(value.App.Name) ||
+			len(value.App.JSON) > 48<<10 || caddyconfig.ValidateJSON([]byte(value.App.JSON)) != nil ||
+			(value.Operation == "apps-validate" && value.App.Preview != "") ||
+			(value.Operation == "apps-apply" && !digestPattern.MatchString(value.App.Preview)) {
+			return value, ErrInvalidRequest
+		}
+		return value, nil
+	}
+	if value.App != nil {
 		return value, ErrInvalidRequest
 	}
 	if value.OriginalDigest != "" && (value.Operation != "release" || !digestPattern.MatchString(value.OriginalDigest)) {

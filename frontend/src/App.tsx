@@ -23,6 +23,7 @@ import AppearancePage from './pages/appearance/AppearancePage';
 import UsersPage from './pages/users/UsersPage';
 import LogsPage from './pages/logs/LogsPage';
 import UpdatesPage from './pages/updates/UpdatesPage';
+import CaddyAppsPage from './pages/caddy/CaddyAppsPage';
 import RadarServicePage from './pages/services/apple-watch-challenge-radar/RadarServicePage';
 import SitesPage from './pages/sites/SitesPage';
 import ThemesCatalogPage from './pages/themes/ThemesCatalogPage';
@@ -90,6 +91,7 @@ const pageByNavId: Record<string, ComponentType> = {
 	users: UsersPage,
 	logs: LogsPage,
 	updates: UpdatesPage,
+	caddy: CaddyAppsPage,
 	radar: RadarServicePage
 };
 

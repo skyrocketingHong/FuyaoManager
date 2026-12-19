@@ -36,6 +36,25 @@ Caddy 账号需要读取和遍历在线源及校验工作文件，无需写权�
 
 sudo helper 继承应用服务的文件系统 namespace。使用 `ProtectSystem=full` 时，只将 root 拥有的源目录纳入精确 `ReadWritePaths`，Unix 权限仍须拒绝应用账号直接写入；模板和二进制继续只读。root 终端成功不能代替服务上下文验证，须通过真实认证管理 API 执行部署闭环。
 
+## 应用子配置
+
+平台管理员在“Caddy 应用”页按应用编辑 `apps` 下的字段。表单由服务器登记的 JSON Schema 生成，也可切换到 JSON 编辑。填写要覆盖的值即可。对象逐层合并，数组整项替换。清除字段恢复源配置。“载入上一版”只修改草稿。选择“验证配置”，对比当前值和候选值，再确认“应用配置”。最近一次回执标识由控制程序核对运行配置后写入。结果不明时先刷新回执，避免重复提交。
+
+### 首次启用
+
+1. 备份 Caddyfile、导入目录、Caddy 状态目录和自动保存配置、服务单元、授权策略及控制程序状态。先核对当前运行配置与按服务账号适配的源一致，保留旧单元、程序和原有 ACL。仅使用受保护的 Unix 管理套接字。
+2. 安装同一版本的控制程序和快照脚本，确认服务账号可通过套接字读取配置，快照脚本需要 `/usr/bin/curl`。完整配置在受信进程内交给清单脱敏程序。撤销旧的通用应用命令，避免直接重载原始 Caddyfile 覆盖应用设置。
+3. 将[策略示例](../deploy/fuyao-admin/caddy/apps.example.json)按真实配置裁剪，由 root 写到 `/etc/fuyao-caddy-control/apps.json`。核对 `masterFile`、已安装模块和具体的服务器键。示例中的 `srv0` 不代表任何实际站点。每一层对象都需显式列出 `properties` 并设 `additionalProperties: false`。仅委派适合平台管理员查看和修改的布尔、字符串、数值及标量数组。不要委派私钥、凭据、管理地址、文件路径、监听、上游或路由。新增支持的字段和应用只需更新策略，扩展模块仍由运维安装。已应用的覆盖值应先恢复源配置，再撤销相应授权。
+4. 确认 Caddy 允许自动保存，且保存文件与当前运行配置相符。参考[服务覆盖示例](../deploy/fuyao-admin/caddy/apps-resume.conf.example)保留实际启动参数并启用 `--resume`。在维护窗口重启后复核服务账号、运行配置、监听、站点响应和管理入口。缺少持久化或恢复参数时仅允许验证。按上文启用源配置控制，使用已认证管理页完成一次验证、应用、重新读取及恢复演练。
+
+### 应用与恢复
+
+控制程序共用逐站发布及程序升级的部署锁，先比较实时配置和“适配后的源配置加已生效覆盖”。每次写入都核对管理台的强 ETag、当前管理员会话和 CSRF。候选配置经 Caddy 服务账号完整校验后，控制程序以 `GET /config/` 的 ETag 为条件调用 `PATCH /config/apps`，再读回完整配置。运行配置、未授权字段和 Caddy 的管理 ETag 均不返回浏览器。站点变更和程序升级继续合并已生效的覆盖值。
+
+控制程序在 `/var/lib/fuyao-caddy-control/apps/state.json` 原子保存覆盖值、上一版和待核对的变更。若进程在写入期间中断，重新读取应用页会核对原状态和候选状态。两者都不符时暂停写入，由运维比对实际配置并恢复一致状态。回退到不识别子配置的旧控制程序前，先在管理页清除覆盖并确认生效，再成套恢复源文件、原启动方式、策略与状态。不要在磁盘空间不足或自动保存失败时继续部署。
+
+[Caddy 管理 API](https://caddyserver.com/docs/api) · [原生 JSON](https://caddyserver.com/docs/json/) · [启动恢复](https://caddyserver.com/docs/command-line#caddy-run)
+
 ## 公网源登记
 
 按[公网页面站点部署](../deploy/fuyao-admin/README_ZH.md#公网页面站点)安装内置资源并导入独立公网源。从 Caddy 安全清单选取监听 `:443`、文档根为 `/srv/fuyao-admin/static-page` 的 `manager.fuyaoskyrocket.ing` 静态路由的确切 source key。私网同域名入口由运维保留在独立源配置。

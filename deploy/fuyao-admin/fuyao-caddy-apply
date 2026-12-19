@@ -3,5 +3,10 @@
 # (including the managed snippet), then reload Caddy. Fixed arguments only.
 set -eu
 test "$#" -eq 0 || exit 64
+# A bare reload would discard the application overrides.
+if test -e /etc/fuyao-caddy-control/apps.json || test -e /var/lib/fuyao-caddy-control/apps/state.json; then
+    printf '%s\n' 'Caddy apps require the managed configuration controller' >&2
+    exit 1
+fi
 /usr/sbin/runuser -u caddy -- /usr/bin/caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null
 exec /usr/sbin/runuser -u caddy -- /usr/bin/caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile

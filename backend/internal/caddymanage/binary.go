@@ -68,6 +68,13 @@ func (r *SystemRunner) VerifyBinary(ctx context.Context, binary, version string)
 	if err != nil {
 		return ErrValidation
 	}
+	adapted, err = NewEngine(RegistryRoot, StateRoot, r, r.GID).withApps(adapted)
+	if err != nil {
+		return err
+	}
+	if _, err = r.commandInput(ctx, binary, adapted, "validate", "--config", "-"); err != nil {
+		return ErrValidation
+	}
 	want, err := canonicalConfigDigest(adapted, nil)
 	if err != nil {
 		return ErrValidation

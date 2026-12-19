@@ -36,6 +36,25 @@ Caddy needs read/traverse access to live source and validation-work files; it do
 
 The sudo helper inherits the application's filesystem namespace. With `ProtectSystem=full`, allow only the root-owned source directory through `ReadWritePaths`; Unix ownership must still deny writes by the application user. Keep templates and executables read-only. A successful root-shell operation does not verify the service namespace: exercise deployment through the real authenticated management API.
 
+## Application subconfigurations
+
+Platform administrators edit delegated fields under `apps` in **Caddy apps**. Use the form generated from the installed JSON Schema or switch to JSON. Objects merge recursively and arrays replace a whole setting. Clear a field to inherit the source. Loading previous settings only changes the draft. Validate, compare active and proposed settings, then confirm **Apply configuration**. The controller records a receipt after checking the runtime. If the outcome is unclear, refresh the receipt before another submission.
+
+### Initial setup
+
+1. Back up the Caddyfile and imports, Caddy storage and autosave file, unit, policy and controller state. Check that the live configuration matches the source adapted as the service user. Preserve the old unit, executable and ACLs. Use a protected Unix admin socket.
+2. Install the matching controller and snapshot wrapper. Verify that the service account can read the socket and that `/usr/bin/curl` is present. The trusted helper pipes the complete document into the inventory sanitizer. Revoke legacy generic apply grants to prevent a bare Caddyfile reload from replacing app overrides.
+3. Adapt the [policy example](../deploy/fuyao-admin/caddy/apps.example.json) to the actual master file, installed modules and server names. Install it as root at `/etc/fuyao-caddy-control/apps.json`. The example name `srv0` has no implicit site identity. Each object must declare `properties` and `additionalProperties: false`. Delegate only public administrator-editable booleans, strings, numbers and scalar arrays. Keep private keys, credentials, admin endpoints, paths, listeners, upstreams and routes out. New settings and apps of these types need only a policy change. Operators still install modules. Clear applied overrides before withdrawing permission.
+4. Check that autosave is enabled and the saved file matches live state. Adapt the [service override example](../deploy/fuyao-admin/caddy/apps-resume.conf.example) to preserve existing startup arguments and enable `--resume`. Restart in a maintenance window and verify the service account, active configuration, listeners, sites and console. Without persistence and resume, only validation is available. Enable source management as described above and exercise validation, application, readback and restoration in an authenticated console.
+
+### Apply and recover
+
+The controller shares the site deployment and binary upgrade lock. It compares the running configuration with the adapted source plus active overrides. Each write checks the strong console ETag, active administrator session and CSRF token. The Caddy service user validates the full candidate. The controller sends `PATCH /config/apps` with the ETag from `GET /config/`, then reads the entire configuration back. The browser never receives the complete configuration, private fields or Caddy admin ETag. Site changes and upgrades compose the same overrides.
+
+The controller atomically stores current and previous overrides and an unsettled change in `/var/lib/fuyao-caddy-control/apps/state.json`. After interruption, reopening the app page checks the old and proposed states. If neither matches, stop writes until an operator reconciles the configuration. Before downgrading the controller, clear the overrides and verify the result, then restore the source, launch mode, policy and state together. Resolve storage pressure or autosave failures before deploying again.
+
+[Caddy admin API](https://caddyserver.com/docs/api) · [Native JSON](https://caddyserver.com/docs/json/) · [Startup recovery](https://caddyserver.com/docs/command-line#caddy-run)
+
 ## Public page source registration
 
 Follow the [public page site deployment](../deploy/fuyao-admin/README.md#public-page-site) to install the built-in resources and import the dedicated public source. Use the source key for the static `manager.fuyaoskyrocket.ing` route listening on `:443` with document root `/srv/fuyao-admin/static-page`. The private vhost with the same hostname remains in its independent, operator-controlled source.

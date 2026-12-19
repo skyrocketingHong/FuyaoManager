@@ -1,0 +1,6 @@
+# Review the existing service, autosave file and Caddy build before installing.
+# Never reload the bare Caddyfile over an active JSON configuration.
+[Service]
+ExecStart=
+ExecStart=/usr/bin/caddy run --resume --config /etc/caddy/Caddyfile --adapter caddyfile
+ExecReload=

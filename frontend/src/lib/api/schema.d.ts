@@ -21,6 +21,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/caddy/apps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read delegated Caddy app settings, effective values and the last verified receipt */
+        get: operations["getCaddyApps"];
+        /** Apply one checked app override and verify the active Caddy configuration */
+        put: operations["applyCaddyApp"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/caddy/apps/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check a sparse native app override against its policy and Caddy without changing traffic */
+        post: operations["validateCaddyApp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/updates": {
         parameters: {
             query?: never;
@@ -2674,6 +2709,38 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        CaddyApps: {
+            /** @description Whether Caddy persists and resumes accepted configurations. */
+            durable: boolean;
+            /** Format: date-time */
+            appliedAt?: string;
+            /** @description Fingerprint of the last verified change. */
+            lastApplied?: string;
+            /** @description Fingerprint of this preview only. */
+            preview?: string;
+            sections: {
+                name: string;
+                schema: {
+                    [key: string]: unknown;
+                };
+                /** @description Sparse JSON object containing the current or proposed overrides. */
+                json: string;
+                /** @description Effective JSON restricted to the delegated fields. */
+                effective: string;
+                /** @description Prior overrides eligible for a new validation. */
+                previous?: string;
+            }[];
+        };
+        CaddyAppChange: {
+            name: string;
+            /** @description A JSON object. Omitted values inherit the adapted source. */
+            json: string;
+        };
+        CaddyAppApply: {
+            name: string;
+            json: string;
+            preview: string;
+        };
         PublicPageAppearance: {
             /** @enum {string} */
             colorScheme: "system" | "light" | "dark";
@@ -3239,7 +3306,7 @@ export interface components {
              * @description Stable error code for this response.
              * @enum {string}
              */
-            code: "unauthenticated" | "update_unavailable" | "update_rejected" | "preview_closed" | "caddy_unavailable" | "caddy_invalid" | "catalog_unavailable" | "site_kind_mismatch" | "last_admin" | "last_owner" | "last_passkey" | "self_management" | "account_conflict" | "csrf_token_invalid" | "origin_rejected" | "forbidden" | "not_found" | "invalid_site_id" | "invalid_permit" | "permit_used" | "permit_expired" | "bootstrap_closed" | "challenge_invalid" | "credential_rejected" | "validation_error" | "invalid_json" | "invalid_if_match" | "precondition_required" | "precondition_failed" | "request_too_large" | "unsupported_media_type" | "theme_not_found" | "theme_in_use" | "theme_install_busy" | "invalid_theme_config" | "theme_contracts_unavailable" | "no_theme_selected" | "invalid_id" | "preview_unavailable" | "build_runner_unavailable" | "build_not_succeeded" | "build_not_found" | "artifact_not_found" | "artifact_protected" | "artifact_referenced" | "artifact_cleanup_incomplete" | "artifact_cleanup_unavailable" | "publish_unavailable" | "deployment_disabled" | "build_not_publishable" | "release_build_conflict" | "release_not_found" | "release_not_rollbackable" | "no_live_release" | "invalid_code" | "username_taken" | "code_used" | "code_expired" | "code_locked" | "code_purpose_mismatch" | "rate_limited" | "slug_taken" | "provisioning_unavailable" | "passkey_unavailable" | "edge_apply_failed" | "content_unavailable" | "content_exists" | "invalid_content_path" | "photo_in_use" | "reference_scan_failed" | "edge_unavailable" | "internal_error";
+            code: "unauthenticated" | "update_unavailable" | "update_rejected" | "preview_closed" | "caddy_unavailable" | "caddy_invalid" | "caddy_deployment_disabled" | "caddy_validation_failed" | "caddy_capability_denied" | "operator_registration_required" | "source_config_changed" | "site_kind_unsupported" | "caddy_runtime_uncertain" | "caddy_state_conflict" | "catalog_unavailable" | "site_kind_mismatch" | "last_admin" | "last_owner" | "last_passkey" | "self_management" | "account_conflict" | "csrf_token_invalid" | "origin_rejected" | "forbidden" | "not_found" | "invalid_site_id" | "invalid_permit" | "permit_used" | "permit_expired" | "bootstrap_closed" | "challenge_invalid" | "credential_rejected" | "validation_error" | "invalid_json" | "invalid_if_match" | "precondition_required" | "precondition_failed" | "request_too_large" | "unsupported_media_type" | "theme_not_found" | "theme_in_use" | "theme_install_busy" | "invalid_theme_config" | "theme_contracts_unavailable" | "no_theme_selected" | "invalid_id" | "preview_unavailable" | "build_runner_unavailable" | "build_not_succeeded" | "build_not_found" | "artifact_not_found" | "artifact_protected" | "artifact_referenced" | "artifact_cleanup_incomplete" | "artifact_cleanup_unavailable" | "publish_unavailable" | "deployment_disabled" | "build_not_publishable" | "release_build_conflict" | "release_not_found" | "release_not_rollbackable" | "no_live_release" | "invalid_code" | "username_taken" | "code_used" | "code_expired" | "code_locked" | "code_purpose_mismatch" | "rate_limited" | "slug_taken" | "provisioning_unavailable" | "passkey_unavailable" | "edge_apply_failed" | "content_unavailable" | "content_exists" | "invalid_content_path" | "photo_in_use" | "reference_scan_failed" | "edge_unavailable" | "internal_error";
             detail?: string;
             /** @description Blocking references when theme version removal returns `theme_in_use`. */
             references?: components["schemas"]["ThemeVersionReference"][];
@@ -4123,6 +4190,17 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description Delegated sections only. An empty list indicates no application settings have been delegated. */
+        CaddyApps: {
+            headers: {
+                /** @description Strong tag over the source, delegation and current app revision when available. */
+                ETag?: string;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["CaddyApps"];
+            };
+        };
         /** @description Current configuration ownership, draft and exact revision ETag. */
         CaddyState: {
             headers: {
@@ -4258,6 +4336,8 @@ export interface components {
         ReleaseId: string;
         /** @description CSRF token bound to the session. */
         CSRFTokenHeader: string;
+        /** @description Exact strong ETag returned by GET on the Caddy app collection. */
+        AppConfigETag: string;
         /**
          * @description The exact strong ETag of this site's settings as returned by GET
          *     settings (for example `"018f3c1e-...-r3"`). The ETag embeds the site
@@ -4305,6 +4385,80 @@ export interface operations {
                     "text/plain": string;
                 };
             };
+        };
+    };
+    getCaddyApps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["CaddyApps"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    applyCaddyApp: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description CSRF token bound to the session. */
+                "X-CSRF-Token": components["parameters"]["CSRFTokenHeader"];
+                /** @description Exact strong ETag returned by GET on the Caddy app collection. */
+                "If-Match": components["parameters"]["AppConfigETag"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaddyAppApply"];
+            };
+        };
+        responses: {
+            200: components["responses"]["CaddyApps"];
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            412: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            428: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    validateCaddyApp: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description CSRF token bound to the session. */
+                "X-CSRF-Token": components["parameters"]["CSRFTokenHeader"];
+                /** @description Exact strong ETag returned by GET on the Caddy app collection. */
+                "If-Match": components["parameters"]["AppConfigETag"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaddyAppChange"];
+            };
+        };
+        responses: {
+            200: components["responses"]["CaddyApps"];
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            412: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            428: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
         };
     };
     getPlatformUpdates: {

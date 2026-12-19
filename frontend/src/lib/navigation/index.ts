@@ -24,6 +24,14 @@ export interface NavItem {
 
 export const navItems: readonly NavItem[] = [
 	{
+		id: 'caddy',
+		path: '/caddy',
+		scope: 'platform',
+		group: 'administration',
+		titleKey: 'nav.caddyApps',
+		adminOnly: true
+	},
+	{
 		id: 'updates',
 		path: '/updates',
 		scope: 'platform',

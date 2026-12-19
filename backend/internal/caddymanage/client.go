@@ -18,7 +18,7 @@ type envelope struct {
 type limitedOutput struct{ bytes.Buffer }
 
 func (b *limitedOutput) Write(p []byte) (int, error) {
-	if b.Len()+len(p) > maxRequestBytes {
+	if b.Len()+len(p) > maxFileBytes {
 		return 0, ErrUnavailable
 	}
 	return b.Buffer.Write(p)

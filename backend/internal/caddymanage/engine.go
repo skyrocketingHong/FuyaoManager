@@ -190,6 +190,9 @@ func (e *Engine) Run(ctx context.Context, request Request) (Result, error) {
 		return Result{}, err
 	}
 	defer func() { _ = syscall.Flock(int(lock.Fd()), syscall.LOCK_UN); _ = lock.Close() }()
+	if oneOf(request.Operation, "apps-read", "apps-validate", "apps-apply") {
+		return e.runApps(ctx, request)
+	}
 	if oneOf(request.Operation, "entrance-adopt", "entrance-candidate") {
 		if e.runner == nil {
 			return Result{}, ErrUnavailable

@@ -103,6 +103,71 @@ paths:
                   version: { type: string }
                   commit: { type: string }
                   builtAt: { type: string }
+  /api/v1/admin/caddy/apps:
+    get:
+      operationId: getCaddyApps
+      summary: Read delegated Caddy app settings, effective values and the last verified receipt
+      tags: [Services]
+      x-required-platform-role: admin
+      x-min-backend-version: 0.22.0
+      security: [{ sessionCookie: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/CaddyApps' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+    put:
+      operationId: applyCaddyApp
+      summary: Apply one checked app override and verify the active Caddy configuration
+      tags: [Services]
+      x-required-platform-role: admin
+      x-min-backend-version: 0.22.0
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters:
+        - $ref: '#/components/parameters/CSRFTokenHeader'
+        - $ref: '#/components/parameters/AppConfigETag'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CaddyAppApply' }
+      responses:
+        '200': { $ref: '#/components/responses/CaddyApps' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '412': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '428': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /api/v1/admin/caddy/apps/validate:
+    post:
+      operationId: validateCaddyApp
+      summary: Check a sparse native app override against its policy and Caddy without changing traffic
+      tags: [Services]
+      x-required-platform-role: admin
+      x-min-backend-version: 0.22.0
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters:
+        - $ref: '#/components/parameters/CSRFTokenHeader'
+        - $ref: '#/components/parameters/AppConfigETag'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CaddyAppChange' }
+      responses:
+        '200': { $ref: '#/components/responses/CaddyApps' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '412': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '428': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
   /api/v1/admin/updates:
     get:
       operationId: getPlatformUpdates
@@ -6302,6 +6367,12 @@ components:
       schema:
         type: string
         minLength: 1
+    AppConfigETag:
+      name: If-Match
+      in: header
+      required: true
+      description: Exact strong ETag returned by GET on the Caddy app collection.
+      schema: { type: string }
     IfMatch:
       name: If-Match
       in: header
@@ -6332,6 +6403,15 @@ components:
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
+    CaddyApps:
+      description: Delegated sections only. An empty list indicates no application settings have been delegated.
+      headers:
+        ETag:
+          description: Strong tag over the source, delegation and current app revision when available.
+          schema: { type: string }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/CaddyApps' }
     CaddyState:
       description: Current configuration ownership, draft and exact revision ETag.
       headers:
@@ -6411,6 +6491,40 @@ components:
             $ref: '#/components/schemas/Problem'
 
   schemas:
+    CaddyApps:
+      type: object
+      required: [durable, sections]
+      properties:
+        durable: { type: boolean, description: Whether Caddy persists and resumes accepted configurations. }
+        appliedAt: { type: string, format: date-time }
+        lastApplied: { type: string, description: Fingerprint of the last verified change. }
+        preview: { type: string, description: Fingerprint of this preview only. }
+        sections:
+          type: array
+          items:
+            type: object
+            required: [name, schema, json, effective]
+            properties:
+              name: { type: string }
+              schema: { type: object, additionalProperties: true }
+              json: { type: string, description: Sparse JSON object containing the current or proposed overrides. }
+              effective: { type: string, description: Effective JSON restricted to the delegated fields. }
+              previous: { type: string, description: Prior overrides eligible for a new validation. }
+    CaddyAppChange:
+      type: object
+      additionalProperties: false
+      required: [name, json]
+      properties:
+        name: { type: string }
+        json: { type: string, maxLength: 49152, description: A JSON object. Omitted values inherit the adapted source. }
+    CaddyAppApply:
+      type: object
+      additionalProperties: false
+      required: [name, json, preview]
+      properties:
+        name: { type: string }
+        json: { type: string, maxLength: 49152 }
+        preview: { type: string, pattern: '^[0-9a-f]{64}$' }
     PublicPageAppearance:
       type: object
       additionalProperties: false
@@ -7178,6 +7292,14 @@ components:
             - preview_closed
             - caddy_unavailable
             - caddy_invalid
+            - caddy_deployment_disabled
+            - caddy_validation_failed
+            - caddy_capability_denied
+            - operator_registration_required
+            - source_config_changed
+            - site_kind_unsupported
+            - caddy_runtime_uncertain
+            - caddy_state_conflict
             - catalog_unavailable
             - site_kind_mismatch
             - last_admin

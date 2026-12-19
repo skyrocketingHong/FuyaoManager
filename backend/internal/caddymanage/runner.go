@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"github.com/skyrocketingHong/FuyaoManager/backend/internal/staticpackage"
 	"io"
 	"net"
 	"net/http"
@@ -15,6 +14,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/skyrocketingHong/FuyaoManager/backend/internal/staticpackage"
 )
 
 const AdminSocket = "/run/caddy/admin.sock"
@@ -98,6 +99,10 @@ func (r *SystemRunner) command(ctx context.Context, args ...string) ([]byte, err
 }
 
 func (r *SystemRunner) binaryCommand(ctx context.Context, binary string, args ...string) ([]byte, error) {
+	return r.commandInput(ctx, binary, nil, args...)
+}
+
+func (r *SystemRunner) commandInput(ctx context.Context, binary string, data []byte, args ...string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	env, err := r.environment(ctx)
@@ -105,6 +110,9 @@ func (r *SystemRunner) binaryCommand(ctx context.Context, binary string, args ..
 		return nil, err
 	}
 	command := exec.CommandContext(ctx, binary, args...)
+	if data != nil {
+		command.Stdin = bytes.NewReader(data)
+	}
 	command.Env = env
 	command.Dir = "/etc/caddy"
 	command.WaitDelay = 2 * time.Second
@@ -124,40 +132,106 @@ func (r *SystemRunner) readable(ctx context.Context, path string) bool {
 	return command.Run() == nil
 }
 
-func (r *SystemRunner) Adapt(ctx context.Context, path string) ([]byte, error) {
+func (r *SystemRunner) sourceJSON(ctx context.Context, path string) ([]byte, error) {
 	return r.command(ctx, "adapt", "--config", path, "--adapter", "caddyfile")
 }
-func (r *SystemRunner) Validate(ctx context.Context, path string) error {
-	_, err := r.command(ctx, "validate", "--config", path, "--adapter", "caddyfile")
+func (r *SystemRunner) Adapt(ctx context.Context, path string) ([]byte, error) {
+	base, err := r.sourceJSON(ctx, path)
+	if err != nil {
+		return nil, err
+	}
+	return NewEngine(RegistryRoot, StateRoot, r, r.GID).withApps(base)
+}
+func (r *SystemRunner) validateNative(ctx context.Context, config []byte) error {
+	_, err := r.commandInput(ctx, "/usr/bin/caddy", config, "validate", "--config", "-")
 	return err
+}
+func (r *SystemRunner) Validate(ctx context.Context, path string) error {
+	config, err := r.Adapt(ctx, path)
+	if err != nil {
+		return err
+	}
+	return r.validateNative(ctx, config)
 }
 func (r *SystemRunner) Reload(ctx context.Context, path string) error {
-	_, err := r.command(ctx, "reload", "--config", path, "--adapter", "caddyfile", "--address", "unix/"+AdminSocket)
+	config, err := r.Adapt(ctx, path)
+	if err != nil {
+		return err
+	}
+	_, err = r.commandInput(ctx, "/usr/bin/caddy", config, "reload", "--config", "-", "--address", "unix/"+AdminSocket)
 	return err
 }
-func (r *SystemRunner) Active(ctx context.Context) ([]byte, error) {
+
+func (r *SystemRunner) resuming(ctx context.Context) bool {
+	pid, err := mainPID(ctx)
+	if err != nil {
+		return false
+	}
+	args, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/cmdline")
+	if err != nil {
+		return false
+	}
+	for _, arg := range bytes.Split(args, []byte{0}) {
+		if oneOf(string(arg), "--resume", "--resume=true", "-r") {
+			return true
+		}
+	}
+	return false
+}
+
+// The admin connection never follows redirects, inherits a proxy, or accepts
+// a URL from the unprivileged service. The whole-document ETag protects PATCH.
+func adminConfig(ctx context.Context, socket, etag string, apps []byte) ([]byte, string, error) {
 	transport := &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-		return (&net.Dialer{Timeout: 5 * time.Second}).DialContext(ctx, "unix", AdminSocket)
+		return (&net.Dialer{Timeout: 5 * time.Second}).DialContext(ctx, "unix", socket)
 	}}
 	defer transport.CloseIdleConnections()
-	client := &http.Client{Transport: transport, Timeout: 15 * time.Second}
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://127.0.0.1/config/", nil)
+	client := &http.Client{Transport: transport, Timeout: 15 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	method, path := http.MethodGet, "/config/"
+	if apps != nil {
+		if etag == "" || !json.Valid(apps) {
+			return nil, "", ErrInvalidRequest
+		}
+		method, path = http.MethodPatch, "/config/apps"
+	}
+	request, err := http.NewRequestWithContext(ctx, method, "http://127.0.0.1"+path, bytes.NewReader(apps))
 	if err != nil {
-		return nil, ErrUnavailable
+		return nil, "", ErrUnavailable
+	}
+	if apps != nil {
+		request.Header.Set("Content-Type", "application/json")
+		request.Header.Set("If-Match", etag)
 	}
 	response, err := client.Do(request)
 	if err != nil {
-		return nil, ErrUnavailable
+		return nil, "", ErrUnavailable
 	}
 	defer response.Body.Close()
-	if response.StatusCode != 200 {
-		return nil, ErrUnavailable
+	if response.StatusCode == http.StatusPreconditionFailed {
+		return nil, "", ErrConflict
+	}
+	if response.StatusCode != http.StatusOK {
+		return nil, "", ErrUnavailable
+	}
+	if apps != nil {
+		return nil, "", nil
 	}
 	data, err := io.ReadAll(io.LimitReader(response.Body, 4<<20+1))
 	if err != nil || len(data) > 4<<20 || !json.Valid(data) {
-		return nil, ErrUnavailable
+		return nil, "", ErrUnavailable
 	}
-	return data, nil
+	return data, response.Header.Get("ETag"), nil
+}
+func (r *SystemRunner) activeJSON(ctx context.Context) ([]byte, string, error) {
+	return adminConfig(ctx, AdminSocket, "", nil)
+}
+func (r *SystemRunner) patchApps(ctx context.Context, etag string, apps []byte) error {
+	_, _, err := adminConfig(ctx, AdminSocket, etag, apps)
+	return err
+}
+func (r *SystemRunner) Active(ctx context.Context) ([]byte, error) {
+	data, _, err := r.activeJSON(ctx)
+	return data, err
 }
 
 // Hash as the Caddy account. Unreadable private files must never become public

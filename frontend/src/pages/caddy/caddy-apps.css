@@ -1,0 +1,43 @@
+.caddy-app-columns {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--space-4);
+	align-items: start;
+}
+@container (min-width: 890px) {
+	.caddy-app-columns {
+		grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+	}
+}
+.caddy-setting {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+	align-items: center;
+	gap: var(--control-gap);
+}
+.caddy-setting > :first-child {
+	display: grid;
+	overflow-wrap: anywhere;
+	gap: 2px;
+}
+.caddy-setting > :is(.ant-input-number, .ant-select) {
+	width: 100%;
+}
+.caddy-json {
+	display: block;
+	font: var(--text-secondary)/1.6 var(--font-mono);
+	overflow-wrap: anywhere;
+	white-space: pre-wrap;
+	tab-size: 2;
+}
+pre.caddy-json {
+	background: var(--surface);
+	border-radius: var(--radius);
+	padding: var(--space-4);
+	margin-block: var(--space-2);
+	max-block-size: 50dvh;
+	overflow: auto;
+}
+.caddy-json-proposed {
+	border-inline-start: 3px solid var(--status-success);
+}

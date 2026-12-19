@@ -80,20 +80,8 @@ type candidate struct {
 // payloads stay private; only the explicit inventory fields above escape.
 // ASVS 1.5.2/2.2.1: bounded structure, duplicate-key rejection and allowlists.
 func Parse(data []byte) ([]Site, error) {
-	if len(data) > MaxConfigBytes {
-		return nil, ErrTooLarge
-	}
-	if len(data) == 0 || !utf8.Valid(data) {
-		return nil, ErrInvalid
-	}
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.UseNumber()
-	budget := maxTokens
-	if err := validateValue(decoder, 0, &budget); err != nil {
+	if err := ValidateJSON(data); err != nil {
 		return nil, err
-	}
-	if _, err := decoder.Token(); err != io.EOF {
-		return nil, ErrInvalid
 	}
 	var document map[string]json.RawMessage
 	if json.Unmarshal(data, &document) != nil || document == nil {
@@ -195,6 +183,26 @@ func Parse(data []byte) ([]Site, error) {
 	}
 	sort.Slice(result, func(i, j int) bool { return result[i].ID < result[j].ID })
 	return result, nil
+}
+
+// ValidateJSON bounds a single Caddy JSON value and rejects duplicate keys at every depth.
+func ValidateJSON(data []byte) error {
+	if len(data) > MaxConfigBytes {
+		return ErrTooLarge
+	}
+	if len(data) == 0 || !utf8.Valid(data) {
+		return ErrInvalid
+	}
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.UseNumber()
+	budget := maxTokens
+	if err := validateValue(decoder, 0, &budget); err != nil {
+		return err
+	}
+	if _, err := decoder.Token(); err != io.EOF {
+		return ErrInvalid
+	}
+	return nil
 }
 
 func validateValue(decoder *json.Decoder, depth int, budget *int) error {

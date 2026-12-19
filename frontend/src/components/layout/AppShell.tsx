@@ -64,7 +64,7 @@ function menuEntry(itemId: string, siteId: string | null): SidebarNavItem {
 	return {
 		to: itemPath(item, siteId),
 		label: t(item.titleKey),
-		icon: item.id === 'site.caddy' ? <CaddyIcon /> : icon ? <Icon name={icon} size={20} /> : undefined
+		icon: (item.id === 'site.caddy' || item.id === 'caddy') ? <CaddyIcon size={20} /> : icon ? <Icon name={icon} size={20} /> : undefined
 	};
 }
 
