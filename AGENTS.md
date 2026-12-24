@@ -25,7 +25,7 @@ FuyaoManager 项目约定。
 
 - 结构优先：按实际路由与功能归属组织代码；目录概览保留在 README，不单独维护结构文档或迭代台账。
 
-- 产品版本权威源为根 `package.json`，通过 `npm run version:set -- Y.M.P` 同步前端清单和 Go 默认版本；仍遵循年度及第二段的确认规则。CI 运行号和尝试次数是独立构建标识。
+- 根 `package.json` 统一维护 `version`、`buildTrain`、`build` 和 Beta 期间的正式序号 `betaFrom`。离线用 `npm run version:show` 核对基线，每批开发仅执行一次 `npm run build:bump`，发布用 `npm run version:set -- Y.M.P`。均由 `scripts/set-version.mjs` 派生 `frontend/package.json` 和 `backend/internal/buildinfo/version.go`，漂移时用 `npm run version:sync` 恢复。提交、构包前用 `npm run version:check` 核对，验证前后端、`/api/v1/version` 和 `release.json` 的版本及 Build Number。CI 运行号与重试次数仅用于来源核验和回退定位。详见[构建与更新](docs/CI_UPDATES_ZH.md)。
 
 - Commit：英文 Conventional Commits；发布提交固定 `chore(release): <营销版本>`。提交后默认不 push，由用户手动推送。
 - 完成功能提交时一并纳入调用方使用的词典键、契约、生成类型和共享函数。多人同时修改共享文件时按变更块纳入依赖，以仅含待提交文件的检出验证前后端。
@@ -72,13 +72,14 @@ FuyaoManager 项目约定。
 
 - 每阶段通过必要验证后按范围建立英文 Conventional Commit，默认不推送。交付列明实际改动、验证命令与退出码、提交、未验项和适用的临时服务入口。
 
-撤回或改排本地提交前先核对远端（`git ls-remote origin` 或 `origin/main` 的 reflog）：用户可能已手动推送。已推送的历史不改写，推送后的修订接到远端之后。可交付小修按补丁版本交付，其他变更按版本规则判断。
+撤回或改排本地提交前先核对远端（`git ls-remote origin` 或 `origin/main` 的 reflog）：用户可能已手动推送。已推送的历史不改写，推送后的修订接到远端之后。
 
 ## 版本号与升级规则
 - 核对最近正式发布、当前批次、指定目标、冻结与项目特例。声明公开 API，按 [SemVer 2.0.0](https://semver.org/) 校验 `Y.M.P[-预发布][+元数据]`，首段改用年度，首个稳定版确立公开 API。沿用传统 SemVer 的项目以 0.y.z 为初期开发，1.0.0 确立公开 API。新建或获准换年按目标发布日期取 Y，1–5 月取当年末两位，6–12 月取次年末两位。既有 Y 仅明确换年或指定目标才改，换年清零 M、P。破坏兼容须说明影响与迁移方案，确认新年度或保持兼容，不得降作 M/P。
 - 三段非负十进制，不补零、不进位。后缀由非空标识以点分隔，仅含 ASCII 字母、数字、连字符，纯数字预发布段禁前导零。三段逐项按数值比较，同版本预发布低于正式，预发布逐段比较，数字按值且低于非数字，其余按 ASCII，同前缀段多者高，忽略元数据。仅无后缀的展示值逐级省略末尾零段，至少保留 Y。已发布内容不可覆盖。
 - 按成熟度、累计未发布行为变化、架构与数据兼容性、影响、风险及验证定级，不按数量或标签。每批只升最高一级一次。兼容新增或弃用公开功能升 M，重大内部改进可提议升 M。先给可审查变更、前后版本、依据与影响，获准才 M+1、P 清零。已授权不重问，待批继续授权工作，保持原版，禁改升 P。仅兼容修复在发版或获准升版时自动 P+1。提交、构建、重试及非产品改动不触发升版。
-- 发布后未要求发版或升版，修复、开发及提交保持产品版本，只推进适用的构建编号。以上次正式 Build Train T、序号 r 为基线，后续第 k 批（从 1 起，同批只计一次）n=r+k−1。开发阶段以 T 加标记 9 为前缀，再拼 n 得 Build Number。正式版去标记，升 P 沿用 T 和 n（不高于 r 则用 r+1），升 M 时 T 进至下一字母，序号 n−r+1（至少 1）。按发布记录识别阶段，9 不参与计数。平台累计计数与 Android versionCode 独立严格递增，不从展示号回算或复用。
+- 发布后未要求发版或升版，修复、开发及提交只推进适用的构建编号。上次正式 Build Train T、序号 r，后续第 k 批（从 1 起，同批只计一次）n=r+k−1。Beta 的 Build Number 拼接 T、标记 9、n。正式版去标记，升 P 沿用 T 和 n（至少 r+1），升 M 字母递增（Z 后 AA），换年数字加一并回到 A，升 M 或换年序号为 n−r+1（至少 1）。
+- 按渠道识别标记，不凭数字含 9 判断。Beta 用独立包名后缀 `.beta` 和应用名后缀 ` Beta`，替代 Debug，保留正式标识和签名隔离。末版 Beta 与正式版用同一源码及发布配置，仅版本、标识和名称等分发信息不同。Android versionCode 后缀对应构建号数字部分（含 Beta 标记 9），同包递增，跨包不强求递增。
 - 用项目权威工具同步清单、锁与派生文件，核对新发布标题、日志、提交与标签。项目特例优先，自动化冲突先说明。协议、API、数据、内容与依赖版本独立。交代前后版本或未改、依据与验证。
 
 Public-safe rules only: relative paths, sanitized examples. Keep personal settings, credentials, device IDs, internal endpoints and ops notes out. Check diff and references before commit. Preserve safety checks.

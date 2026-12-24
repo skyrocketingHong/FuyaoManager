@@ -55,7 +55,7 @@ func caddyAsset(ctx context.Context, g *githubClient, path string) (string, gith
 		return "", githubAsset{}, err
 	}
 	version := strings.TrimPrefix(release.Tag, "v")
-	if _, ok := productVersion(version); !ok || release.Tag != "v"+version || release.Draft || release.Prerelease {
+	if _, ok := productVersion(version); !ok || strings.ContainsAny(version, "-+") || release.Tag != "v"+version || release.Draft || release.Prerelease {
 		return "", githubAsset{}, errors.New("invalid Caddy stable release")
 	}
 	name := "caddy_" + version + "_linux_" + runtime.GOARCH + ".tar.gz"

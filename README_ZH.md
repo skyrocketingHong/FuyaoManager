@@ -99,6 +99,8 @@ go run ./cmd/fuyao-admin register-theme \
 
 | 命令 | 用途 |
 | :--- | :--- |
+| `npm run version:show` / `version:check` / `version:sync` | 查看版本，校验或重新生成前后端版本文件 |
+| `npm run build:bump` / `npm run version:set -- Y.M.P` | 记录一批 Beta 或从末版 Beta 生成正式版本 |
 | `npm run frontend:dev` | 启动 Vite 开发服务器（端口 5174，代理 `/api` 到后端） |
 | `npm run frontend:build` | 执行 TypeScript 类型检查并生成前端生产构建 |
 | `npm run frontend:check` / `frontend:test` | 运行类型检查 / Vitest 前端测试 |

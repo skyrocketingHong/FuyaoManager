@@ -99,6 +99,8 @@ Run frontend and API contract commands from the repository root:
 
 | Command | Purpose |
 | :------ | :------ |
+| `npm run version:show` / `version:check` / `version:sync` | Show, verify or regenerate the console and backend versions |
+| `npm run build:bump` / `npm run version:set -- Y.M.P` | Record one Beta batch or promote the final Beta to a release |
 | `npm run frontend:dev` | Start the Vite dev server (port 5174, proxying `/api` to the backend) |
 | `npm run frontend:build` | Run TypeScript type checking and build the production console |
 | `npm run frontend:check` / `frontend:test` | Run TypeScript checks / Vitest suites |

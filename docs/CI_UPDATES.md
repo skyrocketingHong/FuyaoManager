@@ -2,12 +2,16 @@ English | [简体中文](./CI_UPDATES_ZH.md)
 
 # CI builds and application updates
 
-GitHub Actions validates the backend against PostgreSQL, validates and builds
-the frontend once, then cross-compiles the Linux amd64 application and supervisor.
-Successful main and dev builds publish an immutable prerelease named
-`build-<run-id>-<attempt>`. These build identifiers are independent of the product
-version. Pull requests never publish deployable releases. Optional real-theme
-integration remains a separate manual input.
+The root `package.json` holds the complete version, Build Train and unmarked serial. The following commands run offline with Node.js and npm.
+
+- `npm run version:show` prints the display version and Build Number.
+- `npm run build:bump` starts one development batch. The first call saves the last release serial as `betaFrom`. Further calls increment the serial. Checks, retries and builds reuse that number.
+- `npm run version:set -- Y.M.P` promotes the final Beta source. Starting at `1A123`, three batches give `1A9125`. A patch release then uses `1A125`, a minor release `1B3`. Only distribution metadata changes.
+- `npm run version:check` verifies that the root manifest, console manifest and Go defaults match. If they differ, inspect the root manifest before regenerating with `npm run version:sync`.
+
+Both `/api/v1/version` and `release.json` expose the complete version and build number. Display labels omit trailing zero fields for unsuffixed versions, so `27.0.0` appears as `27`. The console and running backend can show different builds after a frontend-only update.
+
+GitHub Actions validates the backend against PostgreSQL, builds the frontend once and cross-compiles the Linux amd64 application and supervisor. The main and dev channels retain `build-<run-id>-<attempt>` for immutable CI archive lookup and provenance checks. The prerelease notes carry the product Build Number in the `Build` field. Older archives remain available for rollback. Pull requests never publish bundles. Real-theme integration remains a separate manual input.
 
 The architecture and maintenance flow are adapted from robot-platform's
 `deploy/server/manager`, `backend/internal/httpapi/platform_update.go`,

@@ -2903,6 +2903,7 @@ export interface components {
         };
         PlatformUpdateVersion: {
             version: string;
+            buildNumber?: string;
             commit: string;
             /** Format: int64 */
             runId: number;
@@ -4495,6 +4496,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         version: string;
+                        buildNumber?: string;
                         commit: string;
                         builtAt: string;
                     };

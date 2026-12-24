@@ -28,7 +28,9 @@ def main():
         raise SystemExit("CI release inputs must be committed and clean")
     commit = command("git", "rev-parse", "HEAD")
     branch = os.environ.get("GITHUB_REF_NAME", command("git", "branch", "--show-current"))
+    command("node", "scripts/set-version.mjs", "check")
     version = json.loads((ROOT / "package.json").read_text())["version"]
+    build_number = json.loads((ROOT / "frontend/package.json").read_text())["buildNumber"]
     built_at = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
     output = Path(args.output).resolve()
     output.mkdir(parents=True, exist_ok=True)
@@ -58,7 +60,7 @@ def main():
         files = {p.relative_to(stage).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
                  for p in sorted(stage.rglob("*")) if p.is_file()}
         migrations = ROOT / "backend/internal/db/migrations"
-        manifest = {"format": 1, "version": version, "commit": commit, "branch": branch,
+        manifest = {"format": 1, "version": version, "buildNumber": build_number, "commit": commit, "branch": branch,
                     "runId": int(os.environ.get("GITHUB_RUN_ID", "0")),
                     "attempt": int(os.environ.get("GITHUB_RUN_ATTEMPT", "1")),
                     "repository": os.environ.get("GITHUB_REPOSITORY", "skyrocketingHong/FuyaoManager"),
@@ -73,7 +75,7 @@ def main():
         shutil.copy2(stage / "release.json", output / "release.json")
         digest = hashlib.sha256(archive.read_bytes()).hexdigest()
         (output / "SHA256SUMS").write_text(f"{digest}  {archive.name}\n")
-        print(json.dumps({"archive": str(archive), "sha256": digest, "commit": commit, "version": version}))
+        print(json.dumps({"archive": str(archive), "sha256": digest, "commit": commit, "version": version, "buildNumber": build_number}))
 
 
 if __name__ == "__main__":

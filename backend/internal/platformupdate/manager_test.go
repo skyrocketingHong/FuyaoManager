@@ -402,7 +402,7 @@ func TestGitHubCatalogExcludesForkPRAndFailedRuns(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/repos/owner/repo/releases" {
 			_ = json.NewEncoder(w).Encode([]map[string]any{{
-				"tag_name": "build-1-1", "name": "27.2.10 · main · aaaaaaaa", "assets": []map[string]string{{"name": archiveName}},
+				"tag_name": "build-1-1", "name": "27.2.10 · main · aaaaaaaa", "body": "Build: 1A9123\nCI details", "assets": []map[string]string{{"name": archiveName}},
 			}})
 			return
 		}
@@ -415,7 +415,7 @@ func TestGitHubCatalogExcludesForkPRAndFailedRuns(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(versions) != 2 || versions[0].Version != "27.2.10" {
+	if len(versions) != 2 || versions[0].Version != "27.2.10" || versions[0].BuildNumber != "1A9123" {
 		t.Fatalf("accepted untrusted runs: %d", len(versions))
 	}
 }
@@ -437,6 +437,11 @@ func TestUpdateHandlerRejectsExtraJSONAndUnknownCommands(t *testing.T) {
 
 func TestProductVersionUpdateOrder(t *testing.T) {
 	if !newerProductVersion("27.2.10", "27.2.9") ||
+		!newerProductVersion("27.2.10-beta.11+1A123", "27.2.10-beta.2") ||
+		!newerProductVersion("27.2.10", "27.2.10-beta.11") ||
+		newerProductVersion("27.2.10+123", "27.2.10+122") ||
+		newerProductVersion("28.0", "27.2.10") ||
+		newerProductVersion("28.0.0-rc.01", "27.2.10") ||
 		newerProductVersion("27.2.10", "27.2.10") ||
 		newerProductVersion("27.2.9", "27.2.10") ||
 		newerProductVersion("", "27.2.10") ||

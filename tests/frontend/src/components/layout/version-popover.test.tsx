@@ -17,7 +17,8 @@ import { useState } from 'react';
 import { describe, expect, it, vi, afterAll, afterEach, beforeEach } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import zh from '../../../../../frontend/src/lib/i18n/locales/zh-CN.json';
-import { version } from '../../../../../frontend/package.json';
+import { version, buildNumber } from '../../../../../frontend/package.json';
+import { displayVersion } from '../../../../../frontend/src/lib/updates/version.mjs';
 
 declare const process: { env: { NODE_ENV: string | undefined } };
 
@@ -47,7 +48,7 @@ const capsuleBounds = { ...capsuleSize, left: 544, top: 4 };
 const detailsBounds = { ...detailsSize, left: 400, top: 44 };
 let popupLayout = detailsBounds;
 let visibleSurface = detailsBounds;
-const label = zh['common.versionDetails'].replace('{version}', version);
+const label = zh['common.versionDetails'].replace('{version}', displayVersion(version));
 
 function Harness() {
 	const [open, setOpen] = useState(false);
@@ -353,7 +354,7 @@ describe('PlatformVersion', () => {
 		renderVersion();
 		const trigger = capsule();
 		expect(apiRequest).not.toHaveBeenCalled();
-		expect(trigger.textContent).toContain(version);
+		expect(trigger.textContent).toContain(displayVersion(version));
 		expect(trigger.getAttribute('data-state')).toBe('compact');
 
 		fireEvent.click(trigger);
@@ -365,6 +366,7 @@ describe('PlatformVersion', () => {
 		await act(async () => { finish(); });
 		expect(trigger.getAttribute('data-state')).toBe('expanded');
 		expect(trigger.querySelector('.topbar-version-wave i')).toBeNull();
+		expect(dialog()!.textContent).toContain(buildNumber);
 		expect(dialog()!.textContent).toContain('abcdef0123');
 		expect(dialog()!.textContent).toContain('1.2.3');
 		expect(apiRequest.mock.calls[0].slice(0, 2)).toEqual(['GET', '/api/v1/version']);

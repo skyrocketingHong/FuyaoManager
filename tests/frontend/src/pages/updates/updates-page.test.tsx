@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { compareVersions, displayVersion } from '../../../../../frontend/src/lib/updates/version.mjs';
 import { afterAll, afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { App as AntApp, ConfigProvider } from 'antd';
@@ -295,4 +296,15 @@ it('confirms the checked Caddy versions before requesting a service restart', as
 	await waitFor(() => expect(service.manageUpdates).toHaveBeenCalledWith({
 		action: 'update-caddy', currentVersion: '2.9.1', version: '2.10.0'
 	}));
+});
+
+it('compares complete product versions independently of build and CI provenance', () => {
+	expect(compareVersions('27.0.0-beta.11+1A9123', '27.0.0-beta.2')).toBeGreaterThan(0);
+	expect(compareVersions('27.0.0-beta.11', '27.0.0')).toBeLessThan(0);
+	expect(compareVersions('27.0.0+123', '27.0.0+124')).toBe(0);
+	expect(compareVersions('28.0', '27.0.0')).toBeNaN();
+	expect(compareVersions('28.0.0-rc.01', '27.0.0')).toBeNaN();
+	expect(displayVersion('27.0.0')).toBe('27');
+	expect(displayVersion('27.10.0')).toBe('27.10');
+	expect(displayVersion('27.0.0-rc.1+01')).toBe('27.0.0-rc.1+01');
 });

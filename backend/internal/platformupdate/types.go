@@ -40,13 +40,14 @@ func (c Config) Validate() error {
 }
 
 type Version struct {
-	Version   string `json:"version"`
-	Commit    string `json:"commit"`
-	RunID     int64  `json:"runId"`
-	Attempt   int    `json:"attempt"`
-	Branch    string `json:"branch"`
-	CreatedAt string `json:"createdAt"`
-	URL       string `json:"url"`
+	Version     string `json:"version"`
+	BuildNumber string `json:"buildNumber,omitempty"`
+	Commit      string `json:"commit"`
+	RunID       int64  `json:"runId"`
+	Attempt     int    `json:"attempt"`
+	Branch      string `json:"branch"`
+	CreatedAt   string `json:"createdAt"`
+	URL         string `json:"url"`
 }
 
 type Manifest struct {

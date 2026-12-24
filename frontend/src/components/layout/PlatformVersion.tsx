@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
-import { version } from '../../../package.json';
+import { version as productVersion, buildNumber } from '../../../package.json';
+import { displayVersion } from '../../lib/updates/version.mjs';
 import VersionPopover from './VersionPopover';
 import VersionText from '../VersionText';
 import { api } from '../../lib/api/client';
 import { t } from '../../lib/i18n/index';
 
-type RuntimeVersion = { version: string; commit: string };
+const version = displayVersion(productVersion);
+type RuntimeVersion = { version: string; buildNumber?: string; commit: string };
 
 export default function PlatformVersion({ pageName }: { pageName?: string }) {
 	const [open, setOpen] = useState(false);
@@ -39,12 +41,12 @@ export default function PlatformVersion({ pageName }: { pageName?: string }) {
 				<div className="version-facts" aria-busy={loading}>
 					{pageName && <span>{pageName}</span>}
 					<span>
-						{t('updates.appLabel')} <VersionText>{version}</VersionText>
+						{t('updates.appLabel')} <VersionText>{version} ({buildNumber})</VersionText>
 					</span>
 					{runtime ? (
 						<>
 							<span>
-								{t('updates.backendLabel')} <VersionText>{runtime.version}</VersionText>
+								{t('updates.backendLabel')} <VersionText>{displayVersion(runtime.version)}{runtime.buildNumber && ` (${runtime.buildNumber})`}</VersionText>
 							</span>
 							<VersionText>{runtime.commit}</VersionText>
 						</>

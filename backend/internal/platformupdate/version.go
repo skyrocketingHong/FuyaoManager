@@ -1,45 +1,26 @@
 package platformupdate
 
 import (
-	"cmp"
-	"strconv"
-	"strings"
+	"regexp"
+
+	"golang.org/x/mod/semver"
 )
 
-func productVersion(value string) ([3]int, bool) {
-	var parts [3]int
-	segments := strings.Split(value, ".")
-	if len(segments) != len(parts) {
-		return parts, false
+var buildNumberPattern = regexp.MustCompile(`^[1-9][0-9]*[A-Z]+[1-9][0-9]*$`)
+
+func productVersion(value string) (string, bool) {
+	// x/mod also accepts abbreviated versions. Require a complete source version here.
+	v := "v" + value
+	if !semver.IsValid(v) || semver.Canonical(v)+semver.Build(v) != v {
+		return "", false
 	}
-	for i, segment := range segments {
-		number, err := strconv.Atoi(segment)
-		if err != nil || number < 0 || strconv.Itoa(number) != segment {
-			return parts, false
-		}
-		parts[i] = number
-	}
-	return parts, true
+	return v, true
 }
 
 func compareProductVersions(left, right string) int {
-	a, aOK := productVersion(left)
-	b, bOK := productVersion(right)
-	if aOK != bOK {
-		if aOK {
-			return 1
-		}
-		return -1
-	}
-	if !aOK {
-		return 0
-	}
-	for i := range a {
-		if order := cmp.Compare(a[i], b[i]); order != 0 {
-			return order
-		}
-	}
-	return 0
+	a, _ := productVersion(left)
+	b, _ := productVersion(right)
+	return semver.Compare(a, b)
 }
 
 func newerProductVersion(candidate, current string) bool {

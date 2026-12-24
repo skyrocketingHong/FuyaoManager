@@ -14,6 +14,7 @@ import VersionText from '../../components/VersionText';
 import { PageTabs, usePageHeader } from '../../components/PageHeader';
 import { t, type MessageKey } from '../../lib/i18n/index';
 import { queryChoice, usePageQuery } from '../../lib/navigation/query';
+import { compareVersions, displayVersion } from '../../lib/updates/version.mjs';
 import { useUpdateManager } from '../../lib/updates/useUpdateManager';
 import { useUnsavedGuard } from '../../lib/editing/useUnsavedGuard';
 import { timeText } from '../../lib/admin/presentation';
@@ -23,7 +24,6 @@ import CaddyUpdatePanel from './CaddyUpdatePanel';
 import './updates.css';
 
 const versionKey = (version: UpdateVersion) => `${version.runId}:${version.commit}`;
-const numericVersion = new Intl.Collator('en', { numeric: true });
 const taskTones: Record<NonNullable<UpdateStatus['task']>['status'], StatusKind> = {
 	running: 'info',
 	succeeded: 'success',
@@ -31,19 +31,21 @@ const taskTones: Record<NonNullable<UpdateStatus['task']>['status'], StatusKind>
 	rolled_back: 'danger',
 	recovery_required: 'warning'
 };
-const validVersion = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/;
 
 function BuildDetails({
 	commit,
+	buildNumber,
 	runId,
 	attempt
 }: {
 	commit: string;
+	buildNumber?: string;
 	runId?: number;
 	attempt?: number;
 }) {
 	return (
 		<div className="version-facts">
+			{buildNumber && <VersionText>{buildNumber}</VersionText>}
 			<VersionText>{commit || '—'}</VersionText>
 			{runId ? (
 				<span>
@@ -89,11 +91,7 @@ export default function UpdatesPage() {
 	const deployDisabled = disabled || !!data?.pinned;
 	const latest = data?.versions[0];
 	const currentVersion = data?.current.version ?? '';
-	const canUpdate =
-		latest &&
-		validVersion.test(latest.version) &&
-		validVersion.test(currentVersion) &&
-		numericVersion.compare(latest.version, currentVersion) > 0;
+	const canUpdate = latest && compareVersions(latest.version, currentVersion) > 0;
 	// The console assets sit behind their own pointer: a console action only
 	// re-points it (the service keeps running) and may install a rebuild of the
 	// active console version, so the commit decides whether anything changes.
@@ -102,9 +100,7 @@ export default function UpdatesPage() {
 	const canUpdateConsole =
 		!!consoleState &&
 		!!latest &&
-		validVersion.test(latest.version) &&
-		validVersion.test(consoleVersion) &&
-		numericVersion.compare(latest.version, consoleVersion) >= 0 &&
+		compareVersions(latest.version, consoleVersion) >= 0 &&
 		latest.commit !== consoleState.current.commit;
 	const confirm = (action: UpdateAction, version?: UpdateVersion) => {
 		setConfirmationError('');
@@ -124,9 +120,9 @@ export default function UpdatesPage() {
 			title: t(title),
 			content: (
 				<div className="version-facts">
-					<span>{t('updates.current')} <VersionText>{active || t('updates.versionUnknown')}</VersionText></span>
+					<span>{t('updates.current')} <VersionText>{displayVersion(active || t('updates.versionUnknown'))}</VersionText></span>
 					{version && (
-						<span>{t('updates.targetVersion')} <VersionText>{version.version || t('updates.versionUnknown')}</VersionText></span>
+						<span>{t('updates.targetVersion')} <VersionText>{displayVersion(version.version || t('updates.versionUnknown'))}</VersionText></span>
 					)}
 					<span>{t(console ? 'updates.consoleNotice' : 'updates.restartNotice')}</span>
 					{version && <BuildDetails {...version} />}
@@ -254,8 +250,8 @@ export default function UpdatesPage() {
 										label: t('updates.current'),
 										children: (
 											<VersionBadge
-												version={consoleVersion || t('updates.versionUnknown')}
-												details={<BuildDetails commit={consoleState.current.commit} />}
+												version={displayVersion(consoleVersion || t('updates.versionUnknown'))}
+												details={<BuildDetails {...consoleState.current} />}
 											/>
 										)
 									},
@@ -264,7 +260,7 @@ export default function UpdatesPage() {
 										label: t('updates.latest'),
 										children: latest ? (
 											<VersionBadge
-												version={latest.version || t('updates.versionUnknown')}
+												version={displayVersion(latest.version || t('updates.versionUnknown'))}
 												details={<BuildDetails {...latest} />}
 											/>
 										) : t(data.lastCheck ? 'updates.noBuilds' : data.checking ? 'updates.checking' : 'updates.notChecked')
@@ -274,7 +270,7 @@ export default function UpdatesPage() {
 										label: t('updates.previousConsole'),
 										children: consoleState.previous ? (
 											<VersionBadge
-												version={consoleState.previous.version || t('updates.versionUnknown')}
+												version={displayVersion(consoleState.previous.version || t('updates.versionUnknown'))}
 												details={<BuildDetails {...consoleState.previous} />}
 											/>
 										) : t('updates.noPrevious')
@@ -294,8 +290,8 @@ export default function UpdatesPage() {
 									label: t('updates.current'),
 									children: (
 										<VersionBadge
-											version={currentVersion || t('updates.versionUnknown')}
-											details={<BuildDetails commit={data.current.commit} />}
+											version={displayVersion(currentVersion || t('updates.versionUnknown'))}
+											details={<BuildDetails {...data.current} />}
 										/>
 									)
 								},
@@ -304,7 +300,7 @@ export default function UpdatesPage() {
 									label: t('updates.latest'),
 									children: latest ? (
 										<VersionBadge
-											version={latest.version || t('updates.versionUnknown')}
+											version={displayVersion(latest.version || t('updates.versionUnknown'))}
 											details={<BuildDetails {...latest} />}
 										/>
 									) : t(data.lastCheck ? 'updates.noBuilds' : data.checking ? 'updates.checking' : 'updates.notChecked')
@@ -314,7 +310,7 @@ export default function UpdatesPage() {
 									label: t('updates.manager'),
 									children: (
 										<VersionBadge
-											version={data.managerVersion || t('updates.versionUnknown')}
+											version={displayVersion(data.managerVersion || t('updates.versionUnknown'))}
 											details={<BuildDetails commit={data.managerCommit} />}
 										/>
 									)
@@ -420,7 +416,7 @@ export default function UpdatesPage() {
 									dataIndex: 'version',
 									render: (_, item) => (
 										<VersionBadge
-											version={item.version || t('updates.versionUnknown')}
+											version={displayVersion(item.version || t('updates.versionUnknown'))}
 											details={<BuildDetails {...item} />}
 										/>
 									)
@@ -480,11 +476,11 @@ export default function UpdatesPage() {
 										label: t('updates.target'),
 										children: data.task.component === 'caddy' ? <VersionText>Caddy {data.task.version}</VersionText> : (
 											<VersionBadge
-												version={
+												version={displayVersion(
 													data.task.version ||
 													data.versions.find((v) => v.commit === data.task?.commit)?.version ||
 													t('updates.versionUnknown')
-												}
+												)}
 												details={<BuildDetails commit={data.task.commit} />}
 											/>
 										)

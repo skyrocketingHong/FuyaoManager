@@ -83,6 +83,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
+      - run: npm run version:check
       - name: Install frontend dependencies
         working-directory: frontend
         run: npm install
@@ -142,10 +143,11 @@ jobs:
           set -euo pipefail
           tag="build-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           version="$(python3 -c 'import json; print(json.load(open("package.json"))["version"])')"
+          build="$(node -p 'require("./frontend/package.json").buildNumber')"
           gh release create "$tag" .fuyao/ci-package/* \
             --target "$GITHUB_SHA" --prerelease \
             --title "${version} · ${GITHUB_REF_NAME} · ${GITHUB_SHA:0:8}" \
-            --notes "FuyaoManager ${version}. CI build for ${GITHUB_REF_NAME}, commit ${GITHUB_SHA}. / ${GITHUB_REF_NAME} 通道构建，提交 ${GITHUB_SHA}。"
+            --notes "Build: ${build}"$'\n'"FuyaoManager ${version}. CI build for ${GITHUB_REF_NAME}, commit ${GITHUB_SHA}. / ${GITHUB_REF_NAME} 通道构建，提交 ${GITHUB_SHA}。"
 
   # Real external-theme integration: checks out the first theme (FuyaoHomepage)
   # at a pinned ref, installs its dependencies, and runs the Go suite with

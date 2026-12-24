@@ -124,6 +124,10 @@ func inspectRelease(dir, repository string, expected Version) (Manifest, error) 
 	if m.Format != 1 || m.Repository != repository || m.Architecture != "linux/amd64" || m.Commit != expected.Commit || m.RunID != expected.RunID || m.Attempt != expected.Attempt || m.Branch != expected.Branch || (expected.Version != "" && m.Version.Version != expected.Version) || m.DatabaseSchema <= 0 || len(m.Files) == 0 {
 		return m, errors.New("release provenance mismatch")
 	}
+	if (expected.BuildNumber != "" && m.BuildNumber != expected.BuildNumber) ||
+		(m.BuildNumber != "" && !buildNumberPattern.MatchString(m.BuildNumber)) {
+		return m, errors.New("release build number mismatch")
+	}
 	seen := map[string]bool{}
 	err = filepath.WalkDir(dir, func(p string, entry os.DirEntry, walkErr error) error {
 		if walkErr != nil {

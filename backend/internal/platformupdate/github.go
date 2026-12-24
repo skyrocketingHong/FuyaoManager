@@ -86,6 +86,7 @@ type workflowRun struct {
 type githubRelease struct {
 	Tag        string        `json:"tag_name"`
 	Name       string        `json:"name"`
+	Body       string        `json:"body"`
 	Draft      bool          `json:"draft"`
 	Prerelease bool          `json:"prerelease"`
 	Assets     []githubAsset `json:"assets"`
@@ -120,23 +121,28 @@ func (g *githubClient) versions(ctx context.Context, branch string) ([]Version, 
 	if err := g.get(ctx, "/releases?per_page=100", &releases); err != nil {
 		return nil, err
 	}
-	names := make(map[string]string, len(releases))
+	publishedByTag := make(map[string]githubRelease, len(releases))
 	for _, release := range releases {
 		if !release.Draft && slices.ContainsFunc(release.Assets, func(asset githubAsset) bool {
 			return asset.Name == archiveName
 		}) {
-			names[release.Tag] = release.Name
+			publishedByTag[release.Tag] = release
 		}
 	}
 	published := versions[:0]
 	for _, version := range versions {
-		name, released := names[releaseTag(version)]
+		release, released := publishedByTag[releaseTag(version)]
 		if !released {
 			continue
 		}
-		label, matched := strings.CutSuffix(name, " · "+version.Branch+" · "+version.Commit[:8])
+		label, matched := strings.CutSuffix(release.Name, " · "+version.Branch+" · "+version.Commit[:8])
 		if _, valid := productVersion(label); matched && valid {
 			version.Version = label
+			// Older releases have no product build field. Their CI provenance remains valid.
+			line, _, _ := strings.Cut(release.Body, "\n")
+			if number, found := strings.CutPrefix(strings.TrimSpace(line), "Build: "); found && buildNumberPattern.MatchString(number) {
+				version.BuildNumber = number
+			}
 		}
 		published = append(published, version)
 	}

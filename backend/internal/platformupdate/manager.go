@@ -303,7 +303,9 @@ func (m *Manager) Action(ctx context.Context, action Action) error {
 				return errors.New("check updates before selecting a release")
 			}
 			selected = m.versions[0]
-			if selected.Version != active.Current.Version && !newerProductVersion(selected.Version, active.Current.Version) {
+			_, validCandidate := productVersion(selected.Version)
+			_, validCurrent := productVersion(active.Current.Version)
+			if !validCandidate || !validCurrent || compareProductVersions(selected.Version, active.Current.Version) < 0 {
 				return errors.New("no newer console version is available")
 			}
 		}

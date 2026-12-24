@@ -101,6 +101,7 @@ paths:
                 required: [version, commit, builtAt]
                 properties:
                   version: { type: string }
+                  buildNumber: { type: string }
                   commit: { type: string }
                   builtAt: { type: string }
   /api/v1/admin/server/storage/{kind}:
@@ -6763,6 +6764,7 @@ components:
       required: [version, commit, runId, attempt, branch, createdAt, url]
       properties:
         version: { type: string }
+        buildNumber: { type: string }
         commit: { type: string }
         runId: { type: integer, format: int64 }
         attempt: { type: integer }

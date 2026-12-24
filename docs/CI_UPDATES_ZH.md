@@ -2,7 +2,16 @@
 
 # CI 构建与应用更新
 
-GitHub Actions 使用 PostgreSQL 验证后端，验证并构建一次前端，再交叉编译 Linux amd64 应用和更新管理器。main、dev 通道的成功构建发布为不可变预发布版本，名称为 `build-<run-id>-<attempt>`。构建标识与产品版本分别维护。PR 不发布可部署版本；真实主题联调保留为独立的手动输入选项。
+项目用根 `package.json` 记录完整版本、Build Train 和不含 Beta 标记的序号。运行下列命令只需 Node.js 和 npm，可以离线执行。
+
+- `npm run version:show` 查看展示版本与 Build Number。
+- `npm run build:bump` 每批开发只运行一次。第一次将上次正式序号写入 `betaFrom`，之后每批加一。检查、重试和构建复用当前编号。
+- `npm run version:set -- Y.M.P` 使用末版 Beta 源码生成正式版。以 `1A123` 为基线，三批开发得到 `1A9125`，此时补丁版为 `1A125`，次版本为 `1B3`。只有版本、构建标识等分发信息变更。
+- `npm run version:check` 校验根清单、前端清单与 Go 默认版本是否一致。发生漂移先核对根清单，然后用 `npm run version:sync` 重新生成派生文件。
+
+完整版本和构建号随 `/api/v1/version` 与 `release.json` 返回。无后缀的展示版本省略末尾零段，`27.0.0` 显示为 `27`。前端单独更新时，控制台和运行中的后端可显示不同构建。
+
+GitHub Actions 使用 PostgreSQL 验证后端，构建前端并交叉编译 Linux amd64 应用和更新管理器。main、dev 通道继续用 `build-<run-id>-<attempt>` 定位不可变 CI 归档并核验来源。预发布说明中的 `Build` 字段记录产品构建号，旧归档仍可回退。PR 不发布部署包，真实主题联调保留手动触发。
 
 更新架构与维护流程移植自机器人平台的 `deploy/server/manager`、`backend/internal/httpapi/platform_update.go`、`libraries/platform-ui/lib/platformMaintenance.ts` 和 `modules/frontend-updates/ui/src/PlatformComponentsPage.tsx`。GitHub 替代 GitLab，systemd 不可变程序目录替代 Docker 槽位。FuyaoManager 保留一个生产应用及 main、dev 两个更新通道，PostgreSQL、主题、站点数据、已发布网站和 Caddy 沿用现有持久位置。
 
