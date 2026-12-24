@@ -7,6 +7,10 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the
 product uses the `Y.M.P` version scheme. API and theme-contract versions
 are maintained separately.
 
+## 27 (2026-12-24)
+
+- Use the same annual version and build number in the frontend, backend and update packages. Keep CI identifiers for source verification, older updaters and rollback.
+
 ## 0.22.0 - 2026-12-20
 
 - Align navigation, toolbar interactions, clipped table text, select menus and input focus with the [console design guide](./docs/ADMIN_UI_GUIDE.md). Expand the sidebar temporarily on narrow screens. A successful sign-in or passkey binding starts a wave from its trigger unless reduced motion is active.
