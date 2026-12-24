@@ -42,7 +42,11 @@ if (command === 'beta') {
 	if (!input || !(compareVersions(input, manifest.version) > 0))
 		throw new Error('Expected a newer SemVer product version');
 	const [, y, m] = parseVersion(manifest.version);
-	const [, targetY, targetM] = parseVersion(input);
+	const [, targetY, targetM, targetP] = parseVersion(input);
+	if (y !== targetY && (targetM !== '0' || targetP !== '0'))
+		throw new Error('Annual versions must reset both minor and patch to zero');
+	if (m !== targetM && targetP !== '0')
+		throw new Error('Minor versions must reset the patch to zero');
 	const released = manifest.betaFrom ?? manifest.build;
 	if (y !== targetY || m !== targetM) {
 		manifest.buildTrain = nextTrain(manifest.buildTrain, y !== targetY);

@@ -137,7 +137,7 @@ func (m *Manager) releaseInventory(ctx context.Context, refs []string) ([]Storag
 				_, validVersion := productVersion(v.Version)
 				if err == nil && validVersion && manifest.Format == 1 && manifest.Repository == m.cfg.Repository && shaPattern.MatchString(v.Commit) &&
 					entry.Name() == releaseTag(v)+"-"+v.Commit[:12] {
-					item.Label = fmt.Sprintf("%s  %s", v.Version, entry.Name())
+					item.Label = fmt.Sprintf("%s  %s", displayProductVersion(v.Version), entry.Name())
 					item.CreatedAt = v.CreatedAt
 					item.version = v
 					size, regular := releaseTree(ctx, dir, manifest)

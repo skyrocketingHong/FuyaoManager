@@ -142,12 +142,14 @@ jobs:
         run: |
           set -euo pipefail
           tag="build-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-          version="$(python3 -c 'import json; print(json.load(open("package.json"))["version"])')"
-          build="$(node -p 'require("./frontend/package.json").buildNumber')"
+          # Older updaters parse the complete SemVer from the title. Shorten only the notes.
+          version="$(node -p 'require("./.fuyao/ci-package/release.json").version')"
+          build="$(node -p 'require("./.fuyao/ci-package/release.json").buildNumber')"
+          display="$(node scripts/set-version.mjs check)"
           gh release create "$tag" .fuyao/ci-package/* \
             --target "$GITHUB_SHA" --prerelease \
             --title "${version} · ${GITHUB_REF_NAME} · ${GITHUB_SHA:0:8}" \
-            --notes "Build: ${build}"$'\n'"FuyaoManager ${version}. CI build for ${GITHUB_REF_NAME}, commit ${GITHUB_SHA}. / ${GITHUB_REF_NAME} 通道构建，提交 ${GITHUB_SHA}。"
+            --notes "Build: ${build}"$'\n'"FuyaoManager ${display}. CI build for ${GITHUB_REF_NAME}, commit ${GITHUB_SHA}. / ${GITHUB_REF_NAME} 通道构建，提交 ${GITHUB_SHA}。"
 
   # Real external-theme integration: checks out the first theme (FuyaoHomepage)
   # at a pinned ref, installs its dependencies, and runs the Go suite with

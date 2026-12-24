@@ -436,6 +436,13 @@ func TestUpdateHandlerRejectsExtraJSONAndUnknownCommands(t *testing.T) {
 }
 
 func TestProductVersionUpdateOrder(t *testing.T) {
+	for input, want := range map[string]string{
+		"27.0.0": "27", "27.1.0": "27.1", "27.0.1": "27.0.1", "27.0.0-rc.1+2.0": "27.0.0-rc.1+2.0",
+	} {
+		if got := displayProductVersion(input); got != want {
+			t.Errorf("display %s = %s, want %s", input, got, want)
+		}
+	}
 	if !newerProductVersion("27.2.10", "27.2.9") ||
 		!newerProductVersion("27.2.10-beta.11+1A123", "27.2.10-beta.2") ||
 		!newerProductVersion("27.2.10", "27.2.10-beta.11") ||
