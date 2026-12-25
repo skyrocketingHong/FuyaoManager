@@ -59,7 +59,7 @@ npm test        # build + vitest (jsdom component tests and boundary checks)
 npm run pack    # clean build and versioned dist/manager-ui-<version>.tgz
 ```
 
-`devDependencies` references `fuyao-decorations` from `../../frontend/vendor/fuyao-decorations-27.2.1.tgz` inside FuyaoManager. If you move this directory into its own standalone GitHub repository, point that devDependency at a local `FuyaoDecorations` release tarball (or published package) before running `npm install`. Runtime consumers provide `fuyao-decorations` from their own `vendor/` tgz.
+`devDependencies` references `fuyao-decorations` from `../../frontend/vendor/fuyao-decorations-27.3.0.tgz` inside FuyaoManager. If you move this directory into its own standalone GitHub repository, point that devDependency at a local `FuyaoDecorations` release tarball (or published package) before running `npm install`. Runtime consumers provide `fuyao-decorations` from their own `vendor/` tgz.
 
 ## Consuming from a host repository
 

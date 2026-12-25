@@ -60,7 +60,7 @@ npm test        # 先构建再运行 vitest（含 jsdom 组件测试与自包含
 npm run pack    # 干净构建并生成 dist/manager-ui-<版本>.tgz
 ```
 
-`devDependencies` 中 `fuyao-decorations` 指向 FuyaoManager 仓内相对路径 `../../frontend/vendor/fuyao-decorations-27.2.1.tgz`。若把本目录单独搬到独立 GitHub 仓库，请先将该 devDependency 改为本地 `FuyaoDecorations` 发行包路径（或已发布包版本）再执行 `npm install`。运行期使用历法组件的消费方应在自己的 `vendor/` 提供 `fuyao-decorations` tgz。
+`devDependencies` 中 `fuyao-decorations` 指向 FuyaoManager 仓内相对路径 `../../frontend/vendor/fuyao-decorations-27.3.0.tgz`。若把本目录单独搬到独立 GitHub 仓库，请先将该 devDependency 改为本地 `FuyaoDecorations` 发行包路径（或已发布包版本）再执行 `npm install`。运行期使用历法组件的消费方应在自己的 `vendor/` 提供 `fuyao-decorations` tgz。
 
 ## 宿主仓库消费方式
 

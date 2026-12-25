@@ -1,6 +1,6 @@
 {
 	"name": "manager-ui",
-	"version": "27.0.7",
+	"version": "27.0.8",
 	"private": true,
 	"license": "UNLICENSED",
 	"type": "module",
@@ -128,7 +128,7 @@
 		"@types/react-dom": "^19.2.3",
 		"@vitejs/plugin-react": "^6.0.2",
 		"antd": "^6.7.2",
-		"fuyao-decorations": "file:../../frontend/vendor/fuyao-decorations-27.2.1.tgz",
+		"fuyao-decorations": "file:../../frontend/vendor/fuyao-decorations-27.3.0.tgz",
 		"jsdom": "^29.1.1",
 		"react": "^19.2.8",
 		"react-dom": "^19.2.8",
