@@ -13,7 +13,7 @@ import { appearanceStorageKey } from '../../../../../frontend/src/lib/theme/inde
 import { Temporal } from '../../../../../frontend/src/lib/time/temporal';
 import { bundledDecorationRuntime } from '../../../../../frontend/src/lib/ui/decorationRuntime';
 import {
-	decorationSnapshot, decorationStorageKey, initDecorationPreferences, readDecorationRules, updateDecorationRules
+	decorationSnapshot, decorationStorageKey, initDecorationPreferences, readDecorationRules, updateDecorationDisplay, updateDecorationRules
 } from '../../../../../frontend/src/lib/ui/decorationPreferences';
 import { normalizeDecorationSchedule, selectDecorationRules, type DecorationRule } from 'fuyao-decorations/schedule';
 
@@ -29,6 +29,7 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 	vi.restoreAllMocks();
 	updateDecorationRules(() => []);
+	updateDecorationDisplay({ scheduleEnabled: true, manualEnabled: false, manualItems: [] });
 	localStorage.removeItem(appearanceStorageKey);
 	localStorage.removeItem(decorationStorageKey);
 });
@@ -347,4 +348,38 @@ it('moves the existing layers into a new stacking order and mounts only an effec
 	expect(stacked()[1]).toBe(mounted[1]);
 	expect(stacked()[3]).toBe(mounted[0]);
 	expect(mount).toHaveBeenCalledTimes(5);
+});
+
+
+it('coexists manual priority display with schedules under independent switches and preserves live nodes', () => {
+	setLocale('en-US');
+	setAlwaysEffects('lantern-court', 'snowfall');
+	updateDecorationDisplay({ manualEnabled: true, manualItems: [
+		{ id: 'm-pond', effect: 'summer-pond' },
+		{ id: 'm-snow', effect: 'snowfall' }
+	] });
+	const { container } = render(<Layers />);
+	const layerNodes = () => Array.from(container.querySelectorAll<HTMLElement>('.platform-decoration-stage > .fuyao-decoration'));
+	const ids = () => layerNodes().map(layer => layer.dataset.fuyaoEffect);
+	expect(ids()).toEqual(['summer-pond', 'snowfall', 'lantern-court']);
+	const snowLayer = container.querySelectorAll<HTMLElement>('.platform-decoration-stage > .fuyao-decoration')[1];
+	const snowCrystal = snowLayer.querySelector('.platform-snow-crystal');
+
+	act(() => updateDecorationDisplay({ scheduleEnabled: false }));
+	expect(ids()).toEqual(['summer-pond', 'snowfall']);
+	expect(layerNodes()[1]).toBe(snowLayer);
+	expect(snowLayer.querySelector('.platform-snow-crystal')).toBe(snowCrystal);
+
+	act(() => updateDecorationDisplay({ manualItems: [
+		{ id: 'm-snow', effect: 'snowfall' },
+		{ id: 'm-pond', effect: 'summer-pond' }
+	] }));
+	expect(ids()).toEqual(['snowfall', 'summer-pond']);
+	expect(layerNodes()[0]).toBe(snowLayer);
+
+	act(() => updateDecorationDisplay({ manualEnabled: false }));
+	expect(container.querySelector('.platform-decoration-stage')).toBeNull();
+
+	act(() => updateDecorationDisplay({ scheduleEnabled: true }));
+	expect(ids()).toEqual(['lantern-court', 'snowfall']);
 });

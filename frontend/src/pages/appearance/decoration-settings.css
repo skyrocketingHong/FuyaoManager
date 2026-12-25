@@ -1,3 +1,27 @@
+.decoration-display-sections {
+	display: grid;
+	gap: var(--space-4);
+}
+
+.decoration-manual-select {
+	min-inline-size: 12rem;
+}
+
+.decoration-switch-control {
+	flex-wrap: nowrap;
+}
+
+.decoration-manual-panel .ant-table-thead > tr > th {
+	position: relative;
+	top: auto;
+	z-index: auto;
+}
+
+.decoration-manual-panel .ant-table-title {
+	padding: var(--space-2) var(--space-3);
+	border-block-end: 1px solid var(--border);
+}
+
 .decoration-schedule-layout {
 	display: flex;
 	flex-wrap: wrap;

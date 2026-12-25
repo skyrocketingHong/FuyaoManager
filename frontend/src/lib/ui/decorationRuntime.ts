@@ -1,4 +1,5 @@
 import { mountDecoration, supportsReducedMotion } from 'fuyao-decorations';
+import { selectDisplayEffects } from 'fuyao-decorations/display';
 import { normalizeDecorationSchedule, selectDecorationRules } from 'fuyao-decorations/schedule';
 import { mountDecorationCalendar } from 'fuyao-decorations/calendar-widget';
 import type { DecorationPack } from 'fuyao-decorations/catalog';
@@ -10,6 +11,7 @@ function createRuntime(effects: typeof decorationEffects, api: {
 	mountDecoration: typeof mountDecoration;
 	supportsReducedMotion: typeof supportsReducedMotion;
 	selectDecorationRules: typeof selectDecorationRules;
+	selectDisplayEffects: typeof selectDisplayEffects;
 	mountDecorationCalendar: typeof mountDecorationCalendar;
 }) {
 	const availableEffects = new Set<string>(effects.map(({ id }) => id));
@@ -18,12 +20,13 @@ function createRuntime(effects: typeof decorationEffects, api: {
 		staticEffects: new Set([...availableEffects].filter(api.supportsReducedMotion)),
 		mountDecoration: api.mountDecoration,
 		selectDecorationRules: api.selectDecorationRules,
+		selectDisplayEffects: api.selectDisplayEffects,
 		mountDecorationCalendar: api.mountDecorationCalendar
 	};
 }
 
 export const bundledDecorationRuntime = createRuntime(decorationEffects, {
-	mountDecoration, supportsReducedMotion, selectDecorationRules, mountDecorationCalendar
+	mountDecoration, supportsReducedMotion, selectDecorationRules, selectDisplayEffects, mountDecorationCalendar
 });
 export type DecorationRuntime = ReturnType<typeof createRuntime>;
 
@@ -40,6 +43,7 @@ function asRuntime(module: unknown) {
 		!Array.isArray(api.decorationPacks) || !api.decorationPacks.every(pack => Array.isArray(pack?.effects))) {
 		throw new TypeError('Incompatible decoration module');
 	}
+	const runtimeSelectDisplayEffects = typeof api.selectDisplayEffects === 'function' ? api.selectDisplayEffects : selectDisplayEffects;
 	const effects: typeof decorationEffects = api.decorationPacks.flatMap(pack => pack.effects);
 	const ids = new Set<string>();
 	for (const effect of effects) {
@@ -54,6 +58,7 @@ function asRuntime(module: unknown) {
 		mountDecoration: api.mountDecoration,
 		supportsReducedMotion: api.supportsReducedMotion,
 		selectDecorationRules: api.selectDecorationRules,
+		selectDisplayEffects: runtimeSelectDisplayEffects,
 		mountDecorationCalendar: api.mountDecorationCalendar
 	});
 }

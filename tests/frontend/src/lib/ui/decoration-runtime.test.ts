@@ -75,3 +75,25 @@ it.each(['../27.0.3', '27.00.3', '27.0.3\n'])('never imports a release URL for v
 	await expect(result).resolves.toBe(bundledDecorationRuntime);
 	expect(importModule).not.toHaveBeenCalled();
 });
+
+
+it('uses remote selectDisplayEffects when exported and falls back to the bundled selector otherwise', async () => {
+	vi.stubGlobal('fetch', vi.fn(async () => Response.json(manifest)));
+	const load = async (module: Record<string, unknown>) => {
+		const promise = loadDecorationRuntime(async () => module);
+		await vi.waitFor(() => expect(releaseStyles().length).toBeGreaterThan(0));
+		for (const link of releaseStyles()) link.dispatchEvent(new Event('load'));
+		return promise;
+	};
+	const legacy = await load({ ...replacement });
+	expect(typeof legacy?.selectDisplayEffects).toBe('function');
+	expect(legacy?.selectDisplayEffects({
+		scheduleEnabled: false, manualEnabled: true, manualItems: [{ id: 'm1', effect: 'new-scene' }]
+	}, new Set(['new-scene']))).toEqual(['new-scene']);
+
+	for (const link of releaseStyles()) link.remove();
+	const custom = vi.fn(() => ['custom-effect']);
+	const remote = await load({ ...replacement, selectDisplayEffects: custom });
+	remote?.selectDisplayEffects({}, new Set());
+	expect(custom).toHaveBeenCalledTimes(1);
+});

@@ -4,24 +4,117 @@ import { InlineMeta, MetaStack } from 'manager-ui/indicators';
 import { DataTable, TableText, useTableEditMotion } from 'manager-ui/tables';
 // Schedule table adapted from robot-platform/modules/frontend-appearance/ui/src/DecorationSettings.tsx.
 import { useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { Button, Input, Select, Switch, type InputRef, type RefSelectProps, type TableProps, type TableRef } from 'antd';
+import { Button, Popconfirm, Select, Switch, Input, type InputRef, type RefSelectProps, type TableProps, type TableRef } from 'antd';
 import { effectLabel, presetLabel, presetRules, type DecorationEffect } from '../../lib/ui/decorationCatalog';
 import Icon from '../../components/icons/Icon';
 import { i18nSnapshot, subscribeI18n, t } from '../../lib/i18n/index';
 import { useConfirmDialog } from '../../lib/ui/confirmation';
-import { decorationState, resetDecorationRules, subscribeDecoration, updateDecorationRules } from '../../lib/ui/decorationPreferences';
+import {
+	decorationState, resetDecorationRules, subscribeDecoration, updateDecorationDisplay, updateDecorationRules
+} from '../../lib/ui/decorationPreferences';
 import type { DecorationRuntime } from '../../lib/ui/decorationRuntime';
 import { calendarFrequencies } from 'fuyao-decorations/calendar';
 import { sameDecorationSchedule, type DecorationRule, type DecorationSchedule } from 'fuyao-decorations/schedule';
+import type { ManualDecorationItem } from 'fuyao-decorations/display';
 import { DecorationRuleForm, decorationScheduleLabel } from './DecorationRuleForm';
 import { useCalendarI18n } from 'manager-ui/forms';
 import './decoration-settings.css';
 
 export default function DecorationSettings({ effects }: { effects?: readonly DecorationEffect[] }) {
-	const { rules, runtime } = useSyncExternalStore(subscribeDecoration, decorationState);
+	const { rules, runtime, scheduleEnabled, manualEnabled, manualItems } = useSyncExternalStore(subscribeDecoration, decorationState);
 	const available = effects ?? runtime?.effects;
 	if (!available?.length || !runtime) return null;
-	return <DecorationScheduleTable effects={available} rules={rules} mountDecorationCalendar={runtime.mountDecorationCalendar} />;
+	return (
+		<div className="decoration-display-sections">
+			<ManualDisplayPanel effects={available} manualEnabled={manualEnabled} manualItems={manualItems} />
+			<DecorationScheduleTable effects={available} rules={rules} scheduleEnabled={scheduleEnabled}
+				mountDecorationCalendar={runtime.mountDecorationCalendar} />
+		</div>
+	);
+}
+
+function newManualItemId() {
+	return Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
+function ManualDisplayPanel({ effects, manualEnabled, manualItems }: {
+	effects: readonly DecorationEffect[];
+	manualEnabled: boolean;
+	manualItems: readonly ManualDecorationItem[];
+}) {
+	const { locale } = useSyncExternalStore(subscribeI18n, i18nSnapshot);
+	const selectId = useId();
+	const [selected, setSelected] = useState<string>();
+	const canReorder = manualItems.length > 1;
+	const reorder = useReorder(canReorder, (from, to) => {
+		const item = manualItems[from];
+		if (!item) return;
+		const ordered = [...manualItems];
+		ordered.splice(from, 1);
+		ordered.splice(to, 0, item);
+		updateDecorationDisplay({ manualItems: ordered });
+	});
+	const used = new Set(manualItems.map(item => item.effect));
+	const options = effects.filter(effect => !used.has(effect.id))
+		.map(effect => ({ value: effect.id, label: effectLabel(effect) }))
+		.sort((left, right) => left.label.localeCompare(right.label, locale));
+	const labelFor = (id: string) => {
+		const effect = effects.find(entry => entry.id === id);
+		return effect ? effectLabel(effect) : t('decoration.unavailableEffect', { effect: id });
+	};
+	const rows = manualItems.map((item, index) => ({ item, index, name: labelFor(item.effect) }));
+	type ManualRow = (typeof rows)[number];
+	const columns: NonNullable<TableProps<ManualRow>['columns']> = [
+		{ title: t('decoration.effect'), key: 'effect', render: (_, row) => row.name },
+		{
+			title: t('decoration.enabled'), key: 'enabled', width: 88, render: (_, { item, index }) => (
+				<Switch checked={item.enabled !== false} aria-label={t('decoration.enableManual', { position: index + 1 })}
+					onChange={enabled => updateDecorationDisplay({
+						manualItems: manualItems.map(entry => entry.id === item.id ? { ...entry, enabled } : entry)
+					})} />
+			)
+		},
+		{
+			title: t('admin.actions'), key: 'actions', width: 110, render: (_, { item, name }) => (
+				<Popconfirm title={t('decoration.removeManualConfirm', { name })} okText={t('common.delete')}
+					cancelText={t('common.cancel')} okButtonProps={{ danger: true }}
+					onConfirm={() => updateDecorationDisplay({ manualItems: manualItems.filter(entry => entry.id !== item.id) })}>
+					<Button type="link" size="small" danger aria-label={t('decoration.removeManualItem', { name })}>{t('common.delete')}</Button>
+				</Popconfirm>
+			)
+		}
+	];
+	if (canReorder) columns.unshift({
+		title: <span className="sr-only">{t('decoration.reorder')}</span>, key: 'reorder', width: 48, align: 'center',
+		render: (_, { name, index }) => <ReorderHandle reorder={reorder} name={name} index={index} total={manualItems.length} />
+	});
+	return (
+		<TablePanel className="decoration-manual-panel" title={t('decoration.manualTitle')} contentRef={reorder.listRef}
+			tags={<span className="subtle">{t('decoration.ruleCount', { count: manualItems.length })}</span>}
+			actions={<div className="control-group">
+				<div className="control-group decoration-switch-control">
+					<span>{t('decoration.manualSwitch')}</span>
+					<Switch checked={manualEnabled} aria-label={t('decoration.manualSwitch')}
+						onChange={enabled => updateDecorationDisplay({ manualEnabled: enabled })} />
+				</div>
+				<Select id={selectId} aria-label={t('decoration.manualSelectEffect')} placeholder={t('decoration.manualSelectEffect')}
+					value={selected} onChange={value => setSelected(value)} options={options} showSearch optionFilterProp="label"
+					virtual={false} className="decoration-manual-select" />
+				<Button icon={<Icon name="plus" size={16} />} disabled={!selected}
+					onClick={() => {
+						if (!selected) return;
+						updateDecorationDisplay({ manualItems: [...manualItems, { id: newManualItemId(), effect: selected, enabled: true }] });
+						setSelected(undefined);
+					}}>{t('decoration.addManual')}</Button>
+			</div>}>
+			{canReorder && <ReorderFeedback reorder={reorder} />}
+			<DataTable title={() => <span className="subtle">{t('decoration.manualHint')}</span>}
+				dataSource={rows} columns={columns} rowKey={({ item }) => item.id} pagination={false}
+				scroll={{ x: 640 }} scrollLabel={t('decoration.manualTitle')}
+				onRow={canReorder ? () => ({ className: 'reorder-item' }) : undefined}
+				locale={{ emptyText: t('decoration.manualEmpty') }} />
+		</TablePanel>
+	);
 }
 
 type CalendarProps = {
@@ -60,7 +153,7 @@ function scheduleKind(schedule: DecorationSchedule) {
 	return schedule.mode;
 }
 
-function DecorationScheduleTable({ effects, rules, mountDecorationCalendar }: CalendarProps) {
+function DecorationScheduleTable({ effects, rules, mountDecorationCalendar, scheduleEnabled }: CalendarProps & { scheduleEnabled: boolean }) {
 	const { locale } = useSyncExternalStore(subscribeI18n, i18nSnapshot);
 	const [editor, setEditor] = useState<{ open: boolean; trigger: HTMLElement; rule?: DecorationRule }>();
 	const [expanded, setExpanded] = useState(false);
@@ -217,10 +310,15 @@ function DecorationScheduleTable({ effects, rules, mountDecorationCalendar }: Ca
 
 	return (
 		<div className="decoration-schedule-layout">
-			<DecorationCalendar effects={effects} rules={rules} mountDecorationCalendar={mountDecorationCalendar} />
+			<DecorationCalendar effects={effects} rules={scheduleEnabled ? rules : []} mountDecorationCalendar={mountDecorationCalendar} />
 			<TablePanel className="decoration-schedule-panel" title={t('decoration.title')} contentRef={reorder.listRef}
 				tags={<span className="subtle">{t('decoration.ruleCount', { count: rules.length })}</span>}
 				actions={<div className="control-group">
+					<div className="control-group decoration-switch-control">
+						<span>{t('decoration.scheduleSwitch')}</span>
+						<Switch checked={scheduleEnabled} aria-label={t('decoration.scheduleSwitch')}
+							onChange={enabled => updateDecorationDisplay({ scheduleEnabled: enabled })} />
+					</div>
 					<Button aria-expanded={expanded} aria-controls={scheduleId}
 						onClick={() => setExpanded(value => !value)}>{t(expanded ? 'decoration.hideRules' : 'decoration.showRules')}</Button>
 					<Button disabled={missingPresets(rules).length === 0} onClick={(event) => {

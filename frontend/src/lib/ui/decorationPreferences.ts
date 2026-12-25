@@ -3,6 +3,7 @@ import { bundledDecorationRuntime, loadDecorationRuntime, type DecorationRuntime
 import {
 	normalizeDecorationDateRange, normalizeDecorationSchedule, sameDecorationSchedule, type DecorationRule
 } from 'fuyao-decorations/schedule';
+import { normalizeManualDecorationItems, type ManualDecorationItem } from 'fuyao-decorations/display';
 
 export const decorationStorageKey = 'fuyao-manager-decoration:v4';
 let allPresets = allPresetRules;
@@ -40,8 +41,13 @@ type SavedSchedule = {
 	order: string[];
 	hidden: string[];
 	disabled: string[];
+	scheduleEnabled: boolean;
+	manualEnabled: boolean;
+	manualItems: ManualDecorationItem[];
 };
-const initial: SavedSchedule = { rules: [], order: [], hidden: [], disabled: [] };
+const initial: SavedSchedule = {
+	rules: [], order: [], hidden: [], disabled: [], scheduleEnabled: true, manualEnabled: false, manualItems: []
+};
 const suppressed = (): SavedSchedule => ({ ...initial, hidden: [...defaults] });
 
 function readIds(value: unknown, valid: (id: unknown) => id is string): string[] {
@@ -95,7 +101,24 @@ function saveRules(next: readonly DecorationRule[], previous: SavedSchedule): Sa
 		else if (ids.has(id) && index < visible.length) order.push(visible[index++]);
 	}
 	order.push(...visible.slice(index));
-	return { rules: stored, order, hidden, disabled };
+	return {
+		rules: stored, order, hidden, disabled,
+		scheduleEnabled: previous.scheduleEnabled, manualEnabled: previous.manualEnabled, manualItems: previous.manualItems
+	};
+}
+
+function displayFields(saved: SavedSchedule) {
+	return {
+		scheduleEnabled: saved.scheduleEnabled, manualEnabled: saved.manualEnabled, manualItems: saved.manualItems
+	};
+}
+
+function sameDisplayFields(a: ReturnType<typeof displayFields>, b: ReturnType<typeof displayFields>): boolean {
+	return a.scheduleEnabled === b.scheduleEnabled && a.manualEnabled === b.manualEnabled &&
+		a.manualItems.length === b.manualItems.length && a.manualItems.every((item, index) => {
+			const other = b.manualItems[index];
+			return item.id === other.id && item.effect === other.effect && item.enabled === other.enabled;
+		});
 }
 
 function readSaved(storage: Pick<Storage, 'getItem'>): SavedSchedule {
@@ -106,7 +129,9 @@ function readSaved(storage: Pick<Storage, 'getItem'>): SavedSchedule {
 		if (!saved || !Array.isArray(saved.rules) || !Array.isArray(saved.hidden) || !Array.isArray(saved.order)) return suppressed();
 		return {
 			rules: normalizeDecorationRules(saved.rules), order: readIds(saved.order, isRuleId),
-			hidden: readIds(saved.hidden, isPreset), disabled: readIds(saved.disabled, isPreset)
+			hidden: readIds(saved.hidden, isPreset), disabled: readIds(saved.disabled, isPreset),
+			scheduleEnabled: saved.scheduleEnabled !== false, manualEnabled: saved.manualEnabled === true,
+			manualItems: normalizeManualDecorationItems(saved.manualItems)
 		};
 	} catch {
 		return suppressed();
@@ -118,7 +143,11 @@ export function readDecorationRules(storage: Pick<Storage, 'getItem'>): readonly
 }
 
 function persist(saved: SavedSchedule) {
-	try { window.localStorage.setItem(decorationStorageKey, JSON.stringify(saved)); }
+	const record: Record<string, unknown> = { rules: saved.rules, order: saved.order, hidden: saved.hidden, disabled: saved.disabled };
+	if (!saved.scheduleEnabled) record.scheduleEnabled = false;
+	if (saved.manualEnabled) record.manualEnabled = true;
+	if (saved.manualItems.length) record.manualItems = saved.manualItems;
+	try { window.localStorage.setItem(decorationStorageKey, JSON.stringify(record)); }
 	catch { /* Keep the in-memory preference. */ }
 }
 
@@ -128,8 +157,8 @@ function browserSchedule(): SavedSchedule {
 }
 
 let saved = browserSchedule();
-let snapshot: { runtime: DecorationRuntime | null; rules: readonly DecorationRule[] } = {
-	runtime: bundledDecorationRuntime, rules: resolve(saved)
+let snapshot: { runtime: DecorationRuntime | null; rules: readonly DecorationRule[] } & ReturnType<typeof displayFields> = {
+	runtime: bundledDecorationRuntime, rules: resolve(saved), ...displayFields(saved)
 };
 const listeners = new Set<() => void>();
 const emit = () => { for (const listener of listeners) listener(); };
@@ -145,7 +174,7 @@ export function subscribeDecoration(listener: () => void): () => void {
 export function initDecorationPreferences(): () => void {
 	const sync = () => {
 		saved = browserSchedule();
-		snapshot = { ...snapshot, rules: resolve(saved) };
+		snapshot = { ...snapshot, rules: resolve(saved), ...displayFields(saved) };
 		emit();
 	};
 	const changed = (event: StorageEvent) => {
@@ -169,7 +198,7 @@ export function initDecorationRuntime(load = loadDecorationRuntime) {
 			defaults = new Set(defaultPresets.map(rule => rule.id));
 		}
 		saved = browserSchedule();
-		snapshot = { runtime, rules: resolve(saved) };
+		snapshot = { ...snapshot, runtime, rules: resolve(saved), ...displayFields(saved) };
 		emit();
 	});
 	emit();
@@ -180,14 +209,28 @@ export function updateDecorationRules(update: (current: readonly DecorationRule[
 	const next = update(snapshot.rules);
 	if (next === snapshot.rules) return;
 	saved = saveRules(normalizeDecorationRules(next), saved);
-	snapshot = { ...snapshot, rules: resolve(saved) };
+	snapshot = { ...snapshot, rules: resolve(saved), ...displayFields(saved) };
+	persist(saved);
+	emit();
+}
+
+export function updateDecorationDisplay(fields: Partial<Pick<SavedSchedule, 'scheduleEnabled' | 'manualEnabled' | 'manualItems'>>): void {
+	const next: SavedSchedule = {
+		...saved,
+		scheduleEnabled: fields.scheduleEnabled ?? saved.scheduleEnabled,
+		manualEnabled: fields.manualEnabled ?? saved.manualEnabled,
+		manualItems: fields.manualItems !== undefined ? normalizeManualDecorationItems(fields.manualItems) : saved.manualItems
+	};
+	if (sameDisplayFields(displayFields(saved), displayFields(next))) return;
+	saved = next;
+	snapshot = { ...snapshot, ...displayFields(saved) };
 	persist(saved);
 	emit();
 }
 
 export function resetDecorationRules(): void {
-	saved = { ...initial };
-	snapshot = { ...snapshot, rules: resolve(saved) };
+	saved = { ...initial, manualEnabled: saved.manualEnabled, manualItems: saved.manualItems };
+	snapshot = { ...snapshot, rules: resolve(saved), ...displayFields(saved) };
 	persist(saved);
 	emit();
 }

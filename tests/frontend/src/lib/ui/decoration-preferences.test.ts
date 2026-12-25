@@ -4,8 +4,8 @@ import { calendarStartDate } from 'fuyao-decorations/calendar';
 import { Temporal } from '../../../../../frontend/src/lib/time/temporal';
 import { allPresetRules, decorationEffects, holidayRules } from '../../../../../frontend/src/lib/ui/decorationCatalog';
 import {
-	decorationSnapshot, decorationStorageKey, initDecorationPreferences, readDecorationRules, resetDecorationRules,
-	subscribeDecoration, updateDecorationRules
+	decorationSnapshot, decorationState, decorationStorageKey, initDecorationPreferences, readDecorationRules, resetDecorationRules,
+	subscribeDecoration, updateDecorationDisplay, updateDecorationRules
 } from '../../../../../frontend/src/lib/ui/decorationPreferences';
 import { decorationHolidays, decorationSolarTerms, normalizeDecorationSchedule, selectDecorationRules, type DecorationRule } from 'fuyao-decorations/schedule';
 
@@ -124,5 +124,56 @@ it('saves a solar-term ID and matches its actual civil day as it changes between
 		for (const [day, active] of [['2025-02-03',true], ['2025-02-04',false], ['2026-02-03',false], ['2026-02-04',true]] as const) {
 			expect(activeOn([rule], day + 'T23:59')).toEqual(active ? ['fireworks'] : []);
 		}
+	} finally { stop(); }
+});
+
+
+it('stores independent schedule/manual switches and a priority-ordered manual list without touching rules', () => {
+	const stop = initDecorationPreferences();
+	try {
+		expect(decorationState()).toMatchObject({ scheduleEnabled: true, manualEnabled: false, manualItems: [] });
+		updateDecorationDisplay({ manualEnabled: true, scheduleEnabled: false, manualItems: [
+			{ id: 'b', effect: 'snowfall' },
+			{ id: 'a', effect: 'summer-pond', enabled: false },
+			{ id: 'b', effect: 'autumn-leaves' },
+			{ id: 'c', effect: 'snowfall' },
+			{ id: 'bad id', effect: 'winter-village' }
+		] });
+		expect(decorationState().scheduleEnabled).toBe(false);
+		expect(decorationState().manualEnabled).toBe(true);
+		expect(decorationState().manualItems).toEqual([
+			{ id: 'b', effect: 'snowfall', enabled: true },
+			{ id: 'a', effect: 'summer-pond', enabled: false }
+		]);
+		expect(JSON.parse(localStorage.getItem(decorationStorageKey)!)).toMatchObject({ scheduleEnabled: false, manualEnabled: true });
+
+		updateDecorationRules(() => [{ id: 'r1', effect: 'winter-village', enabled: true, schedule: { mode: 'always' } }]);
+		expect(decorationState().manualItems).toHaveLength(2);
+		expect(decorationState().scheduleEnabled).toBe(false);
+
+		window.dispatchEvent(new StorageEvent('storage', { key: decorationStorageKey, storageArea: localStorage }));
+		expect(decorationState().manualItems.map(item => item.effect)).toEqual(['snowfall', 'summer-pond']);
+		expect(decorationState().scheduleEnabled).toBe(false);
+		expect(decorationState().manualEnabled).toBe(true);
+
+		updateDecorationDisplay({ manualItems: [decorationState().manualItems[1], decorationState().manualItems[0]] });
+		expect(decorationState().manualItems.map(item => item.effect)).toEqual(['summer-pond', 'snowfall']);
+
+		resetDecorationRules();
+		expect(decorationState().scheduleEnabled).toBe(true);
+		expect(decorationState().manualEnabled).toBe(true);
+		expect(decorationState().manualItems.map(item => item.effect)).toEqual(['summer-pond', 'snowfall']);
+		expect(decorationSnapshot()).toEqual(holidayRules);
+	} finally { stop(); }
+});
+
+it('omits default display switches from stored JSON and restores them when cleared', () => {
+	const stop = initDecorationPreferences();
+	try {
+		updateDecorationDisplay({ scheduleEnabled: false });
+		expect(JSON.parse(localStorage.getItem(decorationStorageKey)!).scheduleEnabled).toBe(false);
+		updateDecorationDisplay({ scheduleEnabled: true, manualEnabled: false, manualItems: [] });
+		expect(JSON.parse(localStorage.getItem(decorationStorageKey)!)).toEqual({ rules: [], order: [], hidden: [], disabled: [] });
+		expect(decorationState()).toMatchObject({ scheduleEnabled: true, manualEnabled: false, manualItems: [] });
 	} finally { stop(); }
 });

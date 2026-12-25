@@ -59,6 +59,17 @@ function toMove(positions: number[]) {
 	return positions.map((_, index) => !settled.has(index));
 }
 
+function orderTierFrames(host: HTMLElement, order: string[]) {
+	for (const stage of host.querySelectorAll<HTMLElement>(':scope > .fuyao-perimeter-stage')) {
+		for (const tier of ['season', 'solar', 'festival']) {
+			const current = Array.from(stage.querySelectorAll<HTMLElement>(`:scope > .fuyao-perimeter-frame[data-frame-tier="${tier}"]`));
+			const wanted = order.map(id => current.find(node => node.dataset.frameEffect === id)).filter((node): node is HTMLElement => node !== undefined);
+			if (wanted.every((node, index) => node === current[index])) continue;
+			for (const node of wanted) stage.append(node);
+		}
+	}
+}
+
 // Every effect mounts into the one stage, because the module blends the layers and the perimeter
 // frames of a single container. The module appends each new layer itself, so a change of the
 // stacking order moves the layers that are out of place and leaves the other scenes running.
@@ -79,6 +90,7 @@ function DecorationStage({ order, paused, reduced, mountDecoration }: {
 		for (const id of order) {
 			if (!mounted.has(id)) mounted.set(id, mountDecoration(host, id, { reducedMotion: reduced, paused }));
 		}
+		order.forEach((id, index) => mounted.get(id)?.setPriority?.(index));
 		const layers = order.map(id => host.querySelector(`:scope > .fuyao-decoration[data-fuyao-effect="${id}"]`));
 		const children: (Element | null)[] = [...host.children];
 		const moving = toMove(layers.map(layer => children.indexOf(layer)));
@@ -89,6 +101,7 @@ function DecorationStage({ order, paused, reduced, mountDecoration }: {
 			if (moving[index] && layer.nextSibling !== anchor) host.insertBefore(layer, anchor);
 			anchor = layer;
 		}
+		orderTierFrames(host, order);
 	}, [order, paused, reduced, mountDecoration]);
 	useLayoutEffect(() => { for (const scene of scenes.current.values()) scene.setPaused(paused); }, [paused, reduced, mountDecoration]);
 	return <div ref={element} className="platform-decoration-stage" aria-hidden="true" inert />;
@@ -96,11 +109,15 @@ function DecorationStage({ order, paused, reduced, mountDecoration }: {
 
 // Adapted from robot-platform/frontend/components/platform/PlatformDecoration.tsx.
 export function usePlatformDecoration(eligible: boolean, sessionGeneration: number, suspended = false) {
-	const { rules, runtime } = useSyncExternalStore(subscribeDecoration, decorationState);
-	const enabled = Boolean(eligible && runtime && rules.some((rule) => rule.enabled && runtime.availableEffects.has(rule.effect)));
+	const { rules, runtime, scheduleEnabled, manualEnabled, manualItems } = useSyncExternalStore(subscribeDecoration, decorationState);
+	const available = runtime?.availableEffects;
+	const enabled = Boolean(eligible && runtime && available && (
+		(scheduleEnabled && rules.some((rule) => rule.enabled && available.has(rule.effect))) ||
+		(manualEnabled && manualItems.some((item) => item.enabled !== false && available.has(item.effect)))
+	));
 	const visible = useSyncExternalStore(enabled ? observeVisibility : noSubscription, isDocumentVisible, notVisible);
-	const checkTime = rules.some((rule) => rule.enabled && runtime?.availableEffects.has(rule.effect) &&
-		(rule.schedule.mode !== 'always' || Boolean(rule.dateRange)));
+	const checkTime = Boolean(scheduleEnabled && rules.some((rule) => rule.enabled && runtime?.availableEffects.has(rule.effect) &&
+		(rule.schedule.mode !== 'always' || Boolean(rule.dateRange))));
 	const subscribe = useCallback((changed: () => void) => observeSchedule(checkTime, changed), [checkTime]);
 	const reduced = useReducedMotion();
 	// A local minute also reflects a time-zone change when the window regains focus.
@@ -111,8 +128,9 @@ export function usePlatformDecoration(eligible: boolean, sessionGeneration: numb
 	const active = useMemo(() => {
 		if (!minute || !runtime) return [];
 		const now = minute === 'always' ? undefined : Temporal.PlainDateTime.from(minute);
-		return runtime.selectDecorationRules(rules, reduced ? runtime.staticEffects : runtime.availableEffects, now).map(rule => rule.effect);
-	}, [minute, reduced, rules, runtime]);
+		return runtime.selectDisplayEffects({ rules, scheduleEnabled, manualEnabled, manualItems },
+			reduced ? runtime.staticEffects : runtime.availableEffects, now);
+	}, [minute, reduced, rules, scheduleEnabled, manualEnabled, manualItems, runtime]);
 	const [pausedSession, setPausedSession] = useState<number>();
 	const paused = pausedSession === sessionGeneration;
 	const hidden = suspended || paused || !visible;

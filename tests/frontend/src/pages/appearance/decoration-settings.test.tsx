@@ -9,12 +9,15 @@ import { calendarStartDate, type CalendarInterval } from 'fuyao-decorations/cale
 import DecorationSettings from '../../../../../frontend/src/pages/appearance/DecorationSettings';
 import { setLocale } from '../../../../../frontend/src/lib/i18n/index';
 import { allPresetRules, decorationEffects, holidayRules } from '../../../../../frontend/src/lib/ui/decorationCatalog';
-import { decorationSnapshot, decorationStorageKey, readDecorationRules, updateDecorationRules } from '../../../../../frontend/src/lib/ui/decorationPreferences';
+import {
+	decorationSnapshot, decorationState, decorationStorageKey, readDecorationRules, updateDecorationDisplay, updateDecorationRules
+} from '../../../../../frontend/src/lib/ui/decorationPreferences';
 
 beforeEach(() => {
 	vi.stubEnv('NODE_ENV', 'development');
 	setLocale('en-US');
 	updateDecorationRules(() => []);
+	updateDecorationDisplay({ scheduleEnabled: true, manualEnabled: false, manualItems: [] });
 });
 
 afterEach(() => {
@@ -161,10 +164,11 @@ it('combines filters without changing rule order and edits the original row', as
 		{ ...selected, id: 'evening', schedule: { ...selected.schedule, startTime: '20:00', endTime: '21:00' } }
 	];
 	updateDecorationRules(() => initial);
-	mount();
+	const { container } = mount();
+	const scheduleTable = () => container.querySelector('.decoration-schedule-panel table');
 	const disclosure = screen.getByRole('button', { name: 'Show rules' });
 	expect(disclosure.getAttribute('aria-expanded')).toBe('false');
-	expect(screen.queryByRole('table')).toBeNull();
+	expect(scheduleTable()).toBeNull();
 	fireEvent.click(disclosure);
 	const filters = screen.getByRole('group', { name: 'Schedule filters' });
 	expect(document.getElementById(disclosure.getAttribute('aria-controls')!)?.contains(filters)).toBe(true);
@@ -173,9 +177,9 @@ it('combines filters without changing rule order and edits the original row', as
 	await choose(filters, 'Effect', 'Snowfall');
 	await choose(filters, 'Schedule type', 'Daily');
 	expect(screen.getByText('Showing 1 of 5 rules')).toBeTruthy();
-	expect(screen.queryByRole('button', { name: /^Reorder / })).toBeNull();
+	expect(within(container.querySelector('.decoration-schedule-panel')!).queryByRole('button', { name: /^Reorder / })).toBeNull();
 	fireEvent.click(disclosure);
-	expect(screen.queryByRole('table')).toBeNull();
+	expect(scheduleTable()).toBeNull();
 	fireEvent.click(disclosure);
 	expect(screen.getByText('Showing 1 of 5 rules')).toBeTruthy();
 
@@ -296,4 +300,38 @@ it('focuses a conflicting end time and saves the corrected one-day rule', async 
 	fireEvent.click(save);
 	await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 	expect(decorationSnapshot()[0].schedule).toMatchObject({ mode: 'calendar', days: 1, repeat: 'once', endTime: '10:00' });
+}, 15000);
+
+
+it('toggles manual and schedule display independently and adds, disables and removes manual items', async () => {
+	const beforeRules = decorationSnapshot();
+	mount();
+	fireEvent.click(screen.getByRole('switch', { name: 'Manual display' }));
+	expect(decorationState().manualEnabled).toBe(true);
+	expect(decorationState().scheduleEnabled).toBe(true);
+
+	fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Select a decoration to add' }));
+	fireEvent.click(await screen.findByRole('option', { name: 'Snowfall' }));
+	fireEvent.click(screen.getByRole('button', { name: 'Add decoration' }));
+	await waitFor(() => expect(decorationState().manualItems).toHaveLength(1));
+	expect(decorationState().manualItems[0]).toMatchObject({ effect: 'snowfall', enabled: true });
+	expect(decorationSnapshot()).toEqual(beforeRules);
+
+	fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Select a decoration to add' }));
+	fireEvent.click(await screen.findByRole('option', { name: 'Summer Lotus Pond' }));
+	fireEvent.click(screen.getByRole('button', { name: 'Add decoration' }));
+	await waitFor(() => expect(decorationState().manualItems).toHaveLength(2));
+
+	fireEvent.click(screen.getByRole('switch', { name: 'Enable manual decoration 1' }));
+	expect(decorationState().manualItems[0].enabled).toBe(false);
+	expect(decorationState().manualItems[1].enabled).toBe(true);
+
+	fireEvent.click(screen.getByRole('button', { name: 'Remove manual decoration Snowfall' }));
+	fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+	await waitFor(() => expect(decorationState().manualItems).toHaveLength(1));
+	expect(decorationState().manualItems[0].effect).toBe('summer-pond');
+
+	fireEvent.click(screen.getByRole('switch', { name: 'Schedule display' }));
+	expect(decorationState().scheduleEnabled).toBe(false);
+	expect(decorationState().manualEnabled).toBe(true);
 }, 15000);
