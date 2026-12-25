@@ -1,4 +1,4 @@
-import { AnchoredDrawer } from 'fuyao-web-ui/forms';
+import { AnchoredDrawer } from 'manager-ui/forms';
 
 export default AnchoredDrawer;
-export { drawerButtonOrigin } from 'fuyao-web-ui/forms';
+export { drawerButtonOrigin } from 'manager-ui/forms';

@@ -11,7 +11,7 @@ const { name, version } = JSON.parse(await readFile(join(root, 'package.json'), 
 const archiveName = `${name}-${version}.tgz`;
 
 await mkdir(dist, { recursive: true });
-const stage = await mkdtemp(join(tmpdir(), 'fuyao-web-ui-pack-'));
+const stage = await mkdtemp(join(tmpdir(), 'manager-ui-pack-'));
 try {
 	const npmCli = process.env.npm_execpath;
 	const args = npmCli ? [npmCli, 'pack', '--ignore-scripts', '--pack-destination', stage, '--quiet'] : ['pack', '--ignore-scripts', '--pack-destination', stage, '--quiet'];

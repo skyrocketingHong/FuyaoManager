@@ -4,5 +4,5 @@ export {
 	usePageHeaderContent,
 	ViewSwitchLabel,
 	PageTabs
-} from 'fuyao-web-ui/forms';
-export type { PageHeaderContent } from 'fuyao-web-ui/forms';
+} from 'manager-ui/forms';
+export type { PageHeaderContent } from 'manager-ui/forms';

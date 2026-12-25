@@ -1,1 +1,1 @@
-export { VersionPopover as default } from 'fuyao-web-ui/indicators';
+export { VersionPopover as default } from 'manager-ui/indicators';

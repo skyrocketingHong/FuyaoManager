@@ -7,7 +7,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const pkgDir = join(root, 'packages/fuyao-web-ui');
+const pkgDir = join(root, 'packages/manager-ui');
 const frontendDir = join(root, 'frontend');
 
 function parseArgs(argv) {
@@ -69,7 +69,7 @@ async function compareArchives(leftTgz, rightTgz) {
 		const hb = await directoryHashes(join(b, 'package'));
 		const keys = new Set([...ha.keys(), ...hb.keys()]);
 		const diffs = [...keys].filter((key) => ha.get(key) !== hb.get(key));
-		if (diffs.length) throw new Error(`Vendored fuyao-web-ui tarball differs from package build (${diffs.length} files): ${diffs.slice(0, 5).join(', ')}`);
+		if (diffs.length) throw new Error(`Vendored manager-ui tarball differs from package build (${diffs.length} files): ${diffs.slice(0, 5).join(', ')}`);
 	} finally {
 		await rm(a, { recursive: true, force: true });
 		await rm(b, { recursive: true, force: true });
@@ -77,12 +77,12 @@ async function compareArchives(leftTgz, rightTgz) {
 }
 
 function targetSpec(version, platformTarget) {
-	return platformTarget ? `file:../vendor/fuyao-web-ui-${version}.tgz` : `file:vendor/fuyao-web-ui-${version}.tgz`;
+	return platformTarget ? `file:../vendor/manager-ui-${version}.tgz` : `file:vendor/manager-ui-${version}.tgz`;
 }
 
 async function pruneOldArchives(vendorDir, keepName) {
 	for (const entry of await readdir(vendorDir)) {
-		if (/^fuyao-web-ui-\d+\.\d+\.\d+\.tgz$/.test(entry) && entry !== keepName) {
+		if (/^manager-ui-\d+\.\d+\.\d+\.tgz$/.test(entry) && entry !== keepName) {
 			await rm(join(vendorDir, entry), { force: true });
 		}
 	}
@@ -95,17 +95,17 @@ async function main() {
 
 	if (options.check) {
 		if (options.bump || options.platform) throw new Error('--check cannot be combined with --bump or --platform');
-		const spec = `file:vendor/fuyao-web-ui-${pkgJson.version}.tgz`;
+		const spec = `file:vendor/manager-ui-${pkgJson.version}.tgz`;
 		const frontendPkg = await readJson(join(frontendDir, 'package.json'));
-		if (frontendPkg.dependencies?.['fuyao-web-ui'] !== spec) {
-			throw new Error(`frontend/package.json must declare "${spec}", got ${frontendPkg.dependencies?.['fuyao-web-ui']}`);
+		if (frontendPkg.dependencies?.['manager-ui'] !== spec) {
+			throw new Error(`frontend/package.json must declare "${spec}", got ${frontendPkg.dependencies?.['manager-ui']}`);
 		}
-		const vendorTgz = join(frontendDir, 'vendor', `fuyao-web-ui-${pkgJson.version}.tgz`);
+		const vendorTgz = join(frontendDir, 'vendor', `manager-ui-${pkgJson.version}.tgz`);
 		const info = await stat(vendorTgz);
 		if (!info.isFile() || info.size === 0) throw new Error(`Missing vendor archive: ${vendorTgz}`);
 		run('npm', ['run', 'pack'], { cwd: pkgDir });
-		await compareArchives(vendorTgz, join(pkgDir, 'dist', `fuyao-web-ui-${pkgJson.version}.tgz`));
-		console.log(`fuyao-web-ui ${pkgJson.version} vendor archive matches package build.`);
+		await compareArchives(vendorTgz, join(pkgDir, 'dist', `manager-ui-${pkgJson.version}.tgz`));
+		console.log(`manager-ui ${pkgJson.version} vendor archive matches package build.`);
 		return;
 	}
 
@@ -117,7 +117,7 @@ async function main() {
 
 	run('npm', ['run', 'pack'], { cwd: pkgDir });
 	const version = pkgJson.version;
-	const archiveName = `fuyao-web-ui-${version}.tgz`;
+	const archiveName = `manager-ui-${version}.tgz`;
 	const builtTgz = join(pkgDir, 'dist', archiveName);
 
 	const frontendVendor = join(frontendDir, 'vendor');
@@ -127,10 +127,10 @@ async function main() {
 
 	const frontendPkgPath = join(frontendDir, 'package.json');
 	const frontendPkg = await readJson(frontendPkgPath);
-	frontendPkg.dependencies = sortKeys({ ...frontendPkg.dependencies, 'fuyao-web-ui': targetSpec(version, false) });
+	frontendPkg.dependencies = sortKeys({ ...frontendPkg.dependencies, 'manager-ui': targetSpec(version, false) });
 	await writeJson(frontendPkgPath, frontendPkg);
 	await pruneOldArchives(frontendVendor, archiveName);
-	console.log(`Updated ${relative(root, frontendPkgPath)} -> ${frontendPkg.dependencies['fuyao-web-ui']}`);
+	console.log(`Updated ${relative(root, frontendPkgPath)} -> ${frontendPkg.dependencies['manager-ui']}`);
 
 	if (options.platform) {
 		const platformVendor = join(options.platform, 'vendor');
@@ -139,10 +139,10 @@ async function main() {
 		await mkdir(platformVendor, { recursive: true });
 		await cp(builtTgz, join(platformVendor, archiveName));
 		const platformFrontendPkg = await readJson(platformFrontendPkgPath);
-		platformFrontendPkg.dependencies = sortKeys({ ...platformFrontendPkg.dependencies, 'fuyao-web-ui': targetSpec(version, true) });
+		platformFrontendPkg.dependencies = sortKeys({ ...platformFrontendPkg.dependencies, 'manager-ui': targetSpec(version, true) });
 		await writeJson(platformFrontendPkgPath, platformFrontendPkg);
 		await pruneOldArchives(platformVendor, archiveName);
-		console.log(`Updated ${platformFrontendPkgPath} -> ${platformFrontendPkg.dependencies['fuyao-web-ui']}`);
+		console.log(`Updated ${platformFrontendPkgPath} -> ${platformFrontendPkg.dependencies['manager-ui']}`);
 	}
 	console.log(`Synced ${archiveName} (sha256 ${sha256(await readFile(builtTgz))}).`);
 }

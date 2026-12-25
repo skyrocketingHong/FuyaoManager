@@ -1,7 +1,7 @@
 import type { TableProps, TableRef } from 'antd';
 import type { RefObject } from 'react';
-import { DataTable as LibraryDataTable, LoadMoreLabelsContext, TableMotionScopeContext, compareTableValues, tableScrollContent } from 'fuyao-web-ui/tables';
-import type { LoadMoreControls } from 'fuyao-web-ui/tables';
+import { DataTable as LibraryDataTable, LoadMoreLabelsContext, TableMotionScopeContext, compareTableValues, tableScrollContent } from 'manager-ui/tables';
+import type { LoadMoreControls } from 'manager-ui/tables';
 import { currentAuthGeneration } from '../lib/api/client';
 import { t } from '../lib/i18n/index';
 

@@ -1,4 +1,4 @@
-import { useReorder as useLibraryReorder } from 'fuyao-web-ui/buttons';
+import { useReorder as useLibraryReorder } from 'manager-ui/buttons';
 import { t } from '../i18n/index';
 
 export function useReorder(enabled: boolean, onMove: (from: number, to: number, group?: string) => void) {

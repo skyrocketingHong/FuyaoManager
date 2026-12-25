@@ -1,1 +1,1 @@
-export { TableText, tableCellText, textColumns } from 'fuyao-web-ui/tables';
+export { TableText, tableCellText, textColumns } from 'manager-ui/tables';

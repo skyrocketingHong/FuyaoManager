@@ -1,6 +1,6 @@
 import type { ButtonProps } from 'antd';
 import type { ReactNode } from 'react';
-import { VersionBadge as LibraryVersionBadge } from 'fuyao-web-ui/indicators';
+import { VersionBadge as LibraryVersionBadge } from 'manager-ui/indicators';
 import { t } from '../lib/i18n/index';
 
 export default function VersionBadge({

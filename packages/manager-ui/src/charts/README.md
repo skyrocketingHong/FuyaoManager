@@ -1,11 +1,11 @@
 # 平台图表
 
-从 `fuyao-web-ui/charts/PlatformChart` 引入 `PlatformChart` 和 `ChartSeries`。组件基于 Ant Design Charts 的 `@ant-design/plots`，随使用它的页面构建。图表只读取传入的序列，填满父容器，父容器需提供高度。
+从 `manager-ui/charts/PlatformChart` 引入 `PlatformChart` 和 `ChartSeries`。组件基于 Ant Design Charts 的 `@ant-design/plots`，随使用它的页面构建。图表只读取传入的序列，填满父容器，父容器需提供高度。
 
 页面负责获取数据、核对权限和来源、处理加载与错误，并将数据库查询结果、后端推送或其他组件的状态转换成序列。不要向图表传入数据库连接、会话凭据或控制命令。
 
 ```tsx
-import { PlatformChart, type ChartSeries } from "fuyao-web-ui/charts/PlatformChart";
+import { PlatformChart, type ChartSeries } from "manager-ui/charts/PlatformChart";
 
 export function Temperature({ rows }: { rows: { time: string; value: number | null }[] }) {
   const series: ChartSeries[] = [{

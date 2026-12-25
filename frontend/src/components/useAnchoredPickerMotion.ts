@@ -1,1 +1,1 @@
-export { useAnchoredPickerMotion } from 'fuyao-web-ui/forms';
+export { useAnchoredPickerMotion } from 'manager-ui/forms';

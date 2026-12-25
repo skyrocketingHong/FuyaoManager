@@ -1,6 +1,6 @@
 import type { RefObject } from 'react';
 import type { TableRef } from 'antd';
-import { useTableRowMotion as useLibraryTableRowMotion, useTableEditMotion as useLibraryTableEditMotion } from 'fuyao-web-ui/tables';
+import { useTableRowMotion as useLibraryTableRowMotion, useTableEditMotion as useLibraryTableEditMotion } from 'manager-ui/tables';
 import { currentAuthGeneration } from '../api/client';
 
 type MotionMode = 'presence' | 'reorder' | 'query' | 'off';

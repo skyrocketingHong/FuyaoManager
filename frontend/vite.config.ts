@@ -66,7 +66,7 @@ export default defineConfig({
 		include: ['tests/frontend/**/*.test.tsx', 'tests/frontend/**/*.test.ts'],
 		setupFiles: ['tests/fixtures/setup.ts'],
 		environment: 'node',
-		server: { deps: { inline: [/fuyao-web-ui/] } },
+		server: { deps: { inline: [/manager-ui/] } },
 		// Vitest replaces stylesheet imports with empty modules, `?raw`
 		// included. The sidebar, status bar, base and page surface stylesheets
 		// are read as text by layout guards, so they alone go through the

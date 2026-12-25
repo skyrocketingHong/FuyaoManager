@@ -1,5 +1,5 @@
 import type { ButtonProps } from 'antd';
-import { ActionButton as LibraryActionButton } from 'fuyao-web-ui/buttons';
+import { ActionButton as LibraryActionButton } from 'manager-ui/buttons';
 import Icon, { replayIcon } from './icons/Icon';
 import { t } from '../lib/i18n/index';
 

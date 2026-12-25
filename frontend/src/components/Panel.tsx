@@ -1,5 +1,5 @@
 import type { ReactNode, Ref } from 'react';
-import { Panel as LibraryPanel, TablePanel as LibraryTablePanel } from 'fuyao-web-ui/cards';
+import { Panel as LibraryPanel, TablePanel as LibraryTablePanel } from 'manager-ui/cards';
 import { t } from '../lib/i18n/index';
 
 type PanelHeadingProps = {

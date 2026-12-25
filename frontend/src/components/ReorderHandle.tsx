@@ -1,4 +1,4 @@
-import { ReorderHandle as LibraryReorderHandle, ReorderFeedback as LibraryReorderFeedback } from 'fuyao-web-ui/buttons';
+import { ReorderHandle as LibraryReorderHandle, ReorderFeedback as LibraryReorderFeedback } from 'manager-ui/buttons';
 import type { useReorder } from '../lib/ui/useReorder';
 import Icon from './icons/Icon';
 import { t } from '../lib/i18n/index';

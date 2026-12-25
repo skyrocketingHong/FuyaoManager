@@ -89,7 +89,7 @@ jobs:
         working-directory: frontend
         run: npm install
       - name: Install shared UI package dependencies
-        working-directory: packages/fuyao-web-ui
+        working-directory: packages/manager-ui
         run: npm install
       - name: Shared UI package tests and vendor archive check
         run: npm run ui:test && npm run ui:check

@@ -1,5 +1,5 @@
-import { LoadMore as LibraryLoadMore } from 'fuyao-web-ui/tables';
-import type { LoadMoreControls } from 'fuyao-web-ui/tables';
+import { LoadMore as LibraryLoadMore } from 'manager-ui/tables';
+import type { LoadMoreControls } from 'manager-ui/tables';
 import { t } from '../lib/i18n/index';
 
 export type { LoadMoreControls };

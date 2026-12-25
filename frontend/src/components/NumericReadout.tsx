@@ -1,1 +1,1 @@
-export { NumericReadout as default } from 'fuyao-web-ui/indicators';
+export { NumericReadout as default } from 'manager-ui/indicators';

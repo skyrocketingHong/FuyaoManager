@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import { StatusTag as LibraryStatusTag } from 'fuyao-web-ui/indicators';
-import type { StatusKind } from 'fuyao-web-ui/indicators';
+import { StatusTag as LibraryStatusTag } from 'manager-ui/indicators';
+import type { StatusKind } from 'manager-ui/indicators';
 
 export type { StatusKind };
 

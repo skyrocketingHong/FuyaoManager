@@ -1,26 +1,26 @@
 [English](./README.md) | **简体中文**
 
-# fuyao-web-ui
+# manager-ui
 
-维护在 FuyaoManager 仓内 `packages/fuyao-web-ui` 的独立 React 19 + Ant Design 6 UI 组件包。包含从机器人平台 `libraries/ui` 与 FuyaoManager 共享 UI 组件汇总的通用控件、面板与列表框、表格、状态指示、表单与对话框辅助、顶栏插槽与页签、锚定抽屉与菜单、排序手柄、主题工具、动效原语和样式。
+维护在 FuyaoManager 仓内 `packages/manager-ui` 的独立 React 19 + Ant Design 6 UI 组件包。包含从机器人平台 `libraries/ui` 与 FuyaoManager 共享 UI 组件汇总的通用控件、面板与列表框、表格、状态指示、表单与对话框辅助、顶栏插槽与页签、锚定抽屉与菜单、排序手柄、主题工具、动效原语和样式。
 
 包本身不需要平台会话、设备桥或账号上下文。宿主提供主题变量、Ant Design `ConfigProvider` / `App` 和本地化文案。源码在本目录统一维护，消费方只安装构建出的版本化 `.tgz` 到各自的 `vendor/` 目录，构建和测试均不依赖本仓源码检出。
 
 ## 安装
 
 ```bash
-npm run pack   # 构建并在 dist/ 生成 fuyao-web-ui-<版本>.tgz
-npm install /path/to/fuyao-web-ui-27.0.0.tgz
+npm run pack   # 构建并在 dist/ 生成 manager-ui-<版本>.tgz
+npm install /path/to/manager-ui-27.0.0.tgz
 ```
 
 必需 peer 依赖：`react` `^19.0.0`、`react-dom` `^19.0.0`、`antd` `^6.0.0`。可选 peer 依赖：`fuyao-decorations`（仅 `CalendarIntervalEditor` 需要）与 `@ant-design/plots`（仅 `./charts` 或 `charts/PlatformChart` 需要）。包自带运行依赖：`clsx`、`lucide-react`、`tyme4ts`、`@js-temporal/polyfill`。
 
 ## 用法
 
-组件会自动引入自身样式（`../styles/*.css`），按组件或子路径导入即可带上对应 CSS；也可引入聚合样式 `fuyao-web-ui/styles.css`（其中令牌默认值使用低优先级 `:where(:root)`，宿主主题变量始终优先）。暗色模式给根节点设 `data-theme="dark"`（或按宿主主题类名）并配合 Ant Design `theme.darkAlgorithm`。
+组件会自动引入自身样式（`../styles/*.css`），按组件或子路径导入即可带上对应 CSS；也可引入聚合样式 `manager-ui/styles.css`（其中令牌默认值使用低优先级 `:where(:root)`，宿主主题变量始终优先）。暗色模式给根节点设 `data-theme="dark"`（或按宿主主题类名）并配合 Ant Design `theme.darkAlgorithm`。
 
 ```tsx
-import { ActionButton, Panel, StatusTag } from "fuyao-web-ui";
+import { ActionButton, Panel, StatusTag } from "manager-ui";
 
 export function Example() {
   return (
@@ -55,7 +55,7 @@ export function Example() {
 npm install
 npm run build   # tsc 输出 dist/，补全 .js 相对导入并拷贝 CSS
 npm test        # 先构建再运行 vitest（含 jsdom 组件测试与自包含边界测试）
-npm run pack    # 干净构建并生成 dist/fuyao-web-ui-<版本>.tgz
+npm run pack    # 干净构建并生成 dist/manager-ui-<版本>.tgz
 ```
 
 `devDependencies` 中 `fuyao-decorations` 指向 FuyaoManager 仓内相对路径 `../../frontend/vendor/fuyao-decorations-27.2.1.tgz`。若把本目录单独搬到独立 GitHub 仓库，请先将该 devDependency 改为本地 `FuyaoDecorations` 发行包路径（或已发布包版本）再执行 `npm install`。运行期使用历法组件的消费方应在自己的 `vendor/` 提供 `fuyao-decorations` tgz。
@@ -63,8 +63,8 @@ npm run pack    # 干净构建并生成 dist/fuyao-web-ui-<版本>.tgz
 ## 宿主仓库消费方式
 
 1. 在 FuyaoManager 根目录运行 `npm run ui:sync`（传入 `--platform <机器人平台检出>` 可同时写机器人平台 `vendor/`），自动按新补丁版本打包并更新 `frontend/vendor/`。
-2. 消费方 `package.json` 使用 `"fuyao-web-ui": "file:vendor/fuyao-web-ui-<版本>.tgz"`（FuyaoManager `frontend/`）或 `"file:../vendor/fuyao-web-ui-<版本>.tgz"`（机器人平台 `frontend/`）并执行 `npm install`。
-3. 已进入任一 `vendor/` 的同版本 tgz 不可覆盖；每次内容变更由同步脚本推进补丁版本，避免 npm `file:` 缓存旧包。机器人平台侧的 `libraries/ui` 文件为转发到 `fuyao-web-ui` 的兼容层，修改通用组件只改本包。
+2. 消费方 `package.json` 使用 `"manager-ui": "file:vendor/manager-ui-<版本>.tgz"`（FuyaoManager `frontend/`）或 `"file:../vendor/manager-ui-<版本>.tgz"`（机器人平台 `frontend/`）并执行 `npm install`。
+3. 已进入任一 `vendor/` 的同版本 tgz 不可覆盖；每次内容变更由同步脚本推进补丁版本，避免 npm `file:` 缓存旧包。机器人平台侧的 `libraries/ui` 文件为转发到 `manager-ui` 的兼容层，修改通用组件只改本包。
 
 ## 来源与许可证
 

@@ -1,16 +1,16 @@
 [简体中文](./README_ZH.md) | **English**
 
-# fuyao-web-ui
+# manager-ui
 
-Standalone React 19 and Ant Design 6 UI package maintained in FuyaoManager (`packages/fuyao-web-ui`). It contains general components, cards and table panels, tables, indicators, form/dialog helpers, top-bar header slots and tabs, anchored drawers and menus, reorder controls, theme utilities, motion primitives and styles extracted from robot-platform `libraries/ui` together with shared FuyaoManager UI components.
+Standalone React 19 and Ant Design 6 UI package maintained in FuyaoManager (`packages/manager-ui`). It contains general components, cards and table panels, tables, indicators, form/dialog helpers, top-bar header slots and tabs, anchored drawers and menus, reorder controls, theme utilities, motion primitives and styles extracted from robot-platform `libraries/ui` together with shared FuyaoManager UI components.
 
 The package needs no platform session, device bridge or account context. Hosts supply theme variables, Ant Design `ConfigProvider` / `App` and their own i18n strings. Canonical maintenance happens here; consumers install a built versioned `.tgz` into their own `vendor/` directory so they build independently without this repository checkout.
 
 ## Installation
 
 ```bash
-npm pack   # or: npm run pack -> dist/fuyao-web-ui-<version>.tgz
-npm install /path/to/fuyao-web-ui-27.0.0.tgz
+npm pack   # or: npm run pack -> dist/manager-ui-<version>.tgz
+npm install /path/to/manager-ui-27.0.0.tgz
 ```
 
 Peer dependencies: `react` `^19.0.0`, `react-dom` `^19.0.0`, `antd` `^6.0.0`. Optional peers: `fuyao-decorations` (only required by `CalendarIntervalEditor`) and `@ant-design/plots` (only required by `./charts` or `charts/PlatformChart`). Bundled runtime dependencies: `clsx`, `lucide-react`, `tyme4ts`, `@js-temporal/polyfill`.
@@ -18,8 +18,8 @@ Peer dependencies: `react` `^19.0.0`, `react-dom` `^19.0.0`, `antd` `^6.0.0`. Op
 ## Usage
 
 ```tsx
-import { ActionButton, Panel, StatusTag } from "fuyao-web-ui";
-import "fuyao-web-ui/styles.css";
+import { ActionButton, Panel, StatusTag } from "manager-ui";
+import "manager-ui/styles.css";
 
 export function Example() {
   return (
@@ -30,7 +30,7 @@ export function Example() {
 }
 ```
 
-Components import their own styles (`../styles/*.css`) automatically, so importing a component or subpath also brings its CSS. Set `className="dark"` or `data-theme="dark"` on your root and use Ant Design `theme.darkAlgorithm` as in your host theme provider; token defaults in `fuyao-web-ui/styles.css` use low-specificity `:where(:root)` so host variables win. Pass translated strings via label props (for example `LoadingState` `label`, `LoadMore` `labels`, `ReorderHandle` `labels`, `VersionBadge` `tableTitle` / `popoverLabel`).
+Components import their own styles (`../styles/*.css`) automatically, so importing a component or subpath also brings its CSS. Set `className="dark"` or `data-theme="dark"` on your root and use Ant Design `theme.darkAlgorithm` as in your host theme provider; token defaults in `manager-ui/styles.css` use low-specificity `:where(:root)` so host variables win. Pass translated strings via label props (for example `LoadingState` `label`, `LoadMore` `labels`, `ReorderHandle` `labels`, `VersionBadge` `tableTitle` / `popoverLabel`).
 
 ### Entries
 
@@ -54,15 +54,15 @@ Requires Node `>=22.13.0`.
 npm install
 npm run build   # tsc to dist/ + .js relative import fix + CSS copy
 npm test        # build + vitest (jsdom component tests and boundary checks)
-npm run pack    # clean build and versioned dist/fuyao-web-ui-<version>.tgz
+npm run pack    # clean build and versioned dist/manager-ui-<version>.tgz
 ```
 
 `devDependencies` references `fuyao-decorations` from `../../frontend/vendor/fuyao-decorations-27.2.1.tgz` inside FuyaoManager. If you move this directory into its own standalone GitHub repository, point that devDependency at a local `FuyaoDecorations` release tarball (or published package) before running `npm install`. Runtime consumers provide `fuyao-decorations` from their own `vendor/` tgz.
 
 ## Consuming from a host repository
 
-1. Run `npm run ui:sync` at the FuyaoManager root (or build and copy `dist/fuyao-web-ui-<version>.tgz` manually) to place a fresh patch-versioned tarball into `frontend/vendor/` and, with `--platform <checkout>`, into robot-platform `vendor/`.
-2. Hosts declare `"fuyao-web-ui": "file:vendor/fuyao-web-ui-<version>.tgz"` (FuyaoManager `frontend/package.json`) or `"file:../vendor/fuyao-web-ui-<version>.tgz"` (robot-platform `frontend/package.json`) and run `npm install`.
+1. Run `npm run ui:sync` at the FuyaoManager root (or build and copy `dist/manager-ui-<version>.tgz` manually) to place a fresh patch-versioned tarball into `frontend/vendor/` and, with `--platform <checkout>`, into robot-platform `vendor/`.
+2. Hosts declare `"manager-ui": "file:vendor/manager-ui-<version>.tgz"` (FuyaoManager `frontend/package.json`) or `"file:../vendor/manager-ui-<version>.tgz"` (robot-platform `frontend/package.json`) and run `npm install`.
 3. Never overwrite a tarball already placed in a consumer `vendor/` under the same version; bump the package patch version via the sync script so npm never serves a stale `file:` cache.
 
 ## Provenance and license

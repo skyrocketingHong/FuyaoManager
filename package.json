@@ -20,8 +20,8 @@
 		"api:check": "npm --prefix frontend run api:check",
 		"api:lint": "npm --prefix frontend run api:lint",
 		"format": "prettier --write .",
-		"ui:test": "npm --prefix packages/fuyao-web-ui test",
-		"ui:sync": "node scripts/sync-fuyao-ui.mjs",
-		"ui:check": "node scripts/sync-fuyao-ui.mjs --check"
+		"ui:test": "npm --prefix packages/manager-ui test",
+		"ui:sync": "node scripts/sync-manager-ui.mjs",
+		"ui:check": "node scripts/sync-manager-ui.mjs --check"
 	}
 }
