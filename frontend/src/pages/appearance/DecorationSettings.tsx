@@ -10,7 +10,7 @@ import { TablePanel } from '../../components/Panel';
 import { ReorderFeedback, ReorderHandle } from '../../components/ReorderHandle';
 import { i18nSnapshot, subscribeI18n, t } from '../../lib/i18n/index';
 import { useConfirmDialog } from '../../lib/ui/confirmation';
-import { decorationState, subscribeDecoration, updateDecorationRules } from '../../lib/ui/decorationPreferences';
+import { decorationState, resetDecorationRules, subscribeDecoration, updateDecorationRules } from '../../lib/ui/decorationPreferences';
 import type { DecorationRuntime } from '../../lib/ui/decorationRuntime';
 import { calendarFrequencies } from 'fuyao-decorations/calendar';
 import { sameDecorationSchedule, type DecorationRule, type DecorationSchedule } from 'fuyao-decorations/schedule';
@@ -128,6 +128,18 @@ function DecorationScheduleTable({ effects, rules, mountDecorationCalendar }: Ca
 			updateDecorationRules((current) => current.filter(({ id }) => id !== rule.id));
 		}
 	};
+	const resetSchedule = async () => {
+		const accepted = await confirm({
+			title: t('decoration.resetTitle'),
+			content: t('decoration.resetBody'),
+			okText: t('decoration.reset'),
+			okButtonProps: { danger: true }
+		});
+		if (accepted) {
+			captureEdit();
+			resetDecorationRules();
+		}
+	};
 	const missingPresets = (current: readonly DecorationRule[]) => presetRules(effects, true).filter(preset =>
 		!current.some(rule => rule.id === preset.id ||
 			(!rule.dateRange && rule.effect === preset.effect && sameDecorationSchedule(rule.schedule, preset.schedule))));
@@ -216,6 +228,7 @@ function DecorationScheduleTable({ effects, rules, mountDecorationCalendar }: Ca
 						captureEdit(event.nativeEvent);
 						updateDecorationRules(current => [...current, ...missingPresets(current)]);
 					}}>{t('decoration.importPresets')}</Button>
+					<Button onClick={() => void resetSchedule()}>{t('decoration.reset')}</Button>
 					<Button ref={addButton} icon={<Icon name="plus" size={16} />}
 					onClick={event => setEditor({ open: true, trigger: event.currentTarget })}>{t('decoration.add')}</Button></div>}>
 				{expanded ? <>

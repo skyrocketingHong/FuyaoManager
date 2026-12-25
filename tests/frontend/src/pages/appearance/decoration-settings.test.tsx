@@ -35,6 +35,26 @@ async function choose(dialog: HTMLElement, label: string, option: string) {
 	fireEvent.click(await screen.findByRole('option', { name: option }));
 }
 
+it('resets custom and hidden defaults to the default schedule only after confirmation', async () => {
+	const custom = { id: 'custom-only', effect: 'snowfall', enabled: true, schedule: { mode: 'always' } } as const;
+	updateDecorationRules(() => [custom, ...holidayRules.slice(2).reverse()]);
+	mount();
+
+	fireEvent.click(screen.getByRole('button', { name: 'Reset schedule' }));
+	const cancelDialog = await screen.findByRole('dialog', { name: 'Reset to default decoration schedule?' });
+	fireEvent.click(within(cancelDialog).getByRole('button', { name: 'Cancel' }));
+	await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+	expect(decorationSnapshot()[0]).toMatchObject({ id: 'custom-only' });
+	expect(readDecorationRules(localStorage)[0]).toMatchObject({ id: 'custom-only' });
+
+	fireEvent.click(screen.getByRole('button', { name: 'Reset schedule' }));
+	const confirmDialog = await screen.findByRole('dialog', { name: 'Reset to default decoration schedule?' });
+	fireEvent.click(within(confirmDialog).getByRole('button', { name: 'Reset schedule' }));
+	await waitFor(() => expect(decorationSnapshot()).toEqual(holidayRules));
+	await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+	expect(readDecorationRules(localStorage)).toEqual(holidayRules);
+});
+
 it('hides the whole scheduling panel when there are no available effects', () => {
 	updateDecorationRules(() => [{ id: 'saved', enabled: true, effect: 'snowfall', schedule: { mode: 'always' } }]);
 	mount([]);

@@ -4,7 +4,8 @@ import { calendarStartDate } from 'fuyao-decorations/calendar';
 import { Temporal } from '../../../../../frontend/src/lib/time/temporal';
 import { allPresetRules, decorationEffects, holidayRules } from '../../../../../frontend/src/lib/ui/decorationCatalog';
 import {
-	decorationSnapshot, decorationStorageKey, initDecorationPreferences, readDecorationRules, updateDecorationRules
+	decorationSnapshot, decorationStorageKey, initDecorationPreferences, readDecorationRules, resetDecorationRules,
+	subscribeDecoration, updateDecorationRules
 } from '../../../../../frontend/src/lib/ui/decorationPreferences';
 import { decorationHolidays, decorationSolarTerms, normalizeDecorationSchedule, selectDecorationRules, type DecorationRule } from 'fuyao-decorations/schedule';
 
@@ -83,6 +84,29 @@ it('observes the current schedule key across tabs and preserves current edits on
 		expect(decorationSnapshot()).toEqual([{ ...chosen, enabled: false }]);
 		updateDecorationRules(() => []);
 		expect(readDecorationRules(localStorage)).toEqual([]);
+	} finally { stop(); }
+});
+
+it('resets custom rules, order, disabled flags and hidden defaults back to the default schedule', () => {
+	const stop = initDecorationPreferences();
+	try {
+		const custom = { id: 'custom-night', effect: 'snowfall', enabled: true, schedule: { mode: 'always' as const } };
+		updateDecorationRules(() => [
+			custom,
+			...holidayRules.slice(1).map((rule, index) => index === 0 ? { ...rule, enabled: false } : rule).reverse()
+		]);
+		expect(decorationSnapshot().some(rule => rule.id === 'custom-night')).toBe(true);
+		expect(readDecorationRules(localStorage).some(rule => rule.id === 'custom-night')).toBe(true);
+
+		let notified = 0;
+		const unsubscribe = subscribeDecoration(() => { notified++; });
+		try {
+			resetDecorationRules();
+		} finally { unsubscribe(); }
+		expect(notified).toBe(1);
+		expect(decorationSnapshot()).toEqual(holidayRules);
+		expect(readDecorationRules(localStorage)).toEqual(holidayRules);
+		expect(JSON.parse(localStorage.getItem(decorationStorageKey)!)).toEqual({ rules: [], order: [], hidden: [], disabled: [] });
 	} finally { stop(); }
 });
 

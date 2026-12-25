@@ -184,3 +184,10 @@ export function updateDecorationRules(update: (current: readonly DecorationRule[
 	persist(saved);
 	emit();
 }
+
+export function resetDecorationRules(): void {
+	saved = { ...initial };
+	snapshot = { ...snapshot, rules: resolve(saved) };
+	persist(saved);
+	emit();
+}
