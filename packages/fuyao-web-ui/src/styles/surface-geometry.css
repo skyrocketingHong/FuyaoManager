@@ -1,0 +1,130 @@
+:root {
+  --surface-corner-shape: superellipse(2);
+  --surface-radius-sm: 6px;
+  --surface-radius-md: 12px;
+  --surface-radius-lg: 20px;
+}
+
+/* The field owns the focus ring. Some inner editors clip an outline to two vertical strokes. */
+:root :is(
+  input:not([type]), input:is([type="text"], [type="search"], [type="password"], [type="number"],
+    [type="tel"], [type="email"], [type="url"], [type="date"], [type="datetime-local"], [type="time"], [type="month"], [type="week"]),
+  textarea, select, .ant-input-affix-wrapper, .ant-input-number, .ant-picker,
+  .ant-select:not(.ant-select-customize-input)
+):not(:disabled):focus-within {
+  outline: 2px solid var(--field-focus-color, var(--primary, #1677ff));
+  outline-offset: 2px;
+  box-shadow: none;
+}
+:root :is(
+  .ant-input-affix-wrapper, .ant-input-number, .ant-picker, .ant-select:not(.ant-select-customize-input)
+):focus-within :is(input, textarea):focus {
+  outline: none;
+  box-shadow: none;
+}
+@media (forced-colors: active) {
+  :root { --field-focus-color: Highlight; }
+}
+
+/* Keep circular and joined controls on their own component geometry. */
+:root :is(
+  .ant-btn:not(:where(.ant-btn-circle, .ant-btn-round, .ant-btn-compact-item, .status-trigger)),
+  .ant-input:not(:where(.ant-input-affix-wrapper .ant-input, .ant-input-compact-item)),
+  .ant-input-affix-wrapper:not(:where(.ant-input-compact-item)), .ant-input-number:not(:where(.ant-input-number-compact-item)),
+  .ant-picker:not(:where(.ant-picker-compact-item)), .ant-select:not(:where(.ant-select-compact-item)),
+  .ant-alert, .ant-tooltip-container, .action-button-hint, .feedback
+) {
+  --surface-radius: var(--surface-radius-md);
+  border-radius: var(--surface-radius);
+  corner-shape: var(--surface-corner-shape);
+}
+:root :is(.ant-btn-sm, .ant-input-sm, .ant-input-affix-wrapper-sm, .ant-input-number-sm, .ant-picker-small, .ant-select-sm) {
+  --surface-radius: var(--surface-radius-sm);
+}
+:root :is(.ant-btn-lg, .ant-input-lg, .ant-input-affix-wrapper-lg, .ant-input-number-lg, .ant-picker-large, .ant-select-lg) {
+  --surface-radius: var(--surface-radius-lg);
+}
+:root .ant-tag,
+:root .ant-select-multiple .ant-select-selection-item {
+  border-radius: var(--surface-radius-sm);
+  corner-shape: var(--surface-corner-shape);
+}
+:root :is(
+  .ant-collapse:not(:where(.ant-collapse-ghost)), .ant-popover-container:not(:where(.status-popover-surface)),
+  .ant-select-dropdown, .ant-dropdown-menu,
+  .ant-modal-container, .ant-notification-notice, .ant-message-notice-content
+) {
+  --surface-radius: var(--surface-radius-lg);
+  border-radius: var(--surface-radius);
+  corner-shape: var(--surface-corner-shape);
+}
+
+:root .ant-collapse:not(:where(.ant-collapse-ghost)) {
+  --surface-inset: 1px;
+  --surface-inner-radius: max(0px, calc(var(--surface-radius) - var(--surface-inset)));
+}
+:root .ant-collapse.ant-collapse-borderless { --surface-inset: 0px; }
+:root .ant-collapse:not(.ant-collapse-ghost) > .ant-collapse-item:first-child,
+:root .ant-collapse:not(.ant-collapse-ghost) > .ant-collapse-item:first-child > .ant-collapse-header {
+  border-start-start-radius: var(--surface-inner-radius);
+  border-start-end-radius: var(--surface-inner-radius);
+  corner-shape: var(--surface-corner-shape);
+}
+:root .ant-collapse:not(.ant-collapse-ghost) > .ant-collapse-item:last-child,
+:root .ant-collapse:not(.ant-collapse-ghost) > .ant-collapse-item:last-child:not(.ant-collapse-item-active) > .ant-collapse-header,
+:root .ant-collapse:not(.ant-collapse-ghost) > .ant-collapse-item:last-child > .ant-collapse-panel {
+  border-end-start-radius: var(--surface-inner-radius);
+  border-end-end-radius: var(--surface-inner-radius);
+  corner-shape: var(--surface-corner-shape);
+}
+:root .ant-collapse:not(.ant-collapse-ghost) > .ant-collapse-item:last-child.ant-collapse-item-active > .ant-collapse-header {
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+}
+
+/* The inner surface shares the inset used to lay out the outer track/menu. */
+:root .ant-segmented:not(.ant-segmented-shape-round) {
+  --surface-radius: var(--surface-radius-md);
+  --surface-inset: 2px;
+  --surface-inner-radius: max(0px, calc(var(--surface-radius) - var(--surface-inset)));
+  border-radius: var(--surface-radius);
+  padding: var(--surface-inset);
+  corner-shape: var(--surface-corner-shape);
+}
+:root .ant-segmented.ant-segmented-sm:not(.ant-segmented-shape-round) { --surface-radius: var(--surface-radius-sm); }
+:root .ant-segmented.ant-segmented-lg:not(.ant-segmented-shape-round) { --surface-radius: var(--surface-radius-lg); }
+:root .ant-segmented:not(.ant-segmented-shape-round) :is(.ant-segmented-item, .ant-segmented-thumb) {
+  border-radius: var(--surface-inner-radius);
+  corner-shape: var(--surface-corner-shape);
+}
+:root .ant-segmented:not(.ant-segmented-shape-round) .ant-segmented-item::after {
+  border-radius: inherit;
+  corner-shape: inherit;
+}
+:root :is(.ant-select-dropdown, .ant-dropdown-menu):not(:empty) {
+  --surface-inset: 4px;
+  --surface-inner-radius: max(var(--surface-radius-sm), calc(var(--surface-radius) - var(--surface-inset)));
+  padding: var(--surface-inset);
+}
+:root :is(.ant-select-dropdown .ant-select-item-option, .ant-dropdown-menu :is(.ant-dropdown-menu-item, .ant-dropdown-menu-submenu-title)) {
+  border-radius: var(--surface-radius-md);
+  corner-shape: var(--surface-corner-shape);
+}
+
+/* Virtual lists recycle their ends, so only ordinary options can align with the popup's corners. */
+:root :is(
+  .ant-select-dropdown .ant-select-item-option[aria-selected]:first-child,
+  .ant-dropdown-menu > .ant-dropdown-menu-item:first-child,
+  .ant-dropdown-menu > .ant-dropdown-menu-submenu:first-child > .ant-dropdown-menu-submenu-title
+) {
+  border-start-start-radius: var(--surface-inner-radius);
+  border-start-end-radius: var(--surface-inner-radius);
+}
+:root :is(
+  .ant-select-dropdown .ant-select-item-option[aria-selected]:last-child,
+  .ant-dropdown-menu > .ant-dropdown-menu-item:last-child,
+  .ant-dropdown-menu > .ant-dropdown-menu-submenu:last-child > .ant-dropdown-menu-submenu-title
+) {
+  border-end-start-radius: var(--surface-inner-radius);
+  border-end-end-radius: var(--surface-inner-radius);
+}

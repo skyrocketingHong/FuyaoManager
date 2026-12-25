@@ -1,0 +1,601 @@
+.status-trigger {
+  position: relative;
+  white-space: nowrap;
+  corner-shape: round;
+}
+
+.status-trigger-anchor {
+  position: relative;
+  display: inline-flex;
+  border-radius: var(--radius, 8px);
+  corner-shape: round;
+}
+
+.topbar-island .status-trigger-anchor { border-radius: 999px; }
+
+.status-trigger-icon, .status-trigger-details { display: inline-flex; flex: none; align-items: center; }
+.status-trigger-details { inline-size: max-content; gap: var(--space-2); }
+
+.status-trigger-activity {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-1);
+  max-inline-size: 16rem;
+  line-height: 1.25;
+  text-align: start;
+}
+.status-trigger-activity-title { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; }
+.status-trigger-activity-status,
+.status-trigger-activity-percent { flex: none; }
+.status-trigger-activity-status { color: var(--capsule-progress-color, var(--primary)); }
+/* 分隔线只靠描边绘制：强制配色下仍取系统色，不会随背景一起消失。 */
+.status-trigger-activity-divider {
+  flex: none;
+  align-self: center;
+  inline-size: 0;
+  block-size: 10px;
+  border-inline-start: 1px solid var(--border);
+}
+
+.status-trigger-effects {
+  --capsule-beam-vivid: color-mix(in oklab, var(--capsule-effect-color, var(--good)) 44%, #10b981);
+  --capsule-beam-head: color-mix(in oklab, #34d399 42%, #ffffff);
+  --capsule-beam-halo-alpha: 30%;
+  --capsule-progress-vivid: var(--capsule-progress-color, var(--primary));
+  --capsule-progress-head: color-mix(in oklab, var(--capsule-progress-vivid) 34%, #ffffff);
+  --capsule-progress-halo-alpha: 32%;
+  --progress-chase-duration: 2.6s;
+  --progress-chase-opacity: 0.85;
+  --beam-duration: 3.1s;
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  corner-shape: inherit;
+  pointer-events: none;
+}
+
+.dark .status-trigger-effects {
+  --capsule-beam-vivid: color-mix(in oklab, var(--capsule-effect-color, var(--good)) 72%, #6ee7b7);
+  --capsule-beam-head: color-mix(in oklab, var(--capsule-beam-vivid) 22%, #ffffff);
+  --capsule-beam-halo-alpha: 46%;
+  --capsule-progress-halo-alpha: 48%;
+}
+
+.status-trigger-effects[data-progress-tone="info"] {
+  --capsule-progress-vivid: color-mix(in oklab, var(--status-info) 70%, #38bdf8);
+  --capsule-progress-head: color-mix(in oklab, #7dd3fc 36%, #ffffff);
+  --progress-chase-duration: 2s;
+  --progress-chase-opacity: 1;
+}
+
+.status-trigger-effects[data-progress-tone="warning"] {
+  --capsule-progress-vivid: color-mix(in oklab, var(--status-warning) 52%, #f59e0b);
+  --capsule-progress-head: color-mix(in oklab, #fde68a 42%, #ffffff);
+  --progress-chase-duration: 2.8s;
+  --progress-chase-opacity: 0.88;
+}
+
+.status-trigger-effects[data-progress-tone="success"] {
+  --capsule-progress-vivid: color-mix(in oklab, var(--status-success) 62%, #10b981);
+  --capsule-progress-head: color-mix(in oklab, #6ee7b7 38%, #ffffff);
+  --progress-chase-duration: 3.2s;
+  --progress-chase-opacity: 0.92;
+}
+
+.status-trigger-effects[data-progress-tone="danger"] {
+  --capsule-progress-vivid: color-mix(in oklab, var(--status-danger) 74%, #f43f5e);
+  --capsule-progress-head: color-mix(in oklab, #fda4af 36%, #ffffff);
+  --progress-chase-duration: 2.3s;
+  --progress-chase-opacity: 0.94;
+}
+
+.dark .status-trigger-effects[data-progress-tone="warning"] {
+  --capsule-progress-vivid: color-mix(in oklab, var(--status-warning) 76%, #fbbf24);
+}
+
+.status-trigger-effects[data-effect-kind="border-beam"] {
+  box-shadow: 0 0 10px -3px color-mix(in srgb, var(--capsule-beam-vivid) 32%, transparent);
+}
+
+.status-trigger-anchor:has(> .status-trigger[data-status-popover-attachment]) > .status-trigger-effects {
+  opacity: 0;
+}
+
+.status-trigger-anchor:has(> .status-trigger-effects > .status-trigger-progress) > .ant-btn.status-trigger:not(
+  [data-status-popover-attachment], :disabled
+) {
+  border-color: color-mix(in srgb, var(--capsule-progress-color, var(--control-border)) 20%, var(--border));
+}
+
+.status-trigger-effects > .status-trigger-progress {
+  --status-progress-stroke: 2.25px;
+  --status-progress-inset: 1px;
+  --status-progress-radius: max(0px, calc(var(--topbar-control-height, 32px) / 2 - var(--status-progress-inset)));
+  position: absolute;
+  inset: var(--status-progress-inset);
+  width: calc(100% - 2 * var(--status-progress-inset));
+  height: calc(100% - 2 * var(--status-progress-inset));
+  overflow: visible;
+  pointer-events: none;
+  fill: none;
+}
+
+.status-trigger-progress rect {
+  rx: var(--status-progress-radius);
+  ry: var(--status-progress-radius);
+  fill: none;
+}
+
+.status-trigger-progress-track {
+  stroke: color-mix(in srgb, var(--capsule-progress-vivid) 18%, transparent);
+  stroke-width: 1.75px;
+}
+
+.status-trigger-progress-mask {
+  stroke: #ffffff;
+  stroke-width: 6px;
+  stroke-linecap: round;
+  stroke-dasharray: 100 100;
+}
+
+.status-trigger-progress-glow {
+  stroke: color-mix(in srgb, var(--capsule-progress-vivid) 36%, transparent);
+  stroke-width: 3.6px;
+  stroke-linecap: round;
+  stroke-dasharray: 100 100;
+  filter: blur(1.5px);
+}
+
+.status-trigger-progress-fill {
+  stroke: var(--capsule-progress-vivid);
+  stroke-width: var(--status-progress-stroke);
+  stroke-linecap: round;
+  stroke-dasharray: 100 100;
+}
+
+.status-trigger-progress[data-empty] :is(.status-trigger-progress-glow, .status-trigger-progress-fill) {
+  opacity: 0;
+}
+
+.status-trigger-progress-chase,
+.status-trigger-progress-chase-scope,
+.status-trigger-progress-chase-ring,
+.status-trigger-beam,
+.status-trigger-beam-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  corner-shape: inherit;
+  pointer-events: none;
+}
+
+.status-trigger-progress-chase {
+  display: none;
+}
+
+/* Reduced-motion / fallback static charging ring */
+.status-trigger-beam {
+  box-shadow: inset 0 0 0 1.75px var(--capsule-beam-vivid);
+}
+
+.status-trigger-beam-ring,
+.status-trigger-beam-head {
+  display: none;
+}
+
+@supports (container-type: size) and (width: 1cqw) {
+  .status-trigger-effects { container-type: size; }
+
+  .status-trigger-effects > .status-trigger-progress {
+    --status-progress-radius: max(0px, calc(min(50cqw, 50cqh) - var(--status-progress-inset)));
+  }
+}
+
+.status-popover-surface {
+  --status-popover-radius: var(--surface-radius-lg, 20px);
+  --status-capsule-surface: var(--surface-elevated, var(--card));
+  --status-capsule-border: var(--border);
+  position: relative;
+  box-sizing: border-box;
+  border: 1px solid transparent;
+  border-radius: var(--status-popover-radius);
+  corner-shape: var(--surface-corner-shape, superellipse(2));
+}
+.status-popover-surface .status-popover-content-slot { position: static; }
+.status-popover-closed { visibility: hidden; }
+.status-popover-pending { opacity: 0; pointer-events: none; }
+.status-popover:has(.status-popover-surface[data-status-popover-motion]) { pointer-events: none; }
+.status-popover:has(.status-popover-surface[data-status-popover-panel]) { filter: none; }
+.status-popover-surface[data-status-popover-motion] .status-popover-content[role="dialog"] .status-popover-motion-body {
+  pointer-events: auto;
+}
+.status-popover-surface[data-status-popover-panel] {
+  border-color: var(--status-capsule-border, var(--border));
+  background: var(--status-capsule-surface, var(--surface-elevated, var(--card)));
+  box-shadow:
+    0 14px 32px -8px rgb(15 23 42 / 14%),
+    0 4px 12px -4px rgb(15 23 42 / 8%);
+}
+.status-popover-surface[data-status-popover-panel="above"] {
+  box-shadow:
+    0 -14px 32px -8px rgb(15 23 42 / 14%),
+    0 -4px 12px -4px rgb(15 23 42 / 8%);
+}
+.dark .status-popover-surface[data-status-popover-panel] {
+  box-shadow:
+    0 18px 40px -8px rgb(0 0 0 / 52%),
+    0 6px 14px -4px rgb(0 0 0 / 34%);
+}
+.dark .status-popover-surface[data-status-popover-panel="above"] {
+  box-shadow:
+    0 -18px 40px -8px rgb(0 0 0 / 52%),
+    0 -6px 14px -4px rgb(0 0 0 / 34%);
+}
+
+.topbar .status-trigger-anchor > .ant-btn.status-trigger[data-status-popover-attachment],
+.topbar .status-trigger-anchor > .ant-btn.status-trigger[data-status-popover-attachment]:is(:hover, :focus-visible) {
+  border-color: var(--status-capsule-border, var(--border));
+  background: var(--status-capsule-surface, var(--surface-elevated, var(--card)));
+  color: var(--foreground);
+  box-shadow: none;
+}
+.topbar-island .status-trigger-anchor > .ant-btn.status-trigger[data-status-popover-attachment] {
+  border-radius: var(--status-capsule-radius, calc(var(--topbar-control-height, 32px) / 2));
+}
+.topbar .status-trigger:is([data-capsule-compact], [data-capsule-icon-only]) {
+  --status-capsule-radius: calc(var(--topbar-control-height, 32px) / 2);
+}
+.topbar .status-trigger-anchor > .ant-btn.status-trigger[data-status-popover-attachment="below"] {
+  border-bottom-color: transparent;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.topbar .status-trigger-anchor > .ant-btn.status-trigger[data-status-popover-attachment="above"] {
+  border-top-color: transparent;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+[data-status-popover-panel="below"][data-status-popover-square-left] { border-top-left-radius: 0; }
+[data-status-popover-panel="below"][data-status-popover-square-right] { border-top-right-radius: 0; }
+[data-status-popover-panel="above"][data-status-popover-square-left] { border-bottom-left-radius: 0; }
+[data-status-popover-panel="above"][data-status-popover-square-right] { border-bottom-right-radius: 0; }
+
+.status-popover-joint { display: none; }
+[data-status-popover-panel] .status-popover-joint {
+  --status-joint-edge-origin: top;
+  --status-joint-stroke: var(--status-capsule-border, var(--border));
+  display: block;
+  position: absolute;
+  box-sizing: border-box;
+  left: calc(var(--status-joint-left) - 1px);
+  inline-size: var(--status-joint-width);
+  block-size: calc(var(--status-joint-gap) + 2px);
+  background:
+    linear-gradient(var(--status-joint-stroke), var(--status-joint-stroke)) left var(--status-joint-edge-origin) / 1px calc(100% - var(--status-joint-left-wing)) no-repeat,
+    linear-gradient(var(--status-joint-stroke), var(--status-joint-stroke)) right var(--status-joint-edge-origin) / 1px calc(100% - var(--status-joint-right-wing)) no-repeat,
+    var(--status-capsule-surface, var(--surface-elevated, var(--card)));
+  pointer-events: none;
+}
+[data-status-popover-panel="below"] .status-popover-joint { bottom: 100%; }
+[data-status-popover-panel="above"] .status-popover-joint { top: 100%; --status-joint-edge-origin: bottom; }
+
+.status-popover-joint::before,
+.status-popover-joint::after {
+  --status-wing: var(--status-joint-left-wing);
+  --status-wing-corner: top left;
+  content: "";
+  position: absolute;
+  bottom: 0;
+  width: var(--status-wing);
+  height: var(--status-wing);
+  background: radial-gradient(circle at var(--status-wing-corner),
+    transparent calc(var(--status-wing) - 1.25px),
+    var(--status-capsule-border, var(--border)) calc(var(--status-wing) - 0.75px) calc(var(--status-wing) - 0.25px),
+    var(--status-capsule-surface, var(--surface-elevated, var(--card))) calc(var(--status-wing) + 0.25px));
+}
+.status-popover-joint::before { right: calc(100% - 1px); }
+.status-popover-joint::after {
+  --status-wing: var(--status-joint-right-wing);
+  --status-wing-corner: top right;
+  left: calc(100% - 1px);
+}
+[data-status-popover-panel="above"] .status-popover-joint::before,
+[data-status-popover-panel="above"] .status-popover-joint::after { top: 0; bottom: auto; }
+[data-status-popover-panel="above"] .status-popover-joint::before { --status-wing-corner: bottom left; }
+[data-status-popover-panel="above"] .status-popover-joint::after { --status-wing-corner: bottom right; }
+
+.status-popover-content {
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(100dvw - 48px);
+}
+
+.status-trigger-pulse {
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.status-trigger-pulse::before,
+.status-trigger-pulse::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border: 2px solid var(--capsule-effect-color);
+  border-radius: inherit;
+  opacity: 0.6;
+}
+
+.status-trigger-pulse::after { display: none; }
+
+.status-trigger .battery-gauge,
+.status-device-readings .battery-gauge {
+  --surface-inset: 2px;
+  padding: 0 5px;
+}
+
+.status-trigger .battery-gauge .battery-gauge-value,
+.status-device-readings .battery-gauge .battery-gauge-value {
+  font-size: 11px;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-weight: 600;
+}
+
+.status-trigger .battery-gauge[data-charging] {
+  border-color: color-mix(in oklab, var(--good) 75%, #10b981);
+  color: color-mix(in oklab, var(--good) 75%, #10b981);
+}
+
+.status-trigger .battery-gauge[data-charging] .battery-gauge-fill {
+  position: relative;
+  background: linear-gradient(90deg, var(--good), color-mix(in oklab, var(--good) 60%, #34d399));
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .topbar .status-trigger-anchor > .ant-btn.status-trigger {
+    transition:
+      border-radius 180ms cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 180ms ease-out,
+      border-color 180ms ease-out;
+  }
+
+  .status-trigger-effects {
+    transition: opacity 160ms ease-out;
+  }
+
+  .status-trigger-progress :is(.status-trigger-progress-mask, .status-trigger-progress-glow, .status-trigger-progress-fill) {
+    transition: stroke-dashoffset var(--motion-slow, 300ms) cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  @starting-style {
+    .status-trigger-progress :is(.status-trigger-progress-mask, .status-trigger-progress-glow, .status-trigger-progress-fill) {
+      stroke-dashoffset: 100;
+    }
+  }
+
+  @supports ((mask-composite: exclude) or (-webkit-mask-composite: xor)) and (offset-path: inset(1px round 999px)) {
+    /* 充电流光：高亮光点在前 + 平滑无分段连续渐变拖尾 */
+    .status-trigger-beam {
+      box-shadow: none;
+    }
+
+    .status-trigger-beam-ring {
+      display: block;
+      box-sizing: border-box;
+      padding: 2px;
+      overflow: hidden;
+      background: color-mix(in srgb, var(--capsule-beam-vivid) 18%, transparent);
+      -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      -webkit-mask-composite: xor;
+      mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      mask-composite: exclude;
+    }
+
+    .status-trigger-beam-tail {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 74px;
+      height: 22px;
+      background: linear-gradient(
+        90deg,
+        transparent 0%,
+        color-mix(in oklab, var(--capsule-beam-vivid) 10%, transparent) 28%,
+        color-mix(in oklab, var(--capsule-beam-vivid) 46%, transparent) 64%,
+        var(--capsule-beam-vivid) 88%,
+        var(--capsule-beam-head) 100%
+      );
+      offset-path: inset(1px round 999px);
+      offset-anchor: 97% 14%;
+      offset-distance: 0%;
+      offset-rotate: auto 0deg;
+      will-change: offset-distance;
+      animation: capsule-chase-orbit var(--beam-duration) linear infinite;
+      animation-delay: var(--beam-phase-delay, 0s);
+    }
+
+    .status-trigger-beam-head {
+      display: block;
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 3px;
+      height: 3px;
+      border-radius: 50%;
+      background: radial-gradient(
+        circle,
+        #ffffff 0%,
+        var(--capsule-beam-head) 50%,
+        color-mix(in srgb, var(--capsule-beam-vivid) 55%, transparent) 85%,
+        transparent 100%
+      );
+      box-shadow:
+        0 0 2.5px 0.5px var(--capsule-beam-vivid),
+        0 0 5px 0 color-mix(in srgb, var(--capsule-beam-vivid) var(--capsule-beam-halo-alpha), transparent);
+      offset-path: inset(1px round 999px);
+      offset-anchor: 50% 50%;
+      offset-distance: 0%;
+      offset-rotate: 0deg;
+      will-change: offset-distance;
+      animation: capsule-chase-orbit var(--beam-duration) linear infinite;
+      animation-delay: var(--beam-phase-delay, 0s);
+    }
+
+    .status-trigger-beam-tail--secondary,
+    .status-trigger-beam-head--secondary {
+      display: none;
+    }
+
+    @container (inline-size > 220px) {
+      .status-trigger-beam {
+        --beam-duration: 4.4s;
+      }
+
+      .status-trigger-beam-tail {
+        width: 112px;
+        height: 24px;
+      }
+
+      .status-trigger-beam-tail--secondary,
+      .status-trigger-beam-head--secondary {
+        display: block;
+        --beam-phase-delay: calc(var(--beam-duration) * -0.5);
+      }
+
+      .status-trigger-beam-tail--secondary {
+        opacity: 0.88;
+      }
+
+      .status-trigger-beam-head--secondary {
+        opacity: 0.9;
+      }
+    }
+
+    /* 巡检进度追光：细腻光点在前、连续渐变拖尾在后，严格限定在已完成进度弧段内 */
+    .status-trigger-progress-chase {
+      display: block;
+    }
+
+    .status-trigger-progress-chase-ring {
+      box-sizing: border-box;
+      padding: 2px;
+      overflow: hidden;
+      -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      -webkit-mask-composite: xor;
+      mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      mask-composite: exclude;
+    }
+
+    .status-trigger-progress-chase-tail {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 54px;
+      height: 22px;
+      background: linear-gradient(
+        90deg,
+        transparent 0%,
+        color-mix(in oklab, var(--capsule-progress-head) 18%, transparent) 32%,
+        color-mix(in oklab, var(--capsule-progress-head) 68%, transparent) 74%,
+        #ffffff 100%
+      );
+      offset-path: inset(1px round 999px);
+      offset-anchor: 97% 14%;
+      offset-distance: 0%;
+      offset-rotate: auto 0deg;
+      will-change: offset-distance, opacity;
+      animation: capsule-progress-chase var(--progress-chase-duration) cubic-bezier(0.35, 0, 0.25, 1) infinite;
+    }
+
+    .status-trigger-progress-chase-head {
+      display: block;
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 2.5px;
+      height: 2.5px;
+      border-radius: 50%;
+      background: radial-gradient(
+        circle,
+        #ffffff 0%,
+        var(--capsule-progress-head) 52%,
+        color-mix(in srgb, var(--capsule-progress-vivid) 60%, transparent) 85%,
+        transparent 100%
+      );
+      box-shadow:
+        0 0 2px 0.5px var(--capsule-progress-vivid),
+        0 0 4px 0 color-mix(in srgb, var(--capsule-progress-vivid) var(--capsule-progress-halo-alpha), transparent);
+      offset-path: inset(1px round 999px);
+      offset-anchor: 50% 50%;
+      offset-distance: 0%;
+      offset-rotate: 0deg;
+      will-change: offset-distance, opacity;
+      animation: capsule-progress-chase var(--progress-chase-duration) cubic-bezier(0.35, 0, 0.25, 1) infinite;
+    }
+
+    .status-trigger-effects[data-progress-full] :is(.status-trigger-progress-chase-tail, .status-trigger-progress-chase-head) {
+      opacity: var(--progress-chase-opacity);
+      animation: capsule-chase-orbit var(--progress-chase-duration) linear infinite;
+    }
+  }
+
+  .status-trigger .battery-gauge[data-charging] .battery-gauge-fill::after {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: -70%;
+    inline-size: 70%;
+    background: linear-gradient(90deg, transparent, rgb(255 255 255 / 78%), transparent);
+    animation: capsule-battery-charge-sheen 2.1s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  }
+
+  .status-trigger-pulse::before,
+  .status-trigger-pulse::after {
+    display: block;
+    inset: 0;
+    animation: capsule-pulse-ring 1600ms ease-out infinite;
+  }
+
+  .status-trigger-pulse::after { animation-delay: -800ms; }
+}
+
+@media (forced-colors: active) {
+  .status-trigger-effects[data-effect-kind="border-beam"] { box-shadow: none; }
+  .status-trigger-beam { box-shadow: inset 0 0 0 2px Highlight; }
+  .status-trigger-beam-ring,
+  .status-trigger-beam-head,
+  .status-trigger-progress-chase { display: none; }
+  .status-trigger-progress-fill { stroke: Highlight; }
+}
+
+@keyframes capsule-chase-orbit {
+  from { offset-distance: 0%; }
+  to { offset-distance: 100%; }
+}
+
+@keyframes capsule-progress-chase {
+  0% { offset-distance: 0%; opacity: 0; }
+  12% { opacity: var(--progress-chase-opacity); }
+  84% { opacity: var(--progress-chase-opacity); }
+  100% { offset-distance: var(--progress-pct, 0%); opacity: 0; }
+}
+
+@keyframes capsule-battery-charge-sheen {
+  from { transform: translateX(0); }
+  to { transform: translateX(260%); }
+}
+
+@keyframes capsule-pulse-ring {
+  from { scale: 1; opacity: 0; }
+  15% { opacity: 0.6; }
+  to { scale: 1.8; opacity: 0; }
+}
+
+.status-trigger-activity-percent {
+  min-inline-size: calc(3ch + 1em);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}

@@ -1,0 +1,48 @@
+.table-text {
+  display: block;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ant-table-row-expand-icon + .table-text { display: inline-block; max-inline-size: calc(100% - 3em); vertical-align: middle; }
+.table-text:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.table-text-full {
+  display: block;
+  max-block-size: min(50dvh, 24rem);
+  overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.table-text[data-text-kind="wrap"], .table-text[data-fit-wrap] {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+}
+.table-text[data-text-kind="title"] {
+  display: -webkit-box;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+/* Keep the real, selectable text node. Exclude the visual abbreviation from the accessible name. */
+.table-text[data-short] {
+  position: relative;
+  text-overflow: clip;
+  -webkit-text-fill-color: transparent;
+}
+.table-text[data-short]::before {
+  content: attr(data-short) / "";
+  position: absolute;
+  inset: 0;
+  -webkit-text-fill-color: currentColor;
+  user-select: none;
+  pointer-events: none;
+}
+.table-text[data-short]::selection { -webkit-text-fill-color: HighlightText; }
+@media (forced-colors: active) {
+  .table-text[data-short] { -webkit-text-fill-color: currentColor; white-space: normal; overflow-wrap: anywhere; }
+  .table-text[data-short]::before { content: none; }
+}

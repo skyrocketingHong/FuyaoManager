@@ -6,6 +6,7 @@ on:
     paths:
       - 'backend/**'
       - 'frontend/**'
+      - 'packages/**'
       - 'tests/**'
       - 'contracts/**'
       - 'scripts/**'
@@ -87,6 +88,11 @@ jobs:
       - name: Install frontend dependencies
         working-directory: frontend
         run: npm install
+      - name: Install shared UI package dependencies
+        working-directory: packages/fuyao-web-ui
+        run: npm install
+      - name: Shared UI package tests and vendor archive check
+        run: npm run ui:test && npm run ui:check
       - name: OpenAPI type drift check
         working-directory: frontend
         run: npm run api:check

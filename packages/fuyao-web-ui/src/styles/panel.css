@@ -1,0 +1,95 @@
+/* 跨页卡片解剖：固定标题、内容与操作区，正文不折叠。 */
+.panel {
+  --surface-radius: var(--surface-radius-lg, 20px);
+  --surface-inset: 1px;
+  --surface-inner-radius: max(0px, calc(var(--surface-radius) - var(--surface-inset)));
+  min-width: 0;
+  background: var(--card);
+  border: var(--surface-inset) solid var(--border);
+  border-radius: var(--surface-radius);
+  corner-shape: var(--surface-corner-shape, superellipse(2));
+  overflow: visible;
+}
+.panel > .ant-card-body { padding: 0; display: flow-root; }
+.panel > .ant-card-body { scroll-padding-block-start: var(--standard-card-header-block, 0px); }
+.panel-body { padding: var(--space-5); }
+.panel-body-flush { padding: 0; }
+.panel--table > .ant-card-body { --standard-card-sticky-offset: auto; overflow-x: auto; }
+.panel.table-panel { --surface-radius: 0px; --surface-inset: 0px; background: transparent; }
+.table-panel-content {
+  --standard-card-sticky-offset: auto;
+  --table-panel-column-inset: auto;
+  min-width: 0;
+  background: var(--card);
+  border: 1px solid var(--border);
+  overflow-x: auto;
+  scroll-padding-block-start: var(--table-panel-column-inset);
+}
+.table-panel-content > .standard-card-heading { inset-inline-start: 0; }
+.table-panel-content > .panel-body { padding: var(--space-4) var(--space-5); }
+.table-panel-content > .panel-body:empty { display: none; }
+.panel > .ant-card-body > .ant-alert,
+.table-panel-content > .ant-alert {
+  margin: var(--space-4) var(--space-5);
+}
+.panel > .ant-card-body > .standard-card-heading + .ant-alert,
+.table-panel-content > .standard-card-heading + .ant-alert {
+  margin-block-start: var(--space-3);
+}
+/* 章节是唯一的外框。Ant Design 保留列、行和横向滚动视口。 */
+.table-panel > .table-panel-content > .data-table { border: 0; }
+.table-panel-content > .data-table .ant-table > .ant-table-container {
+  &, > :is(.ant-table-content, .ant-table-header), > :is(.ant-table-content, .ant-table-header) > table,
+  > :is(.ant-table-content, .ant-table-header) > table > thead > tr:first-child > * {
+    border-radius: 0;
+  }
+  > :is(.ant-table-content, .ant-table-body) > table > .ant-table-tbody {
+    > tr > .ant-table-cell { border-block-end: 0; }
+    > :is(.ant-table-row, .ant-table-expanded-row) ~ :is(.ant-table-row, .ant-table-expanded-row) > .ant-table-cell {
+      border-block-start: 1px solid var(--border);
+    }
+  }
+}
+/* Ant Design 的横滚和固定表头均由表格内层视口管理。 */
+.table-panel-content > .data-table .ant-table:not(.ant-table-scroll-horizontal)
+  > .ant-table-container > .ant-table-content .ant-table-thead > tr > th {
+  position: sticky;
+  inset-block-start: var(--table-panel-column-inset);
+  z-index: 2;
+}
+
+/* 独立表格沿宿主和可见子页填充，普通卡片组仍按内容排列。 */
+.page-content:not([hidden]),
+:is(.page-host, .module-page-app, .page-content) > :is(.stack, .cards-1):only-child:has(> .table-panel:only-child) {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: var(--grid-gap);
+  min-height: 0;
+}
+:is(.page-host, .module-page-app, .page-content) {
+  & > .table-panel:only-child,
+  & > :is(.stack, .cards-1):only-child > .table-panel:only-child {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    min-height: 10rem;
+    > .table-panel-content {
+      --standard-card-sticky-offset: 0px;
+      --table-panel-column-inset: var(--standard-card-header-block, 0px);
+      flex: 1 1 0;
+      min-height: 0;
+      overflow: auto;
+    }
+  }
+}
+
+.panel--form .field { max-width: 100%; }
+.panel--telemetry dd { font-variant-numeric: tabular-nums; }
+.panel--media > .ant-card-body > :where(:not(.standard-card-heading, .panel-body-flush, .workspace-extension-content, .ant-alert)) {
+  padding: var(--panel-media-padding, var(--space-3));
+}
+.panel--map > .ant-card-body { min-height: var(--widget-row); }
+.panel--info .kv, .panel--telemetry .kv { margin: 0; }
+.panel .ant-table-cell { overflow-wrap: anywhere; }
+.stack { display: flex; flex-direction: column; gap: var(--grid-gap); min-width: 0; }

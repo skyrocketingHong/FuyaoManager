@@ -1,0 +1,197 @@
+.kv {
+  display: grid;
+  grid-template-columns: minmax(100px, 1fr) minmax(0, 2fr);
+  gap: 12px;
+  margin: 8px 0;
+  font-size: 14px;
+  min-width: 0;
+}
+/* dt/dd 长名称与长值在各自轨道内完整换行展示，不截断不省略；
+   dd 边距已由 Tailwind preflight 的通配 margin:0 归零，无需重复处理。 */
+.kv dt {
+  color: var(--muted-foreground);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.kv dd {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.subtle,
+.section-caption {
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.section-caption {
+  margin: 14px 0 9px;
+}
+.body-note {
+  font-size: 14px;
+  color: var(--muted-foreground);
+  line-height: 1.6;
+}
+.two-col {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--grid-gap);
+}
+.event-list {
+  display: grid;
+  gap: 11px;
+  font-size: 14px;
+}
+.event-list > div {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+}
+.event-list time {
+  font-size: 12px;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+}
+.empty-block {
+  margin: 18px 0;
+}
+/* 无卡表面的页面级空态：居中展示，不套 Panel。 */
+.page-empty {
+  display: grid;
+  place-items: center;
+  min-height: 12rem;
+}
+.ant-empty-description,
+.ant-table-placeholder .ant-table-cell {
+  color: var(--muted-foreground);
+}
+.table-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--control-gap);
+  margin: var(--space-3) 0 0;
+}
+.search-input {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 230px;
+  color: var(--muted-foreground);
+}
+.table-value {
+  display: block;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.table-footer {
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--border);
+  color: var(--muted-foreground);
+  font-size: var(--text-caption);
+}
+.ant-table-thead > tr > th {
+  height: 32px;
+  background: var(--surface-high);
+  color: var(--muted-foreground);
+  padding: 4px 12px;
+  font-size: var(--text-secondary);
+  font-weight: 600;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.ant-table-column-title { min-inline-size: 0; overflow-wrap: anywhere; }
+.ant-table-cell {
+  padding: 6px 12px;
+  font-size: var(--text-secondary);
+}
+.ant-table-row:hover {
+  background: var(--surface-high);
+}
+.ant-table-cell code {
+  font-size: 12px;
+}
+.ant-input,
+.ant-select-selector {
+  font-size: 14px;
+  min-height: max(44px, calc(1.5em + 12px));
+  height: auto;
+  line-height: 1.5;
+  border-color: var(--control-border);
+  border-radius: var(--surface-radius-md, 12px);
+  corner-shape: var(--surface-corner-shape, superellipse(2));
+  background: var(--background);
+  color: var(--foreground);
+}
+/* 带前后缀的输入框：内层输入一律透明无边框，只保留外层 affix 一圈边框，
+   避免全局 .ant-input 规则命中内层造成双重边框与底色分层 */
+.ant-input-affix-wrapper .ant-input {
+  min-height: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.ant-input::placeholder {
+  color: var(--muted-foreground);
+  opacity: 0.8;
+}
+.ant-select-selector option {
+  background: var(--card);
+  color: var(--foreground);
+}
+.ant-tabs-tab-btn {
+  font-size: 14px;
+  padding: 8px 12px;
+  min-height: 44px;
+}
+.ant-tabs-nav-list {
+  height: auto;
+  max-width: 100%;
+  overflow-x: auto;
+  justify-content: flex-start;
+  flex-shrink: 0;
+}
+.data-tabs {
+  flex-wrap: wrap !important;
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--foreground);
+  min-width: 0;
+}
+/* 标签内补充说明图标与文字同行对齐（悬停显示 tooltip）；标签、说明与错误文字自然换行。 */
+.field > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.form-grid {
+  display: grid;
+  /* 按容器实际宽度自动一列/两列：轨道下限取 220px 与“(容器宽-20px)/2”的较大者，
+     内容宽约 460px 起保留两列且宽容器恒为两列不产生三列；min(100%) 兜住极窄容器不溢出。 */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(220px, (100% - 20px) / 2)), 1fr));
+  gap: 20px;
+  min-width: 0;
+}
+.editor-dialog {
+  max-width: 650px !important;
+  max-height: 87dvh;
+  overflow: auto;
+  padding: 26px !important;
+}
+.route-point-dialog {
+  max-width: 860px !important;
+}
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--control-gap);
+  margin-top: 24px;
+  flex-wrap: wrap;
+}
+@import "./auto-grow-field.css";

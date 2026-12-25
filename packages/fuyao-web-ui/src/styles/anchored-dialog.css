@@ -1,0 +1,4 @@
+/* The shared surface animation keeps Ant’s prepare, dismissal and focus cycle. */
+:is(.anchored-dialog-appear-prepare, .anchored-dialog-enter-prepare) { visibility: hidden; }
+.anchored-dialog-leave { pointer-events: none; }
+.anchored-dialog-title:focus { outline: none; }

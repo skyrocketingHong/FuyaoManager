@@ -1,0 +1,17 @@
+/* 下拉选中后的显示：名称、次级标识与状态标签排在同一行，状态常显，次级标识先收缩。 */
+.option-label-secondary {
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+
+.option-label {
+  display: inline-flex;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  align-items: baseline;
+  gap: .25em;
+  vertical-align: top;
+}
+.option-label > span:first-child, .option-label-secondary { min-inline-size: 0; overflow: hidden; white-space: nowrap; }
+.option-label-secondary { flex-shrink: 3; }
+.option-label-status { flex: none; }

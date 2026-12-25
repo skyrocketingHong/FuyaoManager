@@ -1,0 +1,28 @@
+/* 弹窗、抽屉与详情页的主副标题：动作或主题在前，目标对象在后。 */
+.dialog-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  min-inline-size: 0;
+}
+
+.dialog-title--stacked {
+  display: grid;
+  gap: 2px;
+}
+
+.dialog-title-title,
+.dialog-title-subject {
+  min-inline-size: 0;
+}
+
+.dialog-title-title {
+  font-weight: 600;
+}
+
+.dialog-title-subject {
+  color: var(--muted-foreground);
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}

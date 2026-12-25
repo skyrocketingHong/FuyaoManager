@@ -1,0 +1,106 @@
+:where(*) { scrollbar-width: thin; }
+@media (prefers-contrast: more), (forced-colors: active) {
+  :where(*) { scrollbar-width: auto; }
+}
+
+@property --scroll-fade-top {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: #000;
+}
+@property --scroll-fade-bottom {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: #000;
+}
+[data-scroll-fade] {
+  --scroll-fade-edge: min(16px, 12%);
+  --scroll-fade-top: #000;
+  --scroll-fade-bottom: #000;
+  scroll-padding-block: 16px;
+  transition: --scroll-fade-top 140ms ease, --scroll-fade-bottom 140ms ease;
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    var(--scroll-fade-top),
+    #000 var(--scroll-fade-edge),
+    #000 calc(100% - var(--scroll-fade-edge)),
+    var(--scroll-fade-bottom)
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    var(--scroll-fade-top),
+    #000 var(--scroll-fade-edge),
+    #000 calc(100% - var(--scroll-fade-edge)),
+    var(--scroll-fade-bottom)
+  );
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-scroll-fade] { transition: none; }
+}
+[data-scroll-fade-top] {
+  --scroll-fade-top: transparent;
+}
+[data-scroll-fade-bottom] {
+  --scroll-fade-bottom: transparent;
+}
+@media (forced-colors: active) {
+  [data-scroll-fade] {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+}
+
+/* Keep controls outside the masked scroller. A board with its own navigation only gets the mask. */
+:where(:has(> [data-edge-controls])) { position: relative; }
+[data-edge-controls] {
+  position: absolute;
+  z-index: 4;
+  pointer-events: none;
+}
+[data-edge-controls] > button {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  pointer-events: auto;
+  padding: 0;
+  margin: 0;
+  width: 24px;
+  height: min(100%, 36px);
+  border: none;
+  background: transparent;
+  color: var(--muted-foreground, currentColor);
+  cursor: pointer;
+}
+[data-edge-controls] > button[hidden] { display: none; }
+[data-edge-controls] > button:focus-visible { outline: 2px solid var(--primary, Highlight); outline-offset: -2px; }
+[data-edge-controls] > button::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(var(--arrow-angle));
+}
+[data-edge-controls="x"] > button { top: min(50%, 40dvh); transform: translateY(-50%); }
+[data-edge-controls="x"] > button:first-child { left: 0; --arrow-angle: 135deg; }
+[data-edge-controls="x"] > button:last-child { right: 0; --arrow-angle: -45deg; }
+[data-edge-controls="y"] > button { left: 50%; transform: translateX(-50%); width: 36px; height: 24px; }
+[data-edge-controls="y"] > button:first-child { top: 0; --arrow-angle: -135deg; }
+[data-edge-controls="y"] > button:last-child { bottom: 0; --arrow-angle: 45deg; }
+[data-scroll-left] { --edge-left: transparent; }
+[data-scroll-right] { --edge-right: transparent; }
+[data-scroll-inline] {
+  --horizontal-mask: linear-gradient(to right, var(--edge-left, black), black min(20px, 15%),
+      black calc(100% - min(20px, 15%)), var(--edge-right, black));
+  scroll-padding-inline: 24px;
+}
+[data-scroll-inline]:not([data-scroll-left]) { --edge-left: black; }
+[data-scroll-inline]:not([data-scroll-right]) { --edge-right: black; }
+@media (forced-colors: none) {
+  :root [data-scroll-inline] { mask-image: var(--horizontal-mask); }
+  :root [data-scroll-inline][data-scroll-fade] {
+    mask-image: var(--horizontal-mask), linear-gradient(to bottom, var(--scroll-fade-top),
+      black 16px, black calc(100% - 16px), var(--scroll-fade-bottom));
+    mask-composite: intersect;
+  }
+}

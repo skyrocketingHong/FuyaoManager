@@ -1,0 +1,38 @@
+.numeric-readout {
+  display: grid;
+  grid-template-columns: var(--numeric-readout-label-width, fit-content(45%)) minmax(0, 1fr);
+  column-gap: var(--numeric-readout-gap, var(--space-1, 4px));
+  align-items: baseline;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.numeric-readout-measurement {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--numeric-readout-gap, var(--space-1, 4px));
+  align-items: baseline;
+  min-inline-size: 0;
+  margin: 0;
+  font-family: var(--font-mono, Menlo, Consolas, monospace);
+  font-variant-numeric: tabular-nums;
+}
+
+.numeric-readout-value {
+  flex: 0 1 7ch;
+  min-inline-size: max-content;
+  white-space: nowrap;
+  text-align: end;
+}
+
+.numeric-readout-unit {
+  flex: 0 0 var(--numeric-readout-unit-width, auto);
+  min-inline-size: max-content;
+}
+
+.numeric-readout-label,
+.numeric-readout-unit { color: var(--muted-foreground, currentColor); }
+
+/* Release the alignment reserve before wrapping units. The parent remains the original font reference. */
+.numeric-readout[data-density] .numeric-readout-measurement > span { font-size: 85%; }
+.numeric-readout[data-density="2"] .numeric-readout-measurement { overflow-x: auto; }

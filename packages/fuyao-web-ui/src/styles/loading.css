@@ -1,0 +1,21 @@
+.loading-state {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  width: 100%;
+  min-width: 0;
+  padding: 24px 16px;
+  color: var(--foreground, currentColor);
+  text-align: center;
+}
+.loading-state--page { flex: 1 1 auto; min-block-size: 16rem; }
+.loading-state--fill { flex: 1 1 auto; block-size: 100%; min-block-size: 0; }
+.loading-state--section { min-block-size: 8rem; gap: 12px; }
+.loading-state-label { font-size: 16px; line-height: 1.5; font-weight: 400; overflow-wrap: anywhere; }
+.loading-state--section .loading-state-label { font-size: 14px; }
+@media (prefers-reduced-motion: reduce) {
+  .loading-state .ant-spin-dot, .loading-state .ant-spin-dot-item { animation: none !important; }
+}

@@ -1,0 +1,12 @@
+.table-load-more {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  block-size: 40px;
+  border-block-start: 1px solid var(--border);
+}
+.table-load-more-count {
+  color: var(--muted-foreground);
+  font-size: var(--text-secondary, 12px);
+  font-variant-numeric: tabular-nums;
+}

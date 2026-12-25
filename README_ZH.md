@@ -143,6 +143,7 @@ flowchart LR
 FuyaoManager/
 ├── backend/       # Go 管理服务、CLI、PostgreSQL 存储、相册索引器与 Go 测试
 ├── frontend/      # React + TypeScript + Ant Design 管理台
+├── packages/fuyao-web-ui/  # 独立共享 UI 组件包（共享组件唯一权威源码，经 vendor tgz 供双端消费）
 ├── contracts/     # OpenAPI 接口定义与主题 JSON Schema 契约
 ├── deploy/        # systemd 单元、环境样例、公网静态页与 Caddy 部署模板
 ├── docs/          # 管理、内容工作区、Caddy、CI 更新与界面设计文档

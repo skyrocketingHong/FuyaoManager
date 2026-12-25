@@ -30,6 +30,8 @@ API 参考页使用折叠列表，展开的接口可通过 URL 分享。详情�
 
 ## 组件选用与调用
 
+共享 UI 组件的源码统一维护在本仓 [`packages/fuyao-web-ui`](../packages/fuyao-web-ui/)（npm 包名 `fuyao-web-ui`），包含原机器人平台 `libraries/ui` 的全部组件、布局、动效、操作栏、主题与样式，以及原先在 FuyaoManager 本地维护的通用控件。管理台通过 `frontend/package.json` 的 `file:vendor/fuyao-web-ui-<版本>.tgz` 内嵌包消费，构建不依赖同级检出；机器人平台也通过自身 `vendor/` 中的同一 tgz 调用该包（其 `libraries/ui` 文件为转发 shim，详情见机器人平台分支说明）。修改通用组件只改 `packages/fuyao-web-ui/src`，随后运行 `npm run ui:sync -- --bump` 升补丁同步 tgz，提交前运行 `npm run ui:check` 核对 `frontend/vendor` 与源码构建一致。`frontend/src/components/` 与 `src/lib/ui/` 下的同名文件只绑定管理台词典（i18n label）、Kubai 图标动效或布局预设（如 `layout="classic"`、`textWrap={false}`），不再保留组件实现；Ant Design 6 基础控件（`Input`、`Select`、`Form`、`Modal` 等）继续直接从 `antd` 导入。
+
 应用在入口用 `StyleProvider layer` 管理 CSS 级联，通过 `AppearanceProvider` 把同一套配色送入 `ConfigProvider` 和 CSS 变量，Ant Design `App` 提供当前主题下的反馈与确认。Ant Design 基础圆角为 4、8、12px，共享表面轮廓为 6、12、20px。普通文字、主操作填充、选中态和焦点分别使用各自的语义色，状态色独立于强调色。操作栏内容溢出时提供具名的可聚焦滚动区，减少透明度及强制配色使用实色表面。
 
 复合输入只在外沿绘制一圈 2px 焦点线，间隔 2px。下拉按钮宽度由布局决定，菜单按字体实测。触发器能放下全部文字时等宽，否则使用最长与最短文字宽度的均值，加上内边距和勾选空间。仅实际溢出的单行文字滚动，悬停、后台、离屏或减少动态时暂停。列表单元格用 `TableText` 保留可复制原文，仅溢出时进入 Tab 顺序并在悬停或聚焦时显示全文。
@@ -60,6 +62,7 @@ API 参考页使用折叠列表，展开的接口可通过 URL 分享。详情�
 | 依赖 | 声明基线 |
 | --- | --- |
 | Ant Design | `^6.7.2` |
+| fuyao-web-ui（共享 UI 源码包） | `file:vendor/fuyao-web-ui-27.0.4.tgz`（包源码版本 `27.0.4`） |
 | React、React DOM | `^19.2.8` |
 | Simple Icons | `^16.36.0` |
 | Vite、React 插件 | `^8.2.2`、`^6.0.2` |
@@ -83,13 +86,14 @@ API 参考页使用折叠列表，展开的接口可通过 URL 分享。详情�
 
 版本入口保持同一按钮和焦点。紧凑态与展开态高 32px，读取版本时增至 34px。宽高以 420ms 弹簧曲线过渡，圆角为 240ms，颜色为 200ms。四根加载条以 550ms 为一段交替三次，随后静止。加载结果仅由版本请求决定。
 
-详情从锚点重叠区向内偏移 6px，以 93% 比例展开，大浮层为 96%。鼠标、触屏、键盘展收分别为 240/160、300/210、180/120ms。减少动态时仅淡变 120ms。Esc 返回触发按钮。点击顶栏浮层外部仅收起详情。 [VersionPopover](../frontend/src/components/layout/VersionPopover.tsx) · [PlatformVersion](../frontend/src/components/layout/PlatformVersion.tsx)
+详情从锚点重叠区向内偏移 6px，以 93% 比例展开，大浮层为 96%。鼠标、触屏、键盘展收分别为 240/160、300/210、180/120ms。减少动态时仅淡变 120ms。Esc 返回触发按钮。点击顶栏浮层外部仅收起详情。 [fuyao-web-ui VersionPopover](../packages/fuyao-web-ui/src/components/VersionPopover.tsx) · [PlatformVersion](../frontend/src/components/layout/PlatformVersion.tsx)
 
 ## 源码对应关系
 
 | 来自 robot-platform 的实现 | FuyaoManager 中的落点 |
 | --- | --- |
-| `libraries/ui-sdk/src/TableText.tsx`, `InlineMeta.tsx`, `MetaStack.tsx`, `OptionItem.tsx`, `OptionLabel.tsx`, `libraries/ui/DialogTitle.tsx` | [TableText](../frontend/src/components/TableText.tsx) · [Metadata](../frontend/src/components/Metadata.tsx) |
+| `libraries/ui/` 全量组件、布局、动效、操作栏、主题与样式（来源基线 `7249b7bf`），加 FuyaoManager 本地通用组件 | 权威源码已迁入 [packages/fuyao-web-ui](../packages/fuyao-web-ui/)；`fuyao-web-ui` 导出 `Panel`/`TablePanel`（`layout="classic"`）、`DataTable`（`textWrap`、`loadMore`、`rowMotion`）、`ActionButton`（`blockMode`/`onTrigger`）、`StatusTag`、`TableText`、`InlineMeta`、`MetaStack`、`DialogTitle`、`OptionItem`、`OptionLabel`、`NumericReadout`、`PageLoading`/`LoadingState`、`VersionText`、`LoadMore`、`VersionBadge`/`VersionPopover`、`PageHeader` 插槽与 `PageTabs`、`ReorderHandle`、`AnchoredDrawer`、`AnchoredMenu` 等 |
+| 同上（薄适配落点） | [Panel](../frontend/src/components/Panel.tsx) · [DataTable](../frontend/src/components/DataTable.tsx) · [ActionButton](../frontend/src/components/ActionButton.tsx) · [TableText](../frontend/src/components/TableText.tsx) · [Metadata](../frontend/src/components/Metadata.tsx) 等仅绑定词典/图标/预设 |
 | `libraries/ui/PlatformTheme.tsx`, `overflowText.ts` | [select](../frontend/src/lib/theme/select.ts) · [overflowText](../frontend/src/lib/ui/overflowText.ts) |
 | `frontend/components/platform/login/loginWaveEngine.ts`, `LoginWaveOverlay.tsx` | [loginWave](../frontend/src/components/auth/loginWave.ts) · [useLoginWave](../frontend/src/components/auth/useLoginWave.ts) |
 | `docs/架构规范/前端页面布局规范.md`（`b1db1edd`）与 `libraries/ui/styles/panel.css` | `styles/pages.css` 的响应式 12 列网格、常规面板与独立列表 |
@@ -117,7 +121,7 @@ API 参考页使用折叠列表，展开的接口可通过 URL 分享。详情�
 
 平台主题目录负责检查已配置的 GitHub 来源、安装版本和删除登记。选择站点后，在该站点的部署工作区打开指定版本。部署记录按构建或上传的网站包组织，同行提供预览、部署状态和发布操作。展开记录可查阅历次发布、失败原因及回滚。当前生效版本以服务端发布指针为准。旧主题、构建、部署任务及发布链接继续定位原视图或记录。
 
-通用组件与设计指南核对至 robot-platform 的 `dev` 提交 `34a4b2fb`，前端版本为 `27.58.1`。仓库独立构建，不依赖同级检出。
+原通用组件核对基线为 robot-platform `dev` 提交 `34a4b2fb`（前端 `27.58.1`）；本次全量迁入的 `libraries/ui` 源码取自 robot-platform `dev` 提交 `7249b7bf`，此后唯一维护入口为 `packages/fuyao-web-ui`。仓库独立构建，不依赖同级检出。
 
 后端参考 `43f0f670`、`2b49c132`、`b5223cb8` 按业务归属整理 HTTP 登记，保留同包的运行状态和现有 OpenAPI 契约。源项目的账号授权预设和工作区归档回退（`bd11ea24`、`12d9e487`）基于其工作区及归档模型。FuyaoManager 由平台角色、站点成员角色和工作区能力共同控制访问。整体职责与数据走向见[架构](../README_ZH.md#架构)。
 

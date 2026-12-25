@@ -1,0 +1,64 @@
+.recurrence-rules {
+  display: grid;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+.recurrence-item {
+  container: recurrence-item / inline-size;
+  display: grid;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+.recurrence-item + .recurrence-item {
+  padding-block-start: var(--space-3);
+  border-block-start: 1px solid var(--border);
+}
+
+.recurrence-item-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--control-gap);
+  min-block-size: 32px;
+}
+
+.recurrence-item-head > .subtle {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.recurrence-item-head > .recurrence-item-remove {
+  margin-inline-start: auto;
+}
+
+/* 七个单位排成两行：年、月、日、星期在上，时、分、秒在下；窄容器依次退为三列、两列。 */
+.recurrence-units {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.recurrence-unit {
+  min-inline-size: 0;
+}
+
+/* 摘要超出单元格宽度时以省略号收尾，完整取值由 title 给出。 */
+.recurrence-unit .ant-select-selection-item {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@container recurrence-item (min-width: 328px) {
+  .recurrence-units {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@container recurrence-item (min-width: 440px) {
+  .recurrence-units {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}

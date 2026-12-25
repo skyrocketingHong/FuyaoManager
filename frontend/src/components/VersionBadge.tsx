@@ -1,8 +1,7 @@
 import type { ButtonProps } from 'antd';
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
+import { VersionBadge as LibraryVersionBadge } from 'fuyao-web-ui/indicators';
 import { t } from '../lib/i18n/index';
-import VersionText from './VersionText';
-import VersionPopover from './layout/VersionPopover';
 
 export default function VersionBadge({
 	version,
@@ -17,21 +16,15 @@ export default function VersionBadge({
 	onOpenChange?: (open: boolean) => void;
 	size?: ButtonProps['size'];
 }) {
-	const [open, setOpen] = useState(false);
 	return (
-		<VersionPopover
-			open={open}
+		<LibraryVersionBadge
+			version={version}
+			label={label}
+			details={details}
+			onOpenChange={onOpenChange}
 			size={size}
 			tableTitle={t('common.buildDetails')}
-			label={t('common.versionDetails', { version })}
-			content={details}
-			onOpenChange={(next) => {
-				setOpen(next);
-				onOpenChange?.(next);
-			}}
-		>
-			{label && <span className="version-badge-label">{label}</span>}
-			<VersionText>{version}</VersionText>
-		</VersionPopover>
+			popoverLabel={t('common.versionDetails', { version })}
+		/>
 	);
 }

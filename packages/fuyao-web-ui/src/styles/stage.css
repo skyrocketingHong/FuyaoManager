@@ -1,0 +1,108 @@
+/* 舞台与栅格。卡片模板位于 panel.css，页面样式只定义业务分区。 */
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 10px;
+  --space-4: 12px;
+  --space-5: 16px;
+  --grid-gap: 12px;
+  --workspace-unit: 84px;
+  --widget-row: calc(var(--workspace-unit) * 2 + var(--grid-gap));
+  --text-caption: 12px;
+  --text-secondary: 13px;
+  --text-body: 14px;
+  --text-title: 16px;
+  --text-page: 20px;
+  /* 动效三档对齐 Ant Design：快=悬停/按压，中=组件状态，慢=弹层与大幅移动 */
+  --motion-fast: 100ms;
+  --motion-mid: 200ms;
+  --motion-slow: 300ms;
+}
+/* 页面切换的视图过渡：旧页快出、新页缓入；减少动态偏好时 JS 侧直接跳过。 */
+@keyframes vt-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes vt-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+::view-transition-old(root) {
+  animation: vt-fade-out var(--motion-fast) ease both;
+}
+::view-transition-new(root) {
+  animation: vt-fade-in var(--motion-mid) ease-out both;
+}
+.stage, .stage-frame { display: contents; }
+.page-host { min-width: 0; display: flex; flex-direction: column; gap: var(--grid-gap); }
+.cards-1, .cards-2, .cards-3, .cards-4, .cards-5,
+.cards-6, .cards-7, .cards-8, .cards-9, .cards-10 {
+  display: flex;
+  flex-direction: column;
+  gap: var(--grid-gap);
+  min-width: 0;
+}
+.fill-tabs > .ant-tabs-nav { flex: 0 0 auto; }
+.fill-tabs .ant-tabs-tabpane { min-width: 0; }
+.controller-map-stage { min-height: 360px; }
+
+@media (min-width: 992px) {
+  .stage {
+    display: grid; place-items: center; position: fixed; inset: 0;
+    overflow: hidden; background: var(--stage-bg);
+  }
+  .stage-frame {
+    display: flex; flex-direction: column;
+    width: min(100vw, calc(100vh * 16 / 9));
+    height: min(100vh, calc(100vw * 9 / 16));
+    overflow: hidden; background: var(--background);
+  }
+  .login-page { height: 100%; overflow-y: auto; }
+  .cards-1, .cards-2, .cards-3, .cards-4, .cards-5,
+  .cards-6, .cards-7, .cards-8, .cards-9, .cards-10 {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    grid-auto-rows: var(--workspace-unit);
+    align-content: start;
+  }
+  :is(.cards-1,.cards-2,.cards-3,.cards-4,.cards-5,.cards-6,.cards-7,.cards-8,.cards-9,.cards-10) > * {
+    grid-column: span 6;
+    grid-row: span var(--panel-rows, 4);
+    min-width: 0;
+  }
+  .cards-1 > *, .cards-3:not(.cards-3--flip) > :first-child,
+  .cards-3--flip > :last-child { grid-column: 1 / -1; }
+  .cards-2:not(.cards-2--even) > :first-child { grid-column: span 8; }
+  .cards-2:not(.cards-2--even) > :last-child { grid-column: span 4; }
+  :is(.cards-5,.cards-6,.cards-9) > * { grid-column: span 4; }
+  :is(.cards-7,.cards-8,.cards-10) > * { grid-column: span 3; }
+  .cards-5 > :first-child, .cards-7 > :first-child, .cards-10 > :first-child { grid-column: span 6; }
+  .stack > * { flex-shrink: 0; }
+  .two-col { align-items: start; }
+  .ant-input, .ant-select-selector { min-height: 34px; }
+  .ant-tabs-tab-btn { min-height: 34px; }
+
+  /* 监控工作台固定一屏（驾驶舱规则见 cockpit.css）；长数据在卡内滚动，卡片本身完整展示。 */
+  .workspace:has(.widget-board-host) { overflow: hidden; scrollbar-gutter: auto; }
+  .page-host:has(> .widget-board-host) { flex: 1 1 0; min-height: 0; }
+  .page-host > .widget-board-host { flex: 1 1 0; min-height: 0; }
+  .widget-cell > .panel { display: flex; flex-direction: column; overflow: hidden; }
+  .widget-cell > .panel > .ant-card-body {
+    flex: 1 1 0; min-height: 0; overflow-y: auto;
+    display: flex; flex-direction: column;
+  }
+  .widget-cell > .panel > .ant-card-body > .panel-body {
+    flex: 1 0 auto;
+    min-height: min-content;
+  }
+  .widget-cell .video-deck { flex: 1 1 0; min-height: 0; }
+  .widget-cell .video-pair { height: 100%; min-height: 0; }
+  .widget-cell .video-monitor { display: flex; flex-direction: column; min-height: 0; }
+  .widget-cell .video-live-surface { flex: 1; aspect-ratio: auto; }
+  .widget-cell .video-foot { flex: 0 0 auto; }
+}
+@media (min-width: 992px) and (max-width: 1279px) {
+  :is(.cards-5,.cards-6,.cards-7,.cards-8,.cards-9,.cards-10) > * { grid-column: span 6; }
+}

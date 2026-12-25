@@ -1,0 +1,83 @@
+.map-surface {
+  background: var(--canvas);
+  min-height: 175px;
+  overflow: hidden;
+}
+.map-surface > .route-map {
+  width: 100%;
+  display: block;
+  min-height: 165px;
+  max-height: 230px;
+}
+.route-label-key { padding: var(--space-2); overflow-wrap: anywhere; }
+.route-label-key ol { list-style: decimal; padding-inline-start: 2em; }
+.map-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--border);
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.map-legend span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.route-line {
+  stroke: var(--primary);
+}
+.route-point {
+  fill: var(--card);
+  stroke: var(--primary);
+}
+.route-point.selected {
+  fill: var(--primary);
+}
+.route-label {
+  fill: var(--muted-foreground);
+}
+.route-grid {
+  stroke: var(--grid);
+}
+.route-home {
+  fill: var(--primary);
+}
+.mission-head {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 15px 0 9px;
+}
+.mission-head b {
+  font-size: 24px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.mission-head span {
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.mission-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 14px;
+}
+.mission-actions .dispatch {
+  grid-column: 1 / -1;
+}
+.step-no {
+  display: grid;
+  place-items: center;
+  width: 21px;
+  height: 21px;
+  border-radius: var(--surface-radius-sm, 6px);
+  corner-shape: var(--surface-corner-shape, superellipse(2));
+  background: var(--muted);
+  color: var(--muted-foreground);
+  font-size: 12px;
+  flex-shrink: 0;
+}

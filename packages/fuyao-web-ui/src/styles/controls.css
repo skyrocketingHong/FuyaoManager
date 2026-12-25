@@ -1,0 +1,196 @@
+@import "./control-groups.css";
+
+.ant-btn:has(.table-text) { max-inline-size: 100%; min-inline-size: 0; }
+.ant-btn:has(.table-text) .ant-btn-content { min-inline-size: 0; max-inline-size: 100%; }
+.ant-btn {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  /* 去掉 antd 默认按钮底部 2px 假立体阴影，紧凑工具行里会读成多余边框 */
+  box-shadow: none;
+  transition: transform var(--motion-fast) ease-out;
+}
+.ant-btn-primary:active {
+  transform: scale(0.98);
+}
+.ant-btn svg {
+  width: 16px;
+  height: 16px;
+}
+.version-text, .package-version { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+code, pre, kbd { font-family: var(--font-mono); }
+.value-with-tag { display: inline-grid; grid-template-columns: var(--value-width, 12ch) max-content; gap: var(--space-2); align-items: center; max-width: 100%; font-family: var(--font-mono); }
+.value-with-tag > .value-with-tag-value { min-width: 0; overflow-wrap: anywhere; }
+.value-with-tag--text { font-family: inherit; }
+.value-with-tag > .status-tag { justify-self: start; font-family: var(--font-body, "PingFang SC", sans-serif); }
+.action-button-hint {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  border-radius: var(--surface-radius-md, 12px);
+  corner-shape: var(--surface-corner-shape, superellipse(2));
+}
+.action-button-hint:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+/* 屏幕阅读器专用文本的视觉隐藏（ActionButton 禁用原因等）：此前全库未
+   定义该类，隐藏文本曾以普通行内文本实际显示、推高所在行。 */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.data-table .status-tag { white-space: normal; overflow-wrap: anywhere; }
+/* 用户菜单等 Dropdown 浮层：与 Select 下拉同套阴影，浮起高度一致 */
+.ant-dropdown .ant-dropdown-menu {
+  box-shadow:
+    0 6px 16px rgba(0, 0, 0, 0.08),
+    0 3px 6px -4px rgba(0, 0, 0, 0.12),
+    0 9px 28px 8px rgba(0, 0, 0, 0.05);
+}
+/* 设备头像：实拍图/品牌标/芯片占位共用的固定槽位 */
+.device-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  vertical-align: middle;
+  color: var(--muted-foreground);
+}
+.device-avatar img {
+  display: block;
+  min-width: 0;
+  min-height: 0;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  /* 显式填满 flex 槽位，避免 grid 自动轨道按竖图固有比例撑高。 */
+  width: 100%;
+  height: 100%;
+}
+
+/* 设备状态与驾驶舱共用的电池仪表。 */
+.battery-gauge {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  min-inline-size: 62px;
+  min-block-size: 30px;
+  padding: 1px 3px;
+  margin-inline-end: 4px;
+  border: 1.5px solid var(--primary);
+  border-radius: 4px;
+  color: var(--primary);
+  /* 电量分级变色时边框、极耳与文字颜色平滑过渡 */
+  transition: border-color var(--motion-slow) ease, color var(--motion-slow) ease;
+}
+.battery-gauge::after {
+  position: absolute;
+  inset-inline-start: calc(100% + 1px);
+  inset-block: 0;
+  inline-size: 3px;
+  block-size: 11px;
+  margin-block: auto;
+  border-start-end-radius: 2px;
+  border-end-end-radius: 2px;
+  background: currentColor;
+  content: "";
+}
+.battery-gauge[data-unavailable] {
+  border-color: var(--muted-foreground);
+  color: var(--muted-foreground);
+}
+.battery-gauge-track {
+  position: absolute;
+  inset: 3px;
+  border-radius: 2px;
+  overflow: hidden;
+}
+.battery-gauge-fill {
+  display: block;
+  height: 100%;
+  background: var(--primary);
+  opacity: 0.43;
+  transition: width var(--motion-slow) ease-out, background-color var(--motion-slow) ease;
+}
+/* 电量分级配色：低电量红、中电量黄、高电量绿；未采集保持中性灰 */
+.battery-gauge[data-level="high"] {
+  border-color: var(--good);
+  color: var(--good);
+}
+.battery-gauge[data-level="high"] .battery-gauge-fill {
+  background: var(--good);
+}
+.battery-gauge[data-level="mid"] {
+  border-color: var(--warning);
+  color: var(--warning);
+}
+.battery-gauge[data-level="mid"] .battery-gauge-fill {
+  background: var(--warning);
+}
+.battery-gauge[data-level="low"] {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+.battery-gauge[data-level="low"] .battery-gauge-fill {
+  background: var(--danger);
+}
+.battery-gauge[data-level="low"] .battery-gauge-value {
+  color: var(--danger);
+}
+.battery-gauge-value {
+  position: relative;
+  color: color-mix(in srgb, var(--foreground) 90%, white);
+  font-size: 0.75rem;
+  line-height: 1.2;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.battery-charge-state {
+  color: var(--muted-foreground);
+  font-size: var(--text-caption);
+  white-space: nowrap;
+}
+.battery-charge-state[data-charging] { color: var(--good); }
+.workspace
+  :is(
+    button,
+    input,
+    select,
+    [role="combobox"],
+    [role="tab"],
+    [role="button"],
+    [role="tabpanel"]
+  ):focus-visible,
+.topbar :is(button, [role="combobox"]):focus-visible,
+.ant-layout-sider :is(button, a):focus-visible,
+.ant-modal-content :is(button, input, select, [role="combobox"], textarea):focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+.workspace :is([role="tab"], [role="tabpanel"]):focus-visible {
+  outline-offset: -3px;
+}
+.workspace :is(button, input, select, textarea, [tabindex]) {
+  scroll-margin-block: 160px 40px;
+}
+.notice {
+  margin-bottom: 16px;
+}
+.dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--good);
+}

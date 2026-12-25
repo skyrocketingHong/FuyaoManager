@@ -1,0 +1,26 @@
+/* 主副两行：首行主信息，次行说明、后果或时间。宿主、模块和驱动页共用。 */
+.meta-stack {
+  display: grid;
+  gap: 2px;
+  min-inline-size: 0;
+}
+
+.meta-stack-primary,
+.meta-stack-secondary {
+  min-inline-size: 0;
+}
+
+.meta-stack-secondary {
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.meta-stack[data-secondary-tone="warning"] .meta-stack-secondary {
+  color: var(--warning, var(--status-warning));
+}
+
+.meta-stack[data-secondary-tone="danger"] .meta-stack-secondary {
+  color: var(--danger, var(--status-danger));
+}

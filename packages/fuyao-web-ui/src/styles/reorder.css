@@ -1,0 +1,23 @@
+.reorder-handle.ant-btn {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.reorder-handle.ant-btn[aria-pressed='true'] {
+  cursor: grabbing;
+  background: var(--accent);
+}
+[data-reordering] .reorder-item {
+  transition: translate var(--reorder-duration, 200ms) ease-in-out;
+}
+[data-reordering] .reorder-item[data-lifted] {
+  position: relative;
+  z-index: 1;
+  background: var(--card);
+  scale: 0.82;
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-reordering] .reorder-item { transition: none; }
+  [data-reordering] .reorder-item[data-lifted] { scale: none; }
+}

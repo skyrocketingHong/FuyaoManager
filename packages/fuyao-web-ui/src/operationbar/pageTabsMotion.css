@@ -1,0 +1,10 @@
+.topbar-tab-indicator {
+  display: none;
+  position: absolute;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+.topbar-tabs .ant-segmented-group[data-moving-selection] {
+  > .topbar-tab-indicator { display: block; }
+  > .ant-segmented-item-selected { background: transparent; box-shadow: none; }
+}

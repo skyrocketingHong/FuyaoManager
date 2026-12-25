@@ -1,0 +1,40 @@
+/* 保留卡头节点供 iframe 测量，暂无操作与状态时不占高度。 */
+.workspace-widget-card > .ant-card-body > .standard-card-heading:not(:has(.standard-card-actions > *, .standard-card-tags > *)) {
+  display: none;
+}
+.workspace-widget-card { --workspace-widget-footer-height: 26px; }
+.workspace-widget-card > .ant-card-body { scroll-padding-block-end: var(--workspace-widget-footer-height); }
+.workspace-widget-card > .ant-card-body[data-scroll-fade] {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+.workspace-widget-card > .ant-card-body > .workspace-widget-footer {
+  position: sticky;
+  inset-block-end: 0;
+  z-index: 3;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2, 8px);
+  min-block-size: var(--workspace-widget-footer-height);
+  margin-block-start: auto;
+  padding: 2px var(--space-3, 12px);
+  color: var(--muted-foreground);
+  font-size: var(--text-caption, 12px);
+  line-height: 16px;
+}
+.workspace-widget-footer-blur {
+  --progressive-blur-color: var(--card, Canvas);
+  --progressive-blur-tint: 85%;
+  block-size: 100%;
+  border-end-start-radius: var(--surface-inner-radius);
+  border-end-end-radius: var(--surface-inner-radius);
+  corner-shape: var(--surface-corner-shape);
+}
+.workspace-widget-title, .workspace-widget-version { position: relative; }
+.workspace-widget-title {
+  min-inline-size: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.workspace-widget-version { flex: none; margin-inline-start: auto; white-space: nowrap; }

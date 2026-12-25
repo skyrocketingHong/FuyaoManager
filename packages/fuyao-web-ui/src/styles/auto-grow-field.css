@@ -1,0 +1,17 @@
+textarea.auto-grow-field {
+  box-sizing: border-box;
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  min-block-size: 5rem;
+  max-block-size: 16rem;
+  overflow-y: auto;
+  resize: vertical;
+}
+
+@supports (field-sizing: content) {
+  textarea.auto-grow-field {
+    field-sizing: content;
+    resize: none;
+  }
+}

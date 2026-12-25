@@ -1,0 +1,74 @@
+@import "./surface-geometry.css";
+
+:where(.platform-select) { width: 11rem; max-width: 100%; }
+:where(.field, .ant-form-item) > :where(.platform-select) { width: 100%; }
+.platform-select-popup[data-select-sized] {
+  width: var(--select-width) !important;
+  min-width: 0 !important;
+}
+.platform-select-popup .option-item-leading {
+  flex-wrap: nowrap;
+  justify-content: space-between;
+}
+.platform-select-popup .option-item-primary { flex: 1 1 auto; }
+.platform-select-popup .option-item-secondary { flex: 0 1 auto; }
+.platform-select-popup :is(.ant-select-item-option-content, .topbar-capsule-option, .option-item-primary, .option-item-secondary, .option-item-description) {
+  display: block;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: clip;
+}
+:root .ant-select-content[data-select-clipped],
+:root [data-select-clipped] {
+  text-overflow: clip;
+  mask-image: linear-gradient(to right, black calc(100% - 16px), transparent);
+}
+:root [data-select-clipped]:dir(rtl) {
+  mask-image: linear-gradient(to left, black calc(100% - 16px), transparent);
+}
+
+:root :is(.workspace-layout-placeholder, .workspace-layout-skeleton-card) {
+  border-radius: var(--surface-radius-lg);
+  corner-shape: var(--surface-corner-shape);
+}
+
+:where(.workspace-layout-item) {
+  --surface-radius: var(--surface-radius-lg);
+  --surface-inset: 1px;
+}
+:root .workspace-layout-tools {
+  --surface-inner-radius: max(0px, calc(var(--surface-radius, var(--surface-radius-lg)) - var(--surface-inset, 1px)));
+  border-start-start-radius: var(--surface-inner-radius);
+  border-start-end-radius: var(--surface-inner-radius);
+  corner-shape: var(--surface-corner-shape);
+}
+:root .workspace-layout-paused {
+  --surface-inner-radius: max(0px, calc(var(--surface-radius, var(--surface-radius-lg)) - var(--surface-inset, 1px)));
+  border-end-start-radius: var(--surface-inner-radius);
+  border-end-end-radius: var(--surface-inner-radius);
+  corner-shape: var(--surface-corner-shape);
+}
+:root .battery-gauge {
+  --surface-radius: var(--surface-radius-sm);
+  --surface-border-width: 1.5px;
+  --surface-inset: 3px;
+  border-width: var(--surface-border-width);
+  border-radius: var(--surface-radius);
+  corner-shape: var(--surface-corner-shape);
+}
+:root .battery-gauge-track {
+  inset: var(--surface-inset);
+  border-radius: max(0px, calc(var(--surface-radius) - var(--surface-border-width) - var(--surface-inset)));
+  corner-shape: var(--surface-corner-shape);
+}
+
+@supports (container-type: inline-size) and (width: 1cqw) {
+  .ant-drawer-right > .ant-drawer-content-wrapper { container-type: inline-size; }
+  .ant-drawer-right > .ant-drawer-content-wrapper > .ant-drawer-section {
+    --drawer-exposed-radius: clamp(0px, calc(100vw - 100cqw), var(--surface-radius-lg));
+    border-top-left-radius: var(--drawer-exposed-radius);
+    border-bottom-left-radius: var(--drawer-exposed-radius);
+    corner-shape: var(--surface-corner-shape);
+  }
+}

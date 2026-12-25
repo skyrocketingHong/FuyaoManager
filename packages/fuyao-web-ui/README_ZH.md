@@ -1,0 +1,71 @@
+[English](./README.md) | **简体中文**
+
+# fuyao-web-ui
+
+维护在 FuyaoManager 仓内 `packages/fuyao-web-ui` 的独立 React 19 + Ant Design 6 UI 组件包。包含从机器人平台 `libraries/ui` 与 FuyaoManager 共享 UI 组件汇总的通用控件、面板与列表框、表格、状态指示、表单与对话框辅助、顶栏插槽与页签、锚定抽屉与菜单、排序手柄、主题工具、动效原语和样式。
+
+包本身不需要平台会话、设备桥或账号上下文。宿主提供主题变量、Ant Design `ConfigProvider` / `App` 和本地化文案。源码在本目录统一维护，消费方只安装构建出的版本化 `.tgz` 到各自的 `vendor/` 目录，构建和测试均不依赖本仓源码检出。
+
+## 安装
+
+```bash
+npm run pack   # 构建并在 dist/ 生成 fuyao-web-ui-<版本>.tgz
+npm install /path/to/fuyao-web-ui-27.0.0.tgz
+```
+
+必需 peer 依赖：`react` `^19.0.0`、`react-dom` `^19.0.0`、`antd` `^6.0.0`。可选 peer 依赖：`fuyao-decorations`（仅 `CalendarIntervalEditor` 需要）与 `@ant-design/plots`（仅 `./charts` 或 `charts/PlatformChart` 需要）。包自带运行依赖：`clsx`、`lucide-react`、`tyme4ts`、`@js-temporal/polyfill`。
+
+## 用法
+
+组件会自动引入自身样式（`../styles/*.css`），按组件或子路径导入即可带上对应 CSS；也可引入聚合样式 `fuyao-web-ui/styles.css`（其中令牌默认值使用低优先级 `:where(:root)`，宿主主题变量始终优先）。暗色模式给根节点设 `data-theme="dark"`（或按宿主主题类名）并配合 Ant Design `theme.darkAlgorithm`。
+
+```tsx
+import { ActionButton, Panel, StatusTag } from "fuyao-web-ui";
+
+export function Example() {
+  return (
+    <Panel title="设备状态" tags={<StatusTag tone="success">在线</StatusTag>}>
+      <ActionButton onClick={() => window.print()}>打印</ActionButton>
+    </Panel>
+  );
+}
+```
+
+通用组件文案通过 props 传入（如 `LoadingState` 的 `label`、`LoadMore` 的 `labels`、`ReorderHandle` 的 `labels`、`VersionBadge` 的 `tableTitle` 与 `popoverLabel`），包内中文默认值只作未传参兜底；宿主用自己的词典传入中英文文案。
+
+### 入口
+
+- 根 `"."` 与分类入口 `"/buttons"`、`"/cards"`、`"/tables"`、`"/indicators"`、`"/forms"`（对应 `src/entries/`）。
+- `"/styles.css"`：基础聚合样式与低优先级默认令牌。
+- 与源码目录一一对应的深路径：`"./components/*"`、`"./layout/*"`、`"./motion/*"`、`"./operationbar/*"`、`"./theme/*"`、`"./charts/*"`、`"./core/*"`、`"./styles/*"`。
+- 独立 CSS 深路径：`"./motion/*.css"`、`"./operationbar/*.css"`、`"./charts/*.css"`、`"./styles/*"`。
+
+与 FuyaoManager 行为对齐的可选 props（默认值保持机器人平台原行为不变）：
+
+- `Panel` / `TablePanel`：`layout="classic"` 使用普通描边卡片与吸顶标题列表结构，测量并写入 `--panel-heading-block`；`contentRef` 暴露列表框节点；`loadingLabel` 本地化加载文案。
+- `DataTable`：`textWrap={false}` 使用单行省略加提示的 `TableText`（默认多行换行）；支持 `loadMore`、`tableRef`、`scrollLabel`、`scrollFade` 与可选 `rowMotion`（配合 `TableMotionScopeContext` 在账号切换时丢弃旧快照）。
+- `ActionButton`：`blockMode="aria"` 让受阻按钮保持可聚焦、`aria-disabled` 并拦截点击（默认 `"disable"` 为原生 `disabled` 加外层可聚焦说明）；`onTrigger` 在允许点击的 `onClick` 前触发。
+- 提取组件：`LoadMore`、`HeaderSlots`（`PageHeaderProvider`、`usePageHeader`、`usePageHeaderContent`、`PageTabs`、`ViewSwitchLabel`）、`VersionPopover`、`VersionBadge`、`useReorder` / `ReorderHandle` / `ReorderFeedback`、`AnchoredDrawer` / `drawerButtonOrigin`、`AnchoredMenu`、`useAnchoredPickerMotion`。
+
+## 开发、测试与打包
+
+要求 Node `>=22.13.0`。
+
+```bash
+npm install
+npm run build   # tsc 输出 dist/，补全 .js 相对导入并拷贝 CSS
+npm test        # 先构建再运行 vitest（含 jsdom 组件测试与自包含边界测试）
+npm run pack    # 干净构建并生成 dist/fuyao-web-ui-<版本>.tgz
+```
+
+`devDependencies` 中 `fuyao-decorations` 指向 FuyaoManager 仓内相对路径 `../../frontend/vendor/fuyao-decorations-27.2.1.tgz`。若把本目录单独搬到独立 GitHub 仓库，请先将该 devDependency 改为本地 `FuyaoDecorations` 发行包路径（或已发布包版本）再执行 `npm install`。运行期使用历法组件的消费方应在自己的 `vendor/` 提供 `fuyao-decorations` tgz。
+
+## 宿主仓库消费方式
+
+1. 在 FuyaoManager 根目录运行 `npm run ui:sync`（传入 `--platform <机器人平台检出>` 可同时写机器人平台 `vendor/`），自动按新补丁版本打包并更新 `frontend/vendor/`。
+2. 消费方 `package.json` 使用 `"fuyao-web-ui": "file:vendor/fuyao-web-ui-<版本>.tgz"`（FuyaoManager `frontend/`）或 `"file:../vendor/fuyao-web-ui-<版本>.tgz"`（机器人平台 `frontend/`）并执行 `npm install`。
+3. 已进入任一 `vendor/` 的同版本 tgz 不可覆盖；每次内容变更由同步脚本推进补丁版本，避免 npm `file:` 缓存旧包。机器人平台侧的 `libraries/ui` 文件为转发到 `fuyao-web-ui` 的兼容层，修改通用组件只改本包。
+
+## 来源与许可证
+
+来源说明与第三方许可证见 [NOTICE.md](./NOTICE.md) 和 [licenses/](./licenses/)。包清单暂设 `"license": "UNLICENSED"`、`"private": true` 以防误发 npm registry；上传到 GitHub 前请自行选择并声明仓库许可证。宿主图标集（Kubai、Simple Icons）与宿主专属外壳组件不包含在本包内。

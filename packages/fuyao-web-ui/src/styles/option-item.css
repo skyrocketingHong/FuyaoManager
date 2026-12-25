@@ -1,0 +1,46 @@
+/* 下拉选项：首行放主名称、次级标识与右侧状态，可选第二行补充信息。宿主、模块和驱动页共用。 */
+.option-item {
+  display: grid;
+  gap: 2px;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.option-item-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-inline-size: 0;
+}
+
+.option-item-leading {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  min-inline-size: 0;
+}
+
+.option-item-primary,
+.option-item-secondary {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.option-item-secondary,
+.option-item-description {
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+
+.option-item-description {
+  line-height: 1.45;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.option-item-status {
+  flex: 0 0 auto;
+}

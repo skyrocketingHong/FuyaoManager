@@ -1,0 +1,17 @@
+.content-surface {
+  background-color: var(--content-surface-color, var(--background));
+}
+
+.content-surface:has(> .content-surface-background) {
+  position: relative;
+  isolation: isolate;
+}
+
+.content-surface-background {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  display: flex;
+  overflow: clip;
+  border-radius: inherit;
+}

@@ -1,0 +1,41 @@
+.overflow-text {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+[data-overflow-positioned] { position: relative; }
+[data-overflow-scrolling] {
+  color: transparent !important;
+  text-shadow: none !important;
+  text-overflow: clip !important;
+}
+[data-overflow-overlay] {
+  position: absolute;
+  display: block;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  text-align: start;
+  color: var(--overflow-ink);
+  --overflow-edge: min(12px, 12%);
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--overflow-edge), #000 calc(100% - var(--overflow-edge)), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 var(--overflow-edge), #000 calc(100% - var(--overflow-edge)), transparent);
+}
+[data-overflow-track] {
+  display: flex;
+  gap: 24px;
+  width: max-content;
+  max-width: none;
+  white-space: nowrap;
+}
+[data-overflow-track] > span { flex: none; }
+@media (prefers-reduced-motion: reduce) {
+  [data-overflow-scrolling] { color: var(--overflow-ink) !important; }
+  [data-overflow-overlay] { display: none; }
+}
+@media (forced-colors: active) {
+  [data-overflow-overlay] { forced-color-adjust: none; }
+}

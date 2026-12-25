@@ -1,0 +1,62 @@
+@import "./surface-geometry.css";
+@import "./status.css";
+@import "./control-groups.css";
+@import "./panel.css";
+@import "./forms.css";
+
+:where(:root) {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --text-caption: 12px;
+  --text-secondary: 13px;
+  --text-title: 16px;
+  --font-mono: ui-monospace, monospace;
+  --grid-gap: 12px;
+  --widget-row: 84px;
+  --motion-fast: 150ms;
+  --background: #f6f7fa;
+  --card: #fff;
+  --surface-high: #f1f3f6;
+  --foreground: #172335;
+  --muted-foreground: #526175;
+  --border: #d7dee7;
+  --control-border: #8796aa;
+  --primary: #1257bd;
+  --status-info: var(--primary);
+  --status-success: #14683b;
+  --status-warning: #884600;
+  --status-danger: #ac2633;
+  --status-neutral: var(--muted-foreground);
+  --warning: var(--status-warning);
+  --danger: var(--status-danger);
+}
+:where(:root[data-theme="dark"]) {
+  color-scheme: dark;
+  --background: #11161e;
+  --card: #1c2531;
+  --surface-high: #263346;
+  --foreground: #f1f4fa;
+  --muted-foreground: #b0bfd1;
+  --border: #42516a;
+  --control-border: #8598af;
+  --primary: #89bdff;
+  --status-success: #69d7a1;
+  --status-warning: #ffc371;
+  --status-danger: #ff979f;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: reduce) {
+  :where(:root) { --motion-fast: 0ms; }
+}
+.version-text { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }

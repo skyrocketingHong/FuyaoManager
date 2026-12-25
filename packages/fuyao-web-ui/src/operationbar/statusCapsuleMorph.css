@@ -1,0 +1,137 @@
+.status-trigger[data-capsule-stage] {
+  --status-capsule-height: var(--topbar-control-height, 32px);
+  --status-capsule-radius: calc(var(--status-capsule-height) / 2);
+}
+
+.status-trigger[data-capsule-stage="active"] {
+  --status-capsule-height: 34px;
+  --status-capsule-radius: 17px;
+}
+
+.status-trigger-anchor > .ant-btn.status-trigger[data-capsule-stage]:not([data-capsule-compact], [data-capsule-icon-only]) {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: max-content;
+  block-size: var(--status-capsule-height);
+  min-block-size: 0;
+  padding-block: 0;
+  padding-inline: 10px 12px;
+  gap: 6px;
+  interpolate-size: allow-keywords;
+  font-size: var(--text-body, 14px);
+  font-weight: 400;
+}
+
+.status-trigger-anchor > .ant-btn.status-trigger[data-capsule-stage]:not([data-status-popover-attachment], [data-capsule-compact], [data-capsule-icon-only]) {
+  border-radius: var(--status-capsule-radius);
+}
+
+.status-trigger-anchor > .ant-btn.status-trigger[data-capsule-stage="active"]:not(
+  [data-status-popover-attachment], [data-capsule-compact], [data-capsule-icon-only], :disabled
+) {
+  background: color-mix(in srgb, var(--status-info) 9%, var(--card));
+  border-color: color-mix(in srgb, var(--status-info) 38%, var(--control-border));
+  color: var(--foreground);
+}
+
+.status-trigger-anchor > .ant-btn.status-trigger[data-capsule-stage="confirmed"]:not(
+  [data-status-popover-attachment], [data-capsule-compact], [data-capsule-icon-only], :disabled
+) {
+  background: color-mix(in srgb, var(--status-success) 9%, var(--card));
+  border-color: color-mix(in srgb, var(--status-success) 38%, var(--control-border));
+  color: var(--foreground);
+}
+
+.status-trigger-anchor > .ant-btn.status-trigger[data-capsule-stage="status"]:not(
+  [data-status-popover-attachment], [data-capsule-compact], [data-capsule-icon-only], :disabled
+) {
+  background: color-mix(in srgb, var(--capsule-progress-color, var(--surface-high)) 6%, var(--surface-high));
+  border-color: color-mix(in srgb, var(--capsule-progress-color, var(--control-border)) 32%, var(--control-border));
+}
+
+@media (hover: hover) {
+  .status-trigger-anchor > .ant-btn.status-trigger[data-capsule-stage="active"]:not(
+    [data-status-popover-attachment], [data-capsule-compact], [data-capsule-icon-only], :disabled
+  ):hover {
+    background: color-mix(in srgb, var(--status-info) 14%, var(--card));
+  }
+
+  .status-trigger-anchor > .ant-btn.status-trigger[data-capsule-stage="confirmed"]:not(
+    [data-status-popover-attachment], [data-capsule-compact], [data-capsule-icon-only], :disabled
+  ):hover {
+    background: color-mix(in srgb, var(--status-success) 14%, var(--card));
+  }
+
+  .status-trigger-anchor > .ant-btn.status-trigger[data-capsule-stage="status"]:not(
+    [data-status-popover-attachment], [data-capsule-compact], [data-capsule-icon-only], :disabled
+  ):hover {
+    background: color-mix(in srgb, var(--capsule-progress-color, var(--accent)) 11%, var(--surface-high));
+  }
+}
+
+.status-trigger[data-capsule-stage] > .status-trigger-details {
+  flex: none;
+  min-inline-size: 0;
+  inline-size: max-content;
+  text-align: start;
+}
+
+.status-trigger[data-capsule-stage] .status-trigger-activity {
+  min-inline-size: 0;
+  font-size: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.status-trigger[data-capsule-stage] .status-trigger-activity-status {
+  flex: none;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.status-trigger[data-capsule-stage="confirmed"] .status-trigger-activity-status::before {
+  content: "✓";
+  margin-inline-end: 3px;
+}
+
+.status-trigger-wave {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2.5px;
+  block-size: 14px;
+  color: var(--status-info);
+  pointer-events: none;
+}
+
+.status-trigger:is([data-capsule-compact], [data-capsule-icon-only]) > .status-trigger-wave { display: none; }
+.status-trigger-wave > i { inline-size: 2.5px; border-radius: 99px; background: currentColor; }
+.status-trigger-wave > i:nth-child(1) { block-size: 5px; }
+.status-trigger-wave > i:nth-child(2) { block-size: 14px; animation-delay: .12s; }
+.status-trigger-wave > i:nth-child(3) { block-size: 9px; animation-delay: .24s; }
+.status-trigger-wave > i:nth-child(4) { block-size: 12px; animation-delay: .08s; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .status-trigger-anchor > .ant-btn.status-trigger[data-capsule-stage]:not([data-capsule-compact], [data-capsule-icon-only]) {
+    transition:
+      inline-size var(--motion-page-in) var(--motion-out),
+      block-size var(--motion-page-in) var(--motion-out),
+      border-radius .24s ease-out,
+      background-color .2s ease-out,
+      border-color .2s ease-out;
+  }
+
+  .status-trigger-wave > i {
+    animation-name: status-capsule-wave;
+    animation-duration: .55s;
+    animation-timing-function: ease-in-out;
+    animation-direction: alternate;
+    animation-iteration-count: 3;
+  }
+}
+
+@keyframes status-capsule-wave {
+  from { block-size: 4px; }
+  to { block-size: 14px; }
+}

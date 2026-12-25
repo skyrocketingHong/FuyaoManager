@@ -1,0 +1,162 @@
+/* Ant owns mounting, focus and dismissal. One animationend on the surface
+   completes each phase. The shorter fade is independent of that event. */
+:root {
+  --motion-out: cubic-bezier(.22, 1, .36, 1);
+  --motion-fold: 280ms;
+  --motion-unfold-exit: 200ms;
+  --motion-fold-delay: 40ms;
+  --motion-fold-offset: 6px;
+  --motion-page-in: 240ms;
+  --motion-page-out: 120ms;
+  --motion-page-fade: 160ms;
+  --motion-page-delay: 0ms;
+  --motion-page-offset: 8px;
+  --motion-stack: 460ms;
+  --motion-stack-ease: var(--motion-out);
+  --motion-depth: 360ms;
+}
+@keyframes surface-in {
+  from { translate: var(--from-shift); scale: var(--from-scale); }
+  to { translate: 0 0; scale: 1; }
+}
+@keyframes surface-out {
+  from { translate: var(--from-shift); scale: var(--from-scale); }
+  to { translate: var(--closed-shift); scale: var(--closed-scale); }
+}
+@keyframes surface-fade-in { from { opacity: var(--from-alpha, 0); } to { opacity: 1; } }
+@keyframes surface-fade-out { from { opacity: var(--from-alpha, 1); } to { opacity: 0; } }
+:root body [data-motion-phase] {
+  animation: none !important;
+  transition: none !important;
+  transform: var(--surface-base, none) !important;
+  transform-origin: var(--surface-origin, center) !important;
+  opacity: 1;
+}
+:root body [data-motion-phase="in"] {
+  animation: surface-in var(--surface-time) var(--surface-ease) var(--surface-delay, 0ms) both !important;
+}
+:root body [data-motion-phase="out"] {
+  animation: surface-out var(--surface-time) ease-in both !important;
+  pointer-events: none;
+}
+:root body [data-motion-phase="hold"] {
+  translate: var(--from-shift);
+  scale: var(--from-scale);
+  opacity: var(--from-alpha);
+}
+:root body :is(.ant-message-notice,.ant-notification-notice)[data-motion-phase] {
+  --surface-base: scale(var(--notification-scale, 1));
+}
+:root body :is(.ant-message-top,.ant-message-bottom,.ant-notification-top,.ant-notification-bottom) [data-motion-phase] {
+  transform: translateX(-50%) scale(var(--notification-scale, 1)) !important;
+}
+:root body :is(.ant-notification-notice,.ant-message-notice):not([data-motion-phase]) {
+  transition: transform var(--motion-stack) var(--motion-stack-ease), inset var(--motion-stack) var(--motion-stack-ease),
+    clip-path var(--motion-stack) var(--motion-stack-ease), opacity 150ms ease-out;
+  will-change: auto;
+}
+:root body :is(.ant-message-list-content,.ant-notification-list-content) { will-change: auto; }
+:root body :is(.ant-message-list-content-decrease,.ant-notification-list-content-decrease) {
+  transition: height var(--motion-stack) var(--motion-stack-ease);
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is(body > #root > .ant-app > .stage, body > #app) {
+    transition: scale var(--motion-depth) cubic-bezier(.2,.9,.1,1), filter var(--motion-depth) cubic-bezier(.2,.9,.1,1);
+  }
+  body[data-motion-depth] :is(#root > .ant-app > .stage, #app):not(:has(.ant-modal-wrap,.ant-drawer-open)) {
+    scale: .95;
+    filter: blur(4px);
+  }
+  body[data-motion-depth] { background-color: var(--background); }
+}
+/* Ant marks its measured-height transition important. Put our scoped
+   override in the same layer so height remains the completion signal. */
+@layer theme, base, antd;
+@layer antd {
+  :root .ant-collapse .ant-motion-collapse {
+    transition: height var(--motion-fold) var(--motion-out) !important;
+    opacity: 1 !important;
+  }
+  :root .ant-collapse .ant-motion-collapse-leave {
+    transition-duration: var(--motion-unfold-exit) !important;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    :root .ant-collapse .ant-motion-collapse { transition: height 1ms linear !important; }
+  }
+}
+:root .ant-collapse .ant-collapse-expand-icon > * {
+  transition: transform var(--motion-fold) var(--motion-out);
+}
+:root .ant-collapse-item:not(.ant-collapse-item-active) .ant-collapse-expand-icon > * {
+  transition-duration: var(--motion-unfold-exit);
+}
+:root .ant-collapse :is(.ant-collapse-body,.ant-collapse-content-box) {
+  transition: opacity 140ms ease-out var(--motion-fold-delay), translate var(--motion-fold) var(--motion-out) var(--motion-fold-delay);
+}
+:root .ant-collapse :is(.ant-motion-collapse-enter-start,.ant-motion-collapse-appear-start,.ant-motion-collapse-leave-active) > :is(.ant-collapse-body,.ant-collapse-content-box) {
+  opacity: 0;
+  translate: 0 calc(-1 * var(--motion-fold-offset));
+  transition-duration: 90ms;
+  transition-delay: 0ms;
+}
+@supports selector(details::details-content) and (interpolate-size: allow-keywords) {
+  details::details-content {
+    interpolate-size: allow-keywords;
+    block-size: 0;
+    overflow: clip;
+    opacity: 0;
+    translate: 0 calc(-1 * var(--motion-fold-offset));
+    transition: block-size var(--motion-unfold-exit) var(--motion-out), content-visibility var(--motion-unfold-exit),
+      opacity 90ms ease-in, translate var(--motion-unfold-exit) var(--motion-out);
+    transition-behavior: allow-discrete;
+  }
+  details[open]::details-content {
+    block-size: auto;
+    opacity: 1;
+    translate: none;
+    transition-duration: var(--motion-fold), var(--motion-fold), 140ms, var(--motion-fold);
+    transition-delay: 0ms, 0ms, var(--motion-fold-delay), var(--motion-fold-delay);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root body [data-motion-phase="in"] { animation: surface-fade-in var(--surface-time) ease-out both !important; }
+  :root body [data-motion-phase="out"] { animation: surface-fade-out var(--surface-time) ease-in both !important; }
+  :root body [data-motion-phase="hold"] { translate: none; scale: none; }
+  :root .ant-collapse :is(.ant-collapse-body,.ant-collapse-content-box,.ant-collapse-expand-icon > *) {
+    transition: opacity 100ms ease !important;
+    translate: none !important;
+  }
+  details::details-content { transition: opacity 100ms ease !important; translate: none !important; }
+  :root body :is(.ant-message-list-content-decrease,.ant-notification-list-content-decrease) { transition: none; }
+  :root body :is(.ant-notification-notice,.ant-message-notice,.ant-masonry-item) {
+    transition: opacity 100ms ease !important;
+  }
+}
+
+@supports (interpolate-size: allow-keywords) {
+  [data-motion-fold] {
+    interpolate-size: allow-keywords;
+    transition: block-size var(--motion-fold) var(--motion-out), display var(--motion-fold),
+      opacity 140ms ease-out var(--motion-fold-delay), translate var(--motion-fold) var(--motion-out) var(--motion-fold-delay);
+    transition-behavior: allow-discrete;
+  }
+  [data-motion-fold][hidden] {
+    pointer-events: none;
+    block-size: 0;
+    overflow: clip;
+    opacity: 0;
+    translate: 0 calc(-1 * var(--motion-fold-offset));
+    transition-duration: var(--motion-unfold-exit), var(--motion-unfold-exit), 90ms, var(--motion-unfold-exit);
+    transition-delay: 0ms;
+  }
+  @starting-style {
+    [data-motion-fold]:not([hidden]) {
+      block-size: 0;
+      opacity: 0;
+      translate: 0 calc(-1 * var(--motion-fold-offset));
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-motion-fold] { transition: opacity 100ms ease-out !important; translate: none !important; }
+}

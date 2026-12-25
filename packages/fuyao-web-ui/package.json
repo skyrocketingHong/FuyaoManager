@@ -1,0 +1,127 @@
+{
+	"name": "fuyao-web-ui",
+	"version": "27.0.4",
+	"private": true,
+	"license": "UNLICENSED",
+	"type": "module",
+	"description": "Standalone React 19 and Ant Design 6 UI components, layout, motion, operation bar and theme primitives maintained in FuyaoManager.",
+	"engines": {
+		"node": ">=22.13.0"
+	},
+	"sideEffects": [
+		"**/*.css"
+	],
+	"files": [
+		"dist",
+		"src",
+		"!dist/*.tgz",
+		"!dist/.pack-*/**",
+		"README.md",
+		"README_ZH.md",
+		"NOTICE.md",
+		"licenses"
+	],
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"import": "./dist/index.js"
+		},
+		"./buttons": {
+			"types": "./dist/entries/buttons.d.ts",
+			"import": "./dist/entries/buttons.js"
+		},
+		"./cards": {
+			"types": "./dist/entries/cards.d.ts",
+			"import": "./dist/entries/cards.js"
+		},
+		"./tables": {
+			"types": "./dist/entries/tables.d.ts",
+			"import": "./dist/entries/tables.js"
+		},
+		"./indicators": {
+			"types": "./dist/entries/indicators.d.ts",
+			"import": "./dist/entries/indicators.js"
+		},
+		"./forms": {
+			"types": "./dist/entries/forms.d.ts",
+			"import": "./dist/entries/forms.js"
+		},
+		"./styles.css": "./dist/styles/aggregate.css",
+		"./motion/*.css": "./dist/motion/*.css",
+		"./operationbar/*.css": "./dist/operationbar/*.css",
+		"./charts/*.css": "./dist/charts/*.css",
+		"./styles/*": "./dist/styles/*",
+		"./components/*": {
+			"types": "./dist/components/*.d.ts",
+			"import": "./dist/components/*.js"
+		},
+		"./layout/*": {
+			"types": "./dist/layout/*.d.ts",
+			"import": "./dist/layout/*.js"
+		},
+		"./motion/*": {
+			"types": "./dist/motion/*.d.ts",
+			"import": "./dist/motion/*.js"
+		},
+		"./operationbar/*": {
+			"types": "./dist/operationbar/*.d.ts",
+			"import": "./dist/operationbar/*.js"
+		},
+		"./theme/*": {
+			"types": "./dist/theme/*.d.ts",
+			"import": "./dist/theme/*.js"
+		},
+		"./charts/*": {
+			"types": "./dist/charts/*.d.ts",
+			"import": "./dist/charts/*.js"
+		},
+		"./core/*": {
+			"types": "./dist/core/*.d.ts",
+			"import": "./dist/core/*.js"
+		},
+		"./package.json": "./package.json",
+		"./src/*": "./src/*"
+	},
+	"scripts": {
+		"build": "node tools/build.mjs",
+		"test": "npm run build && vitest run",
+		"pack": "npm run build && node tools/pack-release.mjs",
+		"typecheck": "tsc --noEmit"
+	},
+	"dependencies": {
+		"@js-temporal/polyfill": "^0.5.1",
+		"clsx": "^2.1.1",
+		"lucide-react": "^1.31.0",
+		"tyme4ts": "~1.5.6"
+	},
+	"peerDependencies": {
+		"@ant-design/plots": ">=2.0.0",
+		"antd": "^6.0.0",
+		"fuyao-decorations": ">=27.0.0",
+		"react": "^19.0.0",
+		"react-dom": "^19.0.0"
+	},
+	"peerDependenciesMeta": {
+		"@ant-design/plots": {
+			"optional": true
+		},
+		"fuyao-decorations": {
+			"optional": true
+		}
+	},
+	"devDependencies": {
+		"@ant-design/plots": "2.6.8",
+		"@testing-library/react": "^16.3.0",
+		"@types/react": "^19.2.14",
+		"@types/react-dom": "^19.2.3",
+		"@vitejs/plugin-react": "^6.0.2",
+		"antd": "^6.7.2",
+		"fuyao-decorations": "file:../../frontend/vendor/fuyao-decorations-27.2.1.tgz",
+		"jsdom": "^29.1.1",
+		"react": "^19.2.8",
+		"react-dom": "^19.2.8",
+		"typescript": "~5.9.3",
+		"vite": "^8.2.2",
+		"vitest": "^5.1.2"
+	}
+}

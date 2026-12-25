@@ -1,0 +1,5 @@
+.log-record-detail { display: grid; gap: var(--space-2); max-width: 72ch; margin: var(--space-2) 0; color: var(--muted-foreground); }
+.log-record-detail > div { display: grid; grid-template-columns: 6em minmax(0, 1fr); gap: var(--space-2); }
+.log-record-detail dt, .log-record-detail dd { margin: 0; overflow-wrap: anywhere; }
+.log-record-detail dd { color: var(--foreground); }
+.log-record-original { white-space: pre-wrap; }

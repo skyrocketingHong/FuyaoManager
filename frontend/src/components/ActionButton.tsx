@@ -1,9 +1,8 @@
-import { Button, Tooltip, type ButtonProps } from 'antd';
-import { useId } from 'react';
+import type { ButtonProps } from 'antd';
+import { ActionButton as LibraryActionButton } from 'fuyao-web-ui/buttons';
 import Icon, { replayIcon } from './icons/Icon';
 import { t } from '../lib/i18n/index';
 
-// robot-platform/libraries/ui/ActionButton.tsx.
 export default function ActionButton({
 	disabledReason,
 	disabled,
@@ -12,31 +11,17 @@ export default function ActionButton({
 	onClick,
 	...props
 }: ButtonProps & { disabledReason?: string }) {
-	const reasonId = useId();
-	const describedBy = [props['aria-describedby'], disabledReason ? reasonId : undefined].filter(Boolean).join(' ');
 	return (
-		<>
-			<Tooltip title={disabledReason ?? null} trigger={['hover', 'focus', 'click']}>
-				<Button
-					{...props}
-					className={[className, disabledReason ? 'action-button-blocked' : undefined].filter(Boolean).join(' ')}
-					disabled={!disabledReason && disabled}
-					loading={loading}
-					aria-disabled={disabledReason ? true : props['aria-disabled']}
-					aria-describedby={describedBy || undefined}
-					onClick={(event) => {
-						if (disabledReason) {
-							event.preventDefault();
-							event.stopPropagation();
-							return;
-						}
-						replayIcon(event.currentTarget);
-						onClick?.(event);
-					}}
-				/>
-			</Tooltip>
-			{disabledReason && <span hidden id={reasonId}>{disabledReason}</span>}
-		</>
+		<LibraryActionButton
+			{...props}
+			className={className}
+			disabled={disabled}
+			loading={loading}
+			disabledReason={disabledReason}
+			blockMode="aria"
+			onTrigger={replayIcon}
+			onClick={onClick}
+		/>
 	);
 }
 

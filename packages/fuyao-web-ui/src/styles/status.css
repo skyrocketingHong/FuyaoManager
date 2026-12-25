@@ -1,0 +1,59 @@
+/* 标签统一盒模型与高度，颜色独立于品牌强调色，宿主、模块和隔离驱动页共用。 */
+:root .ant-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  min-block-size: 22px;
+  max-inline-size: 100%;
+  margin: 0;
+  padding: 0 6px;
+  border-width: 1px;
+  border-style: solid;
+  font-size: 12px;
+  /* 标签语义靠颜色与描边表达（对齐 antd Tag 400 字重），不加粗 */
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  line-height: 20px;
+  text-align: center;
+  vertical-align: middle;
+}
+:root .ant-tag.ant-tag-filled {
+  background-clip: border-box;
+}
+:root .ant-tag.ant-tag-outlined:not(.status-tag, .ant-tag-has-color) {
+  border-color: var(--border);
+}
+:root .status-tag {
+  --status-color: var(--status-success, var(--good));
+  border: 1px solid color-mix(in srgb, var(--status-color) 30%, var(--card));
+  border-radius: var(--surface-radius-sm, 6px);
+  corner-shape: var(--surface-corner-shape, superellipse(2));
+  background: color-mix(in srgb, var(--status-color) 6%, var(--card));
+  color: var(--status-color);
+  font-family: inherit;
+  transition: none;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.status-tag[data-tone="neutral"] { --status-color: var(--status-neutral, var(--muted-foreground)); }
+.status-tag[data-tone="info"] { --status-color: var(--status-info); }
+.status-tag[data-tone="warning"] { --status-color: var(--status-warning, var(--warning, var(--warn))); }
+.status-tag[data-tone="danger"] { --status-color: var(--status-danger, var(--danger, var(--bad))); }
+
+:is(.tag-row, .device-status-tags) {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  gap: var(--tag-gap, var(--space-1, 4px));
+}
+:is(.tag-row, .device-status-tags) > .tag-row {
+  display: contents;
+}
+:is(.tag-row, .device-status-tags) > :where(.status-tag, .ant-tag) {
+  margin-inline: 0;
+}

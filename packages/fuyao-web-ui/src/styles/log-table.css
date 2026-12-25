@@ -1,0 +1,3 @@
+.operation-logs-table .ant-table-cell { vertical-align: top; }
+.operation-logs-table .log-type, .operation-logs-table .log-operation { white-space: nowrap; }
+.operation-logs-table .status-tag { min-width: 5em; }
