@@ -48,7 +48,7 @@ vi.mock('../../../../../frontend/src/lib/session/index', () => ({
 }));
 
 import ThemesCatalogPage from '../../../../../frontend/src/pages/themes/ThemesCatalogPage';
-import { PageHeaderProvider, usePageHeaderContent } from '../../../../../frontend/src/components/PageHeader';
+import { PageHeaderProvider, usePageHeaderContent } from 'manager-ui/forms';
 import { setLocale } from '../../../../../frontend/src/lib/i18n/index';
 import { ApiError, bumpAuthGeneration } from '../../../../../frontend/src/lib/api/client';
 import { getVisibleButton } from '../../../../fixtures/visible-button';

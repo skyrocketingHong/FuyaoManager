@@ -12,7 +12,7 @@ import { useAdminQuery } from '../../lib/admin/requests';
 import { currentAuthGeneration } from '../../lib/api/client';
 import { getSite, type Site } from '../../lib/api/management';
 import { t } from '../../lib/i18n/index';
-import { RetryButton } from '../ActionButton';
+import { RetryButton } from 'manager-ui/buttons';
 
 const SiteContext = createContext<{ site: Site; reload: () => void } | null>(null);
 

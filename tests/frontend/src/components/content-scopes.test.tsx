@@ -5,7 +5,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { App as AntApp, ConfigProvider } from 'antd';
 import { ContentScopeProvider } from '../../../../frontend/src/components/ContentScopeProvider';
-import { PageHeaderProvider, usePageHeaderContent } from '../../../../frontend/src/components/PageHeader';
+import { PageHeaderProvider, usePageHeaderContent } from 'manager-ui/forms';
 import PostsPage from '../../../../frontend/src/pages/content/posts/PostsPage';
 import PostEditorPage from '../../../../frontend/src/pages/content/posts/PostEditorPage';
 import AlbumsPage from '../../../../frontend/src/pages/content/albums/AlbumsPage';
@@ -473,7 +473,7 @@ it('selects the platform album source with its revision and ETag without deployi
 		)
 	);
 	await waitFor(() =>
-		expect(screen.getByRole('button', { name: 'Save' }).getAttribute('aria-disabled')).toBe('true')
+		expect(screen.getByRole('button', { name: 'Save' }).getAttribute('disabled')).toBe('')
 	);
 	expect(
 		screen.getByText(

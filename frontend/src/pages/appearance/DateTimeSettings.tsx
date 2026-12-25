@@ -8,7 +8,7 @@ import {
 } from 'react';
 import { Button, Form, Input, Select, Tooltip } from 'antd';
 import Icon from '../../components/icons/Icon';
-import { Panel } from '../../components/Panel';
+import { Panel } from 'manager-ui/cards';
 import { i18nSnapshot, subscribeI18n, t } from '../../lib/i18n/index';
 import {
 	displayTimezone,

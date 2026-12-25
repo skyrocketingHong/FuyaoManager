@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useId, useState, useSyncExternalStore } from 'react';
 import { Alert, Button, Form, Input, Select } from 'antd';
 import { useParams } from 'react-router-dom';
-import { RetryButton } from '../../../../components/ActionButton';
-import { usePageHeader } from '../../../../components/PageHeader';
-import { Panel } from '../../../../components/Panel';
+import { RetryButton } from 'manager-ui/buttons';
+import { Panel } from 'manager-ui/cards';
+import { usePageHeader } from 'manager-ui/forms';
 import { useAdminMutation, useAdminQuery } from '../../../../lib/admin/requests';
 import { ApiError, currentAuthGeneration } from '../../../../lib/api/client';
 import { getPublicPageSettings, putPublicPageSettings, type PublicPageSettings as Settings } from '../../../../lib/api/public-page';

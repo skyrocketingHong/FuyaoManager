@@ -1,5 +1,5 @@
 /** Maps backend problem codes and browser errors to message keys. */
-import type { MessageKey } from './index';
+import { t, type MessageKey } from './index';
 import { ApiError } from '../api/client';
 
 const codeToKey: Record<string, MessageKey> = {
@@ -107,4 +107,11 @@ export function apiErrorKey(err: unknown): MessageKey | null {
 	}
 	if (err instanceof TypeError) return 'error.network'; // fetch failed
 	return null;
+}
+
+export function formatAiErrorMessage(error: unknown): string {
+	const key = apiErrorKey(error);
+	if (key) return t(key);
+	if (error instanceof ApiError && error.detail) return error.detail;
+	return t('ai.failed');
 }

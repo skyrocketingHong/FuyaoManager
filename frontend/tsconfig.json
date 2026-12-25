@@ -24,6 +24,23 @@
 		// name their declaration packages directly.
 		"baseUrl": ".",
 		"paths": {
+			"manager-ui": ["node_modules/manager-ui/dist/index.d.ts"],
+			"manager-ui/buttons": ["node_modules/manager-ui/dist/entries/buttons.d.ts"],
+			"manager-ui/cards": ["node_modules/manager-ui/dist/entries/cards.d.ts"],
+			"manager-ui/tables": ["node_modules/manager-ui/dist/entries/tables.d.ts"],
+			"manager-ui/indicators": ["node_modules/manager-ui/dist/entries/indicators.d.ts"],
+			"manager-ui/forms": ["node_modules/manager-ui/dist/entries/forms.d.ts"],
+			"manager-ui/operationbar": ["node_modules/manager-ui/dist/entries/operationbar.d.ts"],
+			"manager-ui/theme": ["node_modules/manager-ui/dist/entries/theme.d.ts"],
+			"manager-ui/motion": ["node_modules/manager-ui/dist/entries/motion.d.ts"],
+			"manager-ui/components/*": ["node_modules/manager-ui/dist/components/*.d.ts"],
+			"manager-ui/layout/*": ["node_modules/manager-ui/dist/layout/*.d.ts"],
+			"manager-ui/motion/*": ["node_modules/manager-ui/dist/motion/*.d.ts"],
+			"manager-ui/operationbar/*": ["node_modules/manager-ui/dist/operationbar/*.d.ts"],
+			"manager-ui/theme/*": ["node_modules/manager-ui/dist/theme/*.d.ts"],
+			"manager-ui/core/*": ["node_modules/manager-ui/dist/core/*.d.ts"],
+			"manager-ui/charts/*": ["node_modules/manager-ui/dist/charts/*.d.ts"],
+
 			"fuyao-decorations/*": ["node_modules/fuyao-decorations/dist/*"],
 			"react": ["node_modules/@types/react"],
 			"react/*": ["node_modules/@types/react/*"],

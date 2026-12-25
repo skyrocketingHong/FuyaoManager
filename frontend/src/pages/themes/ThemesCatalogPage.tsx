@@ -1,17 +1,14 @@
-import { drawerButtonOrigin } from '../../components/AnchoredDrawer';
-import type { DrawerMotionOrigin } from '../../components/useAnchoredDrawerMotion';
+import { RefreshButton, RetryButton } from 'manager-ui/buttons';
+import { TablePanel } from 'manager-ui/cards';
+import { drawerButtonOrigin, usePageHeader } from 'manager-ui/forms';
+import { PageLoading, StatusTag, VersionText } from 'manager-ui/indicators';
+import type { DrawerMotionOrigin } from 'manager-ui/motion/useAnchoredDrawerMotion';
+import { DataTable, useTableRowMotion } from 'manager-ui/tables';
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { Alert, Button, Descriptions, Empty, Input, Tooltip, Typography, type TableRef } from 'antd';
-import DataTable from '../../components/DataTable';
-import { RefreshButton, RetryButton } from '../../components/ActionButton';
 import Icon from '../../components/icons/Icon';
-import PageLoading from '../../components/PageLoading';
-import { usePageHeader } from '../../components/PageHeader';
-import { TablePanel } from '../../components/Panel';
-import StatusTag from '../../components/StatusTag';
-import VersionText from '../../components/VersionText';
 import ThemeSourcesTable from './ThemeSourcesTable';
 import type { ModalMotionOrigin } from '../../components/useAnchoredModalMotion';
 import ThemeSitePicker from './ThemeSitePicker';
@@ -28,7 +25,6 @@ import { sessionSnapshot, subscribeSession } from '../../lib/session/index';
 import { useConfirmDialog } from '../../lib/ui/confirmation';
 import { useFeedback } from '../../lib/ui/feedback';
 import { useDisclosureMotion } from '../../lib/ui/useDisclosureMotion';
-import { useTableRowMotion } from '../../lib/ui/useTableRowMotion';
 import './themes-catalog.css';
 
 function themeDetails(theme: Theme) {

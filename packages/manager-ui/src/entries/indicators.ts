@@ -8,3 +8,8 @@ export * from "../components/InlineMeta";
 export * from "../components/MetaStack";
 export * from "../components/VersionBadge";
 export * from "../components/VersionPopover";
+export * from "../components/ProgressBar";
+export { ContentStatistics } from "../components/ContentStatistics";
+export type { ContentStatisticItem } from "../components/ContentStatistics";
+export { CaddyIcon } from "../components/CaddyIcon";
+export { ErrorBoundary, ErrorFallbackView, RouteErrorView } from "../components/ErrorBoundary";

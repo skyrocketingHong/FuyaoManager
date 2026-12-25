@@ -2,6 +2,7 @@ import { useRef, useState, type ReactNode } from "react";
 import { Button, Dropdown } from "antd";
 import type { useReorder } from "../motion/useReorder";
 import "../styles/reorder.css";
+import { useUiDefaults } from "./hostDefaults";
 
 type Reorder = ReturnType<typeof useReorder>;
 
@@ -37,7 +38,8 @@ export function ReorderHandle({ reorder, name, index, total, labels, icon }: {
 }) {
   const [open, setOpen] = useState(false);
   const handle = useRef<HTMLButtonElement>(null);
-  const text = { ...defaultLabels, ...labels };
+  const defaults = useUiDefaults();
+  const text: Required<ReorderLabels> = { ...defaultLabels, ...defaults.labels?.reorder, ...labels };
   return (
     <Dropdown
       trigger={["click"]}
@@ -64,7 +66,7 @@ export function ReorderHandle({ reorder, name, index, total, labels, icon }: {
         size="small"
         type="text"
         className="reorder-handle"
-        icon={icon ?? <DefaultGripIcon />}
+        icon={icon ?? defaults.icons?.grip ?? <DefaultGripIcon />}
         aria-label={text.handle({ name, position: index + 1, total })}
         aria-haspopup="menu"
         aria-expanded={open}
@@ -75,9 +77,10 @@ export function ReorderHandle({ reorder, name, index, total, labels, icon }: {
 }
 
 export function ReorderFeedback({ reorder, instructions }: { reorder: Reorder; instructions?: string }) {
+  const defaults = useUiDefaults();
   return (
     <>
-      <span id={reorder.instructionsId} className="sr-only">{instructions ?? defaultLabels.instructions}</span>
+      <span id={reorder.instructionsId} className="sr-only">{instructions ?? defaults.labels?.reorder?.instructions ?? defaultLabels.instructions}</span>
       <span className="sr-only" role="status" aria-atomic="true">{reorder.announcement}</span>
     </>
   );

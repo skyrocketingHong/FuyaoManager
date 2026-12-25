@@ -117,7 +117,7 @@ describe('SettingsPage reactive derivations', () => {
 		await waitFor(() => {
 			const button = findSaveButton();
 			expect(button).toBeDefined();
-			expect(button.getAttribute('aria-disabled')).toBe('true');
+			expect(button.getAttribute('disabled')).toBe('');
 		});
 
 		await act(async () => {
@@ -125,7 +125,7 @@ describe('SettingsPage reactive derivations', () => {
 		});
 		await waitFor(() => {
 			const button = findSaveButton();
-			expect(button.hasAttribute('aria-disabled')).toBe(false);
+			expect(button.hasAttribute('disabled')).toBe(false);
 		});
 	});
 
@@ -144,7 +144,7 @@ describe('SettingsPage reactive derivations', () => {
 
 		await waitFor(() => {
 			const button = findSaveButton();
-			expect(button.hasAttribute('aria-disabled')).toBe(false);
+			expect(button.hasAttribute('disabled')).toBe(false);
 		});
 		await act(async () => {
 			fireEvent.click(findSaveButton());
@@ -157,7 +157,7 @@ describe('SettingsPage reactive derivations', () => {
 		});
 		await waitFor(() => {
 			const after = findSaveButton();
-			expect(after.getAttribute('aria-disabled')).toBe('true');
+			expect(after.getAttribute('disabled')).toBe('');
 		});
 	});
 

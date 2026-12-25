@@ -1,4 +1,5 @@
 import './lib/time/temporal';
+import './lib/uiDefaults';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { StyleProvider } from '@ant-design/cssinjs';
@@ -10,6 +11,7 @@ import { withPageTransitions } from './lib/navigation/pageTransition';
 import { sessionSnapshot, subscribeSession } from './lib/session/index';
 import { initDecorationRuntime } from './lib/ui/decorationPreferences';
 import { loadDecorationRuntime } from './lib/ui/decorationRuntime';
+import 'manager-ui/styles.css';
 import './styles/base.css';
 import './styles/surface-geometry.css';
 import './styles/shell.css';

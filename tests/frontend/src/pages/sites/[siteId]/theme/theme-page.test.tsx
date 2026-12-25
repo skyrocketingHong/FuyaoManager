@@ -5,7 +5,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { App as AntApp, ConfigProvider } from 'antd';
 import SiteDeploymentPage from '../../../../../../../frontend/src/pages/sites/[siteId]/releases/SiteDeploymentPage';
 import SiteBoundary from '../../../../../../../frontend/src/components/layout/SiteBoundary';
-import { PageHeaderProvider, usePageHeaderContent } from '../../../../../../../frontend/src/components/PageHeader';
+import { PageHeaderProvider, usePageHeaderContent } from 'manager-ui/forms';
 import { setLocale } from '../../../../../../../frontend/src/lib/i18n/index';
 import { ApiError } from '../../../../../../../frontend/src/lib/api/client';
 import { deployTheme } from '../../../../../../../frontend/src/lib/api/delivery';

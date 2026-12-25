@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { Alert, Button, Descriptions, Empty, Select } from 'antd';
 import { Link } from 'react-router-dom';
-import { RefreshButton, RetryButton } from '../../../components/ActionButton';
-import DataTable from '../../../components/DataTable';
-import { PageTabs, usePageHeader } from '../../../components/PageHeader';
-import PageLoading from '../../../components/PageLoading';
-import { Panel, TablePanel } from '../../../components/Panel';
-import StatusTag, { type StatusKind } from '../../../components/StatusTag';
-import VersionText from '../../../components/VersionText';
+import { RefreshButton, RetryButton } from 'manager-ui/buttons';
+import { Panel, TablePanel } from 'manager-ui/cards';
+import { PageTabs, usePageHeader } from 'manager-ui/forms';
+import { PageLoading, StatusTag, VersionText } from 'manager-ui/indicators';
+import type { StatusKind } from 'manager-ui/indicators';
+import { DataTable } from 'manager-ui/tables';
 import { useAdminMutation, useAdminQuery } from '../../../lib/admin/requests';
 import { currentAuthGeneration } from '../../../lib/api/client';
 import {

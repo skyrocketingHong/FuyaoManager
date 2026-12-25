@@ -11,10 +11,11 @@ import { Alert, Button, Empty, Input, Listy, Tooltip, Typography } from 'antd';
 import { useFeedback } from '../../../../lib/ui/feedback';
 import Icon from '../../../../components/icons/Icon';
 import Trans from '../../../../components/i18n/Trans';
-import { PageTabs, usePageHeader } from '../../../../components/PageHeader';
+import { ActionButton, RetryButton } from 'manager-ui/buttons';
+import { Panel } from 'manager-ui/cards';
+import { PageTabs, usePageHeader } from 'manager-ui/forms';
+import { PageLoading } from 'manager-ui/indicators';
 import { useUnsavedGuard } from '../../../../lib/editing/useUnsavedGuard';
-import PageLoading from '../../../../components/PageLoading';
-import { Panel } from '../../../../components/Panel';
 import {
 	getSite,
 	getSiteConfig,
@@ -29,7 +30,6 @@ import { apiErrorKey } from '../../../../lib/i18n/errors';
 import { isTemporaryReadFailure } from '../../../../lib/api/client';
 import { t, type MessageKey } from '../../../../lib/i18n/index';
 import { validCalendarDate } from '../../../../lib/time/index';
-import ActionButton, { RetryButton } from '../../../../components/ActionButton';
 import './site-config.css';
 
 interface ConfigForm {

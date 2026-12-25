@@ -1,6 +1,6 @@
 import { useMemo, useSyncExternalStore } from 'react';
 import { Alert, Empty } from 'antd';
-import DataTable from '../../../components/DataTable';
+import { DataTable } from 'manager-ui/tables';
 import { t } from '../../../lib/i18n/index';
 import { formatTime, subscribeTime, timeSnapshot } from '../../../lib/time/index';
 import { parseRadarCalendar, type RadarCalendarEvent } from './radarCalendar';

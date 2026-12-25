@@ -1,22 +1,21 @@
+import { contentCountItems } from '../../../lib/admin/presentation';
 import { artifactLabel } from '../../../lib/api/delivery';
 import { useCallback } from 'react';
 import { Alert, Typography } from 'antd';
 import { Link, useParams } from 'react-router-dom';
 import { useCurrentSite } from '../../../components/layout/SiteBoundary';
-import { Panel } from '../../../components/Panel';
-import PageLoading from '../../../components/PageLoading';
+import { RefreshButton, RetryButton } from 'manager-ui/buttons';
+import { Panel } from 'manager-ui/cards';
+import { NumericReadout, PageLoading, StatusTag } from 'manager-ui/indicators';
 import { useAdminQuery } from '../../../lib/admin/requests';
 import { getSiteOverview, type SiteOverview } from '../../../lib/api/content';
 import { allowSitePage, siteWorkspace } from '../../../lib/navigation/workspace';
 import { t } from '../../../lib/i18n/index';
 import SiteDetailPage from './SiteDetailPage';
-import ContentStatistics from '../../../components/ContentStatistics';
-import NumericReadout from '../../../components/NumericReadout';
+import { ContentStatistics } from 'manager-ui/indicators';
 import CaddySitePage from './caddy/CaddySitePage';
-import StatusTag from '../../../components/StatusTag';
 import { getCurrentRelease } from '../../../lib/api/management';
 import { ApiError } from '../../../lib/api/client';
-import { RefreshButton, RetryButton } from '../../../components/ActionButton';
 
 type Analytics = SiteOverview['analytics'];
 function TrafficStatistics({
@@ -168,7 +167,7 @@ export default function SiteOverviewPage() {
 			{(overview || query.loading) && <div className="workspace-grid">
 				<Panel title={t('overview.content')} className={overview ? 'workspace-main' : undefined}
 					loading={!overview && query.loading}>
-					{overview && <ContentStatistics counts={overview.counts} />}
+					{overview && <ContentStatistics items={contentCountItems(overview.counts)} />}
 				</Panel>
 				{overview && (
 					<Panel title={t('overview.themePanel')} className="workspace-side">

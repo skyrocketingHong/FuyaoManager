@@ -32,3 +32,6 @@
 	min-width: 0;
 	overflow-wrap: anywhere;
 }
+.updates-task-progress {
+	margin-block-start: var(--space-3);
+}

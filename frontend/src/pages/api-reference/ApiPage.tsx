@@ -1,14 +1,12 @@
-import { InlineMeta } from '../../components/Metadata';
+import { RefreshButton, RetryButton } from 'manager-ui/buttons';
+import { usePageHeader } from 'manager-ui/forms';
+import { InlineMeta, PageLoading, StatusTag as Tag } from 'manager-ui/indicators';
 import { queryValue, usePageQuery } from '../../lib/navigation/query';
 // Layout and component calls from robot-platform/modules/frontend-api-catalog/ui/src/ApiPage.tsx.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Button, Collapse, ConfigProvider, Empty, Input, Select } from 'antd';
 import Icon from '../../components/icons/Icon';
 import ApiOperationDetail from './ApiOperationDetail';
-import { RefreshButton, RetryButton } from '../../components/ActionButton';
-import { Tag } from '../../components/Widgets';
-import PageLoading from '../../components/PageLoading';
-import { usePageHeader } from '../../components/PageHeader';
 import { api, currentAuthGeneration } from '../../lib/api/client';
 import { useAdminQuery } from '../../lib/admin/requests';
 import { t } from '../../lib/i18n/index';

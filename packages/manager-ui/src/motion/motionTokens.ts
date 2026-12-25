@@ -1,4 +1,6 @@
 // One numeric tuple per preset keeps the existing bounded theme channel small.
+const cssSupports = (property: string, value: string) => typeof CSS !== "undefined" && typeof CSS.supports === "function" ? CSS.supports(property, value) : false;
+
 export const presets = {
   menu:     { duration: 360, offset: 6, stagger: 25, scale: .86, bounce: 1.45 },
   submenu:  { duration: 360, offset: 8, stagger: 25, scale: .88, bounce: 1.45 },
@@ -64,7 +66,7 @@ export function curve(kind: Kind, t: Motion) {
 export function timing(kind: Kind, t: Motion) {
   let { easing } = curve(kind, t);
   let duration = t.duration;
-  if (easing.startsWith("linear(") && !CSS.supports("animation-timing-function", easing)) {
+  if (easing.startsWith("linear(") && !cssSupports("animation-timing-function", easing)) {
     easing = "cubic-bezier(0.18, 1.32, 0.32, 1)";
     if (kind === "panel") duration = 150;
   }

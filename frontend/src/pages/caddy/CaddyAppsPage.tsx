@@ -9,12 +9,10 @@ import { useUnsavedGuard } from '../../lib/editing/useUnsavedGuard';
 import { discardDraftOptions, useConfirmDialog } from '../../lib/ui/confirmation';
 import { useFeedback } from '../../lib/ui/feedback';
 import { t } from '../../lib/i18n';
-import ActionButton, { RefreshButton, RetryButton } from '../../components/ActionButton';
-import { Panel } from '../../components/Panel';
-import PageLoading from '../../components/PageLoading';
-import { usePageHeader } from '../../components/PageHeader';
-import { DialogTitle, InlineMeta } from '../../components/Metadata';
-import StatusTag from '../../components/StatusTag';
+import { ActionButton, RefreshButton, RetryButton } from 'manager-ui/buttons';
+import { Panel } from 'manager-ui/cards';
+import { DialogTitle, usePageHeader } from 'manager-ui/forms';
+import { InlineMeta, PageLoading, StatusTag } from 'manager-ui/indicators';
 import { AppFields, editableObject } from './AppFields';
 import './caddy-apps.css';
 

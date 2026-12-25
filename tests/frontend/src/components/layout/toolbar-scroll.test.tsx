@@ -15,7 +15,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { ConfigProvider } from 'antd';
 import TopBar from '../../../../../frontend/src/components/layout/TopBar';
-import { PageHeaderProvider, usePageHeader } from '../../../../../frontend/src/components/PageHeader';
+import { PageHeaderProvider, usePageHeader } from 'manager-ui/forms';
 import { toolbarWheelDistance } from '../../../../../frontend/src/components/layout/useToolbarScroll';
 
 const alice = {
@@ -129,7 +129,8 @@ describe('operation bar', () => {
 		expect(navigation.nextElementSibling).toBe(region());
 		const session = document.querySelector('.topbar-session');
 		expect(session!.firstElementChild).toBe(screen.getByRole('button', { name: 'pause-decoration' }));
-		expect(session!.lastElementChild).toBe(session!.querySelector('.topbar-version'));
+		expect(session!.lastElementChild).toBe(screen.getByRole('button', { name: 'pause-decoration' }));
+		expect(session!.querySelector('.version-capsule')).toBeNull();
 		expect(region()!.contains(session)).toBe(false);
 		// Nothing is hidden before the region can scroll.
 		expect(region()!.hasAttribute('data-fade-left')).toBe(false);
@@ -164,13 +165,13 @@ describe('operation bar', () => {
 		expect(region()!.hasAttribute('data-fade-right')).toBe(false);
 	});
 
-	it('scrolls the narrow scope link and page controls together while keeping the capsule fixed', () => {
+	it('scrolls the narrow scope link and page controls together while keeping the session controls fixed', () => {
 		mount(true);
 		const scope = screen.getByRole('link', { name: 'site scope' });
 		const tools = scroller()!;
 		expect(tools.contains(scope)).toBe(true);
 		expect(tools.contains(screen.getByRole('button', { name: 'primary-action' }))).toBe(true);
-		const capsule = document.querySelector('.topbar-version')!;
+		const capsule = document.querySelector('.topbar-session')!;
 		expect(tools.contains(capsule)).toBe(false);
 		const geometry = layout(112, 500);
 		expect(wheel({ deltaY: 80 }, scope)).toBe(true);

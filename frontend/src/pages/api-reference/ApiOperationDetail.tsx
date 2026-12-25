@@ -1,5 +1,5 @@
 import { Alert, Button } from 'antd';
-import DataTable from '../../components/DataTable';
+import { DataTable } from 'manager-ui/tables';
 import {
 	apiAuthentication,
 	apiVersionDescription,

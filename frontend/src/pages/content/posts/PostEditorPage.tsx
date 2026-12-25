@@ -30,14 +30,13 @@ import {
 import { useFeedback } from '../../../lib/ui/feedback';
 import Icon from '../../../components/icons/Icon';
 import type { TextAreaRef } from 'antd/es/input/TextArea';
-import { PageTabs, usePageHeader } from '../../../components/PageHeader';
+import { AiAction, RetryButton } from 'manager-ui/buttons';
+import { PageTabs, usePageHeader } from 'manager-ui/forms';
+import { PageLoading, StatusTag } from 'manager-ui/indicators';
 import { useContentScope } from '../../../components/ContentScopeProvider';
-import AiAction from '../../../components/AiAction';
 import { draftPost } from '../../../lib/api/content';
 import { currentAuthGeneration } from '../../../lib/api/client';
 import PostDateInput, { isValidPostDate } from './PostDateInput';
-import PageLoading from '../../../components/PageLoading';
-import StatusTag from '../../../components/StatusTag';
 import MarkdownToolbar from './MarkdownToolbar';
 import { useMarkdownSync } from './useMarkdownSync';
 import type { SelectionInput } from '../../../lib/ui/selectionMotion';
@@ -57,7 +56,6 @@ import { useUnsavedGuard } from '../../../lib/editing/useUnsavedGuard';
 import { apiErrorKey } from '../../../lib/i18n/errors';
 import { t, type MessageKey } from '../../../lib/i18n/index';
 import { Temporal } from '../../../lib/time/temporal';
-import { RetryButton } from '../../../components/ActionButton';
 
 const MarkdownPreview = lazy(() => import('./MarkdownPreview'));
 

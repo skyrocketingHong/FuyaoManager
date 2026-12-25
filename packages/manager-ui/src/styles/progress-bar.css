@@ -1,0 +1,10 @@
+.manager-progress-bar {
+  min-inline-size: 0;
+}
+.manager-progress-bar .ant-progress {
+  margin: 0;
+  line-height: 1;
+}
+.manager-progress-bar .ant-progress-inner {
+  border-radius: 999px;
+}

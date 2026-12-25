@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { App as AntApp, ConfigProvider } from 'antd';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { ContentScopeProvider } from '../../../../../../frontend/src/components/ContentScopeProvider';
-import { PageHeaderProvider, usePageHeaderContent } from '../../../../../../frontend/src/components/PageHeader';
+import { PageHeaderProvider, usePageHeaderContent } from 'manager-ui/forms';
 import AlbumsPage from '../../../../../../frontend/src/pages/content/albums/AlbumsPage';
 import * as content from '../../../../../../frontend/src/lib/api/management';
 import * as service from '../../../../../../frontend/src/lib/api/content';

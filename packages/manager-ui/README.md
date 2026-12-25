@@ -34,12 +34,14 @@ Components import their own styles (`../styles/*.css`) automatically, so importi
 
 ### Entries
 
-- Root `"."` and category entries `"/buttons"`, `"/cards"`, `"/tables"`, `"/indicators"`, `"/forms"` (see `src/entries/`).
-- `"/styles.css"` — aggregate base styles and fallback tokens (low-specificity defaults).
+- Root `"."` and category entries `"/buttons"`, `"/cards"`, `"/tables"`, `"/indicators"`, `"/forms"`, `"/operationbar"` (`StatusPopover`, `StatusCapsule`, `OperationBarItems`, `useToolbarScroll`, `useStatusCapsuleDensity`), `"/theme"` (`PlatformTheme`, `selectConfig`, `platformThemeVariables`) and `"/motion"` (`observeEntrances`, `surfaceMotion`, motion tokens and scroll fade helpers) (see `src/entries/`).
+- `"/styles.css"` — aggregate of library base, platform surfaces, controls, status, panel, forms, feedback and scroll-fade styles. `PlatformTheme` starts the library entrance/surface motion engine and accepts `locale`, `modal`, `reducedMotion` and `extraVariables`.
 - Deep subpaths for one-to-one source compatibility: `"./components/*"`, `"./layout/*"`, `"./motion/*"`, `"./operationbar/*"`, `"./theme/*"`, `"./charts/*"`, `"./core/*"`, `"./styles/*"`.
 - CSS deep subpaths: `"./motion/*.css"`, `"./operationbar/*.css"`, `"./charts/*.css"`, `"./styles/*"`.
 
-Notable FuyaoManager-aligned options on shared components (defaults preserve robot-platform behavior):
+Host defaults injection: `UiDefaultsProvider` / `setUiDefaultsFallback` supply dictionary labels, icons, AI error formatter and `inlineDialogTitleSpace`/`dataTableRowMotion` defaults once at the host root; `CalendarI18nProvider` / `setCalendarI18nFallback` supply localized calendar labels. Also exported: `ProgressBar` (robot-platform update track style), `AiAction`, `ContentStatistics`, `ErrorBoundary`/`ErrorFallbackView`/`RouteErrorView`, and `StatusPopover` supports `placement="topLeft"` for popovers that open above a footer capsule.
+
+Options on shared components (defaults preserve robot-platform behavior):
 
 - `Panel` / `TablePanel`: `layout="classic"` renders the plain bordered card and sticky-heading list frame with `--panel-heading-block` measurement; `contentRef` exposes the table frame; `loadingLabel` localizes card loading.
 - `DataTable`: `textWrap={false}` uses single-line `TableText` ellipsis with tooltip (default is wrapped cells); `loadMore`, `tableRef`, `scrollLabel`, `scrollFade` and opt-in `rowMotion` (invalidated through `TableMotionScopeContext`) are supported.

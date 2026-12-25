@@ -1,11 +1,10 @@
 import { useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Alert, Button, Empty } from 'antd';
-import AnchoredDrawer, { drawerButtonOrigin } from '../../components/AnchoredDrawer';
-import type { DrawerMotionOrigin } from '../../components/useAnchoredDrawerMotion';
-import PageLoading from '../../components/PageLoading';
-import { RefreshButton, RetryButton } from '../../components/ActionButton';
-import StatusTag from '../../components/StatusTag';
+import { RefreshButton, RetryButton } from 'manager-ui/buttons';
+import { AnchoredDrawer, drawerButtonOrigin } from 'manager-ui/forms';
+import { PageLoading, StatusTag } from 'manager-ui/indicators';
+import type { DrawerMotionOrigin } from 'manager-ui/motion/useAnchoredDrawerMotion';
 import { useAdminQuery } from '../../lib/admin/requests';
 import { contentTargetSearch, getContentImpact } from '../../lib/api/content-workflow';
 import type { ContentResource, ContentTarget } from '../../lib/api/content';

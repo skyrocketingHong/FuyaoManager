@@ -4,10 +4,12 @@ import { queryChoice, queryValue, usePageQuery } from '../../lib/navigation/quer
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Alert, Button, DatePicker, Empty, Input, Select, Space } from 'antd';
-import { RefreshButton, RetryButton } from '../../components/ActionButton';
-import PageLoading from '../../components/PageLoading';
-import { DataTable, TablePanel, Tag, VersionText, timeText } from '../../components/Widgets';
-import { usePageHeader } from '../../components/PageHeader';
+import { timeText } from '../../lib/admin/presentation';
+import { RefreshButton, RetryButton } from 'manager-ui/buttons';
+import { TablePanel } from 'manager-ui/cards';
+import { usePageHeader } from 'manager-ui/forms';
+import { PageLoading, StatusTag as Tag, VersionText } from 'manager-ui/indicators';
+import { DataTable } from 'manager-ui/tables';
 import { useAdminBatches } from '../../lib/admin/requests';
 import { auditLabels, changeValueText, operationText } from '../../lib/admin/presentation';
 import { t } from '../../lib/i18n/index';

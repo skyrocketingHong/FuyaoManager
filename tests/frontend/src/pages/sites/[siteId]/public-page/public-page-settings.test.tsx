@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { App as AntApp, ConfigProvider } from 'antd';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
-import { PageHeaderProvider, usePageHeaderContent } from '../../../../../../../frontend/src/components/PageHeader';
+import { PageHeaderProvider, usePageHeaderContent } from 'manager-ui/forms';
 import { setCsrfToken } from '../../../../../../../frontend/src/lib/api/client';
 import type { PublicPageSettings as Settings } from '../../../../../../../frontend/src/lib/api/public-page';
 import { setLocale } from '../../../../../../../frontend/src/lib/i18n/index';

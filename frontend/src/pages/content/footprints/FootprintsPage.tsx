@@ -12,14 +12,13 @@ import ContentImpactAction from '../ContentImpactAction';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type Key } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Alert, Button, Empty, type TableProps, type TableRef } from 'antd';
-import AnchoredMenu from '../../../components/AnchoredMenu';
-import { RetryButton } from '../../../components/ActionButton';
+import { RetryButton } from 'manager-ui/buttons';
+import { TablePanel } from 'manager-ui/cards';
+import { AnchoredMenu, usePageHeader } from 'manager-ui/forms';
+import { PageLoading } from 'manager-ui/indicators';
+import { DataTable, compareTableValues, tableScrollContent, useTableEditMotion } from 'manager-ui/tables';
 import { useContentScope } from '../../../components/ContentScopeProvider';
 import Icon from '../../../components/icons/Icon';
-import PageLoading from '../../../components/PageLoading';
-import { usePageHeader } from '../../../components/PageHeader';
-import { TablePanel } from '../../../components/Panel';
-import DataTable, { compareTableValues, tableScrollContent } from '../../../components/DataTable';
 import {
 	getFootprints, getSite, putFootprints,
 	type FootprintCity, type FootprintPlace, type Site
@@ -32,7 +31,6 @@ import { isTemporaryReadFailure } from '../../../lib/api/client';
 import { Temporal } from '../../../lib/time/temporal';
 import { discardDraftOptions, useConfirmDialog } from '../../../lib/ui/confirmation';
 import { useFeedback } from '../../../lib/ui/feedback';
-import { useTableEditMotion } from '../../../lib/ui/useTableRowMotion';
 import FootprintEditorDialog from './FootprintEditorDialog';
 
 type Entry = FootprintCity | FootprintPlace;

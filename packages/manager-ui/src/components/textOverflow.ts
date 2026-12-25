@@ -84,7 +84,7 @@ export function observeOverflowText(root: HTMLElement, menusOnly = false) {
     removeVisual(state);
     state.viewport.removeAttribute("data-select-clipped");
     resize.unobserve(state.viewport);
-    intersection.unobserve(state.viewport);
+    intersection?.unobserve(state.viewport);
     state.releaseHover();
     states.delete(state.viewport);
   }
@@ -174,7 +174,7 @@ export function observeOverflowText(root: HTMLElement, menusOnly = false) {
     };
     states.set(viewport, state);
     resize.observe(viewport);
-    intersection.observe(viewport);
+    intersection?.observe(viewport);
     return state;
   }
   function flush() {
@@ -282,7 +282,7 @@ export function observeOverflowText(root: HTMLElement, menusOnly = false) {
   const resize = new ResizeObserver((entries) => {
     for (const entry of entries) schedule(entry.target as HTMLElement);
   });
-  const intersection = new IntersectionObserver((entries) => {
+  const intersection = typeof IntersectionObserver === "function" ? new IntersectionObserver((entries) => {
     for (const entry of entries) {
       const state = states.get(entry.target as HTMLElement);
       if (state) {
@@ -290,7 +290,7 @@ export function observeOverflowText(root: HTMLElement, menusOnly = false) {
         pause(state);
       }
     }
-  });
+  }) : undefined;
   const content = new MutationObserver((records) => {
     for (const record of records) {
       const element =
@@ -345,7 +345,7 @@ export function observeOverflowText(root: HTMLElement, menusOnly = false) {
     content.disconnect();
     theme.disconnect();
     resize.disconnect();
-    intersection.disconnect();
+    intersection?.disconnect();
     for (const state of states.values()) {
       removeVisual(state);
       state.releaseHover();

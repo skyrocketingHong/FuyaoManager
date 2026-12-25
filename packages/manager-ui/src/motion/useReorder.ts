@@ -1,4 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useUiDefaults } from "../components/hostDefaults";
 import type { FocusEvent, KeyboardEvent, PointerEvent } from 'react';
 import { flushSync } from 'react-dom';
 
@@ -85,8 +86,9 @@ const defaultMessages: ReorderMessages = {
   moved: (name, position, total) => `${name} 将移至第 ${position} 项，共 ${total} 项。`
 };
 
-export function useReorder(enabled: boolean, onMove: (from: number, to: number, group?: string) => void, messages: ReorderMessages = defaultMessages) {
-  const msg = { ...defaultMessages, ...messages };
+export function useReorder(enabled: boolean, onMove: (from: number, to: number, group?: string) => void, messages?: Partial<ReorderMessages>) {
+  const defaults = useUiDefaults();
+  const msg: ReorderMessages = { ...defaultMessages, ...defaults.labels?.reorderMessages, ...messages };
 	const listRef = useRef<HTMLDivElement>(null);
 	const onMoveRef = useRef(onMove);
 	onMoveRef.current = onMove;

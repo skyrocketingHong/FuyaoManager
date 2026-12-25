@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { present } from "./present";
 import "../styles/dialog-title.css";
+import { useUiDefaults } from "./hostDefaults";
 
 export type DialogTitleProps = {
   /** Action or topic first, such as "编辑 CI 源" or "模块配置". */
@@ -16,10 +17,12 @@ export type DialogTitleProps = {
 };
 
 /** Shared title of a dialog, drawer or detail page: action or topic first, target object after it. */
-export function DialogTitle({ title, subject, mono, stacked, inlineSpace = false }: DialogTitleProps) {
+export function DialogTitle({ title, subject, mono, stacked, inlineSpace }: DialogTitleProps) {
+  const defaults = useUiDefaults();
+  const resolvedInlineSpace = inlineSpace ?? defaults.inlineDialogTitleSpace ?? false;
   return <span className={["dialog-title", stacked && "dialog-title--stacked"].filter(Boolean).join(" ")}>
     <span className="dialog-title-title">{title}</span>
-    {present(subject) && inlineSpace ? " " : null}
+    {present(subject) && resolvedInlineSpace ? " " : null}
     {present(subject) && <span className={mono ? "dialog-title-subject version-text" : "dialog-title-subject"}>{subject}</span>}
   </span>;
 }

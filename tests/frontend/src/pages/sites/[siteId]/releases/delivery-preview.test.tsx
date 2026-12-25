@@ -12,7 +12,7 @@ import {
 import { MemoryRouter, Route, Routes, useNavigate, useLocation, useParams } from 'react-router-dom';
 import { App as AntApp, ConfigProvider } from 'antd';
 import { ApiError, bumpAuthGeneration } from '../../../../../../../frontend/src/lib/api/client';
-import { PageHeaderProvider, usePageHeaderContent } from '../../../../../../../frontend/src/components/PageHeader';
+import { PageHeaderProvider, usePageHeaderContent } from 'manager-ui/forms';
 import SiteBoundary from '../../../../../../../frontend/src/components/layout/SiteBoundary';
 import SiteDeploymentPage from '../../../../../../../frontend/src/pages/sites/[siteId]/releases/SiteDeploymentPage';
 import type { BuildTask, Site } from '../../../../../../../frontend/src/lib/api/management';

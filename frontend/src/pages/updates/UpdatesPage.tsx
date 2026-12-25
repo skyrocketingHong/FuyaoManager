@@ -1,17 +1,16 @@
+import { ProgressBar } from 'manager-ui/indicators';
 // Maintenance table and exact-build confirmation adapted from
 // robot-platform/modules/frontend-updates/ui/src/PlatformComponentsPage.tsx.
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Button, Descriptions, Empty, Input, Select, Switch } from 'antd';
 import { useConfirmDialog } from '../../lib/ui/confirmation';
 import { useFeedback } from '../../lib/ui/feedback';
-import ActionButton, { RefreshButton, RetryButton } from '../../components/ActionButton';
-import DataTable from '../../components/DataTable';
-import { Panel, TablePanel } from '../../components/Panel';
-import PageLoading from '../../components/PageLoading';
-import StatusTag, { type StatusKind } from '../../components/StatusTag';
-import VersionBadge from '../../components/VersionBadge';
-import VersionText from '../../components/VersionText';
-import { PageTabs, usePageHeader } from '../../components/PageHeader';
+import { ActionButton, RefreshButton, RetryButton } from 'manager-ui/buttons';
+import { Panel, TablePanel } from 'manager-ui/cards';
+import { PageTabs, usePageHeader } from 'manager-ui/forms';
+import { PageLoading, StatusTag, VersionBadge, VersionText } from 'manager-ui/indicators';
+import type { StatusKind } from 'manager-ui/indicators';
+import { DataTable } from 'manager-ui/tables';
 import { t, type MessageKey } from '../../lib/i18n/index';
 import { queryChoice, usePageQuery } from '../../lib/navigation/query';
 import { compareVersions, displayVersion } from '../../lib/updates/version.mjs';
@@ -24,6 +23,15 @@ import CaddyUpdatePanel from './CaddyUpdatePanel';
 import './updates.css';
 
 const versionKey = (version: UpdateVersion) => `${version.runId}:${version.commit}`;
+const phasePercents: Record<string, number> = { accepted: 15, downloading: 35, preparing: 60, switching: 85 };
+
+export function updateTaskProgress(task: NonNullable<UpdateStatus['task']>): { percent: number; status: 'active' | 'success' | 'exception' | 'normal' } {
+	if (task.status === 'succeeded') return { percent: 100, status: 'success' };
+	if (task.status === 'failed' || task.status === 'rolled_back') return { percent: 100, status: 'exception' };
+	if (task.status === 'recovery_required') return { percent: phasePercents[task.phase] ?? 50, status: 'normal' };
+	return { percent: phasePercents[task.phase] ?? 20, status: 'active' };
+}
+
 const taskTones: Record<NonNullable<UpdateStatus['task']>['status'], StatusKind> = {
 	running: 'info',
 	succeeded: 'success',
@@ -377,6 +385,9 @@ export default function UpdatesPage() {
 							<div className="maintenance-receipt" role="status">
 								<VersionText>{data.task.id}</VersionText>
 								{t(`updates.phase.${data.task.phase}` as MessageKey)}
+							</div>
+							<div className="updates-task-progress">
+								<ProgressBar percent={updateTaskProgress(data.task).percent} status={updateTaskProgress(data.task).status} label={t('updates.task')} />
 							</div>
 						</Panel>
 					)}

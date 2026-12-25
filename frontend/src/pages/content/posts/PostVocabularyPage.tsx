@@ -4,9 +4,9 @@ import { Alert, Button, Input, Modal, Popconfirm, Space, type TableRef } from 'a
 import { useFeedback } from '../../../lib/ui/feedback';
 import { discardDraftOptions, useConfirmDialog } from '../../../lib/ui/confirmation';
 import { useContentScope } from '../../../components/ContentScopeProvider';
-import DataTable from '../../../components/DataTable';
-import { useTableRowMotion } from '../../../lib/ui/useTableRowMotion';
-import { TablePanel } from '../../../components/Panel';
+import { RetryButton } from 'manager-ui/buttons';
+import { TablePanel } from 'manager-ui/cards';
+import { DataTable, useTableRowMotion } from 'manager-ui/tables';
 import { usePostWorkspaceHeader } from './PostWorkspaceTabs';
 import PostSearchEmpty from './PostSearchEmpty';
 import {
@@ -25,7 +25,6 @@ import { useUnsavedGuard } from '../../../lib/editing/useUnsavedGuard';
 import { apiErrorKey } from '../../../lib/i18n/errors';
 import { currentAuthGeneration, isTemporaryReadFailure } from '../../../lib/api/client';
 import { t, type MessageKey } from '../../../lib/i18n/index';
-import { RetryButton } from '../../../components/ActionButton';
 
 type CategoryGroup = NonNullable<PostTaxonomy['categoryGroups']>[number];
 type DirectoryDraft = {

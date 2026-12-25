@@ -1,7 +1,7 @@
 import { Button, Descriptions } from 'antd';
-import ActionButton from '../../components/ActionButton';
-import { Panel } from '../../components/Panel';
-import VersionText from '../../components/VersionText';
+import { ActionButton } from 'manager-ui/buttons';
+import { Panel } from 'manager-ui/cards';
+import { VersionText } from 'manager-ui/indicators';
 import { currentAuthGeneration } from '../../lib/api/client';
 import { t } from '../../lib/i18n/index';
 import { useConfirmDialog } from '../../lib/ui/confirmation';

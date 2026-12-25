@@ -1,6 +1,7 @@
 import { Button, Tooltip, type ButtonProps } from "antd";
 import { useId, useImperativeHandle, useLayoutEffect, useRef, type Ref } from "react";
 import { RefreshCw } from "lucide-react";
+import { useUiDefaults } from "./hostDefaults";
 
 export type ActionButtonProps = ButtonProps & {
   disabledReason?: string;
@@ -114,10 +115,14 @@ export function ActionButton({ disabledReason, disabled, loading, blockMode = "d
   </Tooltip> : button;
 }
 
-type StandardActionProps = Omit<ActionButtonProps, "children" | "icon"> & { label?: string };
-export function RefreshButton({ label = "刷新", ...props }: StandardActionProps) {
-  return <ActionButton {...props} aria-label={props["aria-label"] ?? label} icon={<RefreshCw size={16} aria-hidden="true" />}>{label}</ActionButton>;
+type StandardActionProps = Omit<ActionButtonProps, "children"> & { label?: string };
+export function RefreshButton({ label, icon, ...props }: StandardActionProps) {
+  const defaults = useUiDefaults();
+  const text = label ?? defaults.labels?.refresh ?? "刷新";
+  return <ActionButton {...props} aria-label={props["aria-label"] ?? text} icon={icon ?? defaults.icons?.refresh ?? <RefreshCw size={16} aria-hidden="true" />}>{text}</ActionButton>;
 }
-export function RetryButton({ label = "重试", ...props }: StandardActionProps) {
-  return <ActionButton {...props} aria-label={props["aria-label"] ?? label} icon={<RefreshCw size={16} aria-hidden="true" />}>{label}</ActionButton>;
+export function RetryButton({ label, icon, ...props }: StandardActionProps) {
+  const defaults = useUiDefaults();
+  const text = label ?? defaults.labels?.retry ?? "重试";
+  return <ActionButton {...props} aria-label={props["aria-label"] ?? text} icon={icon ?? defaults.icons?.refresh ?? <RefreshCw size={16} aria-hidden="true" />}>{text}</ActionButton>;
 }

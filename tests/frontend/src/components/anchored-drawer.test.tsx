@@ -3,7 +3,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { ConfigProvider, Drawer } from 'antd';
 import { useRef, useState } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { useAnchoredDrawerMotion, type DrawerMotionOrigin } from '../../../../frontend/src/components/useAnchoredDrawerMotion';
+import { useAnchoredDrawerMotion } from 'manager-ui/motion/useAnchoredDrawerMotion';
+import type { DrawerMotionOrigin } from 'manager-ui/motion/useAnchoredDrawerMotion';
 import type { SurfaceInput } from '../../../../frontend/src/lib/ui/anchorMotion';
 
 afterEach(() => {

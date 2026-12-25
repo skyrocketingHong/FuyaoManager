@@ -1,10 +1,9 @@
-import { OptionItem, OptionLabel } from '../../../components/Metadata';
+import { RetryButton } from 'manager-ui/buttons';
+import { AnchoredDrawer, OptionItem, OptionLabel, drawerButtonOrigin } from 'manager-ui/forms';
+import { PageLoading } from 'manager-ui/indicators';
+import type { DrawerMotionOrigin } from 'manager-ui/motion/useAnchoredDrawerMotion';
 import { useCallback, useState } from 'react';
 import { Alert, Button, Empty, Select } from 'antd';
-import AnchoredDrawer, { drawerButtonOrigin } from '../../../components/AnchoredDrawer';
-import type { DrawerMotionOrigin } from '../../../components/useAnchoredDrawerMotion';
-import PageLoading from '../../../components/PageLoading';
-import { RetryButton } from '../../../components/ActionButton';
 import type { ContentTarget } from '../../../lib/api/content';
 import { getPostRevision, getPostRevisions } from '../../../lib/api/content-workflow';
 import type { Post } from '../../../lib/api/management';

@@ -14,11 +14,10 @@ import {
 	Typography
 } from 'antd';
 import Trans from '../../../../components/i18n/Trans';
-import { RetryButton } from '../../../../components/ActionButton';
-import PageLoading from '../../../../components/PageLoading';
-import StatusTag from '../../../../components/StatusTag';
-import { Panel } from '../../../../components/Panel';
-import { usePageHeader } from '../../../../components/PageHeader';
+import { RetryButton } from 'manager-ui/buttons';
+import { Panel } from 'manager-ui/cards';
+import { usePageHeader } from 'manager-ui/forms';
+import { PageLoading, StatusTag } from 'manager-ui/indicators';
 import { useRefreshCurrentSite } from '../../../../components/layout/SiteBoundary';
 import { useAdminMutation } from '../../../../lib/admin/requests';
 import { parseContentTarget } from '../../../../lib/api/content-workflow';

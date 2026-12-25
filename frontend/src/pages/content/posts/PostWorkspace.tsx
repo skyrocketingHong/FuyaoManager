@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { usePageHeader } from '../../../components/PageHeader';
+import { usePageHeader } from 'manager-ui/forms';
 import { queryChoice } from '../../../lib/navigation/query';
 import { selectionDuration, type SelectionInput } from '../../../lib/ui/selectionMotion';
 import { useReducedMotion } from '../../../lib/ui/useReducedMotion';

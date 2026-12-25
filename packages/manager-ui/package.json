@@ -1,6 +1,6 @@
 {
 	"name": "manager-ui",
-	"version": "27.0.0",
+	"version": "27.0.7",
 	"private": true,
 	"license": "UNLICENSED",
 	"type": "module",
@@ -45,6 +45,18 @@
 		"./forms": {
 			"types": "./dist/entries/forms.d.ts",
 			"import": "./dist/entries/forms.js"
+		},
+		"./operationbar": {
+			"types": "./dist/entries/operationbar.d.ts",
+			"import": "./dist/entries/operationbar.js"
+		},
+		"./theme": {
+			"types": "./dist/entries/theme.d.ts",
+			"import": "./dist/entries/theme.js"
+		},
+		"./motion": {
+			"types": "./dist/entries/motion.d.ts",
+			"import": "./dist/entries/motion.js"
 		},
 		"./styles.css": "./dist/styles/aggregate.css",
 		"./motion/*.css": "./dist/motion/*.css",

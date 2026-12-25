@@ -163,11 +163,11 @@ it('applies and persists the full slider range as opacity, and restores the defa
 	expect(rootStyle.getPropertyValue('--appearance-opacity')).toBe('0%');
 
 	const reset = screen.getByRole('button', { name: 'Reset appearance and time' });
-	expect(reset.getAttribute('aria-disabled')).not.toBe('true');
+	expect((reset as HTMLButtonElement).disabled).toBe(false);
 	fireEvent.click(reset);
 	expect(slider.getAttribute('aria-valuetext')).toBe('60%');
 	expect(rootStyle.getPropertyValue('--appearance-opacity')).toBe('60%');
-	expect(reset.getAttribute('aria-disabled')).toBe('true');
+	expect((screen.getByRole('button', { name: 'Reset appearance and time' }) as HTMLButtonElement).disabled).toBe(true);
 });
 
 it('keeps the sidebar hover preference off by default and persists the accessible switch', () => {
@@ -281,7 +281,7 @@ it('applies the real mode and palette controls to both antd and CSS and resets t
 	fireEvent.click(header.getByRole('button', { name: 'Reset appearance and time' }));
 	await waitFor(() => expect(themeSnapshot()).toEqual({ ...defaultAppearance, dark: false }));
 	expect(timeSnapshot()).toEqual(defaultTimePreferences);
-	expect(header.getByRole('button', { name: 'Reset appearance and time' }).getAttribute('aria-disabled')).toBe('true');
+	expect((header.getByRole('button', { name: 'Reset appearance and time' }) as HTMLButtonElement).disabled).toBe(true);
 	expect(document.documentElement.classList.contains('dark')).toBe(false);
 	expect(document.documentElement.style.colorScheme).toBe('light');
 });

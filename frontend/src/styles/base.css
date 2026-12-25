@@ -247,7 +247,7 @@ code,
 }
 
 /* PageLoading specs: page / section / fill. */
-.page-loading {
+.loading-state {
 	display: flex;
 	flex-direction: column;
 	align-items: center;
@@ -260,33 +260,33 @@ code,
 	text-align: center;
 }
 
-.page-loading-label {
+.loading-state-label {
 	font-size: var(--text-title);
 	line-height: 1.5;
 	overflow-wrap: anywhere;
 }
 
-.page-loading--page {
+.loading-state--page {
 	min-height: 16rem;
 }
 
-.page-loading--section {
+.loading-state--section {
 	min-height: 8rem;
 	gap: var(--space-4);
 }
 
-.page-loading--section .page-loading-label {
+.loading-state--section .loading-state-label {
 	font-size: var(--text-body);
 }
 
-.page-loading--fill {
+.loading-state--fill {
 	position: absolute;
 	inset: 0;
 	background: color-mix(in srgb, var(--card) 60%, transparent);
 }
 
 @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
-	.page-loading--fill {
+	.loading-state--fill {
 		background: var(--card);
 	}
 }

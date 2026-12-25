@@ -2,7 +2,7 @@
 
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
-import AnchoredMenu from '../../../../frontend/src/components/AnchoredMenu';
+import { AnchoredMenu } from 'manager-ui/forms';
 
 afterEach(() => {
 	cleanup();

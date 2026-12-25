@@ -6,3 +6,8 @@ export * from "../components/HeaderSlots";
 export * from "../components/AnchoredDrawer";
 export * from "../components/AnchoredMenu";
 export * from "../components/useAnchoredPickerMotion";
+export { CalendarIntervalEditor, calendarIntervalLabel } from "../components/CalendarIntervalEditor";
+export { CalendarI18nProvider, useCalendarI18n, setCalendarI18nFallback, resolveCalendarI18n, defaultCalendarI18n, defaultCalendarZh } from "../components/calendarI18n";
+export type { CalendarI18n } from "../components/calendarI18n";
+export { UiDefaultsProvider, useUiDefaults, setUiDefaultsFallback } from "../components/hostDefaults";
+export type { UiDefaults, UiReorderLabels } from "../components/hostDefaults";

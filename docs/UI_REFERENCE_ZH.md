@@ -8,7 +8,7 @@
 
 侧栏沿用同一棵导航树。桌面展开宽 208px，图标栏宽 52px，图标槽宽 24px，中心距起始边 26px。浏览器保存桌面选择，旧隐藏档映射为图标栏。导航行高 40px，粗指针下为 44px。站点标识使用地球，站点总览使用仪表盘。分组标题固定高 36px，四至六字按 2+2、2+3、3+3 分行。账号固定在页脚。菜单独立滚动，沿用工作区的渐进模糊，仅在尚有隐藏内容的一侧显示。桌面悬停预览默认关闭。低于 992px 时保留图标栏，顶栏按钮在正文上方临时展开侧栏。按 Esc、点击外部或导航后收起，恢复宽屏时沿用桌面偏好。
 
-顶栏高 44px，粗指针下为 56px。切换按钮和最右侧版本入口固定，作用域、页签、筛选和操作在窄屏横滚。工作区四边留 12px，底部兼顾安全区。侧栏和页签底板只在同组内移动，桌面 280ms，窄屏 420ms，键盘取四分之三。路径和常规查询页签切换只移动正文，桌面 300ms、窄屏 450ms。文章页签保留局部过渡，文章和站点保留可配对标题。减少动态时不移动正文，选中底板淡入 150ms。
+顶栏高 44px，粗指针下为 56px。切换按钮固定在最左端，版本胶囊位于侧栏头像下方（账号按钮之下），顶栏右端只保留装饰控制等固定槽位；作用域、页签、筛选和操作在窄屏横滚。工作区四边留 12px，底部兼顾安全区。侧栏和页签底板只在同组内移动，桌面 280ms，窄屏 420ms，键盘取四分之三。路径和常规查询页签切换只移动正文，桌面 300ms、窄屏 450ms。文章页签保留局部过渡，文章和站点保留可配对标题。减少动态时不移动正文，选中底板淡入 150ms。
 
 设计令牌由现有 Ant Design 主题和 CSS 变量共同驱动，运动时长分 100、200、300 毫秒三档（`--motion-fast`、`--motion-mid`、`--motion-slow`），版本浮层按触发方式调整时长。标签、普通控件和大型浮层使用 6、12、20px 三档语义圆角。卡片、列表外框和浮层在浏览器支持时使用连续圆角，其他浏览器沿用圆弧。输入与选择控件在 992px 及以上高 34px，更窄时保持 44px。常规卡片用描边与底色分层，表单和档案可在宽容器内按 8:4 或 6:6 分列，窄屏回到自然文档流；表单栅格最多两列，列距 20px。独立列表使用 `TablePanel` 与 `DataTable`。列表内容区统一绘制外框，表格负责列布局、滚动和表头，分隔线位于相邻数据行之间，长值保留完整内容。需要横向滚动的表格提供有名称的键盘可聚焦区域。工作区和表格内容区仅在边缘还有隐藏内容时渐隐，到达末端时平滑撤去渐隐，系统要求减少动态时立即更新，强制高对比模式下取消渐隐。状态标签有成功、警告、危险、信息和中性五种语义，颜色独立于强调色，底色与描边混入所在表面；标签可换行，表格单元格内保持单行。加载状态默认播报“加载中”。编号和版本使用等宽文本，字段名和危险后果保持可见。平台设置可为内容区选择个人底色：主题底色占 90%，个人颜色混入 10%。
 
@@ -30,7 +30,7 @@ API 参考页使用折叠列表，展开的接口可通过 URL 分享。详情�
 
 ## 组件选用与调用
 
-共享 UI 组件的源码统一维护在本仓 [`packages/manager-ui`](../packages/manager-ui/)（npm 包名 `manager-ui`），包含原机器人平台 `libraries/ui` 的全部组件、布局、动效、操作栏、主题与样式，以及原先在 FuyaoManager 本地维护的通用控件。管理台通过 `frontend/package.json` 的 `file:vendor/manager-ui-<版本>.tgz` 内嵌包消费，构建不依赖同级检出；机器人平台也通过自身 `vendor/` 中的同一 tgz 调用该包（其 `libraries/ui` 文件为转发 shim，详情见机器人平台分支说明）。修改通用组件只改 `packages/manager-ui/src`，随后运行 `npm run ui:sync -- --bump` 升补丁同步 tgz，提交前运行 `npm run ui:check` 核对 `frontend/vendor` 与源码构建一致。`frontend/src/components/` 与 `src/lib/ui/` 下的同名文件只绑定管理台词典（i18n label）、Kubai 图标动效或布局预设（如 `layout="classic"`、`textWrap={false}`），不再保留组件实现；Ant Design 6 基础控件（`Input`、`Select`、`Form`、`Modal` 等）继续直接从 `antd` 导入。
+共享 UI 组件的源码统一维护在本仓 [`packages/manager-ui`](../packages/manager-ui/)（npm 包名 `manager-ui`），包含原机器人平台 `libraries/ui` 的全部组件、布局、动效、操作栏、主题与样式，以及原先在 FuyaoManager 本地维护的通用控件。管理台通过 `frontend/package.json` 的 `file:vendor/manager-ui-<版本>.tgz` 内嵌包消费，构建不依赖同级检出；机器人平台也通过自身 `vendor/` 中的同一 tgz 调用该包（其 `libraries/ui` 文件为转发 shim，详情见机器人平台分支说明）。修改通用组件只改 `packages/manager-ui/src`，随后运行 `npm run ui:sync -- --bump` 升补丁同步 tgz，提交前运行 `npm run ui:check` 核对 `frontend/vendor` 与源码构建一致。管理台页面与外壳直接从 `manager-ui` 各子路径导入共享组件，不再保留本地同名包装实现；主题与动效统一由库 `PlatformTheme`（内部启动 `observeEntrances`、溢出文本观察与库的 `ConfigProvider` 令牌）驱动，右上角不再放置旧自定义版本胶囊。宿主词典、Kubai 图标与 AI 错误格式化经 `UiDefaultsProvider` 在根部注入一次（并由 `lib/uiDefaults.ts` 注册模块级回退工厂，保证独立渲染子树也使用当前语言词典），Kubai 图标经 `Icon` 组件传入。新增通用组件（`AiAction`、`CalendarIntervalEditor` 多语言版、`ContentStatistics`、`ProgressBar`、`CaddyIcon`、错误边界视图）已并入包内导出。Ant Design 6 基础控件（`Input`、`Select`、`Form`、`Modal` 等）继续直接从 `antd` 导入。
 
 应用在入口用 `StyleProvider layer` 管理 CSS 级联，通过 `AppearanceProvider` 把同一套配色送入 `ConfigProvider` 和 CSS 变量，Ant Design `App` 提供当前主题下的反馈与确认。Ant Design 基础圆角为 4、8、12px，共享表面轮廓为 6、12、20px。普通文字、主操作填充、选中态和焦点分别使用各自的语义色，状态色独立于强调色。操作栏内容溢出时提供具名的可聚焦滚动区，减少透明度及强制配色使用实色表面。
 
@@ -52,7 +52,7 @@ API 参考页使用折叠列表，展开的接口可通过 URL 分享。详情�
 | 比较同一组字段 | `TablePanel` 管理标题、操作和外框，`DataTable` 管理表头与列。以稳定业务 ID 作 `rowKey`，排序在服务端分页前完成。上下层记录共用列时用树形 `children`（友链分组、城市与地点），分组行只作汇总。分批列表点击按钮加载下一批。加载按钮、指示器和最终总数共用 40px 页脚 |
 | 浏览和编辑一维条目 | 社交链接采用 Ant Design `Listy`，以稳定的草稿行键保持输入和焦点。记录比较用 `DataTable` |
 | 请求结果和危险确认 | `useFeedback()` 将短反馈交给 `Message`，将错误或持久反馈交给 `Notification`。同一操作可用 ID 更新结果。破坏性操作写明对象、影响及能否恢复，复用 `useConfirmDialog` 让取消按钮优先获焦 |
-| 状态、读数和机器标识 | 使用 `StatusTag` 表达有文字的状态，用 `NumericReadout` 保留读数和缺测的区别，用 `VersionText`、`VersionBadge` 表达版本和标识。顶栏仅为需要持续保留的版本入口使用 `VersionPopover` |
+| 状态、读数和机器标识 | 使用 `StatusTag` 表达有文字的状态，用 `NumericReadout` 表达读数，用 `VersionText`、`VersionBadge` 表达表格内版本标识。侧栏版本胶囊与平台更新等进度展示分别调用库 `StatusPopover`（`placement="topLeft"`）与 `ProgressBar`；最近更新任务卡片的进度条按任务 `status`/`phase` 映射百分比与状态色 |
 | 功能图标 | 从 `components/icons/Icon` 使用 `<Icon name="refreshCw" size={16} />`，由所在控件提供可访问名称。使用 MIT 许可的 Kubai Line v2.1.0 单色轮廓；鼠标进入所在控件或实际激活时，由 Kubai Line 动效引擎按图层播放该图标的语义动效（旋转、绘制、跳动等）并回到静态，触屏与触控笔只在激活时播放，减少动态时保持静止 |
 
 管理台使用 Kubai Line v2.1.0 的 MIT 许可轮廓图层与动效定义，图标表 `components/icons/kubai/line-icons.ts` 由同一版本的 `icons-line` 生成；动效引擎 `line-motion.js` 按 Kubai Icons License 使用，不再使用 CSS 位移。两份许可随前端发布在 `/licenses/kubai-icons.txt` 与 `/licenses/kubai-icons-license.txt`。Ant Design 内部的控件语义图标由组件维护，Simple Icons 和项目资源用于品牌标识。
@@ -62,7 +62,7 @@ API 参考页使用折叠列表，展开的接口可通过 URL 分享。详情�
 | 依赖 | 声明基线 |
 | --- | --- |
 | Ant Design | `^6.7.2` |
-| manager-ui（共享 UI 源码包） | `file:vendor/manager-ui-27.0.4.tgz`（包源码版本 `27.0.4`） |
+| manager-ui（共享 UI 源码包） | `file:vendor/manager-ui-27.0.7.tgz`（包源码版本 `27.0.7`） |
 | React、React DOM | `^19.2.8` |
 | Simple Icons | `^16.36.0` |
 | Vite、React 插件 | `^8.2.2`、`^6.0.2` |
@@ -74,25 +74,17 @@ API 参考页使用折叠列表，展开的接口可通过 URL 分享。详情�
 
 右侧抽屉的外露左角跟随与视口左边缘的净距，最大 20px。贴右边的角及全宽时的四角保持直角。色盘只在贴近弹层的上两角扣除 12px 内缩。桌面相册灯箱按外框、描边与实际内缩计算邻接控制的圆角，手机全屏灯箱贴齐视口。独立地图使用 12px，贴满相册地图外框时由外框裁切。各处以 `border-radius` 提供普通圆角回退。 [共享表面](../frontend/src/styles/surface-geometry.css) · [列表外框](../frontend/src/styles/pages.css) · [相册灯箱](../frontend/src/pages/content/albums/lightbox.css)
 
-### 版本胶囊状态过渡
+### 侧栏版本胶囊与状态过渡
 
-点击顶栏版本胶囊或按 Enter、空格键可展收版本详情。独立视觉表面跟随管理台主题变形，按钮的点击区域和浮层锚点保持固定。胶囊有三种状态。
+版本号胶囊从顶栏右端移到侧栏头像下方（页脚账号按钮之下，两个平台同步一致），调用 `manager-ui` 的 `StatusPopover` 并设 `placement="topLeft"`，详情弹层在胶囊上方形变展开，避免贴近屏幕底边向下弹出越界。展开侧栏显示“版本标签 + 版本号”，52px 图标栏隐藏标签文字、居中显示紧凑版本号并保留完整 `aria-label`（库 `version-capsule.css` 提供样式）。
 
-| 状态 | 条件 | 反馈 |
-| --- | --- | --- |
-| 紧凑态 | 版本详情已关闭 | 当前管理台版本 |
-| 加载态 | 版本详情已打开，`GET /api/v1/version` 尚未返回 | 顶栏空间充足时出现四根加载条，详情中显示加载提示 |
-| 展开态 | 版本详情已打开，请求已结束 | 成功时显示运行服务版本和提交，失败时显示版本未知 |
-
-版本入口保持同一按钮和焦点。紧凑态与展开态高 32px，读取版本时增至 34px。宽高以 420ms 弹簧曲线过渡，圆角为 240ms，颜色为 200ms。四根加载条以 550ms 为一段交替三次，随后静止。加载结果仅由版本请求决定。
-
-详情从锚点重叠区向内偏移 6px，以 93% 比例展开，大浮层为 96%。鼠标、触屏、键盘展收分别为 240/160、300/210、180/120ms。减少动态时仅淡变 120ms。Esc 返回触发按钮。点击顶栏浮层外部仅收起详情。 [manager-ui VersionPopover](../packages/manager-ui/src/components/VersionPopover.tsx) · [PlatformVersion](../frontend/src/components/layout/PlatformVersion.tsx)
+点击胶囊或按 Enter、空格键展收详情，Esc 收起并归还焦点到触发按钮。详情内容保持管理台版本构建号、运行服务版本与提交（首次展开请求 `GET /api/v1/version` 并缓存结果，失败显示版本未知并在重开时重试）。[StatusPopover](../packages/manager-ui/src/operationbar/StatusPopover.tsx) · [PlatformVersion](../frontend/src/components/layout/PlatformVersion.tsx)
 
 ## 源码对应关系
 
 | 来自 robot-platform 的实现 | FuyaoManager 中的落点 |
 | --- | --- |
-| `libraries/ui/` 全量组件、布局、动效、操作栏、主题与样式（来源基线 `7249b7bf`），加 FuyaoManager 本地通用组件 | 权威源码已迁入 [packages/manager-ui](../packages/manager-ui/)；`manager-ui` 导出 `Panel`/`TablePanel`（`layout="classic"`）、`DataTable`（`textWrap`、`loadMore`、`rowMotion`）、`ActionButton`（`blockMode`/`onTrigger`）、`StatusTag`、`TableText`、`InlineMeta`、`MetaStack`、`DialogTitle`、`OptionItem`、`OptionLabel`、`NumericReadout`、`PageLoading`/`LoadingState`、`VersionText`、`LoadMore`、`VersionBadge`/`VersionPopover`、`PageHeader` 插槽与 `PageTabs`、`ReorderHandle`、`AnchoredDrawer`、`AnchoredMenu` 等 |
+| `libraries/ui/` 全量组件、布局、动效、操作栏、主题与样式（来源基线 `7249b7bf`），加 FuyaoManager 本地通用组件 | 权威源码已迁入 [packages/manager-ui](../packages/manager-ui/)；`manager-ui` 导出 `Panel`/`TablePanel`、`DataTable`、`ProgressBar`、`AiAction`、`ContentStatistics`、`CalendarIntervalEditor`、`UiDefaultsProvider`、`ActionButton`（`blockMode`/`onTrigger`）、`StatusTag`、`TableText`、`InlineMeta`、`MetaStack`、`DialogTitle`、`OptionItem`、`OptionLabel`、`NumericReadout`、`PageLoading`/`LoadingState`、`VersionText`、`LoadMore`、`VersionBadge`/`VersionPopover`、`PageHeader` 插槽与 `PageTabs`、`ReorderHandle`、`AnchoredDrawer`、`AnchoredMenu` 等，全部由页面直接导入 |
 | 同上（薄适配落点） | [Panel](../frontend/src/components/Panel.tsx) · [DataTable](../frontend/src/components/DataTable.tsx) · [ActionButton](../frontend/src/components/ActionButton.tsx) · [TableText](../frontend/src/components/TableText.tsx) · [Metadata](../frontend/src/components/Metadata.tsx) 等仅绑定词典/图标/预设 |
 | `libraries/ui/PlatformTheme.tsx`, `overflowText.ts` | [select](../frontend/src/lib/theme/select.ts) · [overflowText](../frontend/src/lib/ui/overflowText.ts) |
 | `frontend/components/platform/login/loginWaveEngine.ts`, `LoginWaveOverlay.tsx` | [loginWave](../frontend/src/components/auth/loginWave.ts) · [useLoginWave](../frontend/src/components/auth/useLoginWave.ts) |
@@ -106,7 +98,7 @@ API 参考页使用折叠列表，展开的接口可通过 URL 分享。详情�
 | `libraries/ui-sdk/src/status.css` 与 `loading.css` | `styles/base.css` 的状态标签和加载状态规格 |
 | `libraries/ui/styles/base.css` 与 `controls.css` | `styles/base.css` 与 `styles/pages.css` 的界面标题排版、按钮按压反馈和操作按钮禁用提示 |
 | `libraries/ui/styles/forms.css` 与 `stage.css` | `styles/pages.css` 的桌面控件密度与两列表单栅格；`lib/navigation/pageTransition.ts` 与 `styles/shell.css` 的页面切换过渡 |
-| `libraries/ui/operationbar/StatusPopover.tsx` 与 `pillMotion.ts`（`a99193ee`、`f5f1b9ae`） | 顶栏 `VersionPopover` 用位移与缩放衔接胶囊和详情 |
+| `libraries/ui/operationbar/StatusPopover.tsx` 与 `pillMotion.ts`（`a99193ee`、`f5f1b9ae`） | 侧栏 `PlatformVersion` 直接调用库 `StatusPopover` 做胶囊与详情形变衔接 |
 | `libraries/ui/styles/panel.css` 与 `surface-geometry.css`（`d3e4e8ff`、`a99193ee`） | 共享列表外框、行分隔线及语义圆角 |
 | `modules/login/ui/src/LoginAurora.tsx`、`LoginSurface.tsx` 与 `login.css`（`b336dd75`） | 登录页、通行密钥绑定页及公网访问说明页复用 `deploy/fuyao-admin/static-page/aurora-*.js` 的绘制与播放逻辑。公网访问说明页作为独立站点出现在平台首页。站点所有者以平台管理员身份配置标题、提示语、内置模板、配色和背景，并通过站点的 Caddy 入口管理已登记的公网配置 |
 | `libraries/platform-ui/components/AppearanceProvider.tsx` 与 `libraries/platform-ui/lib/appearance.ts` | `lib/theme` 的浏览器级明暗模式、12 个强调色预设、自定义颜色和个人内容底色（`3ce49448`） |
@@ -115,7 +107,7 @@ API 参考页使用折叠列表，展开的接口可通过 URL 分享。详情�
 | `libraries/core/temporal.ts`（`165a6512`） | `lib/time/temporal.ts` 优先使用全局原生 Temporal，回退到同一兼容库。兼容库及 JSBI 许可在 `/licenses/` |
 | `frontend/components/platform/sidebar/kubai/line.js` 与 `line-motion.js` | `components/icons/kubai/` 的 Kubai Line 渲染器与动效引擎；`Icon` 挂载时把悬停与激活动效绑定到所在控件 |
 
-页面入口集中在 `App.tsx` 和 `lib/navigation`，页面位于 `pages/`，按路由路径逐级分目录，页面专属控件、逻辑与样式随页存放；表格、面板、版本入口和顶栏插槽留在 `components/`。相对导入只指向同层或下层：`lib`、`components`、`pages` 依次向上依赖，入口文件不受限制，组合多个页面的组件归 `pages/`。`tests/frontend/src/boundaries.test.ts` 校验导入方向，并校验 `App.tsx` 的页面登记表覆盖全部导航项。页面切换过渡由 `withPageTransitions` 在路由器入口（`main.tsx`）集中启用，各导航调用点与链接无须逐个传 `viewTransition`；只对改变路径的前进导航及对应的前进后退生效。应用入口通过 `StyleProvider layer` 让共享样式与组件令牌参与明确的级联。站点权限、会话、日期偏好与静态发布沿用 FuyaoManager 的业务边界。
+页面入口集中在 `App.tsx` 和 `lib/navigation`，页面位于 `pages/`，按路由路径逐级分目录，页面专属控件、逻辑与样式随页存放；共享表格、面板、按钮、状态标签和版本胶囊由 `manager-ui` 直接提供，本地 `components/` 仅保留外壳、错误边界路由绑定等业务适配。相对导入只指向同层或下层：`lib`、`components`、`pages` 依次向上依赖，入口文件不受限制，组合多个页面的组件归 `pages/`。`tests/frontend/src/boundaries.test.ts` 校验导入方向，并校验 `App.tsx` 的页面登记表覆盖全部导航项。页面切换过渡由 `withPageTransitions` 在路由器入口（`main.tsx`）集中启用，各导航调用点与链接无须逐个传 `viewTransition`；只对改变路径的前进导航及对应的前进后退生效。应用入口通过 `StyleProvider layer` 让共享样式与组件令牌参与明确的级联。站点权限、会话、日期偏好与静态发布沿用 FuyaoManager 的业务边界。
 
 ## 适配边界
 

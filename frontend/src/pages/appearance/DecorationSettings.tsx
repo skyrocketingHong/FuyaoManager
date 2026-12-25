@@ -1,22 +1,20 @@
-import { TableText } from '../../components/TableText';
-import { MetaStack, InlineMeta } from '../../components/Metadata';
+import { ReorderFeedback, ReorderHandle, useReorder } from 'manager-ui/buttons';
+import { TablePanel } from 'manager-ui/cards';
+import { InlineMeta, MetaStack } from 'manager-ui/indicators';
+import { DataTable, TableText, useTableEditMotion } from 'manager-ui/tables';
 // Schedule table adapted from robot-platform/modules/frontend-appearance/ui/src/DecorationSettings.tsx.
 import { useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Button, Input, Select, Switch, type InputRef, type RefSelectProps, type TableProps, type TableRef } from 'antd';
 import { effectLabel, presetLabel, presetRules, type DecorationEffect } from '../../lib/ui/decorationCatalog';
-import DataTable from '../../components/DataTable';
 import Icon from '../../components/icons/Icon';
-import { TablePanel } from '../../components/Panel';
-import { ReorderFeedback, ReorderHandle } from '../../components/ReorderHandle';
 import { i18nSnapshot, subscribeI18n, t } from '../../lib/i18n/index';
 import { useConfirmDialog } from '../../lib/ui/confirmation';
 import { decorationState, resetDecorationRules, subscribeDecoration, updateDecorationRules } from '../../lib/ui/decorationPreferences';
 import type { DecorationRuntime } from '../../lib/ui/decorationRuntime';
 import { calendarFrequencies } from 'fuyao-decorations/calendar';
 import { sameDecorationSchedule, type DecorationRule, type DecorationSchedule } from 'fuyao-decorations/schedule';
-import { useTableEditMotion } from '../../lib/ui/useTableRowMotion';
-import { useReorder } from '../../lib/ui/useReorder';
 import { DecorationRuleForm, decorationScheduleLabel } from './DecorationRuleForm';
+import { useCalendarI18n } from 'manager-ui/forms';
 import './decoration-settings.css';
 
 export default function DecorationSettings({ effects }: { effects?: readonly DecorationEffect[] }) {
@@ -90,6 +88,7 @@ function DecorationScheduleTable({ effects, rules, mountDecorationCalendar }: Ca
 			return ordered;
 		});
 	});
+	const calendarI18n = useCalendarI18n();
 	const effectsById = useMemo(() => new Map(effects.map(item => [item.id, item])), [effects]);
 	const labelFor = (id: string) => {
 		const item = effectsById.get(id);
@@ -101,7 +100,7 @@ function DecorationScheduleTable({ effects, rules, mountDecorationCalendar }: Ca
 			rule,
 			index,
 			name: labelFor(rule.effect),
-			schedule: decorationScheduleLabel(rule.schedule),
+			schedule: decorationScheduleLabel(rule.schedule, calendarI18n),
 			preset: matchingPreset && presetLabel(matchingPreset),
 			range: rule.dateRange && t('decoration.range', rule.dateRange)
 		};

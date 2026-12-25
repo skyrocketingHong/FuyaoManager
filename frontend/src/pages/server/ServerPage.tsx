@@ -1,11 +1,10 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Alert, Empty, Progress, Switch } from 'antd';
-import { RefreshButton, RetryButton } from '../../components/ActionButton';
-import DataTable from '../../components/DataTable';
-import { Panel, TablePanel } from '../../components/Panel';
-import { PageTabs, usePageHeader } from '../../components/PageHeader';
-import PageLoading from '../../components/PageLoading';
-import StatusTag from '../../components/StatusTag';
+import { RefreshButton, RetryButton } from 'manager-ui/buttons';
+import { Panel, TablePanel } from 'manager-ui/cards';
+import { PageTabs, usePageHeader } from 'manager-ui/forms';
+import { PageLoading, StatusTag } from 'manager-ui/indicators';
+import { DataTable } from 'manager-ui/tables';
 import { useAdminQuery } from '../../lib/admin/requests';
 import { bytes, timeText } from '../../lib/admin/presentation';
 import { api } from '../../lib/api/client';

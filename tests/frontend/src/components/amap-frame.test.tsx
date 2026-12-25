@@ -64,7 +64,7 @@ test('isolates the picker and accepts valid coordinates only after the map is re
 	expect(frame.getAttribute('sandbox')).toBe('allow-scripts');
 	expect(frame.getAttribute('src')).toBe('/_amap/frame.html');
 	expect(frame.getAttribute('aria-hidden')).toBe('true');
-	expect(frame.parentElement?.querySelector('.page-loading--fill')).toBeTruthy();
+	expect(frame.parentElement?.querySelector('.loading-state--fill')).toBeTruthy();
 	expect(send).toHaveBeenCalledExactlyOnceWith(
 		{ type: 'init', key: 'browser-key', ticket: 'test-ticket', mode: 'pick', center: [120, 30] }, '*', [channel.port2]
 	);

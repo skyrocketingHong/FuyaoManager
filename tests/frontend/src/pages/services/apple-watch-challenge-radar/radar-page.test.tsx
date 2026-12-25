@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { App as AntApp, ConfigProvider } from 'antd';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
-import { PageHeaderProvider, usePageHeaderContent } from '../../../../../../frontend/src/components/PageHeader';
+import { PageHeaderProvider, usePageHeaderContent } from 'manager-ui/forms';
 import { setLocale } from '../../../../../../frontend/src/lib/i18n/index';
 import RadarServicePage from '../../../../../../frontend/src/pages/services/apple-watch-challenge-radar/RadarServicePage';
 

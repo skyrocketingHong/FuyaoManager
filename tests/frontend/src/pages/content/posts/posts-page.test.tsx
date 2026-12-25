@@ -36,7 +36,7 @@ const [
 	{ default: PostMediaPage }
 ] = await Promise.all([
 	import('antd'),
-	import('../../../../../../frontend/src/components/PageHeader'),
+	import('manager-ui/forms'),
 	import('../../../../../../frontend/src/components/layout/AppShell'),
 	import('../../../../../../frontend/src/pages/content/posts/PostsPage'),
 	import('../../../../../../frontend/src/pages/content/posts/PostEditorPage'),

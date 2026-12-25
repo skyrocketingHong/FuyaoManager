@@ -26,7 +26,7 @@ function textWidth(label: string) {
 }
 
 // 只量选项的文字。触发器由布局定宽，菜单另留两侧内边距和多选勾号。
-const selectConfig: ConfigProviderProps["select"] = {
+export const selectConfig: ConfigProviderProps["select"] = {
   classNames: { root: "platform-select", popup: { root: "platform-select-popup" } },
   styles: ({ props }) => {
     if (!props.options?.length || typeof props.popupMatchSelectWidth === "number") return {};
@@ -111,19 +111,27 @@ function themeConfig(mode: PlatformThemeMode, v: PlatformThemeVariables, cssVar:
   };
 }
 
-export function PlatformTheme({ mode, variables, cssVar = false, scrollOverflowText = false, children }: {
-  mode: PlatformThemeMode; variables: PlatformThemeVariables; cssVar?: boolean; scrollOverflowText?: boolean; children: ReactNode;
+export function PlatformTheme({ mode, variables, cssVar = false, scrollOverflowText = false, locale = zhCN, modal, reducedMotion = false, extraVariables, children }: {
+  mode: PlatformThemeMode;
+  variables: PlatformThemeVariables;
+  cssVar?: boolean;
+  scrollOverflowText?: boolean;
+  locale?: ConfigProviderProps["locale"];
+  modal?: ConfigProviderProps["modal"];
+  reducedMotion?: boolean;
+  extraVariables?: Record<string, string>;
+  children: ReactNode;
 }) {
   useEffect(() => observeOverflowText(document.body, !scrollOverflowText), [scrollOverflowText]);
-  const config = useMemo(() => themeConfig(mode, variables, cssVar), [mode, variables, cssVar]);
+  const config = useMemo(() => { const base = themeConfig(mode, variables, cssVar); return reducedMotion ? { ...base, token: { ...base.token, motion: false } } : base; }, [mode, variables, cssVar, reducedMotion]);
   useLayoutEffect(observeEntrances, []);
   useLayoutEffect(() => {
     const root = document.documentElement;
     root.classList.toggle("dark", mode === "dark");
     root.style.colorScheme = mode;
-    for (const [name, value] of Object.entries(variables)) {
+    for (const [name, value] of Object.entries({ ...variables, ...extraVariables })) {
       if (root.style.getPropertyValue(name) !== value) root.style.setProperty(name, value);
     }
-  }, [mode, variables]);
-  return <ConfigProvider select={selectConfig} locale={zhCN} theme={config}>{children}{useSelectHints()}</ConfigProvider>;
+  }, [mode, variables, extraVariables]);
+  return <ConfigProvider select={selectConfig} locale={locale} theme={config} modal={modal}>{children}{useSelectHints()}</ConfigProvider>;
 }

@@ -9,6 +9,7 @@ import { StatusTriggerEffects, type StatusCapsuleEffect } from "./StatusTriggerE
 import { statusCapsuleStage, type CapsuleProgress } from "./statusCapsuleStage";
 import "./statusPopover.css";
 import "./statusCapsuleMorph.css";
+import "../styles/version-capsule.css";
 
 export type { CapsuleProgress } from "./statusCapsuleStage";
 
@@ -73,7 +74,7 @@ export function StatusPopover({ open, onOpenChange, onRequestClose, onTriggerClo
   content: ReactNode | ((close: () => void, visible: boolean) => ReactNode);
   className?: string;
   disabled?: boolean;
-  placement?: "bottomLeft" | "bottomRight";
+  placement?: "bottomLeft" | "bottomRight" | "topLeft" | "topRight";
   effect?: StatusCapsuleEffect;
   activity?: CapsuleProgress;
   flowContent?: boolean;

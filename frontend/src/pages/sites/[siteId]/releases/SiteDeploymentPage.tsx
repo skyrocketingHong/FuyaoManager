@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useCurrentSite } from '../../../../components/layout/SiteBoundary';
-import { PageTabs, usePageHeader } from '../../../../components/PageHeader';
+import { PageTabs, usePageHeader } from 'manager-ui/forms';
 import { parseContentTarget } from '../../../../lib/api/content-workflow';
 import { t, type MessageKey } from '../../../../lib/i18n/index';
 import { queryValue, usePageQuery } from '../../../../lib/navigation/query';

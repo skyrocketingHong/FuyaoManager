@@ -1,3 +1,4 @@
+import { contentCountItems } from '../../lib/admin/presentation';
 /**
  * SitesPage: the platform-scope landing page. Lists the caller's sites with
  * provisioning state, offers in-browser site creation (basics, theme pick,
@@ -28,15 +29,14 @@ import {
 	subscribeSiteList,
 	upsertSite
 } from '../../lib/sites/site-list';
-import { usePageHeader } from '../../components/PageHeader';
-import PageLoading from '../../components/PageLoading';
-import DataTable from '../../components/DataTable';
-import StatusTag, { type StatusKind } from '../../components/StatusTag';
-import { Panel, TablePanel } from '../../components/Panel';
-import CaddyIcon from '../../components/CaddyIcon';
-import ContentStatistics from '../../components/ContentStatistics';
+import { ActionButton, RefreshButton, RetryButton } from 'manager-ui/buttons';
+import { Panel, TablePanel } from 'manager-ui/cards';
+import { usePageHeader } from 'manager-ui/forms';
+import { CaddyIcon, PageLoading, StatusTag } from 'manager-ui/indicators';
+import type { StatusKind } from 'manager-ui/indicators';
+import { DataTable } from 'manager-ui/tables';
+import { ContentStatistics } from 'manager-ui/indicators';
 import { getPlatformContent } from '../../lib/api/content';
-import ActionButton, { RefreshButton, RetryButton } from '../../components/ActionButton';
 import { discardDraftOptions, useConfirmDialog } from '../../lib/ui/confirmation';
 import { useUnsavedGuard } from '../../lib/editing/useUnsavedGuard';
 import { useFeedback } from '../../lib/ui/feedback';
@@ -330,7 +330,7 @@ export default function SitesPage() {
 					/>
 				)}
 				{library.data ? (
-					<ContentStatistics counts={library.data.counts} />
+					<ContentStatistics items={contentCountItems(library.data.counts)} />
 				) : library.loading ? (
 					<PageLoading spec="section" />
 				) : (

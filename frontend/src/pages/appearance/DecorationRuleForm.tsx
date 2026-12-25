@@ -1,7 +1,7 @@
 // Form and validation adapted from robot-platform/modules/frontend-appearance/ui/src/DecorationRuleForm.tsx.
 import { useId, useState, type FormEvent } from 'react';
 import { Input, Modal, Select } from 'antd';
-import { CalendarIntervalEditor, calendarIntervalLabel } from '../../components/CalendarIntervalEditor';
+import { CalendarIntervalEditor, calendarIntervalLabel, type CalendarI18n } from 'manager-ui/forms';
 import { newCalendarInterval } from 'fuyao-decorations/calendar';
 import { effectLabel, presetLabel, type DecorationEffect } from '../../lib/ui/decorationCatalog';
 import { useUnsavedGuard } from '../../lib/editing/useUnsavedGuard';
@@ -32,9 +32,9 @@ function initialSchedule(mode: Mode): DecorationSchedule {
 	}
 }
 
-export function decorationScheduleLabel(schedule: DecorationSchedule): string {
+export function decorationScheduleLabel(schedule: DecorationSchedule, calendarI18n?: CalendarI18n): string {
 	switch (schedule.mode) {
-		case 'calendar': return calendarIntervalLabel(schedule);
+		case 'calendar': return calendarIntervalLabel(schedule, calendarI18n);
 		case 'always': return t('decoration.schedule.always');
 		case 'holiday': return t(`decoration.holiday.${schedule.holiday}`);
 		case 'solar-term': return t(`decoration.solarTerm.${schedule.term}`);

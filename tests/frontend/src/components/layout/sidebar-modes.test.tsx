@@ -174,7 +174,10 @@ describe('sidebar modes', () => {
 		expect(navigation.firstElementChild).toBe(toggle);
 		expect(brand).not.toBeNull();
 		expect(document.getElementById(toggle.getAttribute('aria-controls')!)?.contains(entry)).toBe(true);
-		expect(footer.lastElementChild).toBe(screen.getByRole('button', { name: 'alice' }));
+		const accountButton = screen.getByRole('button', { name: 'alice' });
+		expect(accountButton.nextElementSibling).toBe(footer.lastElementChild);
+		expect(footer.lastElementChild?.classList.contains('sidebar-version')).toBe(true);
+		expect(footer.lastElementChild?.querySelector('.version-capsule[aria-haspopup="dialog"]')).not.toBeNull();
 		expect(topbar.querySelector('img[src="/favicon.svg"]')).toBeNull();
 		expect(localStorage.getItem(sidebarModeStorageKey)).toBeNull();
 

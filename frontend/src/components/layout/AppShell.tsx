@@ -27,13 +27,13 @@ import {
 	siteNavGroups,
 	platformNavGroups
 } from '../../lib/navigation/index';
-import { PageHeaderProvider } from '../PageHeader';
+import { PageHeaderProvider } from 'manager-ui/forms';
+import { CaddyIcon } from 'manager-ui/indicators';
 import type { SidebarNavGroup, SidebarNavItem } from './SidebarNav';
 import type { SidebarAction } from './SidebarActions';
 import TopBar from './TopBar';
 import { ProgressiveBlur } from './ProgressiveBlur';
 import { usePlatformDecoration } from '../decoration/PlatformDecoration';
-import CaddyIcon from '../CaddyIcon';
 import Sidebar from './Sidebar';
 import { useDesktopSidebarMode, useNarrowSidebar } from './sidebarMode';
 import { allowSitePage } from '../../lib/navigation/workspace';
@@ -220,7 +220,6 @@ export default function AppShell({ children }: { children: ReactNode }) {
 						navigationSlot={sidebarButton}
 						scopeSlot={scopeSlot}
 						decorationSlot={decoration.control}
-						pageName={pageName}
 					/>
 					<div className="workspace-surface" inert={showingOverlay}>
 						<Layout.Content id="workspace" ref={workspaceRef} tabIndex={-1} aria-label={pageName} className="shell-content">

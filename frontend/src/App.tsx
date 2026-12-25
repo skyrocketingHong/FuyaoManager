@@ -42,7 +42,7 @@ import SiteConfigPage from './pages/sites/[siteId]/config/SiteConfigPage';
 import AlbumsPage from './pages/content/albums/AlbumsPage';
 import FootprintsPage from './pages/content/footprints/FootprintsPage';
 import SiteDeploymentPage from './pages/sites/[siteId]/releases/SiteDeploymentPage';
-import { RetryButton } from './components/ActionButton';
+import { RetryButton } from 'manager-ui/buttons';
 import PageBoundary from './components/PageBoundary';
 
 function LegacyDeploymentRedirect({ tab }: { tab: 'theme' | 'builds' }) {

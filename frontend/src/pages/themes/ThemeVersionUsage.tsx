@@ -1,11 +1,10 @@
 import { useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { Alert, Empty } from 'antd';
-import AnchoredDrawer from '../../components/AnchoredDrawer';
-import type { DrawerMotionOrigin } from '../../components/useAnchoredDrawerMotion';
-import { RetryButton } from '../../components/ActionButton';
-import PageLoading from '../../components/PageLoading';
-import VersionText from '../../components/VersionText';
+import { RetryButton } from 'manager-ui/buttons';
+import { AnchoredDrawer } from 'manager-ui/forms';
+import { PageLoading, VersionText } from 'manager-ui/indicators';
+import type { DrawerMotionOrigin } from 'manager-ui/motion/useAnchoredDrawerMotion';
 import { useAdminQuery } from '../../lib/admin/requests';
 import { getThemeVersionUsage, type Theme, type ThemeVersionReference } from '../../lib/api/management';
 import { t, type MessageKey } from '../../lib/i18n/index';

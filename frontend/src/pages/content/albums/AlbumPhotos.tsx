@@ -6,17 +6,16 @@
  */
 import { useMemo, useState, type RefObject } from 'react';
 import { type MenuProps, type TableRef } from 'antd';
-import AnchoredMenu from '../../../components/AnchoredMenu';
-import DataTable, { compareTableValues } from '../../../components/DataTable';
-import { ReorderFeedback, ReorderHandle } from '../../../components/ReorderHandle';
-import StatusTag from '../../../components/StatusTag';
-import { TablePanel } from '../../../components/Panel';
+import { ReorderFeedback, ReorderHandle, useReorder } from 'manager-ui/buttons';
+import { TablePanel } from 'manager-ui/cards';
+import { AnchoredMenu } from 'manager-ui/forms';
+import { StatusTag } from 'manager-ui/indicators';
+import { DataTable, compareTableValues } from 'manager-ui/tables';
 import Icon from '../../../components/icons/Icon';
 import type { ModalMotionOrigin } from '../../../components/useAnchoredModalMotion';
 import type { ContentTarget } from '../../../lib/api/content';
 import type { AlbumPhotoEntry } from '../../../lib/api/management';
 import { t } from '../../../lib/i18n/index';
-import { useReorder } from '../../../lib/ui/useReorder';
 import { AlbumLightbox, AlbumLightboxTrigger } from './AlbumLightbox';
 import { cameraFacts, formatPhotoCoordinates, photoId } from './albumPhoto';
 

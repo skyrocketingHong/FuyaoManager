@@ -1,4 +1,4 @@
-import { InlineMeta } from '../../../../components/Metadata';
+import { InlineMeta } from 'manager-ui/indicators';
 import { Typography } from 'antd';
 import type { BuildTask } from '../../../../lib/api/management';
 import { t, type MessageKey } from '../../../../lib/i18n/index';

@@ -1,15 +1,15 @@
 import { useEffect, useState } from 'react';
 import { version as productVersion, buildNumber } from '../../../package.json';
 import { displayVersion } from '../../lib/updates/version.mjs';
-import VersionPopover from './VersionPopover';
-import VersionText from '../VersionText';
+import { StatusPopover } from 'manager-ui/operationbar';
+import { VersionText } from 'manager-ui/indicators';
 import { api } from '../../lib/api/client';
 import { t } from '../../lib/i18n/index';
 
 const version = displayVersion(productVersion);
 type RuntimeVersion = { version: string; buildNumber?: string; commit: string };
 
-export default function PlatformVersion({ pageName }: { pageName?: string }) {
+export default function PlatformVersion({ compact = false }: { compact?: boolean }) {
 	const [open, setOpen] = useState(false);
 	const [runtime, setRuntime] = useState<RuntimeVersion>();
 	const [failed, setFailed] = useState(false);
@@ -29,45 +29,38 @@ export default function PlatformVersion({ pageName }: { pageName?: string }) {
 	}, [open, runtime]);
 
 	return (
-		<VersionPopover
-			open={open}
-			loading={loading}
-			onOpenChange={(next) => {
-				if (next) setFailed(false);
-				setOpen(next);
-			}}
-			label={t('common.versionDetails', { version })}
-			content={
-				<div className="version-facts" aria-busy={loading}>
-					{pageName && <span>{pageName}</span>}
-					<span>
-						{t('updates.appLabel')} <VersionText>{version} ({buildNumber})</VersionText>
-					</span>
-					{runtime ? (
-						<>
+		<div className={compact ? 'sidebar-version sidebar-version--compact' : 'sidebar-version'}>
+			<StatusPopover
+				placement="topLeft"
+				open={open}
+				onOpenChange={(next) => {
+					if (next) setFailed(false);
+					setOpen(next);
+				}}
+				className="version-capsule"
+				label={t('common.versionDetails', { version })}
+				content={
+					<div className="version-popover-content">
+						<div className="version-facts" aria-busy={loading}>
 							<span>
-								{t('updates.backendLabel')} <VersionText>{displayVersion(runtime.version)}{runtime.buildNumber && ` (${runtime.buildNumber})`}</VersionText>
+								{t('updates.appLabel')} <VersionText>{version} ({buildNumber})</VersionText>
 							</span>
-							<VersionText>{runtime.commit}</VersionText>
-						</>
-					) : (
-						<span>{t(failed ? 'updates.versionUnknown' : 'common.loading')}</span>
-					)}
-				</div>
-			}
-		>
-			<span className="version-badge-label topbar-version-caption">
-				<span>{t('updates.versionTag')}</span>
-				{loading && (
-					<span className="topbar-version-wave" aria-hidden="true">
-						<i />
-						<i />
-						<i />
-						<i />
-					</span>
-				)}
-			</span>
-			<VersionText>{version}</VersionText>
-		</VersionPopover>
+							{runtime ? (
+								<>
+									<span>
+										{t('updates.backendLabel')} <VersionText>{displayVersion(runtime.version)}{runtime.buildNumber && ` (${runtime.buildNumber})`}</VersionText>
+									</span>
+									<VersionText>{runtime.commit}</VersionText>
+								</>
+							) : (
+								<span>{t(failed ? 'updates.versionUnknown' : 'common.loading')}</span>
+							)}
+						</div>
+					</div>
+				}
+			>
+				<span>{t('updates.versionTag')}</span><VersionText>{version}</VersionText>
+			</StatusPopover>
+		</div>
 	);
 }

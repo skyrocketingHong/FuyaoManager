@@ -3,13 +3,13 @@ import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Alert, Button, Input, Typography, type TableRef } from 'antd';
 import { useFeedback } from '../../../lib/ui/feedback';
-import { useTableEditMotion, useTableRowMotion } from '../../../lib/ui/useTableRowMotion';
+import { timeText } from '../../../lib/admin/presentation';
+import { RetryButton } from 'manager-ui/buttons';
+import { TablePanel } from 'manager-ui/cards';
+import { StatusTag } from 'manager-ui/indicators';
+import { DataTable, tableScrollContent, useTableEditMotion, useTableRowMotion } from 'manager-ui/tables';
 import { useConfirmDialog } from '../../../lib/ui/confirmation';
 import Trans from '../../../components/i18n/Trans';
-import DataTable, { tableScrollContent } from '../../../components/DataTable';
-import { timeText } from '../../../components/Widgets';
-import StatusTag from '../../../components/StatusTag';
-import { TablePanel } from '../../../components/Panel';
 import { useContentScope } from '../../../components/ContentScopeProvider';
 import { useAdminBatches, useAdminQuery } from '../../../lib/admin/requests';
 import { currentAuthGeneration } from '../../../lib/api/client';
@@ -29,7 +29,6 @@ import {
 import { apiErrorKey } from '../../../lib/i18n/errors';
 import { t } from '../../../lib/i18n/index';
 import { selectedTableSort, sortColumn } from '../../../lib/table-sort';
-import { RetryButton } from '../../../components/ActionButton';
 
 import { postRouteKey } from './postRoute';
 import { preparePostTitleTransition } from './postTitleTransition';

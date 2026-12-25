@@ -7,12 +7,11 @@
  */
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Alert, Button, Input, Modal, Space } from 'antd';
-import { RetryButton } from '../../components/ActionButton';
+import { RetryButton } from 'manager-ui/buttons';
+import { Panel } from 'manager-ui/cards';
+import { PageLoading, StatusTag } from 'manager-ui/indicators';
 import AMapFrame from '../../components/AMapFrame';
 import Trans from '../../components/i18n/Trans';
-import PageLoading from '../../components/PageLoading';
-import { Panel } from '../../components/Panel';
-import StatusTag from '../../components/StatusTag';
 import { ApiError, isTemporaryReadFailure } from '../../lib/api/client';
 import { getPlatformAMap, putPlatformAMap, type PlatformAMap } from '../../lib/api/content';
 import { apiErrorKey } from '../../lib/i18n/errors';

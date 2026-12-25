@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { App as AntApp, ConfigProvider } from 'antd';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
-import ActionButton from '../../../../frontend/src/components/ActionButton';
+import { ActionButton } from 'manager-ui/buttons';
 import { useFeedback } from '../../../../frontend/src/lib/ui/feedback';
 
 afterEach(cleanup);
@@ -40,23 +40,27 @@ it('replaces the channel for one operation and clears notices when only their so
 	await waitFor(() => expect(screen.queryByText('Operation saved')).toBeNull());
 });
 
-it('retains the action and focus when a disabled reason appears and blocks activation', () => {
+it('blocks activation with native disabled state and focusable reason hint when a disabled reason appears', () => {
 	const onClick = vi.fn();
 	const { rerender } = render(<ActionButton onClick={onClick}>Deploy</ActionButton>);
 	const action = screen.getByRole('button', { name: 'Deploy' });
-	action.focus();
 	fireEvent.click(action);
 	expect(onClick).toHaveBeenCalledOnce();
 
 	rerender(<ActionButton onClick={onClick} disabledReason="Validate the draft first">Deploy</ActionButton>);
-	expect(screen.getByRole('button', { name: 'Deploy' })).toBe(action);
-	expect(document.activeElement).toBe(action);
-	expect(action.getAttribute('aria-disabled')).toBe('true');
-	expect(document.getElementById(action.getAttribute('aria-describedby')!)?.textContent).toBe('Validate the draft first');
-	fireEvent.click(action);
+	const blocked = screen.getByRole('button', { name: 'Deploy' }) as HTMLButtonElement;
+	const hint = document.querySelector<HTMLElement>('.action-button-hint')!;
+	expect(blocked.disabled).toBe(true);
+	expect(hint.getAttribute('tabindex')).toBe('0');
+	expect(document.getElementById(hint.getAttribute('aria-describedby')!)?.textContent).toBe('Validate the draft first');
+	hint.focus();
+	expect(document.activeElement).toBe(hint);
+	fireEvent.click(blocked);
 	expect(onClick).toHaveBeenCalledOnce();
 
 	rerender(<ActionButton onClick={onClick}>Deploy</ActionButton>);
-	fireEvent.click(action);
+	const enabled = screen.getByRole('button', { name: 'Deploy' }) as HTMLButtonElement;
+	expect(enabled.disabled).toBe(false);
+	fireEvent.click(enabled);
 	expect(onClick).toHaveBeenCalledTimes(2);
 });

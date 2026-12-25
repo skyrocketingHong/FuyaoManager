@@ -4,9 +4,9 @@ import { Alert, Button, Input, Typography, type TableRef } from 'antd';
 import { useFeedback } from '../../../lib/ui/feedback';
 import Icon from '../../../components/icons/Icon';
 import { useContentScope } from '../../../components/ContentScopeProvider';
-import DataTable from '../../../components/DataTable';
-import { useTableRowMotion } from '../../../lib/ui/useTableRowMotion';
-import { TablePanel } from '../../../components/Panel';
+import { RetryButton } from 'manager-ui/buttons';
+import { TablePanel } from 'manager-ui/cards';
+import { DataTable, useTableRowMotion } from 'manager-ui/tables';
 import { usePostWorkspaceHeader } from './PostWorkspaceTabs';
 import PostSearchEmpty from './PostSearchEmpty';
 import {
@@ -20,7 +20,6 @@ import { useUnsavedGuard } from '../../../lib/editing/useUnsavedGuard';
 import { apiErrorKey } from '../../../lib/i18n/errors';
 import { isTemporaryReadFailure } from '../../../lib/api/client';
 import { t, type MessageKey } from '../../../lib/i18n/index';
-import { RetryButton } from '../../../components/ActionButton';
 
 function legacyPath(file: File): string | undefined {
 	if (!file.webkitRelativePath) return undefined;

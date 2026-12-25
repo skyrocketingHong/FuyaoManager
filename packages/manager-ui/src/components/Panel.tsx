@@ -3,7 +3,9 @@ import clsx from "clsx";
 import { Card } from "antd";
 import { StandardCard, StandardCardHeader, type StandardCardHeaderProps } from "./StandardCard";
 import { LoadingState } from "./LoadingState";
+import { useUiDefaults } from "./hostDefaults";
 import { cardRows } from "../layout/workspaceLayout";
+import "../styles/panel.css";
 
 export type CardVariant = "info" | "telemetry" | "media" | "map" | "control" | "table" | "form";
 export type PanelLayout = "standard" | "classic";
@@ -18,6 +20,7 @@ type PanelProps = StandardCardHeaderProps & {
   /** Classic body without extra body wrapper when true; defaults to classic non-flush body. */
   flush?: boolean;
   loadingLabel?: string;
+  role?: string;
 };
 
 /** Publishes the classic list heading's height so the column header pins flush below it. */
@@ -86,6 +89,10 @@ function usePanelRows<T extends HTMLElement>(hasHeading: boolean, snapRows = tru
     if (!card || typeof ResizeObserver === "undefined") return;
     const body = card.querySelector<HTMLElement>(":scope > .ant-card-body, :scope > .table-panel-content");
     if (!body) return;
+    if (!hasHeading) {
+      body.style.removeProperty("--panel-heading-block");
+      return;
+    }
     const head = body.querySelector<HTMLElement>(":scope > .standard-card-heading");
     const measure = () => {
       const styles = getComputedStyle(card);
@@ -97,6 +104,8 @@ function usePanelRows<T extends HTMLElement>(hasHeading: boolean, snapRows = tru
         card.style.setProperty("--panel-rows", String(cardRows(height, unit, gap)));
       }
       card.style.setProperty("--standard-card-header-block", `${head?.offsetHeight ?? 0}px`);
+      if (head) body.style.setProperty("--panel-heading-block", `${head.offsetHeight}px`);
+      else body.style.removeProperty("--panel-heading-block");
     };
     const observer = new ResizeObserver(measure);
     observer.observe(body);
@@ -108,13 +117,14 @@ function usePanelRows<T extends HTMLElement>(hasHeading: boolean, snapRows = tru
 }
 
 export function Panel(props: PanelProps) {
-  const { variant = "info", className, children, loading, loadingLabel, layout = "standard", flush, ...heading } = props;
+  const defaults = useUiDefaults();
+  const { variant = "info", className, children, loading, loadingLabel, layout = "standard", flush, role, ...heading } = props;
   const ref = usePanelRows<HTMLDivElement>(!!(heading.title || heading.actions || heading.tags || heading.version), layout === "standard");
-  if (layout === "classic") return <ClassicPanel {...props} />;
+  if (layout === "classic") return <ClassicPanel {...props} loadingLabel={loadingLabel ?? defaults.labels?.loading} />;
   const flushBody = flush ?? true;
   return (
     <StandardCard ref={ref} className={clsx("panel", `panel--${variant}`, className)}
-      data-card-template={variant} flush={flushBody} loading={loading} loadingLabel={loadingLabel} {...heading}>
+      data-card-template={variant} flush={flushBody} loading={loading} loadingLabel={loadingLabel ?? defaults.labels?.loading} role={role ?? (heading.title ? "region" : undefined)} {...heading}>
       {children}
     </StandardCard>
   );

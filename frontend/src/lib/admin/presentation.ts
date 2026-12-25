@@ -1,6 +1,8 @@
 import { i18nSnapshot, t, type MessageKey } from '../i18n/index';
 import { formatTime } from '../time/index';
 import type { Site } from '../api/management';
+import type { ContentCounts } from '../api/content';
+import type { ContentStatisticItem } from 'manager-ui/indicators';
 
 export function timeText(value: string | null): string {
 	if (!value) return t('admin.never');
@@ -120,4 +122,12 @@ export function bytes(value?: number) {
 	return (
 		value.toLocaleString(i18nSnapshot().locale, { maximumFractionDigits: 2 }) + ' ' + units[unit]
 	);
+}
+
+export function contentCountItems(counts: ContentCounts): ContentStatisticItem[] {
+	return (['posts', 'albums', 'photos', 'places', 'friends'] as const).map((key) => ({
+		key,
+		label: t(`content.count.${key}` as MessageKey),
+		value: counts[key]
+	}));
 }

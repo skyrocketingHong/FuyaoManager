@@ -4,7 +4,7 @@ import { App, ConfigProvider } from 'antd';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { CalendarIntervalEditor } from '../../../../../frontend/src/components/CalendarIntervalEditor';
+import { CalendarIntervalEditor } from 'manager-ui/forms';
 import { calendarStartDate, type CalendarInterval } from 'fuyao-decorations/calendar';
 import DecorationSettings from '../../../../../frontend/src/pages/appearance/DecorationSettings';
 import { setLocale } from '../../../../../frontend/src/lib/i18n/index';

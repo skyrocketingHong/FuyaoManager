@@ -13,7 +13,7 @@ import {
 	PageTabs,
 	usePageHeader,
 	usePageHeaderContent
-} from '../../../../frontend/src/components/PageHeader';
+} from 'manager-ui/forms';
 
 beforeAll(() => {
 	if (!window.matchMedia) {

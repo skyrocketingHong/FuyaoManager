@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import AiAction from '../../../../frontend/src/components/AiAction';
+import { AiAction } from 'manager-ui/buttons';
 import { ApiError } from '../../../../frontend/src/lib/api/client';
 import { i18nSnapshot, setLocale } from '../../../../frontend/src/lib/i18n/index';
 

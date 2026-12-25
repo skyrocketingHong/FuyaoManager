@@ -1,3 +1,4 @@
+import '../../frontend/src/lib/uiDefaults';
 /**
  * Shared vitest setup: jsdom lacks ResizeObserver (required by antd v6
  * rc-component observers) and matchMedia (required by antd theming).

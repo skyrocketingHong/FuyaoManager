@@ -8,6 +8,7 @@ import { DataTable } from '../src/components/DataTable';
 import { PageHeaderProvider, PageTabs, usePageHeader, usePageHeaderContent } from '../src/components/HeaderSlots';
 import { VersionBadge } from '../src/components/VersionBadge';
 import { VersionText } from '../src/components/VersionText';
+import { ProgressBar } from '../src/components/ProgressBar';
 
 describe('ActionButton', () => {
 	it('uses native disabled button in default disable blockMode', () => {
@@ -131,5 +132,14 @@ describe('VersionBadge', () => {
 		const dialogs = await screen.findAllByRole('dialog');
 		expect(dialogs.some((d) => d.textContent?.includes('提交 abc'))).toBe(true);
 		expect(<VersionText>{null}</VersionText>).toBeTruthy();
+	});
+});
+
+describe('ProgressBar', () => {
+	it('clamps percent and exposes an accessible label with the library track classes', () => {
+		const { container } = render(<ProgressBar percent={135} label="更新进度" status="active" />);
+		expect(container.querySelector('.manager-progress-bar .ant-progress')).not.toBeNull();
+		expect(container.querySelector('.ant-progress-track')?.getAttribute('style')).toContain('100%');
+		expect(container.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')).toBe('100');
 	});
 });

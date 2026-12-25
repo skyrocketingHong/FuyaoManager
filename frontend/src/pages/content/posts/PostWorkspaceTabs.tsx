@@ -1,6 +1,7 @@
 import { createContext, useContext, type ReactNode, type Ref } from 'react';
 import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { PageTabs, usePageHeader, type PageHeaderContent } from '../../../components/PageHeader';
+import { PageTabs, usePageHeader } from 'manager-ui/forms';
+import type { PageHeaderContent } from 'manager-ui/forms';
 import { t } from '../../../lib/i18n/index';
 import { tabDestination } from '../../../lib/navigation/query';
 import type { SelectionInput } from '../../../lib/ui/selectionMotion';

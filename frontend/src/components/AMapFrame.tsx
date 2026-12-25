@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Alert } from 'antd';
 import { t } from '../lib/i18n/index';
-import PageLoading from './PageLoading';
-import { RetryButton } from './ActionButton';
+import { RetryButton } from 'manager-ui/buttons';
+import { PageLoading } from 'manager-ui/indicators';
 import './amap-frame.css';
 
 export type MapPosition = [lng: number, lat: number];

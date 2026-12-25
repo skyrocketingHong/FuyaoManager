@@ -159,7 +159,7 @@ describe('PageBoundary', () => {
 		expect(topBarActions.getByRole('button', { name: saveName })).toBeDefined();
 		const shellParts = [
 			'.app-shell', '.app-sider', '.sidebar-brand a', '.sidebar-account',
-			'.topbar', '.topbar-version', '#workspace'
+			'.topbar', '.sidebar-version .version-capsule', '#workspace'
 		].map((selector) => ({ selector, element: document.querySelector(selector) }));
 		const expectPersistentShell = () => {
 			for (const { selector, element } of shellParts) {

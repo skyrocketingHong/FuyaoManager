@@ -13,7 +13,7 @@ import shellCss from '../../../../frontend/src/styles/shell.css?raw';
 import baseCss from '../../../../frontend/src/styles/base.css?raw';
 import statusbarCss from '../../../../frontend/src/styles/statusbar/statusbar.css?raw';
 import pagesCss from '../../../../frontend/src/styles/pages.css?raw';
-import { TablePanel } from '../../../../frontend/src/components/Panel';
+import { TablePanel } from 'manager-ui/cards';
 
 function rule(css: string, selector: string) {
 	return [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)]
@@ -54,12 +54,12 @@ it('pins the column header below the toolbar and below a list heading', () => {
 		)
 	).toContain('top: var(--table-head-top, var(--scroll-edge-depth))');
 	expect(rule(desktopPages, '.shell-content .table-panel-content')).toContain('--panel-sticky-base: var(--scroll-edge-depth)');
-	const heading = rule(pagesCss, '.table-panel-content > .panel-heading');
+	const heading = rule(pagesCss, '.table-panel-content > .standard-card-heading');
 	expect(heading).toContain('top: var(--panel-sticky-base, 0px)');
 	expect(heading).not.toMatch(/margin-(?:bottom|block)/);
 	expect(rule(pagesCss, '.shell-content .table-panel-content:has(> .data-table)')).toContain('overflow: clip');
 	expect(
-		rule(pagesCss, '.table-panel-content > .panel-heading ~ .data-table:not(:has(.ant-table-scroll-horizontal))')
+		rule(pagesCss, '.table-panel-content > .standard-card-heading ~ .data-table:not(:has(.ant-table-scroll-horizontal))')
 	).toContain('--table-head-top: calc(var(--panel-sticky-base, 0px) + var(--panel-heading-block, 0px))');
 });
 

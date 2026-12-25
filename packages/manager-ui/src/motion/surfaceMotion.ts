@@ -1,4 +1,6 @@
 import { linear, motion, spring, standard, timing, type Kind, type Motion } from "./motionTokens";
+const cssSupports = (property: string, value: string) => typeof CSS !== "undefined" && typeof CSS.supports === "function" ? CSS.supports(property, value) : false;
+
 
 export const surfaceSelector = [
   ".ant-dropdown", ".ant-dropdown-menu-submenu-popup", ".ant-select-dropdown", ".ant-picker-dropdown",
@@ -71,7 +73,7 @@ function follow(el: HTMLElement, kind: Kind, t: Motion, duration: number) {
   if (kind === "preview") {
     const easing = linear(spring(640, 38, 360));
     el.querySelectorAll(buttons).forEach(button => effects.push(button.animate([{ scale: .7 }, { scale: 1 }],
-      { duration: 360 * t.speed, delay: t.stagger * t.speed, easing: CSS.supports("animation-timing-function", easing) ? easing : standard, fill: "backwards" })));
+      { duration: 360 * t.speed, delay: t.stagger * t.speed, easing: cssSupports("animation-timing-function", easing) ? easing : standard, fill: "backwards" })));
   }
   return effects;
 }

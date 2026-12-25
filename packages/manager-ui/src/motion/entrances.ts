@@ -1,6 +1,8 @@
 import { kinds, motion, stagger, standard, timing, type Kind } from "./motionTokens";
 import { surfaceMotion, surfaceSelector } from "./surfaceMotion";
 import "./entrance.css";
+const cssSupports = (property: string, value: string) => typeof CSS !== "undefined" && typeof CSS.supports === "function" ? CSS.supports(property, value) : false;
+
 
 const groups = "tbody,ul,ol,[role=list],[data-motion-list]";
 const item = "tbody > tr:not(.ant-table-measure-row),ul > li,ol > li,[role=listitem],[data-motion-list] > *";
@@ -232,7 +234,7 @@ export function observeEntrances() {
       }
       if (!el.matches([local,item,cards].join(",")) || el.hidden || el.closest("[hidden],.ant-tabs-tabpane-hidden")) continue;
       if (el.matches(".ant-tabs-tabpane:not(.ant-tabs-tabpane-active)")) continue;
-      if (el.matches("[data-motion-fold]") && CSS.supports("interpolate-size", "allow-keywords")) {
+      if (el.matches("[data-motion-fold]") && cssSupports("interpolate-size", "allow-keywords")) {
         recent.set("accordion", el);
         continue;
       }

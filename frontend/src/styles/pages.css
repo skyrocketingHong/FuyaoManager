@@ -76,6 +76,7 @@
 
 	.shell-content .table-panel-content {
 		--panel-sticky-base: var(--scroll-edge-depth);
+	--table-panel-column-inset: var(--panel-sticky-base);
 	}
 
 	/* A short page fills the room between the workspace spacers. */
@@ -393,25 +394,19 @@
    (robot-platform libraries/ui-sdk/src/card.css). --panel-sticky-base is
    the pin offset of that host (the workspace sets it below the bar's blur
    zone on desktop; a drawer body scrolls from its own top edge). */
-.table-panel-content > .panel-heading {
+.table-panel-content > .standard-card-heading {
 	position: sticky;
 	top: var(--panel-sticky-base, 0px);
 	z-index: 3;
-	min-block-size: 36px;
-	padding: var(--space-1) var(--space-3);
-	border-block-end: 1px solid var(--border);
-	border-start-start-radius: var(--table-panel-inner-radius);
-	border-start-end-radius: var(--table-panel-inner-radius);
-	corner-shape: var(--surface-corner-shape);
-	background: var(--card);
 }
 
 /* The table header follows the pinned list heading, not the scroll edge:
  * TablePanel measures the heading's block into --panel-heading-block
  * (robot-platform libraries/ui/Panel.tsx) and the header pins right below
  * it. Tables with their own sideways viewport keep Ant Design's header. */
-.table-panel-content > .panel-heading ~ .data-table:not(:has(.ant-table-scroll-horizontal)) {
+.table-panel-content > .standard-card-heading ~ .data-table:not(:has(.ant-table-scroll-horizontal)) {
 	--table-head-top: calc(var(--panel-sticky-base, 0px) + var(--panel-heading-block, 0px));
+	--table-panel-column-inset: calc(var(--panel-sticky-base, 0px) + var(--panel-heading-block, 0px));
 }
 
 .panel-heading h2,
@@ -438,7 +433,7 @@
 }
 
 .table-panel-content:has(> .data-table),
-.table-panel-content:has(> .panel-heading) {
+.table-panel-content:has(> .standard-card-heading) {
 	--table-panel-border-width: 1px;
 	--table-panel-radius: var(--radius-lg);
 	--table-panel-inner-radius: max(var(--radius-sm), calc(var(--table-panel-radius) - var(--table-panel-border-width)));
@@ -457,7 +452,7 @@
 .table-panel-content > .data-table .ant-table-container::after,
 .table-panel-content > .data-table .ant-table-container > :is(.ant-table-content, .ant-table-header, .ant-table-body) > table,
 .table-panel-content > .data-table .ant-table-container > :is(.ant-table-content, .ant-table-header) > table > thead > tr:first-child > :is(th, td),
-.table-panel-content:has(> .panel-heading) > .data-table {
+.table-panel-content:has(> .standard-card-heading) > .data-table {
 	border-start-start-radius: 0;
 	border-start-end-radius: 0;
 }

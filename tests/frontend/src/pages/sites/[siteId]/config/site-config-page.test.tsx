@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { App as AntApp, ConfigProvider } from 'antd';
 import { createMemoryRouter, Outlet, RouterProvider, useLocation } from 'react-router-dom';
-import { PageHeaderProvider, usePageHeaderContent } from '../../../../../../../frontend/src/components/PageHeader';
+import { PageHeaderProvider, usePageHeaderContent } from 'manager-ui/forms';
 import SiteConfigPage from '../../../../../../../frontend/src/pages/sites/[siteId]/config/SiteConfigPage';
 import * as management from '../../../../../../../frontend/src/lib/api/management';
 import { setLocale } from '../../../../../../../frontend/src/lib/i18n/index';
@@ -193,8 +193,8 @@ it('locks editing during a save and clears the draft after the canonical reply',
 	expect(
 		within(screen.getByTestId('topbar')).getByRole('button', {
 			name: /Save$/
-		}).getAttribute('aria-disabled')
-	).toBe('true');
+		}).getAttribute('disabled')
+	).toBe('');
 });
 
 function completeConfig(): ReturnType<typeof config> {

@@ -1,13 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Button, Empty, Space } from 'antd';
 import { useConfirmDialog } from '../../lib/ui/confirmation';
-import DataTable from '../../components/DataTable';
-import { TablePanel } from '../../components/Panel';
-import StatusTag, { type StatusKind } from '../../components/StatusTag';
-import VersionBadge from '../../components/VersionBadge';
-import VersionText from '../../components/VersionText';
-import { RefreshButton, RetryButton } from '../../components/ActionButton';
-import PageLoading from '../../components/PageLoading';
+import { RefreshButton, RetryButton } from 'manager-ui/buttons';
+import { TablePanel } from 'manager-ui/cards';
+import { PageLoading, StatusTag, VersionBadge, VersionText } from 'manager-ui/indicators';
+import type { StatusKind } from 'manager-ui/indicators';
+import { DataTable } from 'manager-ui/tables';
 import { useAdminQuery } from '../../lib/admin/requests';
 import { ApiError, currentAuthGeneration } from '../../lib/api/client';
 import {

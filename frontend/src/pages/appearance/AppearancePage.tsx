@@ -1,10 +1,10 @@
 // Adapted from robot-platform's modules/frontend-appearance/ui/src/AppearancePage.tsx.
 import { useId, useSyncExternalStore } from 'react';
 import { Button, ColorPicker, Segmented, Select, Slider, Switch } from 'antd';
-import ActionButton from '../../components/ActionButton';
+import { ActionButton } from 'manager-ui/buttons';
+import { Panel } from 'manager-ui/cards';
+import { ViewSwitchLabel, usePageHeader } from 'manager-ui/forms';
 import Icon from '../../components/icons/Icon';
-import { Panel } from '../../components/Panel';
-import { usePageHeader, ViewSwitchLabel } from '../../components/PageHeader';
 import { useNarrowSidebar } from '../../components/layout/sidebarMode';
 import DateTimeSettings from './DateTimeSettings';
 import DecorationSettings from './DecorationSettings';

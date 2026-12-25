@@ -2,7 +2,7 @@
 import { useState, type Key } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import DataTable, { compareTableValues } from '../../../../frontend/src/components/DataTable';
+import { DataTable, compareTableValues } from 'manager-ui/tables';
 import { Temporal } from '../../../../frontend/src/lib/time/temporal';
 
 afterEach(cleanup);

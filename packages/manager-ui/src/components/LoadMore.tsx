@@ -1,4 +1,5 @@
 import { createContext, useContext, useLayoutEffect, useRef } from "react";
+import { useUiDefaults } from "./hostDefaults";
 import { Button, Spin } from "antd";
 import "../styles/load-more.css";
 
@@ -24,7 +25,8 @@ type LoadMoreProps = LoadMoreControls & {
 /** Batched list footer: button, loading indicator and final count share a 40px row and never auto-load. */
 export function LoadMore({ active, loading, onLoad, rows, labels }: LoadMoreProps) {
   const contextLabels = useContext(LoadMoreLabelsContext);
-  const mergedLabels = { ...contextLabels, ...labels };
+  const defaults = useUiDefaults();
+  const mergedLabels = { ...defaults.labels, ...contextLabels, ...labels };
   const footer = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const restoreFocus = useRef(false);

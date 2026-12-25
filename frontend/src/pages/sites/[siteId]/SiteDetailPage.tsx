@@ -25,11 +25,10 @@ import { currentAuthGeneration } from '../../../lib/api/client';
 import { i18nSnapshot, subscribeI18n, t } from '../../../lib/i18n/index';
 import { timeText } from '../../../lib/admin/presentation';
 import { upsertSite } from '../../../lib/sites/site-list';
-import PageLoading from '../../../components/PageLoading';
-import StatusTag from '../../../components/StatusTag';
-import { Panel } from '../../../components/Panel';
+import { ActionButton, RetryButton } from 'manager-ui/buttons';
+import { Panel } from 'manager-ui/cards';
+import { PageLoading, StatusTag } from 'manager-ui/indicators';
 import { useCurrentSite } from '../../../components/layout/SiteBoundary';
-import ActionButton, { RetryButton } from '../../../components/ActionButton';
 
 type ReleaseState =
 	| { kind: 'loading' }

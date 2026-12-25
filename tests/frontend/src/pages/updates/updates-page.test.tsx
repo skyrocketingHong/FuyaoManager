@@ -4,7 +4,7 @@ import { afterAll, afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { App as AntApp, ConfigProvider } from 'antd';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
-import { PageHeaderProvider, usePageHeaderContent } from '../../../../../frontend/src/components/PageHeader';
+import { PageHeaderProvider, usePageHeaderContent } from 'manager-ui/forms';
 import UpdatesPage from '../../../../../frontend/src/pages/updates/UpdatesPage';
 import { setLocale } from '../../../../../frontend/src/lib/i18n/index';
 import * as service from '../../../../../frontend/src/lib/api/updates';
@@ -216,7 +216,7 @@ it('disables deployments while pinned and distinguishes an absent supervisor', a
 	const view = mount();
 	await screen.findByText('Application and supervisor');
 	const install = button('Install latest');
-	expect(install.getAttribute('aria-disabled')).toBe('true');
+	expect(install.getAttribute('disabled')).toBe('');
 	fireEvent.click(install);
 	expect(screen.queryByRole('dialog')).toBeNull();
 	view.unmount();

@@ -2,6 +2,7 @@ import { siGithub } from 'simple-icons';
 import { Tooltip } from 'antd';
 import { t } from '../../lib/i18n/index';
 import AccountMenu from './AccountMenu';
+import PlatformVersion from './PlatformVersion';
 
 export default function SidebarFoot({ compact }: { compact: boolean }) {
 	const repository = t('app.projectRepository');
@@ -24,6 +25,7 @@ export default function SidebarFoot({ compact }: { compact: boolean }) {
 				</a>
 			</Tooltip>
 			<AccountMenu compact={compact} />
+			<PlatformVersion compact={compact} />
 		</footer>
 	);
 }

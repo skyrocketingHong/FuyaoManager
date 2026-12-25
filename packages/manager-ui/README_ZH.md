@@ -35,12 +35,14 @@ export function Example() {
 
 ### 入口
 
-- 根 `"."` 与分类入口 `"/buttons"`、`"/cards"`、`"/tables"`、`"/indicators"`、`"/forms"`（对应 `src/entries/`）。
-- `"/styles.css"`：基础聚合样式与低优先级默认令牌。
+- 根 `"."` 与分类入口 `"/buttons"`、`"/cards"`、`"/tables"`、`"/indicators"`、`"/forms"`、`"/operationbar"`（`StatusPopover`、`StatusCapsule`、`OperationBarItems`、`useToolbarScroll`、`useStatusCapsuleDensity`）、`"/theme"`（`PlatformTheme`、`selectConfig`、`platformThemeVariables`）与 `"/motion"`（`observeEntrances`、`surfaceMotion`、动效令牌与滚动渐隐函数）（对应 `src/entries/`）。
+- `"/styles.css"`：库基础样式、平台表面、控件、状态、面板、表单、反馈与滚动渐隐聚合样式。`PlatformTheme` 自动挂载库进退场与表面动效引擎，并支持 `locale`、`modal`、`reducedMotion`、`extraVariables` 参数。
 - 与源码目录一一对应的深路径：`"./components/*"`、`"./layout/*"`、`"./motion/*"`、`"./operationbar/*"`、`"./theme/*"`、`"./charts/*"`、`"./core/*"`、`"./styles/*"`。
 - 独立 CSS 深路径：`"./motion/*.css"`、`"./operationbar/*.css"`、`"./charts/*.css"`、`"./styles/*"`。
 
-与 FuyaoManager 行为对齐的可选 props（默认值保持机器人平台原行为不变）：
+宿主默认注入：`UiDefaultsProvider` / `setUiDefaultsFallback` 在根部或回退工厂一次提供词典文案、图标、AI 错误格式化与表格动效/分隔默认；`CalendarI18nProvider` / `setCalendarI18nFallback` 提供多语言日历标签。另公开 `ProgressBar`（机器人平台更新进度轨道样式）、`AiAction`、`ContentStatistics`、`ErrorBoundary` 系列视图；`StatusPopover` 支持 `placement="topLeft"` 供页脚/侧栏底部胶囊向上展开。
+
+组件可选 props（默认值保持机器人平台原行为不变）：
 
 - `Panel` / `TablePanel`：`layout="classic"` 使用普通描边卡片与吸顶标题列表结构，测量并写入 `--panel-heading-block`；`contentRef` 暴露列表框节点；`loadingLabel` 本地化加载文案。
 - `DataTable`：`textWrap={false}` 使用单行省略加提示的 `TableText`（默认多行换行）；支持 `loadMore`、`tableRef`、`scrollLabel`、`scrollFade` 与可选 `rowMotion`（配合 `TableMotionScopeContext` 在账号切换时丢弃旧快照）。

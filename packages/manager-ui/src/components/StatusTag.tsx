@@ -1,5 +1,6 @@
 import type { HTMLAttributes, ReactNode } from "react";
 import { Tag } from "antd";
+import "../styles/status.css";
 
 export type StatusTone = "success" | "warning" | "danger" | "info" | "neutral";
 export type StatusKind = StatusTone;

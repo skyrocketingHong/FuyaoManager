@@ -5,6 +5,7 @@ import { TextTable, textColumns } from "./TableText";
 import { LoadMore, type LoadMoreControls, type LoadMoreLabels } from "./LoadMore";
 import { observeScrollEdges } from "../motion/scrollFade";
 import { useTableRowMotion } from "../motion/useTableRowMotion";
+import { useUiDefaults } from "./hostDefaults";
 
 type LegacyTableProps = {
   heads: string[]; rows: ReactNode[][]; empty?: ReactNode;
@@ -103,8 +104,11 @@ export function DataTable<Row extends object>(props: DataTableProps<Row> | Legac
 function TypedDataTable<Row extends object>(props: DataTableProps<Row>) {
   const {
     className, manualSorting = false, columns, tableRef, loadMore, onChange, expandable, onRow,
-    scrollLabel: label, scrollFade = true, textWrap = true, rowMotion = false, ...tableProps
+    scrollLabel: label, scrollFade = true, textWrap: textWrapProp, rowMotion: rowMotionProp, ...tableProps
   } = props;
+  const defaults = useUiDefaults();
+  const textWrap = textWrapProp ?? defaults.dataTableTextWrap ?? true;
+  const rowMotion = rowMotionProp ?? defaults.dataTableRowMotion ?? false;
   const internalRef = useRef<TableRef>(null);
   const ref = tableRef ?? internalRef;
   const sortMotion = rowMotion && !manualSorting && !tableProps.virtual && Boolean(columns);

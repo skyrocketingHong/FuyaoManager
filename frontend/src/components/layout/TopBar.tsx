@@ -1,19 +1,17 @@
 // Adapted from robot-platform/frontend/components/platform/operationbar/TopBar.tsx.
 import type { ReactNode } from 'react';
 import { ConfigProvider } from 'antd';
-import PlatformVersion from './PlatformVersion';
 import { ProgressiveBlur } from './ProgressiveBlur';
-import { usePageHeaderContent } from '../PageHeader';
+import { usePageHeaderContent } from 'manager-ui/forms';
 import { t } from '../../lib/i18n/index';
 import { useToolbarScroll } from './useToolbarScroll';
 
-export default function TopBar({ navigationSlot, scopeSlot, compactNavigation, dismissOverlay, decorationSlot, pageName }: {
+export default function TopBar({ navigationSlot, scopeSlot, compactNavigation, dismissOverlay, decorationSlot }: {
 	navigationSlot?: ReactNode;
 	scopeSlot?: ReactNode;
 	compactNavigation?: boolean;
 	dismissOverlay?: () => void;
 	decorationSlot?: ReactNode;
-	pageName?: string;
 }) {
 	const header = usePageHeaderContent();
 	const toolbar = useToolbarScroll();
@@ -49,9 +47,8 @@ export default function TopBar({ navigationSlot, scopeSlot, compactNavigation, d
 						</div>
 					</div>
 				</div>
-				<div className="topbar-session" inert={!!dismissOverlay}>
+				<div className="topbar-session topbar-fixed" inert={!!dismissOverlay}>
 					{decorationSlot}
-					<PlatformVersion pageName={pageName} />
 				</div>
 			</header>
 		</ConfigProvider>

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { App as AntApp, ConfigProvider } from 'antd';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
-import { PageHeaderProvider, usePageHeaderContent } from '../../../../frontend/src/components/PageHeader';
+import { PageHeaderProvider, usePageHeaderContent } from 'manager-ui/forms';
 import TopBar from '../../../../frontend/src/components/layout/TopBar';
 import UsersPage from '../../../../frontend/src/pages/users/UsersPage';
 import LogsPage from '../../../../frontend/src/pages/logs/LogsPage';
@@ -638,9 +638,8 @@ it('renders UsersPage filters and actions once in the real top bar and keeps the
 	fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
 	await waitFor(() => expect(vi.mocked(service.listUsers)).toHaveBeenCalledTimes(2));
 
-	// The fixed version entry follows page controls in the top bar.
-	const version = screen.getByRole('button', { name: /view build details/i });
-	expect(screen.getByRole('button', { name: 'Create user' }).compareDocumentPosition(version) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+	// Version capsule moved out of the top bar into the sidebar below the account row.
+	expect(document.querySelector('.topbar .version-capsule')).toBeNull();
 
 	// The navigation slot hosts a live button whose click behavior works.
 	const navigationButton = screen.getByRole('button', { name: 'Open navigation' });

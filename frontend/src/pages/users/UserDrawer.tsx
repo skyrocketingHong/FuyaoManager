@@ -1,5 +1,10 @@
-import { DialogTitle } from '../../components/Metadata';
-import { useAnchoredDrawerMotion, type DrawerMotionOrigin } from '../../components/useAnchoredDrawerMotion';
+import { RetryButton } from 'manager-ui/buttons';
+import { Panel, TablePanel } from 'manager-ui/cards';
+import { DialogTitle } from 'manager-ui/forms';
+import { PageLoading, StatusTag } from 'manager-ui/indicators';
+import { useAnchoredDrawerMotion } from 'manager-ui/motion/useAnchoredDrawerMotion';
+import type { DrawerMotionOrigin } from 'manager-ui/motion/useAnchoredDrawerMotion';
+import { DataTable } from 'manager-ui/tables';
 import type { SurfaceInput } from '../../lib/ui/anchorMotion';
 // The reference UsersPage's editor, lifecycle confirmations and session
 // controls, adapted to passkeys and per-site memberships.
@@ -7,16 +12,11 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import { Alert, Button, Drawer, Input, Select, Space, Tooltip } from 'antd';
 import { useConfirmDialog } from '../../lib/ui/confirmation';
 import { useFeedback } from '../../lib/ui/feedback';
-import DataTable from '../../components/DataTable';
-import PageLoading from '../../components/PageLoading';
-import StatusTag from '../../components/StatusTag';
-import { Panel, TablePanel } from '../../components/Panel';
 import { sessionSnapshot, subscribeSession, loadSession } from '../../lib/session/index';
 import { t, type MessageKey } from '../../lib/i18n/index';
 import { timeText } from '../../lib/admin/presentation';
 import { useAdminQuery, type useAdminMutation } from '../../lib/admin/requests';
 import * as service from '../../lib/api/admin';
-import { RetryButton } from '../../components/ActionButton';
 
 type Props = {
 	id: string;

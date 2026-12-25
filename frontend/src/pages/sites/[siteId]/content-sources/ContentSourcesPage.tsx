@@ -3,9 +3,9 @@ import { Alert, Button, Form, Select } from 'antd';
 import { discardDraftOptions, useConfirmDialog } from '../../../../lib/ui/confirmation';
 import { useParams } from 'react-router-dom';
 import { useCurrentSite } from '../../../../components/layout/SiteBoundary';
-import { usePageHeader } from '../../../../components/PageHeader';
-import { Panel } from '../../../../components/Panel';
-import ActionButton, { RefreshButton, RetryButton } from '../../../../components/ActionButton';
+import { ActionButton, RefreshButton, RetryButton } from 'manager-ui/buttons';
+import { Panel } from 'manager-ui/cards';
+import { usePageHeader } from 'manager-ui/forms';
 import { useAdminMutation, useAdminQuery } from '../../../../lib/admin/requests';
 import {
 	getContentSources,

@@ -3,7 +3,7 @@ import { Alert, Button, Dropdown, Space } from 'antd';
 import { useConfirmDialog } from '../../../../lib/ui/confirmation';
 import { useFeedback } from '../../../../lib/ui/feedback';
 import Icon from '../../../../components/icons/Icon';
-import StatusTag from '../../../../components/StatusTag';
+import { StatusTag } from 'manager-ui/indicators';
 import { deleteArtifacts, type ArtifactKind, type ArtifactState } from '../../../../lib/api/artifacts';
 import { deploymentPending } from '../../../../lib/api/delivery';
 import type { BuildTask } from '../../../../lib/api/management';

@@ -38,7 +38,7 @@ const [
 ] = await Promise.all([
 	import('antd'),
 	import('../../../../../frontend/src/components/layout/PlatformVersion'),
-	import('../../../../../frontend/src/components/layout/VersionPopover'),
+	import('manager-ui/indicators').then((m) => ({ default: m.VersionPopover })),
 	import('../../../../../frontend/src/lib/i18n/index')
 ]);
 
@@ -332,7 +332,7 @@ describe('VersionPopover', () => {
 	});
 });
 
-describe('PlatformVersion', () => {
+describe('PlatformVersion (library StatusPopover capsule)', () => {
 	const response = { data: { version: '1.2.3', commit: 'abcdef0123' }, etag: null };
 
 	function renderVersion() {
@@ -349,54 +349,52 @@ describe('PlatformVersion', () => {
 		return () => resolve(response);
 	}
 
-	it('loads the running service version when the details open', async () => {
+	it('loads the running service version inside the shared capsule popover on open', async () => {
 		const finish = deferVersion();
 		renderVersion();
 		const trigger = capsule();
+		expect(trigger.classList.contains('status-trigger')).toBe(true);
 		expect(apiRequest).not.toHaveBeenCalled();
 		expect(trigger.textContent).toContain(displayVersion(version));
-		expect(trigger.getAttribute('data-state')).toBe('compact');
+		expect(trigger.getAttribute('aria-expanded')).toBe('false');
 
 		fireEvent.click(trigger);
-		await waitFor(() => expect(trigger.getAttribute('data-state')).toBe('loading'));
+		await waitFor(() => expect(trigger.getAttribute('aria-expanded')).toBe('true'));
 		expect(capsule()).toBe(trigger);
-		expect(trigger.querySelectorAll('.topbar-version-wave i')).toHaveLength(4);
-		expect(trigger.querySelector('.topbar-version-wave')?.getAttribute('aria-hidden')).toBe('true');
+		expect(dialog()).not.toBeNull();
+		expect(dialog()!.querySelector('[aria-busy="true"]')).not.toBeNull();
 
 		await act(async () => { finish(); });
-		expect(trigger.getAttribute('data-state')).toBe('expanded');
-		expect(trigger.querySelector('.topbar-version-wave i')).toBeNull();
+		expect(dialog()!.querySelector('[aria-busy="false"]')).not.toBeNull();
 		expect(dialog()!.textContent).toContain(buildNumber);
 		expect(dialog()!.textContent).toContain('abcdef0123');
 		expect(dialog()!.textContent).toContain('1.2.3');
 		expect(apiRequest.mock.calls[0].slice(0, 2)).toEqual(['GET', '/api/v1/version']);
 
 		fireEvent.keyDown(dialog()!, { key: 'Escape' });
-		await waitFor(() => expect(trigger.getAttribute('data-state')).toBe('compact'));
-		expect(document.activeElement).toBe(trigger);
+		await waitFor(() => expect(trigger.getAttribute('aria-expanded')).toBe('false'));
+		await waitFor(() => expect(document.activeElement).toBe(trigger));
 		fireEvent.click(trigger);
-		await waitFor(() => expect(trigger.getAttribute('data-state')).toBe('expanded'));
+		await waitFor(() => expect(trigger.getAttribute('aria-expanded')).toBe('true'));
 		expect(capsule()).toBe(trigger);
 		expect(apiRequest).toHaveBeenCalledTimes(1);
 	});
 
-	it('stops the loading waveform on failure and retries when reopened', async () => {
+	it('shows failure details and retries when reopened', async () => {
 		apiRequest.mockRejectedValueOnce(new Error('Service unavailable'));
 		const finish = deferVersion();
 		renderVersion();
 		const trigger = capsule();
 		fireEvent.click(trigger);
 		await waitFor(() => expect(dialog()?.textContent).toContain(zh['updates.versionUnknown']));
-		expect(trigger.getAttribute('data-state')).toBe('expanded');
-		expect(trigger.querySelector('.topbar-version-wave i')).toBeNull();
+		expect(trigger.getAttribute('aria-expanded')).toBe('true');
 
+		fireEvent.keyDown(dialog()!, { key: 'Escape' });
+		await waitFor(() => expect(trigger.getAttribute('aria-expanded')).toBe('false'));
 		fireEvent.click(trigger);
-		await waitFor(() => expect(trigger.getAttribute('data-state')).toBe('compact'));
-		fireEvent.click(trigger);
-		await waitFor(() => expect(trigger.getAttribute('data-state')).toBe('loading'));
+		await waitFor(() => expect(trigger.getAttribute('aria-expanded')).toBe('true'));
 		expect(apiRequest).toHaveBeenCalledTimes(2);
-		expect(trigger.querySelectorAll('.topbar-version-wave i')).toHaveLength(4);
 		await act(async () => { finish(); });
-		expect(trigger.getAttribute('data-state')).toBe('expanded');
+		await waitFor(() => expect(dialog()!.textContent).toContain('abcdef0123'));
 	});
 });

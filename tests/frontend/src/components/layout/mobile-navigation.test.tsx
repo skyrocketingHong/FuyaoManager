@@ -88,7 +88,7 @@ vi.mock('../../../../../frontend/src/lib/api/client', () => ({
 vi.mock('../../../../../frontend/src/pages/sites/SitesPage', async () => {
 	const { useState } = await import('react');
 	const { useUnsavedGuard } = await import('../../../../../frontend/src/lib/editing/useUnsavedGuard');
-	const { usePageHeader } = await import('../../../../../frontend/src/components/PageHeader');
+	const { usePageHeader } = await import('manager-ui/forms');
 	return {
 		default: function SitesMarker() {
 			const [draft, setDraft] = useState('initial');

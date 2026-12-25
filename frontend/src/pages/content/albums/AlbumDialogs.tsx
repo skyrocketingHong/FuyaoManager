@@ -1,7 +1,7 @@
 import { useAnchoredModalMotion, type ModalMotionOrigin } from '../../../components/useAnchoredModalMotion';
 import { Input, Modal, Select } from 'antd';
 import { AlbumThumbnail } from './AlbumThumbnail';
-import AiAction from '../../../components/AiAction';
+import { AiAction } from 'manager-ui/buttons';
 import { describePhoto } from '../../../lib/api/content';
 import { cameraFacts, photoId } from './albumPhoto';
 import type { ChangeEvent } from 'react';
