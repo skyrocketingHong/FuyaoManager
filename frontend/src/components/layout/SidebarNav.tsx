@@ -1,6 +1,6 @@
 // The grouped scroll region follows the robot-platform sidebar layout.
-import { ProgressiveBlur } from './ProgressiveBlur';
-import { observeScrollEdges } from '../../lib/ui/scrollFade';
+import { ProgressiveBlur } from 'manager-ui/cards';
+import { observeScrollEdges } from 'manager-ui/motion/scrollFade';
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { animateSelection, type SelectionInput } from '../../lib/ui/selectionMotion';
 import { useReducedMotion } from '../../lib/ui/useReducedMotion';
@@ -181,8 +181,8 @@ export default function SidebarNav({
 					/>
 				))}
 			</nav>
-			<ProgressiveBlur edge="top" />
-			<ProgressiveBlur edge="bottom" />
+			<ProgressiveBlur className="scroll-edge-blur" edge="top" />
+			<ProgressiveBlur className="scroll-edge-blur" edge="bottom" />
 		</div>
 	);
 }

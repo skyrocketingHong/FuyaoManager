@@ -1,4 +1,4 @@
-import { observeScrollEdges } from '../../lib/ui/scrollFade';
+import { observeScrollEdges } from 'manager-ui/motion/scrollFade';
 import { pageTransitionSupported, useSharedPageTitle } from '../../lib/navigation/pageTransition';
 // SideMenu's brand → location → actions → scrolling menu → footer skeleton
 // from robot-platform; modules here consume the manager's own site metadata.
@@ -32,7 +32,7 @@ import { CaddyIcon } from 'manager-ui/indicators';
 import type { SidebarNavGroup, SidebarNavItem } from './SidebarNav';
 import type { SidebarAction } from './SidebarActions';
 import TopBar from './TopBar';
-import { ProgressiveBlur } from './ProgressiveBlur';
+import { ProgressiveBlur } from 'manager-ui/cards';
 import { usePlatformDecoration } from '../decoration/PlatformDecoration';
 import Sidebar from './Sidebar';
 import { useDesktopSidebarMode, useNarrowSidebar } from './sidebarMode';
@@ -225,7 +225,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
 						<Layout.Content id="workspace" ref={workspaceRef} tabIndex={-1} aria-label={pageName} className="shell-content">
 							{children}
 						</Layout.Content>
-						<ProgressiveBlur edge="bottom" />
+						<ProgressiveBlur className="scroll-edge-blur" edge="bottom" />
 					</div>
 				</Layout>
 				{decoration.overlay}

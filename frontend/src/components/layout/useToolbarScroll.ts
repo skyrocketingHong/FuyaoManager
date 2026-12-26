@@ -8,7 +8,7 @@
  * an edge with nothing left behind it are left to the page.
  */
 import { useEffect, useRef, useState } from 'react';
-import { scrollFadeEdges } from '../../lib/ui/scrollFade';
+import { scrollFadeEdges } from 'manager-ui/motion/scrollFade';
 
 /** Pixels for one wheel event: a line step is 16px, a page step is the visible width. */
 export function toolbarWheelDistance(vertical: number, horizontal: number, mode: number, width: number) {

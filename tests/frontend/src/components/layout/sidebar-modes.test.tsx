@@ -141,11 +141,11 @@ describe('sidebar modes', () => {
 		renderAt('/sites');
 		await screen.findByText('page-sites');
 		const topbar = document.querySelector('.topbar');
-		const top = document.querySelector(".shell-main .scroll-edge-blur[data-edge='top']");
-		const bottom = document.querySelector(".shell-main .scroll-edge-blur[data-edge='bottom']");
+		const top = document.querySelector(".shell-main .progressive-blur.scroll-edge-blur[data-edge='top']");
+		const bottom = document.querySelector(".shell-main .progressive-blur.scroll-edge-blur[data-edge='bottom']");
 
 		const menu = document.querySelector<HTMLElement>('.sidebar-scroll > .sidebar-nav')!;
-		expect(menu.parentElement?.querySelectorAll('.scroll-edge-blur[aria-hidden="true"]')).toHaveLength(2);
+		expect(menu.parentElement?.querySelectorAll('.progressive-blur.scroll-edge-blur[aria-hidden="true"]')).toHaveLength(2);
 		Object.defineProperties(menu, { clientHeight: { value: 120 }, scrollHeight: { value: 340 } });
 		fireEvent.scroll(menu);
 		expect(menu.hasAttribute('data-scroll-fade-bottom')).toBe(true);

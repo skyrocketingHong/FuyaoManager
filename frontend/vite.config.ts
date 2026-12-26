@@ -66,11 +66,11 @@ export default defineConfig({
 		include: ['tests/frontend/**/*.test.tsx', 'tests/frontend/**/*.test.ts'],
 		setupFiles: ['tests/fixtures/setup.ts'],
 		environment: 'node',
-		server: { deps: { inline: [/manager-ui/] } },
+		server: { deps: { inline: ['manager-ui'] } },
 		// Vitest replaces stylesheet imports with empty modules, `?raw`
-		// included. The sidebar, status bar, base and page surface stylesheets
+		// included. The sidebar, status bar, base, page and shared blur stylesheets
 		// are read as text by layout guards, so they alone go through the
 		// normal pipeline.
-		css: { include: [/styles\/(sidebar\/sidebar|statusbar\/statusbar|shell|base|pages)\.css/] }
+		css: { include: [/styles\/(sidebar\/sidebar|statusbar\/statusbar|shell|base|pages|progressive-blur)\.css/] }
 	}
 });

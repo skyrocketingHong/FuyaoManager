@@ -118,66 +118,27 @@
 	}
 }
 
-/* Mirrored gradient tint and backdrop mask adapted from Skiper UI's
-   Progressive Blur (https://skiper-ui.com/v1/skiper41), inspired by Devouring Details. */
 .scroll-edge-blur {
-	position: absolute;
-	inset-inline: 0;
-	flex: none;
-	pointer-events: none;
+	--progressive-blur-color: var(--edge-color, var(--content-surface, var(--background)));
+	--progressive-blur-tint: var(--appearance-opacity, 60%);
+	--progressive-blur-opacity: var(--edge-opacity, 0);
 }
 
 /* Follow the toolbar's actual height, including wrapped controls. */
 .scroll-edge-blur[data-edge='top'] {
-	--edge-direction: to bottom;
 	inset-block: 0 calc(-1 * var(--scroll-edge-fade-depth));
 	z-index: 0;
 }
 
 .scroll-edge-blur[data-edge='bottom'] {
-	--edge-direction: to top;
 	inset-block-end: 0;
 	block-size: var(--scroll-edge-fade-depth);
 	z-index: 4;
 }
 
-.scroll-edge-blur::before {
-	--edge-tint: color-mix(
-		in oklab,
-		var(--edge-color, var(--content-surface, var(--background))) var(--appearance-opacity, 60%),
-		transparent
-	);
-	content: '';
-	position: absolute;
-	inset: 0;
-	opacity: var(--edge-opacity, 0);
-	background: linear-gradient(var(--edge-direction), var(--edge-tint), transparent);
-}
-
 .topbar:has(+ .workspace-surface > .shell-content[data-scroll-fade-top]) > .scroll-edge-blur,
 .shell-content[data-scroll-fade-bottom] + .scroll-edge-blur {
 	--edge-opacity: 1;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-	.scroll-edge-blur::before {
-		transition: opacity var(--motion-mid) ease-in-out;
-	}
-	@starting-style {
-		.scroll-edge-blur::before {
-			opacity: 0;
-		}
-	}
-}
-
-@supports (backdrop-filter: blur(2px)) and (mask-image: linear-gradient(black, transparent)) {
-	.scroll-edge-blur::before {
-		--edge-mask: linear-gradient(var(--edge-direction), #000 50%, transparent);
-		-webkit-backdrop-filter: blur(4px);
-		backdrop-filter: blur(4px);
-		-webkit-mask-image: var(--edge-mask);
-		mask-image: var(--edge-mask);
-	}
 }
 
 @media (min-width: 992px) {

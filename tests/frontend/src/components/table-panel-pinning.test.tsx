@@ -9,6 +9,7 @@
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { createRef } from 'react';
 import { cleanup, render } from '@testing-library/react';
+import blurCss from 'manager-ui/styles/progressive-blur.css?raw';
 import shellCss from '../../../../frontend/src/styles/shell.css?raw';
 import baseCss from '../../../../frontend/src/styles/base.css?raw';
 import statusbarCss from '../../../../frontend/src/styles/statusbar/statusbar.css?raw';
@@ -76,9 +77,9 @@ it('uses the actual toolbar height and ends the top fade at the desktop pin offs
 	const tokens = rule(shellCss, ':root');
 	const top = rule(shellCss, ".scroll-edge-blur[data-edge='top']");
 	const bottom = rule(shellCss, ".scroll-edge-blur[data-edge='bottom']");
-	const edgeTint = rule(shellCss, '.scroll-edge-blur::before');
-	const effects = shellCss.slice(shellCss.indexOf('@supports (backdrop-filter: blur(2px))'));
-	const edgeBlur = rule(effects, '.scroll-edge-blur::before');
+	const edgeTint = rule(blurCss, '.progressive-blur::before');
+	const effects = blurCss.slice(blurCss.indexOf('@supports'));
+	const edgeBlur = rule(effects, '.progressive-blur::before');
 
 	// The fade depth is the workspace's top gap; it equals the inline and
 	// bottom inset so all four edges sit at the same distance.
@@ -87,15 +88,16 @@ it('uses the actual toolbar height and ends the top fade at the desktop pin offs
 	expect(rule(shellCss, '.shell-content')).toContain('--workspace-bottom-inset: max(var(--space-4), env(safe-area-inset-bottom, 0px))');
 	expect(tokens).toContain('--scroll-edge-depth: calc(var(--topbar-height) + var(--scroll-edge-fade-depth))');
 	expect(rule(shellCss, '::view-transition-group(workspace)')).toContain('clip-path: inset(var(--scroll-edge-depth) 0 0)');
-	expect(top).toContain('--edge-direction: to bottom');
+	expect(rule(blurCss, '.progressive-blur[data-edge="top"]')).toContain('--blur-direction: to bottom');
 	expect(top).toContain('inset-block: 0 calc(-1 * var(--scroll-edge-fade-depth))');
 	expect(top).toContain('z-index: 0');
-	expect(bottom).toContain('--edge-direction: to top');
+	expect(rule(blurCss, '.progressive-blur[data-edge="bottom"]')).toContain('--blur-direction: to top');
 	expect(bottom).toContain('block-size: var(--scroll-edge-fade-depth)');
 	expect(edgeTint).toContain('inset: 0');
-	expect(edgeTint).toContain('var(--appearance-opacity, 60%)');
-	expect(edgeTint).toContain('linear-gradient(var(--edge-direction), var(--edge-tint), transparent)');
-	expect(edgeBlur).toContain('linear-gradient(var(--edge-direction), #000 50%, transparent)');
+	expect(rule(shellCss, '.scroll-edge-blur')).toContain('--progressive-blur-tint: var(--appearance-opacity, 60%)');
+	expect(edgeTint).toContain('var(--progressive-blur-tint, 60%)');
+	expect(edgeTint).toContain('linear-gradient(var(--blur-direction), var(--blur-tint), transparent)');
+	expect(edgeBlur).toContain('linear-gradient(var(--blur-direction), #000 50%, transparent)');
 	expect(edgeBlur).toContain('backdrop-filter: blur(4px)');
 });
 
@@ -115,9 +117,10 @@ it('fades each painted edge from its workspace flag and respects accessibility p
 		'.topbar:has(+ .workspace-surface > .shell-content[data-scroll-fade-top]) > .scroll-edge-blur',
 		'.shell-content[data-scroll-fade-bottom] + .scroll-edge-blur'
 	].join(',\n');
-	expect(rule(shellCss, '.scroll-edge-blur::before')).toContain('opacity: var(--edge-opacity, 0)');
+	expect(rule(shellCss, '.scroll-edge-blur')).toContain('--progressive-blur-opacity: var(--edge-opacity, 0)');
+	expect(rule(blurCss, '.progressive-blur::before')).toContain('opacity: var(--progressive-blur-opacity, 1)');
 	expect(rule(shellCss, activeSelectors)).toContain('--edge-opacity: 1');
-	expect(shellCss).toMatch(/@media \(prefers-reduced-motion: no-preference\)\s*\{\s*\.scroll-edge-blur::before\s*\{\s*transition: opacity var\(--motion-mid\) ease-in-out/);
+	expect(blurCss).toMatch(/@media \(prefers-reduced-motion: no-preference\)\s*\{\s*\.progressive-blur::before\s*\{\s*transition: opacity var\(--motion-mid, 300ms\) ease-in-out/);
 	expect(rule(accessibility, '.scroll-edge-blur[data-edge]')).toContain('display: none');
 });
 

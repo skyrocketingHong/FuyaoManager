@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { expect, it } from 'vitest';
-import { observeScrollEdges } from '../../../../../frontend/src/lib/ui/scrollFade';
+import { observeScrollEdges } from 'manager-ui/motion/scrollFade';
 
 it('keeps the transition enabled at either end of an overflowing scroll region', () => {
 	const node = document.createElement('div');

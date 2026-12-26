@@ -29,7 +29,7 @@ export default function PlatformVersion({ compact = false }: { compact?: boolean
 	}, [open, runtime]);
 
 	return (
-		<div className={compact ? 'sidebar-version sidebar-version--compact' : 'sidebar-version'}>
+		<div data-overflow-skip="" className={compact ? 'sidebar-version sidebar-version--compact' : 'sidebar-version'}>
 			<StatusPopover
 				placement="topLeft"
 				open={open}
