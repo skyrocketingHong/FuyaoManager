@@ -76,7 +76,7 @@ The exposed left corners of right-hand drawers follow the clearance from the lef
 
 ### Sidebar version capsule transitions
 
-Both platforms place a `StatusPopover` below the account button in the sidebar and use `placement="topLeft"` to open details upward. The expanded sidebar shows the label and version. The 52px rail hides the label and uses tabular digits with narrow dots. Long versions ellipsize inside the button. The accessible name and details retain the full value.
+Both platforms place a `StatusPopover` below the account button in the sidebar and use `placement="topLeft"` to open details upward. The expanded sidebar keeps the source label and the 52px rail hides it. Center the version in monospace, with the larger year above the smaller remaining digits. For `27.12.9`, the lines read `27` and `12.9`. Center a lone year on one line. Ellipsize long lines, keeping the full version in the accessible name and details. Toggling details leaves the trigger text and layout unchanged.
 
 Click, Enter or Space toggles details, and Escape closes and restores focus to the trigger. The details show the console build number plus the running service version and commit (fetched from `GET /api/v1/version` on first open and cached; failures show version unknown and retry on reopen). [StatusPopover](../packages/manager-ui/src/operationbar/StatusPopover.tsx) · [PlatformVersion](../frontend/src/components/layout/PlatformVersion.tsx)
 

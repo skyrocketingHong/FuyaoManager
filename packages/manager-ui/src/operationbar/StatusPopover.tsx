@@ -7,6 +7,7 @@ import {
 } from "./pillMotion";
 import { StatusTriggerEffects, type StatusCapsuleEffect } from "./StatusTriggerEffects";
 import { statusCapsuleStage, type CapsuleProgress } from "./statusCapsuleStage";
+import { VersionCapsuleContext } from "./versionCapsule";
 import "./statusPopover.css";
 import "./statusCapsuleMorph.css";
 import "../styles/version-capsule.css";
@@ -354,7 +355,10 @@ export function StatusPopover({ open, onOpenChange, onRequestClose, onTriggerClo
           }
         }}>
         {icon && <span className="status-trigger-icon" aria-hidden="true">{icon}</span>}
-        {icon ? <span className="status-trigger-details">{children}{activityLabel}</span> : children}
+        {icon ? <span className="status-trigger-details">{children}{activityLabel}</span>
+          : className.split(/\s+/).includes("version-capsule")
+            ? <VersionCapsuleContext value={true}>{children}</VersionCapsuleContext>
+            : children}
         {!icon && activityLabel}
         {capsuleStage === "active" && <span className="status-trigger-wave" aria-hidden="true"><i /><i /><i /><i /></span>}
       </Button>

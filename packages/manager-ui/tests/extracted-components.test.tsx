@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { createRef, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
@@ -10,6 +11,7 @@ import { DriverTable } from '../src/components/DriverTable';
 import { PageHeaderProvider, PageTabs, usePageHeader, usePageHeaderContent } from '../src/components/HeaderSlots';
 import { VersionBadge } from '../src/components/VersionBadge';
 import { VersionText } from '../src/components/VersionText';
+import { StatusPopover } from '../src/operationbar/StatusPopover';
 import { ProgressBar } from '../src/components/ProgressBar';
 
 describe('ActionButton', () => {
@@ -190,6 +192,56 @@ describe('VersionBadge', () => {
 		const dialogs = await screen.findAllByRole('dialog');
 		expect(dialogs.some((d) => d.textContent?.includes('提交 abc'))).toBe(true);
 		expect(<VersionText>{null}</VersionText>).toBeTruthy();
+	});
+});
+
+describe('sidebar version capsule', () => {
+	const styles = readFileSync('src/styles/version-capsule.css', 'utf8');
+
+	function Capsule({ compact, version }: { compact: boolean; version: string }) {
+		const [open, setOpen] = useState(false);
+		return <div className={compact ? 'sidebar-version sidebar-version--compact' : 'sidebar-version'}>
+			<style>{styles}</style>
+			<StatusPopover className="version-capsule" placement="topLeft" open={open} onOpenChange={setOpen}
+				label={`版本 ${version}`} content={<VersionText>{version}</VersionText>}>
+				<span>平台</span><VersionText>{version}</VersionText>
+			</StatusPopover>
+		</div>;
+	}
+
+	it.each([true, false])('keeps the stacked number and source stable during click feedback (compact=%s)', async (compact) => {
+		render(<Capsule compact={compact} version="27.12.9" />);
+		const trigger = screen.getByRole('button', { name: '版本 27.12.9' });
+		const source = within(trigger).getByText('平台');
+		const number = trigger.querySelector('.version-text')!;
+		const check = () => {
+			expect(getComputedStyle(source).display === 'none').toBe(compact);
+			expect(trigger.querySelector('.version-text')).toBe(number);
+			expect(number.textContent).toBe('27.12.9');
+			expect(number.querySelector('.version-major')?.textContent).toBe('27');
+			expect(number.querySelector('.version-rest')?.textContent).toBe('12.9');
+			expect(getComputedStyle(number.querySelector('.version-rest')!).display).toBe('block');
+		};
+		check();
+		// Ant Design prepends a wave holder while its click animation runs.
+		trigger.prepend(document.createElement('div'));
+		fireEvent.click(trigger);
+		const dialog = await screen.findByRole('dialog');
+		expect(within(dialog).getByText('27.12.9')).toBeTruthy();
+		check();
+		fireEvent.keyDown(dialog, { key: 'Escape' });
+		expect(trigger.getAttribute('aria-expanded')).toBe('false');
+		check();
+	});
+
+	it('omits the second line for a year alone and keeps the full suffix for longer versions', () => {
+		const { rerender } = render(<Capsule compact version="27" />);
+		const trigger = screen.getByRole('button', { name: '版本 27' });
+		expect(trigger.querySelector('.version-major')?.textContent).toBe('27');
+		expect(trigger.querySelector('.version-rest')).toBeNull();
+		rerender(<Capsule compact version="27.0.0-beta.1+ci.2" />);
+		expect(trigger.querySelector('.version-rest')?.textContent).toBe('0.0-beta.1+ci.2');
+		expect(trigger.getAttribute('aria-label')).toBe('版本 27.0.0-beta.1+ci.2');
 	});
 });
 

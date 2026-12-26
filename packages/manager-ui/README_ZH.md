@@ -4,13 +4,14 @@
 
 维护在 FuyaoManager 仓内 `packages/manager-ui` 的独立 React 19 + Ant Design 6 UI 组件包。包含从机器人平台 `libraries/ui` 与 FuyaoManager 共享 UI 组件汇总的通用控件、面板与列表框、表格、状态指示、表单与对话框辅助、顶栏插槽与页签、锚定抽屉与菜单、排序手柄、主题工具、动效原语和样式。
 
-包本身不需要平台会话、设备桥或账号上下文。宿主提供主题变量、Ant Design `ConfigProvider` / `App` 和本地化文案。源码在本目录统一维护，消费方只安装构建出的版本化 `.tgz` 到各自的 `vendor/` 目录，构建和测试均不依赖本仓源码检出。
+包本身不需要平台会话、设备桥或账号上下文。宿主提供主题变量、Ant Design `ConfigProvider` / `App` 和本地化文案。源码在本目录维护。外部项目使用 [GitHub Releases](https://github.com/skyrocketingHong/FuyaoManager/releases) 分发的 npm 归档。
 
 ## 安装
 
+从 `manager-ui-vY.M.P` 版本下载同一发布中的 `manager-ui-Y.M.P.tgz` 和 `SHA256SUMS`，在两份文件所在目录校验。将命令中的 `Y.M.P` 换成所选版本号。只有校验通过后才安装。
+
 ```bash
-npm run pack   # 构建并在 dist/ 生成 manager-ui-<版本>.tgz
-npm install /path/to/manager-ui-27.0.0.tgz
+shasum -a 256 -c SHA256SUMS && npm install ./manager-ui-Y.M.P.tgz
 ```
 
 必需 peer 依赖：`react` `^19.0.0`、`react-dom` `^19.0.0`、`antd` `^6.0.0`。可选 peer 依赖：`fuyao-decorations`（仅 `CalendarIntervalEditor` 需要）与 `@ant-design/plots`（仅 `./charts` 或 `charts/PlatformChart` 需要）。包自带运行依赖：`clsx`、`lucide-react`、`tyme4ts`、`@js-temporal/polyfill`。
@@ -67,10 +68,10 @@ npm run pack    # 干净构建并生成 dist/manager-ui-<版本>.tgz
 
 ## 宿主仓库消费方式
 
-1. 在 FuyaoManager 根目录运行 `npm run ui:sync -- --bump` 更新归档和公网说明页的极光脚本。加上 `--platform <机器人平台检出>` 同步两端。运行 `npm run ui:check` 核对归档和极光脚本。
-2. 消费方 `package.json` 使用 `"manager-ui": "file:vendor/manager-ui-<版本>.tgz"`（FuyaoManager `frontend/`）或 `"file:../vendor/manager-ui-<版本>.tgz"`（机器人平台 `frontend/`）并执行 `npm install`。
-3. 已进入任一 `vendor/` 的同版本 tgz 不可覆盖；每次内容变更由同步脚本推进补丁版本，避免 npm `file:` 缓存旧包。机器人平台侧的 `libraries/ui` 文件为转发到 `manager-ui` 的兼容层，修改通用组件只改本包。
+1. 在 FuyaoManager 根目录运行 `npm run frontend:install`。管理台安装由当前检出构建的 `file:../packages/manager-ui/dist/manager-ui-<版本>.tgz`，无需等待远程发布。归档不提交到 Git。
+2. 修改共享组件后，运行 `npm run ui:sync -- --bump` 同步包版本、前端依赖和公网极光脚本，再运行 `npm run frontend:install`。CI 为新版本发布通过管理台验证的同一份归档及 SHA-256 清单。已发布版本不可覆盖。
+3. 机器人平台保留离线安装。待该版本发布后，单独运行 `npm run ui:sync -- --platform <检出>` 下载并校验 Release 资产，写入目标 `vendor/` 并更新前端依赖。在目标仓库重新安装依赖。保留 `libraries/ui` 转发层。
 
 ## 来源与许可证
 
-来源说明与第三方许可证见 [NOTICE.md](./NOTICE.md) 和 [licenses/](./licenses/)。包清单暂设 `"license": "UNLICENSED"`、`"private": true` 以防误发 npm registry；上传到 GitHub 前请自行选择并声明仓库许可证。宿主图标集（Kubai、Simple Icons）与宿主专属外壳组件不包含在本包内。
+来源说明与第三方许可证见 [NOTICE.md](./NOTICE.md) 和 [licenses/](./licenses/)。包清单保留 `"license": "UNLICENSED"`、`"private": true`，防止误发到 npm registry。宿主图标集（Kubai、Simple Icons）与宿主专属外壳组件不包含在本包内。

@@ -4,13 +4,14 @@
 
 Standalone React 19 and Ant Design 6 UI package maintained in FuyaoManager (`packages/manager-ui`). It contains general components, cards and table panels, tables, indicators, form/dialog helpers, top-bar header slots and tabs, anchored drawers and menus, reorder controls, theme utilities, motion primitives and styles extracted from robot-platform `libraries/ui` together with shared FuyaoManager UI components.
 
-The package needs no platform session, device bridge or account context. Hosts supply theme variables, Ant Design `ConfigProvider` / `App` and their own i18n strings. Canonical maintenance happens here; consumers install a built versioned `.tgz` into their own `vendor/` directory so they build independently without this repository checkout.
+The package needs no platform session, device bridge or account context. Hosts supply theme variables, Ant Design `ConfigProvider` / `App` and their own i18n strings. Source lives here. External projects use the npm archive distributed through [GitHub Releases](https://github.com/skyrocketingHong/FuyaoManager/releases).
 
 ## Installation
 
+Download `manager-ui-Y.M.P.tgz` and `SHA256SUMS` from the same `manager-ui-vY.M.P` release. In their directory, replace `Y.M.P` with the selected version and verify the checksum before installation.
+
 ```bash
-npm pack   # or: npm run pack -> dist/manager-ui-<version>.tgz
-npm install /path/to/manager-ui-27.0.0.tgz
+shasum -a 256 -c SHA256SUMS && npm install ./manager-ui-Y.M.P.tgz
 ```
 
 Peer dependencies: `react` `^19.0.0`, `react-dom` `^19.0.0`, `antd` `^6.0.0`. Optional peers: `fuyao-decorations` (only required by `CalendarIntervalEditor`) and `@ant-design/plots` (only required by `./charts` or `charts/PlatformChart`). Bundled runtime dependencies: `clsx`, `lucide-react`, `tyme4ts`, `@js-temporal/polyfill`.
@@ -66,10 +67,10 @@ npm run pack    # clean build and versioned dist/manager-ui-<version>.tgz
 
 ## Consuming from a host repository
 
-1. Run `npm run ui:sync -- --bump` at the FuyaoManager root to update the archive and the public page’s aurora scripts. Append `--platform <checkout>` to sync both hosts. Run `npm run ui:check` to verify the archive and scripts.
-2. Hosts declare `"manager-ui": "file:vendor/manager-ui-<version>.tgz"` (FuyaoManager `frontend/package.json`) or `"file:../vendor/manager-ui-<version>.tgz"` (robot-platform `frontend/package.json`) and run `npm install`.
-3. Never overwrite a tarball already placed in a consumer `vendor/` under the same version; bump the package patch version via the sync script so npm never serves a stale `file:` cache.
+1. Run `npm run frontend:install` at the FuyaoManager root. The console installs `file:../packages/manager-ui/dist/manager-ui-<version>.tgz` built from this checkout. Keep generated archives out of Git.
+2. After editing shared components, run `npm run ui:sync -- --bump` to synchronize the package version, console dependency and public aurora scripts. Run `npm run frontend:install` again. CI publishes the archive tested by the console and a SHA-256 manifest for each new version. Existing releases are immutable.
+3. Robot platform retains offline installation. After publication, run `npm run ui:sync -- --platform <checkout>` separately to download and verify the release asset, store it in the target `vendor/` and update its frontend dependency. Reinstall dependencies in that checkout. Keep the `libraries/ui` forwarding layer.
 
 ## Provenance and license
 
-See [NOTICE.md](./NOTICE.md) and [licenses/](./licenses/) for upstream sources and third-party licenses. Package metadata uses `"license": "UNLICENSED"` and `"private": true` to prevent accidental npm registry publication; choose the repository license before publishing to GitHub. Icons shipped by hosts (Kubai, Simple Icons) and device-specific host layout shells are not part of this package.
+See [NOTICE.md](./NOTICE.md) and [licenses/](./licenses/) for upstream sources and third-party licenses. Package metadata uses `"license": "UNLICENSED"` and `"private": true` to prevent accidental npm registry publication. Icons shipped by hosts (Kubai, Simple Icons) and device-specific host layout shells are not part of this package.
