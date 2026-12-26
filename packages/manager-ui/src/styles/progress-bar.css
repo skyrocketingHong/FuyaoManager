@@ -8,3 +8,4 @@
 .manager-progress-bar .ant-progress-inner {
   border-radius: 999px;
 }
+.manager-progress-bar > progress { display: block; inline-size: 100%; accent-color: var(--primary); }

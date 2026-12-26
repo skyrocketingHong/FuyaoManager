@@ -4,7 +4,9 @@ import "../styles/progress-bar.css";
 
 export type ProgressBarProps = {
   /** 0–100 completion percentage. */
-  percent: number;
+  percent?: number;
+  "aria-label"?: string;
+  strokeColor?: ProgressProps["strokeColor"];
   status?: NonNullable<ProgressProps["status"]>;
   /** Accessible name for the progress bar. */
   label?: string;
@@ -15,11 +17,13 @@ export type ProgressBarProps = {
 };
 
 /** Linear progress bar matching the robot-platform update progress track style. */
-export function ProgressBar({ percent, status = "active", label, showInfo = false, size = "small", className, style }: ProgressBarProps) {
-  const clamped = Math.max(0, Math.min(100, Math.round(percent)));
+export function ProgressBar({ percent, status = "active", label, showInfo = false, size = "small", className, style, strokeColor, "aria-label": ariaLabel }: ProgressBarProps) {
+  const name = label ?? ariaLabel;
+  const clamped = typeof percent === "number" && Number.isFinite(percent) ? Math.max(0, Math.min(100, Math.round(percent))) : undefined;
   return (
     <div className={className ? `manager-progress-bar ${className}` : "manager-progress-bar"} style={style}>
-      <Progress percent={clamped} status={status} showInfo={showInfo} size={size} aria-label={label} />
+      {clamped === undefined ? <progress aria-label={name} /> :
+        <Progress percent={clamped} status={status} showInfo={showInfo} size={size} strokeColor={strokeColor} aria-label={name} />}
     </div>
   );
 }

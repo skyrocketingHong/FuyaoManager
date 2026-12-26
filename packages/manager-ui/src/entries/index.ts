@@ -6,3 +6,4 @@ export * from "./forms";
 export * from "./operationbar";
 export * from "./theme";
 export * from "./motion";
+export * from "../components/Controls";

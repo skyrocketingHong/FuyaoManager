@@ -6,6 +6,12 @@ Standalone React 19 and Ant Design 6 UI package maintained in FuyaoManager (`pac
 
 The package needs no platform session, device bridge or account context. Hosts supply theme variables, Ant Design `ConfigProvider` / `App` and their own i18n strings. Source lives here. External projects use the npm archive distributed through [GitHub Releases](https://github.com/skyrocketingHong/FuyaoManager/releases).
 
+## Shared controls
+
+Import named controls from the package root or `manager-ui/components/Controls`. Forms, pickers, tabs and dialogs retain Ant Design types, static members and focus behavior under `PlatformTheme` or the isolated document’s `controlTheme`. `Button` uses `ActionButton`. Use `PressTarget` for native drag handles or calendar cells and `NativeField` only for file or date inputs.
+
+Use `Panel layout="overlay"` above media or maps. Pass `open`, `toggle` and `label` in `disclosure`, with status in `tags` and controls in `actions`. Pass authorized, ordered display values to `EventList`. `ProgressBar` takes a percentage from 0 to 100. Omit it for indeterminate progress. Use `ui-immersive`, `ui-overlay-tools` and `ui-readings` for the immersive palette, tools and measurement grid.
+
 ## Installation
 
 Download `manager-ui-Y.M.P.tgz` and `SHA256SUMS` from the same `manager-ui-vY.M.P` release. In their directory, replace `Y.M.P` with the selected version and verify the checksum before installation.

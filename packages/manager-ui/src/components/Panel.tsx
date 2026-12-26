@@ -6,12 +6,17 @@ import { LoadingState } from "./LoadingState";
 import { useUiDefaults } from "./hostDefaults";
 import { cardRows } from "../layout/workspaceLayout";
 import "../styles/panel.css";
+import "../styles/overlay-panel.css";
+import { ChevronDown, ChevronUp } from "lucide-react";
+import { ActionButton } from "./ActionButton";
 
 export type CardVariant = "info" | "telemetry" | "media" | "map" | "control" | "table" | "form";
-export type PanelLayout = "standard" | "classic";
+export type PanelLayout = "standard" | "classic" | "overlay";
 
 type PanelProps = StandardCardHeaderProps & {
   variant?: CardVariant;
+  disclosure?: { open: boolean; toggle: () => void; label: string };
+  label?: string;
   className?: string;
   loading?: boolean;
   children: ReactNode;
@@ -116,10 +121,28 @@ function usePanelRows<T extends HTMLElement>(hasHeading: boolean, snapRows = tru
   return ref;
 }
 
+function OverlayPanel({ title, tags, actions, children, className, disclosure, loading, loadingLabel, variant, label }: PanelProps) {
+  const titleId = useId(), bodyId = useId();
+  const open = disclosure?.open ?? true;
+  return <section className={clsx("ui-overlay", className)} data-card-template={variant}
+    aria-label={label} aria-labelledby={!label && title ? titleId : undefined} data-open={open}>
+    <header className="ui-overlay-heading">
+      {title && <strong id={titleId} title={typeof title === "string" ? title : undefined}>{title}</strong>}
+      {tags}{actions}
+      {disclosure && <ActionButton size="small" type="text" aria-label={disclosure.label} aria-controls={bodyId}
+        aria-expanded={open} icon={open ? <ChevronUp size={16} /> : <ChevronDown size={16} />} onClick={disclosure.toggle} />}
+    </header>
+    <div className="ui-overlay-content" id={bodyId} hidden={!open}>
+      {open && (loading ? <LoadingState variant="section" label={loadingLabel} /> : children)}
+    </div>
+  </section>;
+}
+
 export function Panel(props: PanelProps) {
   const defaults = useUiDefaults();
-  const { variant = "info", className, children, loading, loadingLabel, layout = "standard", flush, role, ...heading } = props;
+  const { disclosure, label, variant = "info", className, children, loading, loadingLabel, layout = "standard", flush, role, ...heading } = props;
   const ref = usePanelRows<HTMLDivElement>(!!(heading.title || heading.actions || heading.tags || heading.version), layout === "standard");
+  if (layout === "overlay") return <OverlayPanel {...props} />;
   if (layout === "classic") return <ClassicPanel {...props} loadingLabel={loadingLabel ?? defaults.labels?.loading} />;
   const flushBody = flush ?? true;
   return (
@@ -130,7 +153,8 @@ export function Panel(props: PanelProps) {
   );
 }
 
-type TablePanelProps = Omit<PanelProps, "variant" | "loading" | "flush"> & {
+type TablePanelProps = Omit<PanelProps, "variant" | "loading" | "flush" | "label" | "layout" | "disclosure"> & {
+  layout?: Exclude<PanelLayout, "overlay">;
   tools?: ReactNode;
   scrollLabel?: string;
   contentRef?: Ref<HTMLDivElement>;

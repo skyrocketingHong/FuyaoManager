@@ -6,6 +6,12 @@
 
 包本身不需要平台会话、设备桥或账号上下文。宿主提供主题变量、Ant Design `ConfigProvider` / `App` 和本地化文案。源码在本目录维护。外部项目使用 [GitHub Releases](https://github.com/skyrocketingHong/FuyaoManager/releases) 分发的 npm 归档。
 
+## 统一控件
+
+业务页面从包根或 `manager-ui/components/Controls` 按名称导入基础控件。表单、选择、页签、弹窗等保留 Ant Design 的类型、静态成员和焦点行为，主题由 `PlatformTheme` 或隔离文档使用的 `controlTheme` 配置。操作按钮 `Button` 使用 `ActionButton`；`PressTarget` 用于拖动把手、日历单元格等需要原生按钮语义的交互，`NativeField` 仅用于文件或日期输入。
+
+使用 `Panel layout="overlay"` 在地图或视频上放置浮层。`disclosure` 的 `open`、`toggle` 和 `label` 由调用方提供，`tags`、`actions` 分别放置状态和操作。紧凑事件使用 `EventList`，调用方提供已授权、按时间排列的展示值。`ProgressBar` 的 `percent` 取 0 至 100，未知时省略，不能用零代替。通过 `ui-immersive`、`ui-overlay-tools` 和 `ui-readings` 使用沉浸式颜色、工具区和读数网格。
+
 ## 安装
 
 从 `manager-ui-vY.M.P` 版本下载同一发布中的 `manager-ui-Y.M.P.tgz` 和 `SHA256SUMS`，在两份文件所在目录校验。将命令中的 `Y.M.P` 换成所选版本号。只有校验通过后才安装。

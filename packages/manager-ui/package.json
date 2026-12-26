@@ -1,6 +1,6 @@
 {
 	"name": "manager-ui",
-	"version": "27.0.13",
+	"version": "27.1.0",
 	"private": true,
 	"license": "UNLICENSED",
 	"type": "module",

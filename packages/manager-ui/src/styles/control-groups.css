@@ -57,3 +57,14 @@
 
 .ant-btn[data-changing-label] { overflow: clip; }
 .ant-btn[data-changing-label] > span { flex: none; white-space: nowrap; }
+
+[data-press-target]:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+[data-native-field][type="date"] {
+  color: var(--foreground);
+  background: var(--card);
+  border: 1px solid var(--control-border);
+  border-radius: var(--surface-radius-sm, 6px);
+  padding: var(--space-1, 4px) var(--space-2, 8px);
+  font: inherit;
+  max-inline-size: 100%;
+}

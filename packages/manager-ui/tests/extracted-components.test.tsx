@@ -1,3 +1,4 @@
+import { EventList } from "../src/components/EventList";
 import { readFileSync } from 'node:fs';
 import { createRef, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -251,5 +252,33 @@ describe('ProgressBar', () => {
 		expect(container.querySelector('.manager-progress-bar .ant-progress')).not.toBeNull();
 		expect(container.querySelector('.ant-progress-track')?.getAttribute('style')).toContain('100%');
 		expect(container.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')).toBe('100');
+	});
+});
+
+describe('shared immersive and compact controls', () => {
+	it('uses one controlled heading, preserves its focus target and removes closed content', () => {
+		function Example() {
+			const [open, setOpen] = useState(true);
+			return <Panel layout="overlay" title="Live" disclosure={{ open, toggle: () => setOpen(!open), label: 'Details' }}>
+				<EventList title="Events" empty="Idle" items={[{ key: 'one', at: '2026-01-01T00:00:00Z', time: '08:00', message: 'Connected' }]} />
+			</Panel>;
+		}
+		render(<Example />);
+		const trigger = screen.getByRole('button', { name: 'Details' });
+		expect(within(screen.getByRole('region', { name: 'Live' })).getByText('Connected')).toBeTruthy();
+		trigger.focus();
+		fireEvent.click(trigger);
+		expect(trigger.getAttribute('aria-expanded')).toBe('false');
+		expect(document.activeElement).toBe(trigger);
+		expect(screen.queryByText('Connected')).toBeNull();
+		fireEvent.click(trigger);
+		expect(screen.getByText('Connected')).toBeTruthy();
+	});
+
+	it('does not report unknown progress as zero', () => {
+		const { rerender } = render(<ProgressBar label="Processing" />);
+		expect(screen.getByRole('progressbar').hasAttribute('value')).toBe(false);
+		rerender(<ProgressBar percent={0} label="Processing" />);
+		expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('0');
 	});
 });

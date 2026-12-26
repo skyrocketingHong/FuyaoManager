@@ -13,3 +13,6 @@ export { ContentStatistics } from "../components/ContentStatistics";
 export type { ContentStatisticItem } from "../components/ContentStatistics";
 export { CaddyIcon } from "../components/CaddyIcon";
 export { ErrorBoundary, ErrorFallbackView, RouteErrorView } from "../components/ErrorBoundary";
+export * from "../components/EventList";
+export * from "../components/DeviceFacts";
+export * from "../components/BatteryGauge";

@@ -9,3 +9,4 @@ export {
 	platformThemeVariableNames
 } from "../theme/appearance";
 export type { PlatformThemeMode, PlatformThemeVariables } from "../theme/appearance";
+export { controlTheme } from "../theme/controlTheme";

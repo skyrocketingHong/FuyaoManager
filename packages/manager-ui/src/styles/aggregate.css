@@ -3,6 +3,8 @@
 @import "./platform-surfaces.css";
 @import "../operationbar/operationbar.css";
 @import "./controls.css";
+@import "./progress-bar.css";
+@import "./overlay-panel.css";
 @import "./status.css";
 @import "./panel.css";
 @import "./forms.css";
