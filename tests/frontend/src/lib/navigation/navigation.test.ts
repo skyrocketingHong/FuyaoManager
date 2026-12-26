@@ -104,16 +104,20 @@ describe('navigation metadata', () => {
 	it('assigns groups per the information architecture', () => {
 		const groupOf = (id: string) => navItems.find((item) => item.id === id)?.group;
 		expect(groupOf('sites')).toBe('platform');
-		expect(groupOf('themes')).toBe('administration');
+		expect(groupOf('themes')).toBe('content');
+		expect(navItems.filter((item) => item.group === 'operations').map((item) => item.id))
+			.toEqual(['server', 'caddy', 'radar', 'updates']);
+		expect(navItems.filter((item) => item.scope === 'site' && item.group === 'content' && item.menu !== false)
+			.map((item) => item.id)).toEqual(['site.posts', 'site.albums', 'site.footprints', 'site.friends', 'site.public-page']);
 		expect(groupOf('site.overview')).toBe('overview');
 		for (const id of ['site.posts', 'site.friends', 'site.albums', 'site.footprints']) {
 			expect(groupOf(id), id).toBe('content');
 		}
-		for (const id of ['site.caddy', 'site.settings', 'site.config']) {
+		for (const id of ['site.caddy', 'site.settings', 'site.config', 'site.sources']) {
 			expect(groupOf(id), id).toBe('settings');
 		}
 		for (const id of ['site.theme', 'site.theme-config', 'site.builds', 'site.releases']) {
-			expect(groupOf(id), id).toBe('delivery');
+			expect(groupOf(id), id).toBe('settings');
 		}
 	});
 

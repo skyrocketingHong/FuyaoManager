@@ -14,7 +14,7 @@ export interface NavItem {
 	path: string;
 	scope: NavScope;
 	/** Menu group within the scope. */
-	group: 'platform' | 'administration' | 'overview' | 'content' | 'settings' | 'delivery';
+	group: 'platform' | 'administration' | 'overview' | 'content' | 'settings' | 'operations';
 	titleKey: MessageKey;
 	adminOnly?: boolean;
 	menu?: boolean;
@@ -24,36 +24,12 @@ export interface NavItem {
 
 export const navItems: readonly NavItem[] = [
 	{
-		id: 'caddy',
-		path: '/caddy',
+		id: 'sites',
+		path: '/sites',
 		scope: 'platform',
-		group: 'administration',
-		titleKey: 'nav.caddyApps',
-		adminOnly: true
-	},
-	{
-		id: 'server',
-		path: '/server',
-		scope: 'platform',
-		group: 'administration',
-		titleKey: 'nav.server',
-		adminOnly: true
-	},
-	{
-		id: 'updates',
-		path: '/updates',
-		scope: 'platform',
-		group: 'administration',
-		titleKey: 'nav.updates',
-		adminOnly: true
-	},
-	{
-		id: 'radar',
-		path: '/services/apple-watch-challenge-radar',
-		scope: 'platform',
-		group: 'administration',
-		titleKey: 'nav.radar',
-		adminOnly: true
+		group: 'platform',
+		titleKey: 'nav.sites',
+		menu: false
 	},
 	...(['posts', 'albums', 'footprints', 'friends'] as const).map((resource) => ({
 		id: `content.${resource}`,
@@ -108,40 +84,43 @@ export const navItems: readonly NavItem[] = [
 		parentId: 'content.posts'
 	},
 	{
-		id: 'api',
-		path: '/api-reference',
-		scope: 'platform',
-		group: 'administration',
-		titleKey: 'nav.api'
-	},
-	{
-		id: 'site.caddy',
-		path: '/sites/:siteId/caddy',
-		scope: 'site',
-		group: 'settings',
-		titleKey: 'nav.caddy'
-	},
-	{
-		id: 'sites',
-		path: '/sites',
-		scope: 'platform',
-		group: 'platform',
-		titleKey: 'nav.sites',
-		menu: false
-	},
-	{
 		id: 'themes',
 		path: '/themes',
 		scope: 'platform',
-		group: 'administration',
+		group: 'content',
 		titleKey: 'nav.themesCatalog'
 	},
 	{
-		id: 'appearance',
-		path: '/appearance',
+		id: 'server',
+		path: '/server',
 		scope: 'platform',
-		group: 'administration',
-		titleKey: 'nav.appearance'
+		group: 'operations',
+		titleKey: 'nav.server',
+		adminOnly: true
+	},
+	{
+		id: 'caddy',
+		path: '/caddy',
+		scope: 'platform',
+		group: 'operations',
+		titleKey: 'nav.caddyApps',
+		adminOnly: true
+	},
+	{
+		id: 'radar',
+		path: '/services/apple-watch-challenge-radar',
+		scope: 'platform',
+		group: 'operations',
+		titleKey: 'nav.radar',
+		adminOnly: true
+	},
+	{
+		id: 'updates',
+		path: '/updates',
+		scope: 'platform',
+		group: 'operations',
+		titleKey: 'nav.updates',
+		adminOnly: true
 	},
 	{
 		id: 'users',
@@ -152,12 +131,26 @@ export const navItems: readonly NavItem[] = [
 		adminOnly: true
 	},
 	{
+		id: 'appearance',
+		path: '/appearance',
+		scope: 'platform',
+		group: 'administration',
+		titleKey: 'nav.appearance'
+	},
+	{
 		id: 'logs',
 		path: '/logs',
 		scope: 'platform',
 		group: 'administration',
 		titleKey: 'nav.logs',
 		adminOnly: true
+	},
+	{
+		id: 'api',
+		path: '/api-reference',
+		scope: 'platform',
+		group: 'administration',
+		titleKey: 'nav.api'
 	},
 	// The account settings page lives outside the sidebar menus: it is
 	// reached from the account dropdown.
@@ -175,14 +168,6 @@ export const navItems: readonly NavItem[] = [
 		scope: 'site',
 		group: 'overview',
 		titleKey: 'nav.overview'
-	},
-	{
-		id: 'site.public-page',
-		path: '/sites/:siteId/public-page',
-		scope: 'site',
-		group: 'content',
-		titleKey: 'nav.publicPage',
-		adminOnly: true
 	},
 	{
 		id: 'site.posts',
@@ -237,13 +222,6 @@ export const navItems: readonly NavItem[] = [
 		parentId: 'site.posts'
 	},
 	{
-		id: 'site.friends',
-		path: '/sites/:siteId/friends',
-		scope: 'site',
-		group: 'content',
-		titleKey: 'nav.friends'
-	},
-	{
 		id: 'site.albums',
 		path: '/sites/:siteId/albums',
 		scope: 'site',
@@ -256,6 +234,21 @@ export const navItems: readonly NavItem[] = [
 		scope: 'site',
 		group: 'content',
 		titleKey: 'nav.footprints'
+	},
+	{
+		id: 'site.friends',
+		path: '/sites/:siteId/friends',
+		scope: 'site',
+		group: 'content',
+		titleKey: 'nav.friends'
+	},
+	{
+		id: 'site.public-page',
+		path: '/sites/:siteId/public-page',
+		scope: 'site',
+		group: 'content',
+		titleKey: 'nav.publicPage',
+		adminOnly: true
 	},
 	{
 		id: 'site.settings',
@@ -272,10 +265,31 @@ export const navItems: readonly NavItem[] = [
 		titleKey: 'nav.config'
 	},
 	{
+		id: 'site.sources',
+		path: '/sites/:siteId/content-sources',
+		scope: 'site',
+		group: 'settings',
+		titleKey: 'nav.contentSources'
+	},
+	{
+		id: 'site.caddy',
+		path: '/sites/:siteId/caddy',
+		scope: 'site',
+		group: 'settings',
+		titleKey: 'nav.caddy'
+	},
+	{
+		id: 'site.releases',
+		path: '/sites/:siteId/releases',
+		scope: 'site',
+		group: 'settings',
+		titleKey: 'nav.releases'
+	},
+	{
 		id: 'site.theme',
 		path: '/sites/:siteId/theme',
 		scope: 'site',
-		group: 'delivery',
+		group: 'settings',
 		titleKey: 'nav.themeSelection',
 		menu: false,
 		parentId: 'site.releases'
@@ -284,33 +298,19 @@ export const navItems: readonly NavItem[] = [
 		id: 'site.theme-config',
 		path: '/sites/:siteId/theme-config',
 		scope: 'site',
-		group: 'delivery',
+		group: 'settings',
 		titleKey: 'nav.themeConfiguration',
 		menu: false,
 		parentId: 'site.releases'
 	},
 	{
-		id: 'site.sources',
-		path: '/sites/:siteId/content-sources',
-		scope: 'site',
-		group: 'content',
-		titleKey: 'nav.contentSources'
-	},
-	{
 		id: 'site.builds',
 		path: '/sites/:siteId/builds',
 		scope: 'site',
-		group: 'delivery',
+		group: 'settings',
 		titleKey: 'nav.builds',
 		menu: false,
 		parentId: 'site.releases'
-	},
-	{
-		id: 'site.releases',
-		path: '/sites/:siteId/releases',
-		scope: 'site',
-		group: 'delivery',
-		titleKey: 'nav.releases'
 	}
 ];
 
@@ -323,12 +323,12 @@ export interface NavGroupMeta {
  * the groups); groups render expanded, never flat. */
 export const siteNavGroups: readonly NavGroupMeta[] = [
 	{ id: 'content', titleKey: 'nav.group.content' },
-	{ id: 'settings', titleKey: 'nav.group.settings' },
-	{ id: 'delivery', titleKey: 'nav.group.delivery' }
+	{ id: 'settings', titleKey: 'nav.group.settings' }
 ];
 
 export const platformNavGroups: readonly NavGroupMeta[] = [
-	{ id: 'content', titleKey: 'nav.group.content' },
+	{ id: 'content', titleKey: 'nav.group.resources' },
+	{ id: 'operations', titleKey: 'nav.group.operations' },
 	{ id: 'administration', titleKey: 'nav.group.platformSettings' }
 ];
 
