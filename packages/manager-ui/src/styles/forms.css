@@ -61,8 +61,7 @@
   place-items: center;
   min-height: 12rem;
 }
-.ant-empty-description,
-.ant-table-placeholder .ant-table-cell {
+.ant-empty-description {
   color: var(--muted-foreground);
 }
 .table-toolbar {
@@ -89,27 +88,6 @@
   border-top: 1px solid var(--border);
   color: var(--muted-foreground);
   font-size: var(--text-caption);
-}
-.ant-table-thead > tr > th {
-  height: 32px;
-  background: var(--surface-high);
-  color: var(--muted-foreground);
-  padding: 4px 12px;
-  font-size: var(--text-secondary);
-  font-weight: 600;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-.ant-table-column-title { min-inline-size: 0; overflow-wrap: anywhere; }
-.ant-table-cell {
-  padding: 6px 12px;
-  font-size: var(--text-secondary);
-}
-.ant-table-row:hover {
-  background: var(--surface-high);
-}
-.ant-table-cell code {
-  font-size: 12px;
 }
 .ant-input,
 .ant-select-selector {

@@ -22,6 +22,8 @@
   min-width: 0;
   background: var(--card);
   border: 1px solid var(--border);
+  border-radius: var(--surface-radius-lg, 20px);
+  corner-shape: var(--surface-corner-shape, superellipse(2));
   overflow-x: auto;
   scroll-padding-block-start: var(--table-panel-column-inset);
 }
@@ -38,13 +40,21 @@
 }
 /* 章节是唯一的外框。Ant Design 保留列、行和横向滚动视口。 */
 .table-panel > .table-panel-content > .data-table { border: 0; }
+.table-panel-content > .data-table .ant-table {
+  background: transparent;
+  border-radius: 0;
+}
 .table-panel-content > .data-table .ant-table > .ant-table-container {
-  &, > :is(.ant-table-content, .ant-table-header), > :is(.ant-table-content, .ant-table-header) > table,
+  &, &::before, &::after, > :is(.ant-table-content, .ant-table-header), > :is(.ant-table-content, .ant-table-header) > table,
   > :is(.ant-table-content, .ant-table-header) > table > thead > tr:first-child > * {
     border-radius: 0;
   }
   > :is(.ant-table-content, .ant-table-body) > table > .ant-table-tbody {
     > tr > .ant-table-cell { border-block-end: 0; }
+    /* Keep row headers semantic and let Ant Design paint interactive cell states. */
+    > .ant-table-row:not(.ant-table-row-selected) > th[scope="row"]:not(.ant-table-cell-row-hover, .ant-table-cell-fix) {
+      background: transparent;
+    }
     > :is(.ant-table-row, .ant-table-expanded-row) ~ :is(.ant-table-row, .ant-table-expanded-row) > .ant-table-cell {
       border-block-start: 1px solid var(--border);
     }

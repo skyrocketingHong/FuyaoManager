@@ -1,7 +1,8 @@
-import { Table, type TableProps, type TableRef } from "antd";
+import type { TableProps, TableRef } from "antd";
 import { Temporal } from "../core/time/temporal";
 import { useEffect, useLayoutEffect, useRef, useState, type HTMLAttributes, type ReactNode, type RefObject } from "react";
-import { TextTable, textColumns } from "./TableText";
+import { TextTable } from "./TableText";
+import { compareCellValues, sortableColumns } from "./tableSort";
 import { LoadMore, type LoadMoreControls, type LoadMoreLabels } from "./LoadMore";
 import { observeScrollEdges } from "../motion/scrollFade";
 import { useTableRowMotion } from "../motion/useTableRowMotion";
@@ -13,6 +14,7 @@ type LegacyTableProps = {
   columnWidths?: (number | string | undefined)[]; className?: string; minWidth?: number;
 };
 export type DataTableProps<Row extends object> = TableProps<Row> & {
+  /** Disable automatic dataIndex sorting. Explicit sorters, including remote sorter: true, still apply. */
   manualSorting?: boolean;
   tableRef?: RefObject<TableRef | null>;
   loadMore?: LoadMoreControls & { scrollLabel?: string; labels?: LoadMoreLabels };
@@ -24,65 +26,18 @@ export type DataTableProps<Row extends object> = TableProps<Row> & {
   rowMotion?: boolean;
 };
 
-const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+const timestamp = /^\d{4}-\d{2}-\d{2}T/;
 
 export function compareTableValues(left: unknown, right: unknown): number {
-  if (left === null || left === undefined) return right === null || right === undefined ? 0 : 1;
-  if (right === null || right === undefined) return -1;
-  if (typeof left === "number" && typeof right === "number") return left - right;
-  if (typeof left === "boolean" && typeof right === "boolean") return Number(left) - Number(right);
-  const a = Array.isArray(left) ? left.join(", ") : String(left);
-  const b = Array.isArray(right) ? right.join(", ") : String(right);
-  if (/^\d{4}-\d{2}-\d{2}T/.test(a) && /^\d{4}-\d{2}-\d{2}T/.test(b)) {
+  if (typeof left === "string" && typeof right === "string" && timestamp.test(left) && timestamp.test(right)) {
     try {
-      return Temporal.Instant.compare(Temporal.Instant.from(a), Temporal.Instant.from(b));
+      return Temporal.Instant.compare(Temporal.Instant.from(left), Temporal.Instant.from(right));
     } catch {
-      const first = Date.parse(a), second = Date.parse(b);
+      const first = Date.parse(left), second = Date.parse(right);
       if (!Number.isNaN(first) && !Number.isNaN(second)) return first - second;
     }
   }
-  return collator.compare(a, b);
-}
-
-function indexedValue(row: object, dataIndex: string | number | readonly (string | number)[]): unknown {
-  const path = Array.isArray(dataIndex) ? dataIndex : [dataIndex];
-  return path.reduce<unknown>((value, key) => value && typeof value === "object"
-    ? (value as Record<string | number, unknown>)[key as string | number] : undefined, row);
-}
-
-function sortableColumns<Row extends object>(
-  columns: NonNullable<TableProps<Row>["columns"]>,
-  captureSort?: (event: Event) => void,
-): NonNullable<TableProps<Row>["columns"]> {
-  return columns.map((column) => {
-    if ("children" in column && column.children) return { ...column, children: sortableColumns(column.children, captureSort) };
-    if ("dataIndex" in column && column.dataIndex !== undefined && column.sorter === undefined) {
-      const index = column.dataIndex as string | number | readonly (string | number)[];
-      column = { ...column, sorter: (left, right) => compareTableValues(indexedValue(left, index), indexedValue(right, index)) };
-    }
-    if (!captureSort) return column;
-    const sorter = column.sorter;
-    const local = typeof sorter === "function" || (sorter && typeof sorter === "object" && typeof sorter.compare === "function");
-    if (!local) return column;
-    const onHeaderCell = column.onHeaderCell;
-    return {
-      ...column,
-      onHeaderCell: (header) => {
-        const cell = onHeaderCell?.(header);
-        return {
-          ...cell,
-          onClickCapture: (event) => {
-            cell?.onClickCapture?.(event);
-            captureSort(event.nativeEvent);
-          },
-          onKeyDownCapture: (event) => {
-            cell?.onKeyDownCapture?.(event);
-            if (event.key === "Enter") captureSort(event.nativeEvent);
-          }
-        };
-      }
-    };
-  });
+  return compareCellValues(left, right);
 }
 
 export function tableScrollContent(table: TableRef | null) {
@@ -92,7 +47,7 @@ export function tableScrollContent(table: TableRef | null) {
 export function DataTable<Row extends object>(props: DataTableProps<Row> | LegacyTableProps) {
   if ("heads" in props) {
     const { heads, rows, empty = "暂无记录", rowProps, columnWidths, className = "", minWidth } = props;
-    return <TextTable<{ cells: ReactNode[]; key: number }> className={`data-table ${className}`.trim()} size="small" pagination={false}
+    return <TextTable<{ cells: ReactNode[]; key: number }> className={className} pagination={false}
       locale={{ emptyText: empty }} columns={heads.map((title, index) => ({ title, width: columnWidths?.[index],
         render: (_, record) => record.cells[index] }))} dataSource={rows.map((cells, key) => ({ cells, key }))}
       onRow={({ key }) => rowProps?.(key) ?? {}}
@@ -196,20 +151,19 @@ function TypedDataTable<Row extends object>(props: DataTableProps<Row>) {
     onChange?.(...args);
   };
 
-  const resolvedColumns = columns && (manualSorting ? columns : sortableColumns(columns, sortMotion ? captureSort : undefined));
+  const resolvedColumns = columns && (manualSorting ? columns : sortableColumns(columns, compareTableValues, sortMotion ? captureSort : undefined));
   return (
     <>
-      <Table<Row>
+      <TextTable<Row>
         ref={scrollLabel || tableRef || loadMore || sortMotion || treeMotion ? ref : undefined}
-        size="small"
         {...tableProps}
         onChange={sortMotion ? tableChange : onChange}
         expandable={treeExpandable}
         onRow={treeMotion ? treeRow : onRow}
-        sortDirections={tableProps.sortDirections ?? ["ascend", "descend"]}
-        tableLayout={tableProps.tableLayout ?? "fixed"}
-        columns={resolvedColumns && textColumns(resolvedColumns, { wrap: textWrap })}
-        className={["data-table", className].filter(Boolean).join(" ")}
+        manualSorting
+        textWrap={textWrap}
+        columns={resolvedColumns}
+        className={className}
       />
       {loadMore && <LoadMore {...loadMore} rows={tableProps.dataSource} />}
     </>

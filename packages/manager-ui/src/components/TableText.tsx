@@ -1,7 +1,9 @@
-import { Table, Tooltip, type TableColumnsType, type TableProps } from "antd";
-import { cloneElement, Fragment, isValidElement, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Table, Tooltip, type TableColumnsType, type TableProps, type TableRef } from "antd";
+import { cloneElement, Fragment, isValidElement, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { fitIdentifier } from "./textFit";
+import { sortableColumns } from "./tableSort";
 import "../styles/table-text.css";
+import "../styles/table.css";
 
 const onResize = new Map<Element, () => void>();
 let observer: ResizeObserver | undefined;
@@ -168,6 +170,15 @@ export function textColumns<Row extends object>(
   });
 }
 
-export function TextTable<Row extends object>({ textWrap, columns, ...props }: TableProps<Row> & { textWrap?: boolean }) {
-  return <Table<Row> {...props} tableLayout={props.tableLayout ?? "fixed"} columns={columns && textColumns(columns, { wrap: textWrap })} />;
+/** Shared Ant table renderer. Driver pages can use it without loading row motion or the Temporal polyfill. */
+export function TextTable<Row extends object>({ ref, textWrap, columns, manualSorting, className, ...props }: TableProps<Row> & {
+  ref?: Ref<TableRef>;
+  textWrap?: boolean;
+  manualSorting?: boolean;
+}) {
+  const resolved = columns && !manualSorting ? sortableColumns(columns) : columns;
+  return <Table<Row> ref={ref} size="small" {...props} tableLayout={props.tableLayout ?? "fixed"}
+    sortDirections={props.sortDirections ?? ["ascend", "descend"]}
+    columns={resolved && textColumns(resolved, { wrap: textWrap })}
+    className={["data-table", className].filter(Boolean).join(" ")} />;
 }

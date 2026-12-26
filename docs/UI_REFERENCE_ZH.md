@@ -38,7 +38,7 @@ API 参考页使用折叠列表，展开的接口可通过 URL 分享。详情�
 
 并列属性用 `InlineMeta`，说明和状态用 `MetaStack`，确认框的动作与对象用 `DialogTitle`，下拉项和选中值分别用 `OptionItem` 与 `OptionLabel`。整页状态放页头，单卡状态放卡头，同一状态只显示一次。
 
-登录与绑定页保留 7.2 秒极光。仅在用户主动认证成功后播放全屏波纹。点击位置决定波源，键盘操作使用按钮中心。波纹按需加载，排除输入、账号和已认证工作区。暂停、减少动态、强制配色、后台或缺少 WebGL 2 时跳过。随包保留 [distortion-waves 的 MIT 许可](../frontend/public/licenses/distortion-waves.txt)。
+登录与绑定页使用 `manager-ui/motion` 的 7.2 秒极光、逐行显现的标题和逐词渐显的说明。仅在用户主动认证成功后播放全屏波纹。点击位置决定波源，键盘操作使用按钮中心。波纹按需加载，排除输入、账号和已认证工作区。暂停、减少动态、强制配色或后台时跳过。WebGL 2 不可用时跳过或短暂淡出。随包保留 [distortion-waves 的 MIT 许可](../frontend/public/licenses/distortion-waves.txt)。
 
 按钮组使用 `--control-gap`（8px），只读标签组使用 `--tag-gap`（4px），紧凑面板标题区换行时行距为 4px。相册和装饰排班的排序手柄固定在起始列。行内动作只在当前记录的状态下可用时渲染；可用但被阻断的按钮经 `ActionButton` 的 `disabledReason` 说明原因。
 
@@ -62,7 +62,7 @@ API 参考页使用折叠列表，展开的接口可通过 URL 分享。详情�
 | 依赖 | 声明基线 |
 | --- | --- |
 | Ant Design | `^6.7.2` |
-| manager-ui（共享 UI 源码包） | `file:vendor/manager-ui-27.0.7.tgz`（包源码版本 `27.0.7`） |
+| manager-ui（共享 UI 源码包） | 归档文件名和版本由 [UI 包清单](../packages/manager-ui/package.json) 派生 |
 | React、React DOM | `^19.2.8` |
 | Simple Icons | `^16.36.0` |
 | Vite、React 插件 | `^8.2.2`、`^6.0.2` |
@@ -76,7 +76,7 @@ API 参考页使用折叠列表，展开的接口可通过 URL 分享。详情�
 
 ### 侧栏版本胶囊与状态过渡
 
-版本号胶囊从顶栏右端移到侧栏头像下方（页脚账号按钮之下，两个平台同步一致），调用 `manager-ui` 的 `StatusPopover` 并设 `placement="topLeft"`，详情弹层在胶囊上方形变展开，避免贴近屏幕底边向下弹出越界。展开侧栏显示“版本标签 + 版本号”，52px 图标栏隐藏标签文字、居中显示紧凑版本号并保留完整 `aria-label`（库 `version-capsule.css` 提供样式）。
+两个平台在侧栏账号按钮下方使用 `StatusPopover`，设置 `placement="topLeft"` 让详情向上展开。展开侧栏显示标签和版本号。52px 图标栏隐藏标签，为版本号保留内边距，数字等宽、分隔点紧凑。超长版本在胶囊内单行省略，`aria-label` 和详情保留全值。
 
 点击胶囊或按 Enter、空格键展收详情，Esc 收起并归还焦点到触发按钮。详情内容保持管理台版本构建号、运行服务版本与提交（首次展开请求 `GET /api/v1/version` 并缓存结果，失败显示版本未知并在重开时重试）。[StatusPopover](../packages/manager-ui/src/operationbar/StatusPopover.tsx) · [PlatformVersion](../frontend/src/components/layout/PlatformVersion.tsx)
 
@@ -85,22 +85,22 @@ API 参考页使用折叠列表，展开的接口可通过 URL 分享。详情�
 | 来自 robot-platform 的实现 | FuyaoManager 中的落点 |
 | --- | --- |
 | `libraries/ui/` 全量组件、布局、动效、操作栏、主题与样式（来源基线 `7249b7bf`），加 FuyaoManager 本地通用组件 | 权威源码已迁入 [packages/manager-ui](../packages/manager-ui/)；`manager-ui` 导出 `Panel`/`TablePanel`、`DataTable`、`ProgressBar`、`AiAction`、`ContentStatistics`、`CalendarIntervalEditor`、`UiDefaultsProvider`、`ActionButton`（`blockMode`/`onTrigger`）、`StatusTag`、`TableText`、`InlineMeta`、`MetaStack`、`DialogTitle`、`OptionItem`、`OptionLabel`、`NumericReadout`、`PageLoading`/`LoadingState`、`VersionText`、`LoadMore`、`VersionBadge`/`VersionPopover`、`PageHeader` 插槽与 `PageTabs`、`ReorderHandle`、`AnchoredDrawer`、`AnchoredMenu` 等，全部由页面直接导入 |
-| 同上（薄适配落点） | [Panel](../frontend/src/components/Panel.tsx) · [DataTable](../frontend/src/components/DataTable.tsx) · [ActionButton](../frontend/src/components/ActionButton.tsx) · [TableText](../frontend/src/components/TableText.tsx) · [Metadata](../frontend/src/components/Metadata.tsx) 等仅绑定词典/图标/预设 |
-| `libraries/ui/PlatformTheme.tsx`, `overflowText.ts` | [select](../frontend/src/lib/theme/select.ts) · [overflowText](../frontend/src/lib/ui/overflowText.ts) |
-| `frontend/components/platform/login/loginWaveEngine.ts`, `LoginWaveOverlay.tsx` | [loginWave](../frontend/src/components/auth/loginWave.ts) · [useLoginWave](../frontend/src/components/auth/useLoginWave.ts) |
+| 共享表格与列配置 | [DataTable](../packages/manager-ui/src/components/DataTable.tsx) · [TableText](../packages/manager-ui/src/components/TableText.tsx) · [tableSort](../packages/manager-ui/src/components/tableSort.ts) |
+| `libraries/ui/PlatformTheme.tsx`, `overflowText.ts` | [select](../frontend/src/lib/theme/select.ts) · [textOverflow](../packages/manager-ui/src/components/textOverflow.ts) |
+| [manager-ui/motion](../packages/manager-ui/src/entries/motion.ts) | [loginWave](../frontend/src/components/auth/loginWave.ts) · [useLoginWave](../frontend/src/components/auth/useLoginWave.ts) |
 | `docs/架构规范/前端页面布局规范.md`（`b1db1edd`）与 `libraries/ui/styles/panel.css` | `styles/pages.css` 的响应式 12 列网格、常规面板与独立列表 |
 | `frontend/components/platform/sidebar/SideMenu.tsx` 与 `frontend/styles/sidebar/sidebar.css`（`68c35993`） | `Sidebar`、`sidebarMode.ts` 与 `styles/sidebar/sidebar.css` 的侧栏双态、固定图标轴和选中指示器 |
 | `frontend/lib/workspaceNavigation.ts`（`4d5a679e`） | `lib/navigation/query.ts`，由页面校验并更新查询参数 |
 | `modules/frontend-updates/ui/src/PlatformComponentsPage.tsx`（`c838b03f`） | 平台更新和 GitHub 主题来源复用维护表格，用应用版本作为主显示。参考平台没有更新日志视图；本仓的更新日志为更新器任务流水，用 `--font-mono` 等宽排版并随工作区整体滚动，控制台与程序版本分列并各自更新、回滚（控制台只切换更新器指针，见 [CI_UPDATES_ZH.md](./CI_UPDATES_ZH.md#前后端分离更新)） |
 | `frontend/components/platform/operationbar/TopBar.tsx`、`useToolbarScroll.ts` 与 `libraries/ui/operationbar/operationbar.css` | `TopBar`、`useToolbarScroll` 与 `styles/statusbar/statusbar.css` 的单行操作栏；`PlatformVersion` 展开查看运行服务版本和提交 |
-| `libraries/ui/ProgressiveBlur.tsx`、`libraries/ui/styles/progressive-blur.css` 与 Skiper UI 41 | `components/layout/ProgressiveBlur.tsx` 与 `styles/shell.css` 为两侧滚动边缘提供镜像模糊与着色，顶栏支持实色回退 |
-| `libraries/ui-sdk/src/scrollFade.ts` 与 `scroll-fade.css` | `lib/ui/scrollFade.ts` 的滚动边缘计算，驱动底边模糊的显隐 |
+| Skiper UI 41 | [ProgressiveBlur](../packages/manager-ui/src/layout/ProgressiveBlur.tsx) 统一绘制边缘，`styles/shell.css` 按滚动位置控制显隐，顶栏支持实色回退 |
+| `libraries/ui-sdk/src/scrollFade.ts` 与 `scroll-fade.css` | [manager-ui/motion/scrollFade](../packages/manager-ui/src/motion/scrollFade.ts) 的滚动边缘计算，驱动底边模糊的显隐 |
 | `libraries/ui-sdk/src/status.css` 与 `loading.css` | `styles/base.css` 的状态标签和加载状态规格 |
 | `libraries/ui/styles/base.css` 与 `controls.css` | `styles/base.css` 与 `styles/pages.css` 的界面标题排版、按钮按压反馈和操作按钮禁用提示 |
 | `libraries/ui/styles/forms.css` 与 `stage.css` | `styles/pages.css` 的桌面控件密度与两列表单栅格；`lib/navigation/pageTransition.ts` 与 `styles/shell.css` 的页面切换过渡 |
 | `libraries/ui/operationbar/StatusPopover.tsx` 与 `pillMotion.ts`（`a99193ee`、`f5f1b9ae`） | 侧栏 `PlatformVersion` 直接调用库 `StatusPopover` 做胶囊与详情形变衔接 |
 | `libraries/ui/styles/panel.css` 与 `surface-geometry.css`（`d3e4e8ff`、`a99193ee`） | 共享列表外框、行分隔线及语义圆角 |
-| `modules/login/ui/src/LoginAurora.tsx`、`LoginSurface.tsx` 与 `login.css`（`b336dd75`） | 登录页、通行密钥绑定页及公网访问说明页复用 `deploy/fuyao-admin/static-page/aurora-*.js` 的绘制与播放逻辑。公网访问说明页作为独立站点出现在平台首页。站点所有者以平台管理员身份配置标题、提示语、内置模板、配色和背景，并通过站点的 Caddy 入口管理已登记的公网配置 |
+| `modules/login/ui/src/LoginAurora.tsx`、`LoginSurface.tsx` 与 `login.css`（`b336dd75`） | 登录与绑定页使用 `manager-ui` 的 `LoginAurora`，公网说明页通过 `ui:sync` 生成的 `deploy/fuyao-admin/static-page/aurora-*.js` 复用同一绘制和播放逻辑。公网访问说明页作为独立站点出现在平台首页。站点所有者以平台管理员身份配置标题、提示语、内置模板、配色和背景，并通过站点的 Caddy 入口管理已登记的公网配置 |
 | `libraries/platform-ui/components/AppearanceProvider.tsx` 与 `libraries/platform-ui/lib/appearance.ts` | `lib/theme` 的浏览器级明暗模式、12 个强调色预设、自定义颜色和个人内容底色（`3ce49448`） |
 | FuyaoDecorations（`frontend/vendor/`） | 共享 npm 包提供插画、四季装饰、飘雪、烟花、预设及区间匹配。管理台负责中英标签、规则顺序与覆盖项的持久化，以及装饰的显示准入。农历日期及节气由 tyme4ts 计算，[MIT 许可](../frontend/public/licenses/tyme4ts.txt)随控制台分发 |
 | `frontend/styles/shell.css` 的 `.workspace-surface`、`.workspace` 与 `scroll-edge-blur` | `styles/shell.css` 的到边滚动：桌面端滚动面上探至顶栏下方并延伸到窗口底边，列表随正文滚动、表头吸顶于模糊带下方（有列表标题时紧随标题），编辑器伸展页贴到窗口底边 |

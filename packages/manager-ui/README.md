@@ -45,6 +45,9 @@ Options on shared components (defaults preserve robot-platform behavior):
 
 - `Panel` / `TablePanel`: `layout="classic"` renders the plain bordered card and sticky-heading list frame with `--panel-heading-block` measurement; `contentRef` exposes the table frame; `loadingLabel` localizes card loading.
 - `DataTable`: `textWrap={false}` uses single-line `TableText` ellipsis with tooltip (default is wrapped cells); `loadMore`, `tableRef`, `scrollLabel`, `scrollFade` and opt-in `rowMotion` (invalidated through `TableMotionScopeContext`) are supported.
+- `DataTable`, `TextTable` and the lightweight `DriverTable` share table styles. Columns with `dataIndex` cycle through ascending, descending and original order. Disable action columns with `sorter: false` or compare derived values with `sorter: (a, b) => a.value - b.value`. For server pagination in `DataTable` and `TextTable`, enable `manualSorting`, set `sorter: true` only on supported fields and request the sorted result in `onChange`.
+- Import `ProgressiveBlur` from `manager-ui/cards`. Set `edge="top"` or `edge="bottom"` and use `className` to set the bounds, `--progressive-blur-color`, `--progressive-blur-tint` and `--progressive-blur-opacity`. Set opacity to 0 when the scroller reaches that edge.
+- `manager-ui/motion` exports `LoginAurora`, `LoginHeading`, `LoginCaption` and `createLoginWaveEngine`. Hosts set `moving` on the background and text, pass their existing `distortion-waves` implementation to the engine, exclude private fields and trigger playback after authentication succeeds. Static pages can use `mountAurora` for the same canvas playback.
 - `ActionButton`: `blockMode="aria"` keeps blocked actions focusable with `aria-disabled` and swallows clicks (default `"disable"` uses native `disabled` inside a focusable hint); `onTrigger` runs before `onClick` on allowed clicks.
 - Extracted components: `LoadMore`, `HeaderSlots` (`PageHeaderProvider`, `usePageHeader`, `usePageHeaderContent`, `PageTabs`, `ViewSwitchLabel`), `VersionPopover`, `VersionBadge`, `useReorder` / `ReorderHandle` / `ReorderFeedback`, `AnchoredDrawer` / `drawerButtonOrigin`, `AnchoredMenu`, `useAnchoredPickerMotion`.
 
@@ -63,7 +66,7 @@ npm run pack    # clean build and versioned dist/manager-ui-<version>.tgz
 
 ## Consuming from a host repository
 
-1. Run `npm run ui:sync` at the FuyaoManager root (or build and copy `dist/manager-ui-<version>.tgz` manually) to place a fresh patch-versioned tarball into `frontend/vendor/` and, with `--platform <checkout>`, into robot-platform `vendor/`.
+1. Run `npm run ui:sync -- --bump` at the FuyaoManager root to update the archive and the public page’s aurora scripts. Append `--platform <checkout>` to sync both hosts. Run `npm run ui:check` to verify the archive and scripts.
 2. Hosts declare `"manager-ui": "file:vendor/manager-ui-<version>.tgz"` (FuyaoManager `frontend/package.json`) or `"file:../vendor/manager-ui-<version>.tgz"` (robot-platform `frontend/package.json`) and run `npm install`.
 3. Never overwrite a tarball already placed in a consumer `vendor/` under the same version; bump the package patch version via the sync script so npm never serves a stale `file:` cache.
 

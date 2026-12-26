@@ -5,6 +5,8 @@ import { ActionButton } from '../src/components/ActionButton';
 import { LoadMore } from '../src/components/LoadMore';
 import { Panel, TablePanel } from '../src/components/Panel';
 import { DataTable } from '../src/components/DataTable';
+import { TextTable } from '../src/components/TableText';
+import { DriverTable } from '../src/components/DriverTable';
 import { PageHeaderProvider, PageTabs, usePageHeader, usePageHeaderContent } from '../src/components/HeaderSlots';
 import { VersionBadge } from '../src/components/VersionBadge';
 import { VersionText } from '../src/components/VersionText';
@@ -66,6 +68,62 @@ describe('Panel and DataTable classic layout', () => {
 		expect(content.style.getPropertyValue('--panel-heading-block')).toMatch(/px$/);
 		unmount();
 		expect(ref.current).toBeNull();
+	});
+
+	it.each([DataTable, TextTable])('respects per-column sorters, nested values and unsortable cells', (Table) => {
+		const rows = [{ id: 'a', reading: { value: 10 } }, { id: 'b', reading: { value: 2 } }];
+		const { container } = render(<Table rowKey="id" pagination={false} dataSource={rows} columns={[
+			{ title: 'Reading', dataIndex: ['reading', 'value'] },
+			{ title: 'ID', dataIndex: 'id', sorter: false },
+			{ title: 'Label', sorter: (a, b) => a.id.localeCompare(b.id), render: (_, row) => row.id.toUpperCase() },
+			{ title: 'Actions', render: () => 'Edit' }
+		]} />);
+		const first = () => container.querySelector('.data-table tbody tr')?.getAttribute('data-row-key');
+		const reading = screen.getByRole('columnheader', { name: 'Reading' });
+		fireEvent.keyDown(reading, { key: 'Enter', keyCode: 13 });
+		expect(first()).toBe('b');
+		for (const name of ['ID', 'Actions']) {
+			const cell = screen.getByRole('columnheader', { name });
+			expect(cell.querySelector('.ant-table-column-sorter')).toBeNull();
+			fireEvent.click(cell);
+			expect(first()).toBe('b');
+		}
+		fireEvent.click(screen.getByRole('columnheader', { name: 'Label' }));
+		expect(first()).toBe('a');
+		expect(reading.getAttribute('aria-sort')).toBeNull();
+	});
+
+	it('keeps server order and allows only explicitly sortable headers under manualSorting', () => {
+		const rows = [{ id: 'b' }, { id: 'a' }];
+		const onChange = vi.fn();
+		const { container } = render(<TextTable rowKey="id" manualSorting pagination={false} dataSource={rows}
+			onChange={onChange} columns={[{ title: 'ID', dataIndex: 'id' }, { title: 'Remote', key: 'sort', sorter: true }]} />);
+		fireEvent.click(screen.getByRole('columnheader', { name: 'ID' }));
+		expect(onChange).not.toHaveBeenCalled();
+		fireEvent.click(screen.getByRole('columnheader', { name: 'Remote' }));
+		expect(onChange.mock.calls[0][2]).toMatchObject({ columnKey: 'sort', order: 'ascend' });
+		expect(container.querySelector('tbody tr')?.textContent).toBe('b');
+	});
+
+	it('cycles the lightweight driver table without changing source indices, row state or the input order', () => {
+		const rows = [{ id: 'a', value: 10 }, { id: 'b', value: 2 }];
+		const { container } = render(<DriverTable rows={rows} rowKey={row => row.id} empty="Empty" label="Samples"
+			columns={[
+				{ key: 'value', title: 'Reading', dataIndex: 'value', render: (_, row) => row.value },
+				{ key: 'id', title: 'ID', dataIndex: 'id', sorter: false, render: (_, row, i) => row.id + i },
+			]} />);
+		const button = screen.getByRole('button', { name: 'Reading' });
+		expect(screen.queryByRole('button', { name: 'ID' })).toBeNull();
+		const original = container.querySelector('tbody tr');
+		fireEvent.click(button);
+		expect(button.closest('th')?.getAttribute('aria-sort')).toBe('ascending');
+		expect(container.querySelector('tbody tr')?.textContent).toBe('2b1');
+		fireEvent.click(button);
+		expect(button.closest('th')?.getAttribute('aria-sort')).toBe('descending');
+		expect(container.querySelector('tbody tr')).toBe(original);
+		fireEvent.click(button);
+		expect(button.closest('th')?.getAttribute('aria-sort')).toBeNull();
+		expect(rows.map(row => row.id)).toEqual(['a', 'b']);
 	});
 
 	it('DataTable cycles three-state sort and renders loadMore footer', () => {

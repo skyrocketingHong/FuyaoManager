@@ -1,7 +1,10 @@
+import type { Ref } from "react";
 import "../styles/progressive-blur.css";
 
-export function ProgressiveBlur({ edge, className }: { edge: "top" | "bottom"; className?: string }) {
-  return <span className={`progressive-blur ${className ?? ""}`.trim()} data-edge={edge} aria-hidden="true">
-    <span /><span /><span /><span /><span />
-  </span>;
+export function ProgressiveBlur({ edge, className, ref }: {
+  edge: "top" | "bottom";
+  className?: string;
+  ref?: Ref<HTMLSpanElement>;
+}) {
+  return <span ref={ref} className={`progressive-blur ${className ?? ""}`.trim()} data-edge={edge} aria-hidden="true" />;
 }

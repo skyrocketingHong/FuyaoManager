@@ -38,7 +38,7 @@ Compound fields draw one 2px outline with a 2px offset. The layout determines th
 
 Use `InlineMeta` for peers, `MetaStack` for status and description, `DialogTitle` for an action and its subject, and `OptionItem` and `OptionLabel` for open and closed selections. Place shared status in the page header and local status in the card header. Show each status once.
 
-The 7.2s aurora stays on sign-in and binding pages. A successful user-initiated ceremony starts a full-screen wave from the click or the button center for keyboard input. The lazy-loaded wave excludes inputs, account identity and the authenticated workspace. Skip it when paused, hidden, in forced colors, under reduced motion or without WebGL 2. The [distortion-waves MIT license](../frontend/public/licenses/distortion-waves.txt) ships with the app.
+Sign-in and passkey binding use the 7.2s aurora, line-by-line heading reveal and word-by-word caption fade from `manager-ui/motion`. A successful sign-in or passkey binding starts a full-screen wave from the click or the button center for keyboard input. The lazy-loaded wave excludes inputs, account identity and the authenticated workspace. Skip it when paused, hidden, in forced colors or under reduced motion. Without WebGL 2, skip the wave or briefly fade out. The [distortion-waves MIT license](../frontend/public/licenses/distortion-waves.txt) ships with the app.
 
 Button groups use `--control-gap` (8px), read-only tag groups use `--tag-gap` (4px), and compact panel headers wrap with a 4px row gap. Keep album and decoration reorder handles in the fixed leading column. A row action is rendered only while it applies to the record's current state; a button that applies but is blocked explains why through the `disabledReason` of `ActionButton`.
 
@@ -62,7 +62,7 @@ The [frontend manifest](../frontend/package.json) owns these version ranges.
 | Dependency | Declaration baseline |
 | --- | --- |
 | Ant Design | `^6.7.2` |
-| manager-ui (shared UI source package) | `file:vendor/manager-ui-27.0.7.tgz` (package source version `27.0.7`) |
+| manager-ui (shared UI source package) | The [package manifest](../packages/manager-ui/package.json) determines the archive filename and version |
 | React and React DOM | `^19.2.8` |
 | Simple Icons | `^16.36.0` |
 | Vite and its React plugin | `^8.2.2`, `^6.0.2` |
@@ -76,7 +76,7 @@ The exposed left corners of right-hand drawers follow the clearance from the lef
 
 ### Sidebar version capsule transitions
 
-Both platforms place the version capsule below the sidebar avatar (after the account button in the sidebar footer) instead of at the right end of the top bar. It calls `manager-ui` `StatusPopover` with `placement="topLeft"`, so version details morph open above the capsule and never overflow the bottom viewport edge. Expanded sidebars show label plus version; the 52px icon rail hides the label and centers a compact version number with a full accessible `aria-label` (styles come from the package `version-capsule.css`).
+Both platforms place a `StatusPopover` below the account button in the sidebar and use `placement="topLeft"` to open details upward. The expanded sidebar shows the label and version. The 52px rail hides the label and uses tabular digits with narrow dots. Long versions ellipsize inside the button. The accessible name and details retain the full value.
 
 Click, Enter or Space toggles details, and Escape closes and restores focus to the trigger. The details show the console build number plus the running service version and commit (fetched from `GET /api/v1/version` on first open and cached; failures show version unknown and retry on reopen). [StatusPopover](../packages/manager-ui/src/operationbar/StatusPopover.tsx) · [PlatformVersion](../frontend/src/components/layout/PlatformVersion.tsx)
 
@@ -85,22 +85,22 @@ Click, Enter or Space toggles details, and Escape closes and restores focus to t
 | robot-platform implementation | FuyaoManager implementation |
 | --- | --- |
 | Full `libraries/ui/` components, layout, motion, operation bar, theme and styles (source baseline `7249b7bf`), plus FuyaoManager local generic components | Canonical source in [packages/manager-ui](../packages/manager-ui/): `Panel`/`TablePanel`, `DataTable`, `ProgressBar`, `AiAction`, `ContentStatistics`, `CalendarIntervalEditor`, `UiDefaultsProvider`, `ActionButton` (`blockMode`/`onTrigger`), `StatusTag`, `TableText`, `InlineMeta`, `MetaStack`, `DialogTitle`, `OptionItem`, `OptionLabel`, `NumericReadout`, `PageLoading`/`LoadingState`, `VersionText`, `LoadMore`, `VersionBadge`/`VersionPopover`, `PageHeader` slots and `PageTabs`, `ReorderHandle`, `AnchoredDrawer`, `AnchoredMenu`, all imported directly |
-| Same components (thin host adapters) | [Panel](../frontend/src/components/Panel.tsx) · [DataTable](../frontend/src/components/DataTable.tsx) · [ActionButton](../frontend/src/components/ActionButton.tsx) · [TableText](../frontend/src/components/TableText.tsx) · [Metadata](../frontend/src/components/Metadata.tsx), binding only locale labels, icon motion and presets |
-| `libraries/ui/PlatformTheme.tsx`, `overflowText.ts` | [select](../frontend/src/lib/theme/select.ts) · [overflowText](../frontend/src/lib/ui/overflowText.ts) |
-| `frontend/components/platform/login/loginWaveEngine.ts`, `LoginWaveOverlay.tsx` | [loginWave](../frontend/src/components/auth/loginWave.ts) · [useLoginWave](../frontend/src/components/auth/useLoginWave.ts) |
+| Shared tables and column settings | [DataTable](../packages/manager-ui/src/components/DataTable.tsx) · [TableText](../packages/manager-ui/src/components/TableText.tsx) · [tableSort](../packages/manager-ui/src/components/tableSort.ts) |
+| `libraries/ui/PlatformTheme.tsx`, `overflowText.ts` | [select](../frontend/src/lib/theme/select.ts) · [textOverflow](../packages/manager-ui/src/components/textOverflow.ts) |
+| [manager-ui/motion](../packages/manager-ui/src/entries/motion.ts) | [loginWave](../frontend/src/components/auth/loginWave.ts) · [useLoginWave](../frontend/src/components/auth/useLoginWave.ts) |
 | `docs/架构规范/前端页面布局规范.md` (`b1db1edd`) and `libraries/ui/styles/panel.css` | Responsive 12-column grid, ordinary panels and standalone lists in `styles/pages.css` |
 | `frontend/components/platform/sidebar/SideMenu.tsx` and `frontend/styles/sidebar/sidebar.css` (`68c35993`) | `Sidebar`, `sidebarMode.ts` and `styles/sidebar/sidebar.css`: two sidebar modes, fixed icon axis and the active indicator |
 | `frontend/lib/workspaceNavigation.ts`, commit `4d5a679e` | Page-owned and validated query parameters in `lib/navigation/query.ts` |
 | `modules/frontend-updates/ui/src/PlatformComponentsPage.tsx`, commit `c838b03f` | Shared maintenance tables for application and GitHub theme updates, organized by product version. The reference has no update-log view; this console renders the updater’s task journal in `--font-mono` and scrolls it with the workspace, and lists the console beside the application with its own update and rollback (a console switch only re-points the updater’s pointer, see [CI_UPDATES.md](./CI_UPDATES.md#separate-console-updates)) |
 | `frontend/components/platform/operationbar/TopBar.tsx`, `useToolbarScroll.ts` and `libraries/ui/operationbar/operationbar.css` | `TopBar`, `useToolbarScroll` and `styles/statusbar/statusbar.css`: the single-row operation bar; `PlatformVersion` opens the running service version and commit |
-| `libraries/ui/ProgressiveBlur.tsx`, `libraries/ui/styles/progressive-blur.css`, and Skiper UI 41 | `components/layout/ProgressiveBlur.tsx` and `styles/shell.css` share the mirrored backdrop blur and tint across both scroll edges, with a solid top bar fallback |
-| `libraries/ui-sdk/src/scrollFade.ts` and `scroll-fade.css` | `lib/ui/scrollFade.ts` for scroll-edge detection, which shows and hides the bottom blur |
+| Skiper UI 41 | [ProgressiveBlur](../packages/manager-ui/src/layout/ProgressiveBlur.tsx) paints each edge. `styles/shell.css` sets visibility from scroll position and provides a solid toolbar fallback |
+| `libraries/ui-sdk/src/scrollFade.ts` and `scroll-fade.css` | [manager-ui/motion/scrollFade](../packages/manager-ui/src/motion/scrollFade.ts) for scroll-edge detection, which shows and hides the bottom blur |
 | `libraries/ui-sdk/src/status.css` and `loading.css` | Status tag and loading state specs in `styles/base.css` |
 | `libraries/ui/styles/base.css` and `controls.css` | Interface heading scale, button press feedback and the ActionButton hint in `styles/base.css` and `styles/pages.css` |
 | `libraries/ui/styles/forms.css` and `stage.css` | Desktop control density and the two-column form grid in `styles/pages.css`; the page change transition in `lib/navigation/pageTransition.ts` and `styles/shell.css` |
 | `libraries/ui/operationbar/StatusPopover.tsx` and `pillMotion.ts` (`a99193ee`, `f5f1b9ae`) | The sidebar `PlatformVersion` calls library `StatusPopover` directly for capsule-to-details morphing |
 | `libraries/ui/styles/panel.css` and `surface-geometry.css` (`d3e4e8ff`, `a99193ee`) | Shared list frame, row dividers and radius tokens |
-| `modules/login/ui/src/LoginAurora.tsx`, `LoginSurface.tsx` and `login.css` (`b336dd75`) | The sign-in, passkey and public access pages share the painter and playback in `deploy/fuyao-admin/static-page/aurora-*.js`. The public access page appears as its own site on the platform home. Site owners with platform administrator access set the title, notice, built-in template, color scheme and background. The site's Caddy entry manages the registered public configuration |
+| `modules/login/ui/src/LoginAurora.tsx`, `LoginSurface.tsx` and `login.css` (`b336dd75`) | Sign-in and passkey binding use `LoginAurora` from `manager-ui`. The public page uses the same painter and playback through `deploy/fuyao-admin/static-page/aurora-*.js`, generated by `ui:sync`. The public access page appears as its own site on the platform home. Site owners with platform administrator access set the title, notice, built-in template, color scheme and background. The site's Caddy entry manages the registered public configuration |
 | `libraries/platform-ui/components/AppearanceProvider.tsx` and `libraries/platform-ui/lib/appearance.ts` | `lib/theme`: browser-local light and dark modes, twelve accent presets, a custom color and a personal content background (`3ce49448`) |
 | FuyaoDecorations (`frontend/vendor/`) | Bundled illustrations, seasonal overlays, snowfall, fireworks, presets and interval matching come from the shared npm package. The console localizes labels, persists rule order and overrides, and controls when the overlay can appear. tyme4ts supplies lunar dates and solar terms. Its [MIT license](../frontend/public/licenses/tyme4ts.txt) ships with the console |
 | `.workspace-surface`, `.workspace` and `scroll-edge-blur` in `frontend/styles/shell.css` | Edge-to-edge scrolling in `styles/shell.css`: on desktop the scroll surface runs under the top bar to the window bottom, lists scroll with the content with their header pinned below the blur zone (right below the list heading when there is one), and stretched editor panes reach the bottom edge |

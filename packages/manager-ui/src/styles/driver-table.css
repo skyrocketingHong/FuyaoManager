@@ -7,10 +7,35 @@
   corner-shape: var(--surface-corner-shape, superellipse(2));
   background: var(--card);
 }
-.driver-table table { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; text-align: start; }
-.driver-table th, .driver-table td { padding: 8px; border-bottom: 1px solid var(--border); text-align: start; vertical-align: top; overflow-wrap: anywhere; }
-.driver-table th { position: sticky; top: 0; z-index: 1; color: var(--foreground); background: var(--surface-high, var(--card)); font-weight: 600; }
-.driver-table tbody tr:last-child td { border-bottom: 0; }
+.driver-table > table { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; text-align: start; }
+.driver-table > table > :is(thead, tbody) > tr > :is(th, td) { border-bottom: 1px solid var(--border); text-align: start; }
+.driver-table th { position: sticky; inset-block-start: 0; z-index: 1; }
+.driver-table > table > tbody > tr:last-child > td { border-bottom: 0; }
 .driver-table .driver-table-empty { text-align: center; color: var(--muted-foreground); }
 .driver-table:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.driver-table.data-table > table > thead > tr > th[data-sortable] { padding: 0; }
+.driver-table th[data-sortable] > button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  width: 100%;
+  min-height: 32px;
+  padding: 4px 12px;
+  color: inherit;
+  background: none;
+  border: 0;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.driver-table-sorter { display: grid; gap: 2px; color: var(--muted-foreground); }
+.driver-table-sorter::before, .driver-table-sorter::after {
+  content: "";
+  border-inline: 5px solid transparent;
+}
+.driver-table-sorter::before { border-bottom: 5px solid currentColor; }
+.driver-table-sorter::after { border-top: 5px solid currentColor; }
+.driver-table th[aria-sort="ascending"] .driver-table-sorter::before,
+.driver-table th[aria-sort="descending"] .driver-table-sorter::after { color: var(--primary); }
 .structured-data-pagination { display: flex; justify-content: flex-end; margin-top: 8px; }

@@ -73,7 +73,7 @@ Attach motion to the real link, button, or menu item. Decorative SVGs stay out o
 
 From top to bottom, a desktop sidebar contains the brand, the current workspace or object when applicable, an overview or back link, navigation, and footer information. The brand links to an overview the current account can access. Give the menu its own scroll area and bring the active link into view when it changes. Keep the shell height and footer alignment stable during navigation. Use real links for overview, back, and addressable menu destinations so users can open them directly, use browser Back, or open them in a new tab.
 
-Place any environment label and copyright information above the signed-in account button. Keep the account button outside the scrolling navigation. In expanded mode, show the account icon and sign-in name. In icon-rail mode, retain a centered account icon and accessible name. Mouse or keyboard activation opens the account menu upward, aligned to the leading edge. Keep account actions in this menu. Use the environment label to identify the current environment. Give the software version a fixed capsule entry below the account avatar in the sidebar footer, after the account button. In icon-rail mode show a compact version number with a full accessible name, and open version details upward.
+Place any environment label and copyright information above the signed-in account button. Keep the account button outside the scrolling navigation. In expanded mode, show the account icon and sign-in name. In icon-rail mode, retain a centered account icon and accessible name. Mouse or keyboard activation opens the account menu upward, aligned to the leading edge. Keep account actions in this menu. Use the environment label to identify the current environment. Give the software version a fixed capsule entry below the account avatar in the sidebar footer, after the account button. Show the source and version in the expanded sidebar. On the icon rail, use tabular digits and hide the label. Ellipsize long values inside the button and keep the full accessible name. Clicking or activating the button by keyboard opens the full version and build details above it.
 
 | Desktop shell baseline | Dimensions and behavior |
 | --- | --- |
@@ -125,10 +125,9 @@ The top bar keeps navigation, filters, and page actions on the left. It keeps st
 | Region | Left-to-right order | Usage |
 | --- | --- | --- |
 | Left | Sidebar toggle → location and scope switcher → page tabs or views → search and filters → primary and secondary page actions | Keep the toggle outside the scroll area. Omit breadcrumbs when the sidebar already makes the location clear. Keep row actions in the row and show bulk actions when a selection exists |
-| Right | Current workspace or system status → pending items → shortcuts for the current object → secondary task capsules for the page or workspace → version entry | Show entries that are useful and authorized in the current scope. On ordinary pages, the version entry may be the only item |
-| Fixed rightmost entry | Source name and monospace version, 12px | Place it outside the right scroll area and keep its position consistent across pages. On activation, show the current page source, application version, and relevant build identifiers. Make the full values copyable |
+| Right | Current workspace or system status → pending items → shortcuts for the current object → secondary task capsules for the page or workspace | Show entries that are useful and authorized in the current scope |
 
-When space is tight, let the page tools on the left and status capsules on the right overflow within their own regions. Reduce compressible capsules one at a time to named icon buttons, preserving their order and essential direct actions. If needed, scroll within the region and keep the version entry fixed. On narrow screens, wrap lower-priority controls or move them into a clearly labeled More menu to avoid page-wide horizontal scrolling and clipped labels. Give high-risk actions that require immediate access a dedicated entry.
+When space is tight, let the page tools on the left and status capsules on the right overflow within their own regions. Reduce compressible capsules one at a time to named icon buttons, preserving their order and essential direct actions. If needed, scroll within the region. On narrow screens, wrap lower-priority controls or move them into a clearly labeled More menu to avoid page-wide horizontal scrolling and clipped labels. Give high-risk actions that require immediate access a dedicated entry.
 
 ### Status and legends in page and card headers
 
@@ -146,7 +145,7 @@ In both headers, show critical status first, followed by the legend. Show legend
 
 Let ordinary management pages fill the available width. Apply aspect ratio constraints within the relevant areas for video, maps, and specialized observation views. Use a continuous theme surface for the shell and define the boundaries of local content backgrounds. Keep optional animated backgrounds below the content and outside pointer and keyboard interaction. Prefer continuous movement and show a static frame when reduced motion is enabled.
 
-Mirror the progressive blur at the two viewport edges. Reveal the top band when content has scrolled beneath the toolbar, and the bottom band while more content remains below. Draw the blur on a separate overlay and apply the mask to that layer so content and input remain available. Leave clear space for content at the top and bottom. Show the bottom fade only while more content can be scrolled into view, and reveal the entire last row at the end. Keep the fully opaque segment short to avoid hard edges, repeated solid strips, and extra borders. A sidebar can use a single low-radius blur and a fine divider. Use solid surfaces and clear boundaries where needed under reduced transparency or forced colors. Prefer the browser and system's default scrollbar behavior.
+Use the same `ProgressiveBlur` for the toolbar, sidebar menu, bottom edge and card footers. Mirror the top and bottom gradients. Fade the tint from the edge and the 4px backdrop blur from the midpoint of the overlay. Reveal the top band when content has scrolled beneath the toolbar, and the bottom band while more content remains below. Draw the blur on a separate overlay and apply the mask to that layer so content and input remain available. Leave clear space for content at the top and bottom. Show the bottom fade only while more content can be scrolled into view, and reveal the entire last row at the end. Keep the fully opaque segment short to avoid hard edges, repeated solid strips, and extra borders. A sidebar can use a single low-radius blur and a fine divider. Use solid surfaces and clear boundaries where needed under reduced transparency or forced colors. Prefer the browser and system's default scrollbar behavior.
 
 ### Platform decoration overlay
 
@@ -173,7 +172,7 @@ Use existing shared components for domain-specific flows. Choose Ant Design prim
 
 | User task | Component | Usage |
 | --- | --- | --- |
-| Compare records across common fields | `Table` | Use named columns and a stable business `rowKey`. Let the table own column widths, sorting, fixed headers, and horizontal scrolling |
+| Compare records across common fields | `DataTable` | Use named columns and a stable business `rowKey`. Let the table own column widths, sorting, fixed headers, and horizontal scrolling |
 | Browse attachments, members, or ordered items | `Listy` | Show each item's name, status, and relevant actions. Add sorting behavior when order matters |
 | Switch between mutually exclusive views in the same area | `Segmented` | Use for a small set of short, single-select options. Use links for page navigation and `Tabs` for related content panels |
 | Choose an object or parameter | `Select`, `Radio.Group`, `Switch` | Use searchable `Select` for longer option lists and object selection, radio buttons when a small set of options needs to be visible together, and a switch for a clear binary setting |
@@ -182,6 +181,8 @@ Use existing shared components for domain-specific flows. Choose Ant Design prim
 | Act on a row or from the page header | `Button`, `Dropdown` | Keep the primary action visible. Group secondary or infrequent actions in a More menu as needed. Use a shared button wrapper that exposes why the action is disabled |
 | Change appearance | `Segmented`, `ColorPicker`, `Select`, `Switch` | Choose controls for light and dark mode, accent color, background style, and behavior toggles respectively |
 | Pause the current flow for a short task | `Modal`, `Popconfirm`, `Drawer` | Choose the container by scope and risk. Reuse existing forms, validation, and action handlers |
+
+Business tables share header styling, row spacing, dividers and sort indicators. Columns with `dataIndex` sort by field value by default. Supply a `sorter` comparator for derived values and use `sorter: false` for actions and drag handles. Activating a sortable header cycles through ascending, descending and original order. For server pagination, use `manualSorting` and enable only supported fields. Sort before pagination. Preserve the business order in manually arranged lists.
 
 Use `ConfigProvider` to map shared semantic CSS variables to Ant Design tokens. Use `App.useApp()` for messages, notifications, and programmatic confirmations so they inherit the current theme, locale, and overlay context. Prefer supported, non-deprecated APIs in the installed version, theme tokens, and public semantic `classNames` and `styles`. Share equivalent controls and global notification containers across pages, and avoid selectors that depend on private DOM structure.
 

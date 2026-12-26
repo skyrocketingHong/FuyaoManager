@@ -1,6 +1,9 @@
+/* Mirrored tint and backdrop mask adapted from Skiper UI Progressive Blur
+   (https://skiper-ui.com/v1/skiper41), inspired by Devouring Details. */
 .progressive-blur {
   position: absolute;
   inset-inline: 0;
+  flex: none;
   pointer-events: none;
 }
 .progressive-blur[data-edge="top"] {
@@ -11,43 +14,38 @@
   --blur-direction: to top;
   inset-block-end: 0;
 }
-.progressive-blur::after {
+.progressive-blur::before {
+  --blur-tint: color-mix(in oklab, var(--progressive-blur-color, Canvas) var(--progressive-blur-tint, 60%), transparent);
   content: "";
   position: absolute;
   inset: 0;
   border-radius: inherit;
   corner-shape: inherit;
-  background: linear-gradient(var(--blur-direction), var(--progressive-blur-color, Canvas), transparent);
-  background: linear-gradient(var(--blur-direction),
-    color-mix(in oklab, var(--progressive-blur-color, Canvas) var(--progressive-blur-tint, 42%), transparent),
-    transparent);
+  opacity: var(--progressive-blur-opacity, 1);
+  background: linear-gradient(var(--blur-direction), var(--blur-tint), transparent);
 }
-.progressive-blur > span { display: none; }
-@supports ((backdrop-filter: blur(2px)) or (-webkit-backdrop-filter: blur(2px))) and
+@media (prefers-reduced-motion: no-preference) {
+  .progressive-blur::before { transition: opacity var(--motion-mid, 300ms) ease-in-out; }
+  @starting-style {
+    .progressive-blur::before { opacity: 0; }
+  }
+}
+@supports ((backdrop-filter: blur(4px)) or (-webkit-backdrop-filter: blur(4px))) and
   ((mask-image: linear-gradient(black, transparent)) or (-webkit-mask-image: linear-gradient(black, transparent))) {
-  /* 大半径限制在靠边的窄带，由重叠遮罩向正文衰减。 */
-  .progressive-blur > span {
-    --blur-mask: linear-gradient(var(--blur-direction), black var(--blur-solid), transparent);
-    display: block;
-    position: absolute;
-    inset-inline: 0;
-    block-size: var(--blur-depth);
-    border-radius: inherit;
-    corner-shape: inherit;
-    -webkit-backdrop-filter: blur(var(--blur-radius));
-    backdrop-filter: blur(var(--blur-radius));
+  .progressive-blur::before {
+    --blur-mask: linear-gradient(var(--blur-direction), #000 50%, transparent);
+    -webkit-backdrop-filter: blur(4px);
+    backdrop-filter: blur(4px);
     -webkit-mask-image: var(--blur-mask);
     mask-image: var(--blur-mask);
   }
-  .progressive-blur[data-edge="top"] > span { inset-block-start: 0; }
-  .progressive-blur[data-edge="bottom"] > span { inset-block-end: 0; }
-  .progressive-blur > :nth-child(1) { --blur-radius: 2px; --blur-depth: 100%; --blur-solid: 62%; }
-  .progressive-blur > :nth-child(2) { --blur-radius: 5px; --blur-depth: 96%; --blur-solid: 64%; }
-  .progressive-blur > :nth-child(3) { --blur-radius: 11px; --blur-depth: 88%; --blur-solid: 60%; }
-  .progressive-blur > :nth-child(4) { --blur-radius: 20px; --blur-depth: 76%; --blur-solid: 56%; }
-  .progressive-blur > :nth-child(5) { --blur-radius: 30px; --blur-depth: 62%; --blur-solid: 52%; }
 }
 @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
-  .progressive-blur > span { display: none; }
-  .progressive-blur::after { background: var(--progressive-blur-color, Canvas); }
+  .progressive-blur::before {
+    background: var(--progressive-blur-color, Canvas);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
 }

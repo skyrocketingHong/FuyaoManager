@@ -46,6 +46,9 @@ export function Example() {
 
 - `Panel` / `TablePanel`：`layout="classic"` 使用普通描边卡片与吸顶标题列表结构，测量并写入 `--panel-heading-block`；`contentRef` 暴露列表框节点；`loadingLabel` 本地化加载文案。
 - `DataTable`：`textWrap={false}` 使用单行省略加提示的 `TableText`（默认多行换行）；支持 `loadMore`、`tableRef`、`scrollLabel`、`scrollFade` 与可选 `rowMotion`（配合 `TableMotionScopeContext` 在账号切换时丢弃旧快照）。
+- `DataTable`、`TextTable` 和轻量 `DriverTable` 共用表格样式。设置 `dataIndex` 的列默认支持升序、降序和恢复原序。操作列用 `sorter: false` 关闭排序，派生列用 `sorter: (a, b) => a.value - b.value` 指定比较函数。`DataTable` 和 `TextTable` 的服务端分批模式使用 `manualSorting`，只在可查询的列设置 `sorter: true`，由宿主在 `onChange` 中请求排序后的数据。
+- `manager-ui/cards` 导出 `ProgressiveBlur`。用 `edge="top"` 或 `edge="bottom"` 设置方向，宿主通过 `className` 指定覆盖范围和 `--progressive-blur-color`、`--progressive-blur-tint`、`--progressive-blur-opacity`。滚动到边界时将相应覆盖层的透明度设为 0。
+- `manager-ui/motion` 导出 `LoginAurora`、`LoginHeading`、`LoginCaption` 和 `createLoginWaveEngine`。宿主用 `moving` 控制背景和文字，向波纹引擎传入现有的 `distortion-waves`，自行处理认证、私密字段和成功后的播放时机。独立静态页可通过 `mountAurora` 使用相同的画布。
 - `ActionButton`：`blockMode="aria"` 让受阻按钮保持可聚焦、`aria-disabled` 并拦截点击（默认 `"disable"` 为原生 `disabled` 加外层可聚焦说明）；`onTrigger` 在允许点击的 `onClick` 前触发。
 - 提取组件：`LoadMore`、`HeaderSlots`（`PageHeaderProvider`、`usePageHeader`、`usePageHeaderContent`、`PageTabs`、`ViewSwitchLabel`）、`VersionPopover`、`VersionBadge`、`useReorder` / `ReorderHandle` / `ReorderFeedback`、`AnchoredDrawer` / `drawerButtonOrigin`、`AnchoredMenu`、`useAnchoredPickerMotion`。
 
@@ -64,7 +67,7 @@ npm run pack    # 干净构建并生成 dist/manager-ui-<版本>.tgz
 
 ## 宿主仓库消费方式
 
-1. 在 FuyaoManager 根目录运行 `npm run ui:sync`（传入 `--platform <机器人平台检出>` 可同时写机器人平台 `vendor/`），自动按新补丁版本打包并更新 `frontend/vendor/`。
+1. 在 FuyaoManager 根目录运行 `npm run ui:sync -- --bump` 更新归档和公网说明页的极光脚本。加上 `--platform <机器人平台检出>` 同步两端。运行 `npm run ui:check` 核对归档和极光脚本。
 2. 消费方 `package.json` 使用 `"manager-ui": "file:vendor/manager-ui-<版本>.tgz"`（FuyaoManager `frontend/`）或 `"file:../vendor/manager-ui-<版本>.tgz"`（机器人平台 `frontend/`）并执行 `npm install`。
 3. 已进入任一 `vendor/` 的同版本 tgz 不可覆盖；每次内容变更由同步脚本推进补丁版本，避免 npm `file:` 缓存旧包。机器人平台侧的 `libraries/ui` 文件为转发到 `manager-ui` 的兼容层，修改通用组件只改本包。
 

@@ -80,6 +80,20 @@ function targetSpec(version, platformTarget) {
 	return platformTarget ? `file:../vendor/manager-ui-${version}.tgz` : `file:vendor/manager-ui-${version}.tgz`;
 }
 
+// The stand-alone public entry has no bundler or npm resolver. Keep its two
+// browser modules at the existing URLs covered by the public Caddy allowlist.
+async function syncPublicAurora(check) {
+	for (const file of ['aurora-painter.js', 'aurora-playback.js']) {
+		const source = await readFile(join(pkgDir, 'dist/motion', file), 'utf8');
+		const target = join(root, 'deploy/fuyao-admin/static-page', file);
+		const contents = '// Generated from manager-ui by npm run ui:sync.\n' + source;
+		if (!check) await writeFile(target, contents);
+		else if (await readFile(target, 'utf8') !== contents) {
+			throw new Error(`Public ${file} differs from manager-ui. Run npm run ui:sync.`);
+		}
+	}
+}
+
 async function pruneOldArchives(vendorDir, keepName) {
 	for (const entry of await readdir(vendorDir)) {
 		if (/^manager-ui-\d+\.\d+\.\d+\.tgz$/.test(entry) && entry !== keepName) {
@@ -105,6 +119,7 @@ async function main() {
 		if (!info.isFile() || info.size === 0) throw new Error(`Missing vendor archive: ${vendorTgz}`);
 		run('npm', ['run', 'pack'], { cwd: pkgDir });
 		await compareArchives(vendorTgz, join(pkgDir, 'dist', `manager-ui-${pkgJson.version}.tgz`));
+		await syncPublicAurora(true);
 		console.log(`manager-ui ${pkgJson.version} vendor archive matches package build.`);
 		return;
 	}
@@ -116,6 +131,7 @@ async function main() {
 	}
 
 	run('npm', ['run', 'pack'], { cwd: pkgDir });
+	await syncPublicAurora(false);
 	const version = pkgJson.version;
 	const archiveName = `manager-ui-${version}.tgz`;
 	const builtTgz = join(pkgDir, 'dist', archiveName);

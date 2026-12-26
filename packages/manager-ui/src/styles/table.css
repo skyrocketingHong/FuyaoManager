@@ -1,0 +1,46 @@
+/* The same table metrics apply in a host, standalone module or driver document. */
+.data-table .ant-table .ant-table-cell,
+.driver-table > table > tbody > tr > td {
+  padding: 6px 12px;
+  font-size: var(--text-secondary, 14px);
+  overflow-wrap: anywhere;
+}
+.data-table .ant-table .ant-table-thead > tr > th,
+.driver-table > table > thead > tr > th {
+  font-size: var(--text-secondary, 14px);
+  overflow-wrap: anywhere;
+  height: 32px;
+  padding: 4px 12px;
+  background: var(--surface, var(--surface-high, var(--card)));
+  color: var(--muted-foreground);
+  font-weight: 600;
+  white-space: normal;
+}
+.data-table .ant-table-column-title { min-inline-size: 0; overflow-wrap: anywhere; }
+.data-table .ant-table-column-sorter { flex-shrink: 0; }
+.data-table th[aria-sort="ascending"] .ant-table-column-sorter-down,
+.data-table th[aria-sort="descending"] .ant-table-column-sorter-up,
+.driver-table th[aria-sort="ascending"] .driver-table-sorter::after,
+.driver-table th[aria-sort="descending"] .driver-table-sorter::before {
+  visibility: hidden;
+}
+.data-table .ant-table .ant-table-thead > tr > th[aria-sort],
+.driver-table > table > thead > tr > th[aria-sort] {
+  color: var(--foreground);
+  background: color-mix(in srgb, var(--primary) 8%, var(--surface, var(--surface-high, var(--card))));
+}
+.data-table .ant-table .ant-table-thead > tr > th.ant-table-column-has-sorters:hover,
+.driver-table > table > thead > tr > th[data-sortable]:hover {
+  background: color-mix(in srgb, var(--primary) 12%, var(--surface, var(--surface-high, var(--card))));
+}
+.data-table :is(th.ant-table-column-has-sorters, [role="region"]):focus-visible,
+.driver-table th[data-sortable] > button:focus-visible {
+  outline: 2px solid var(--primary, Highlight);
+  outline-offset: -2px;
+}
+.data-table .ant-table-placeholder .ant-table-cell { color: var(--muted-foreground); }
+.data-table .ant-table-cell code { font-size: var(--text-caption, 12px); }
+@media (pointer: coarse) {
+  .data-table .ant-table .ant-table-thead > tr > th.ant-table-column-has-sorters { height: 44px; }
+  .driver-table th[data-sortable] > button { min-height: 44px; }
+}
