@@ -24,7 +24,7 @@ export default function AppearanceProvider({ children }: { children: ReactNode }
 	const { dark, accent, contentBackground, opacity, skin, skinAccent } = useSyncExternalStore(subscribeTheme, themeSnapshot);
 	const mode = dark ? 'dark' : 'light';
 	const reducedMotion = useReducedMotion();
-	const effectiveAccent = dark && skin === 'navy-tech' ? skinAccent : accent;
+	const effectiveAccent = skin === 'navy-tech' ? skinAccent : accent;
 	const variables = useMemo(
 		() => appearanceTheme(mode, effectiveAccent, contentBackground, skin).variables,
 		[mode, effectiveAccent, contentBackground, skin]

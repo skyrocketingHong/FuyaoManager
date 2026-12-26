@@ -9,7 +9,7 @@ import Icon, { replayIcon } from '../icons/Icon';
 
 export default function AccountMenu({ compact }: { compact: boolean }) {
 	const { locale } = useSyncExternalStore(subscribeI18n, i18nSnapshot);
-	const { dark } = useSyncExternalStore(subscribeTheme, themeSnapshot);
+	const { dark, skin } = useSyncExternalStore(subscribeTheme, themeSnapshot);
 	const session = useSyncExternalStore(subscribeSession, sessionSnapshot);
 	const navigate = useNavigate();
 	const [open, setOpen] = useState(false);
@@ -74,7 +74,8 @@ export default function AccountMenu({ compact }: { compact: boolean }) {
 					{
 						key: 'theme',
 						icon: <Icon name={dark ? 'sun' : 'moon'} size={16} />,
-						label: themeLabel,
+						label: skin === 'navy-tech' ? t('appearance.darkOnly') : themeLabel,
+						disabled: skin === 'navy-tech',
 						onClick: toggleTheme
 					},
 					{ type: 'divider' },

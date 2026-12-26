@@ -15,11 +15,11 @@ The [console reference](./UI_REFERENCE.md) lists component paths, settings and p
 - Give success, warning, danger, information, and neutral states independent semantic colors. Keep their meaning consistent when the brand color changes, and express each state in text as well. Use warning for a paused task or a manual stop that needs attention, danger for an execution error, and neutral for normal idle or routine deactivation.
 - Keep the same semantics and information hierarchy in light and dark themes. Follow the system setting by default and allow a personal override. Use at least 4.5:1 contrast for normal text and 3:1 for large text as defined by WCAG. Check essential control boundaries, focus indicators, and state markers against non-text contrast requirements.
 
-### Dark skins
+### Skin and color mode
 
-Dark skin and color mode are separate preferences. Navy Tech offers Ice Blue, Teal, Violet, Amber, Silver and a custom color. System mode preserves the dark selection in daylight. Standard accent choices are stored separately. The shared resolver supplies surface, popup, series and media colors. Alerts, emergency stops, measurement scales and raw video retain their original meaning.
+Choose Business or Technology under Skin. Business follows the system or uses light or dark mode. Technology immediately selects dark mode and locks the color mode control. Returning to Business restores the previous mode. The Business accent is independent of the Technology palette, which supports Ice Blue, Teal, Violet, Amber, Silver or a custom color.
 
-The technology skin uses a dotted grid, short edge highlights, 4/8/10px radii and a signal along the header circuit. Cards trace their edges on entry and charts animate by mark type. Reduced motion disables the signal and entrance animations. Forced colors hide decorative accents. Motion never takes focus or intercepts input.
+The Technology background uses a dot field, graduated dial and circuitry. Card headings, buttons, status indicators, progress, charts and sign-in use matching SVG details. Effects preserve input, focus outlines, alarm meanings, emergency controls, measurement scales and raw video. Reduced motion keeps details static. Forced colors hide decorative effects.
 
 ### Type scale, density, and shape
 

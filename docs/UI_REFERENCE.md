@@ -30,7 +30,7 @@ Snowflakes use the robot platform’s randomized six-arm SVG branches. Small, di
 
 The API reference uses a collapsible list with a shareable URL for the open operation. Details use a single column on narrow panels, two columns from 720px and three from 1200px. In the Friends tree table each group heading spans the remaining columns, and a child row centers its drag handle in the fixed leading column.
 
-Personal preferences use the [Manager UI](../packages/manager-ui/README.md) dark skin picker. Site themes are independent. The browser stores standard and technology colors separately. The header respects reduced motion.
+Personal preferences use the [Manager UI](../packages/manager-ui/README.md) skin picker. Site themes are independent. The browser stores Business and Technology colors separately. The header respects reduced motion.
 
 ## Workspaces and spacing
 

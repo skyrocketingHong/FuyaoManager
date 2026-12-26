@@ -267,17 +267,26 @@ it('applies the real mode and palette controls to both antd and CSS and resets t
 	fireEvent.click(controls.getByRole('radio', { name: 'Dark' }));
 	await waitFor(() => expect(document.documentElement.classList.contains('dark')).toBe(true));
 	expect(document.documentElement.style.colorScheme).toBe('dark');
-	fireEvent.click(controls.getByRole('radio', { name: 'Navy Tech' }));
+	fireEvent.click(controls.getByRole('radio', { name: 'Light' }));
+	await waitFor(() => expect(themeSnapshot().dark).toBe(false));
+	fireEvent.click(controls.getByRole('radio', { name: 'Technology' }));
 	await waitFor(() => expect(document.documentElement.dataset.uiSkin).toBe('navy-tech'));
-	expect(JSON.parse(localStorage.getItem(appearanceStorageKey)!).skin).toBe('navy-tech');
-	expect(document.documentElement.style.getPropertyValue('--card')).toBe('#0e2848');
+	expect(JSON.parse(localStorage.getItem(appearanceStorageKey)!)).toMatchObject({ skin: 'navy-tech', mode: 'dark', businessMode: 'light' });
+	expect((controls.getByRole('radio', { name: 'Dark' }) as HTMLInputElement).checked).toBe(true);
+	expect((controls.getByRole('radio', { name: 'Light' }) as HTMLInputElement).disabled).toBe(true);
+	act(() => { toggleTheme(); setAppearance({ mode: 'system' }); });
+	expect(themeSnapshot().mode).toBe('dark');
+	expect(document.documentElement.style.getPropertyValue('--card')).toBe('#0b213e');
 	fireEvent.mouseDown(controls.getByRole('combobox', { name: 'Tech colors' }));
 	fireEvent.click(await screen.findByText('Amber'));
 	await waitFor(() => expect(themeSnapshot().skinAccent).toBe('#ffd175'));
-	expect(document.documentElement.style.getPropertyValue('--card')).not.toBe('#0e2848');
+	expect(document.documentElement.style.getPropertyValue('--card')).not.toBe('#0b213e');
 	expect(themeSnapshot().accent).toBe(defaultAppearance.accent);
-	fireEvent.click(controls.getByRole('radio', { name: 'Standard' }));
+	fireEvent.click(controls.getByRole('radio', { name: 'Business' }));
 	await waitFor(() => expect(document.documentElement.dataset.uiSkin).toBe('standard'));
+	expect(themeSnapshot().mode).toBe('light');
+	fireEvent.click(controls.getByRole('radio', { name: 'Dark' }));
+	await waitFor(() => expect(themeSnapshot().dark).toBe(true));
 	fireEvent.mouseDown(controls.getByRole('combobox', { name: 'Accent color' }));
 	fireEvent.click(await screen.findByText('Purple', { selector: '.ant-select-item-option-content span' }));
 	await waitFor(() => expect(themeSnapshot().accent).toBe('#722ed1'));
@@ -295,4 +304,12 @@ it('applies the real mode and palette controls to both antd and CSS and resets t
 	expect((header.getByRole('button', { name: 'Reset appearance and time' }) as HTMLButtonElement).disabled).toBe(true);
 	expect(document.documentElement.classList.contains('dark')).toBe(false);
 	expect(document.documentElement.style.colorScheme).toBe('light');
+});
+
+it('keeps Technology dark across a reload and restores the Business system preference', () => {
+	localStorage.setItem(appearanceStorageKey, JSON.stringify({ mode: 'system', skin: 'navy-tech' }));
+	stop = initTheme();
+	expect(themeSnapshot()).toMatchObject({ dark: true, mode: 'dark', businessMode: 'system' });
+	setAppearance({ skin: 'standard' });
+	expect(themeSnapshot().mode).toBe('system');
 });

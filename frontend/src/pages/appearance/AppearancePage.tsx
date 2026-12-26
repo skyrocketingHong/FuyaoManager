@@ -83,7 +83,7 @@ export default function AppearancePage() {
 		time.preset === defaultTimePreferences.preset &&
 		time.dateFormat === defaultTimePreferences.dateFormat &&
 		time.dateTimeFormat === defaultTimePreferences.dateTimeFormat;
-	const navyActive = appearance.dark && appearance.skin === 'navy-tech';
+	const navyActive = appearance.skin === 'navy-tech';
 	const currentPreset = accentPresets.find((preset) => preset.color === appearance.accent);
 	const reset = (
 		<ActionButton
@@ -123,31 +123,6 @@ export default function AppearancePage() {
 			{tab === 'appearance' && <Panel flush={false}>
 				<div className="appearance-settings">
 					<div className="appearance-setting">
-						<span id={modeLabel} className="appearance-setting-label">
-							{t('appearance.mode')}
-						</span>
-						<Segmented<ThemeMode>
-							name={modeLabel}
-							aria-labelledby={modeLabel}
-							value={appearance.mode}
-							classNames={{ root: 'appearance-segmented', label: 'appearance-segmented-label', item: 'view-switch-item' }}
-							options={[
-								{
-									value: 'system',
-									label: <ViewSwitchLabel active={appearance.mode === 'system'}>{t('appearance.system')}</ViewSwitchLabel>,
-									icon: <Icon name="monitor" size={16} />
-								},
-								{
-									value: 'light',
-									label: <ViewSwitchLabel active={appearance.mode === 'light'}>{t('appearance.light')}</ViewSwitchLabel>,
-									icon: <Icon name="sun" size={16} />
-								},
-								{ value: 'dark', label: <ViewSwitchLabel active={appearance.mode === 'dark'}>{t('appearance.dark')}</ViewSwitchLabel>, icon: <Icon name="moon" size={16} /> }
-							]}
-							onChange={(mode) => setAppearance({ mode })}
-						/>
-					</div>
-					<div className="appearance-setting">
 						<span className="appearance-setting-label">{t('appearance.skin')}</span>
 						<div className="appearance-setting-controls">
 							<SkinPicker label={t('appearance.skin')} value={appearance.skin}
@@ -157,8 +132,35 @@ export default function AppearancePage() {
 									teal: t('appearance.teal'), gold: t('appearance.amber'), violet: t('appearance.violet'),
 									silver: t('appearance.silver'), custom: t('appearance.custom') }}
 								onChange={(skin) => setAppearance({ skin })} />
-							{!appearance.dark && appearance.skin === 'navy-tech' &&
-								<ActionButton onClick={() => setAppearance({ mode: 'dark' })}>{t('appearance.useDark')}</ActionButton>}
+						</div>
+					</div>
+					<div className="appearance-setting">
+						<span id={modeLabel} className="appearance-setting-label">
+							{t('appearance.mode')}
+						</span>
+						<div className="appearance-setting-controls">
+							<Segmented<ThemeMode>
+								name={modeLabel}
+								disabled={navyActive}
+								aria-labelledby={modeLabel}
+								value={appearance.mode}
+								classNames={{ root: 'appearance-segmented', label: 'appearance-segmented-label', item: 'view-switch-item' }}
+								options={[
+									{
+										value: 'system',
+										label: <ViewSwitchLabel active={appearance.mode === 'system'}>{t('appearance.system')}</ViewSwitchLabel>,
+										icon: <Icon name="monitor" size={16} />
+									},
+									{
+										value: 'light',
+										label: <ViewSwitchLabel active={appearance.mode === 'light'}>{t('appearance.light')}</ViewSwitchLabel>,
+										icon: <Icon name="sun" size={16} />
+									},
+									{ value: 'dark', label: <ViewSwitchLabel active={appearance.mode === 'dark'}>{t('appearance.dark')}</ViewSwitchLabel>, icon: <Icon name="moon" size={16} /> }
+								]}
+								onChange={(mode) => setAppearance({ mode })}
+							/>
+							{navyActive && <span className="subtle">{t('appearance.darkOnly')}</span>}
 						</div>
 					</div>
 					{!navyActive && <div className="appearance-setting">

@@ -3,6 +3,7 @@ export type ThemeMode = 'light' | 'dark' | 'system';
 export interface AppearancePreferences {
 	mode: ThemeMode;
 	skin?: PlatformSkin;
+	businessMode?: ThemeMode;
 	skinAccent?: string;
 	accent: string;
 	/** Personal tint mixed into the content surface; null follows the theme. */
@@ -42,19 +43,22 @@ function normalizePercentage(value: unknown): number | undefined {
 	}
 }
 
+function validMode(value: unknown): ThemeMode | undefined {
+	return value === 'light' || value === 'dark' || value === 'system' ? value : undefined;
+}
+
 export function normalizeAppearance(value: unknown): AppearancePreferences {
 	const input = value && typeof value === 'object'
 		? (value as Partial<AppearancePreferences> & { transparency?: unknown })
 		: {};
 	// The former setting stored the complement of opacity, up to 70%.
 	const legacyTransparency = normalizePercentage(input.transparency);
+	const businessMode = validMode(input.businessMode) ?? validMode(input.mode) ?? defaultAppearance.mode;
+	const tech = input.skin === 'navy-tech';
 	return {
-		...(input.skin === 'navy-tech' && { skin: input.skin }),
+		...(tech && { skin: input.skin, businessMode }),
 		...(typeof input.skinAccent === 'string' && /^#[\da-f]{6}$/i.test(input.skinAccent) && { skinAccent: input.skinAccent.toLowerCase() }),
-		mode:
-			input.mode === 'light' || input.mode === 'dark' || input.mode === 'system'
-				? input.mode
-				: defaultAppearance.mode,
+		mode: tech ? 'dark' : businessMode,
 		accent:
 			typeof input.accent === 'string' && /^#[\da-f]{6}$/i.test(input.accent)
 				? input.accent.toLowerCase()
@@ -140,6 +144,7 @@ export function setAppearance(patch: Partial<AppearancePreferences>): void {
 			JSON.stringify({
 				mode: state.mode,
 				skin: state.skin,
+				businessMode: state.businessMode,
 				skinAccent: state.skinAccent,
 				accent: state.accent,
 				contentBackground: state.contentBackground,
@@ -153,8 +158,8 @@ export function setAppearance(patch: Partial<AppearancePreferences>): void {
 	emit();
 }
 export function resetAppearance(): void {
-	setAppearance({ ...defaultAppearance, skin: undefined, skinAccent: undefined });
+	setAppearance({ ...defaultAppearance, skin: undefined, skinAccent: undefined, businessMode: undefined });
 }
 export function toggleTheme(): void {
-	setAppearance({ mode: state.dark ? 'light' : 'dark' });
+	if (state.skin !== 'navy-tech') setAppearance({ mode: state.dark ? 'light' : 'dark' });
 }
