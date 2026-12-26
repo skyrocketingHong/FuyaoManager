@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { ConfigProvider } from 'antd';
 import { afterEach, expect, it, vi } from 'vitest';
 import { AnchoredMenu } from 'manager-ui/forms';
 
@@ -34,7 +35,15 @@ it('closes each live menu without waiting for motion and cancels an interrupted 
 
 	try {
 		const choose = vi.fn();
-		render(<AnchoredMenu button={{ 'aria-label': 'Actions' }} menu={{ items: [{ key: 'choose', label: 'Choose', onClick: choose }] }} />);
+		// Mocked bounds enable antd's click wave, whose separate React root outlives cleanup().
+		render(
+			<ConfigProvider wave={{ disabled: true }}>
+				<AnchoredMenu
+					button={{ 'aria-label': 'Actions' }}
+					menu={{ items: [{ key: 'choose', label: 'Choose', onClick: choose }] }}
+				/>
+			</ConfigProvider>
+		);
 		const trigger = screen.getByRole('button', { name: 'Actions' });
 		trigger.focus();
 		fireEvent.click(trigger);
