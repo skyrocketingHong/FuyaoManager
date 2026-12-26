@@ -70,41 +70,50 @@ function orderTierFrames(host: HTMLElement, order: string[]) {
 	}
 }
 
-// Every effect mounts into the one stage, because the module blends the layers and the perimeter
-// frames of a single container. The module appends each new layer itself, so a change of the
-// stacking order moves the layers that are out of place and leaves the other scenes running.
+// Each layer belongs to one host. Older browser modules ignore backgroundHost
+// and keep all artwork in the foreground, including the shared perimeter.
+function orderLayers(host: HTMLElement, order: string[]) {
+	const layers = order.map(id => host.querySelector(`:scope > .fuyao-decoration[data-fuyao-effect="${id}"]`))
+		.filter(layer => layer !== null);
+	const children = [...host.children];
+	const moving = toMove(layers.map(layer => children.indexOf(layer)));
+	let anchor: Node | null = null;
+	for (let index = layers.length - 1; index >= 0; index -= 1) {
+		const layer = layers[index];
+		if (moving[index] && layer.nextSibling !== anchor) host.insertBefore(layer, anchor);
+		anchor = layer;
+	}
+	orderTierFrames(host, order);
+}
+
 function DecorationStage({ order, paused, reduced, mountDecoration }: {
 	order: string[]; paused: boolean; reduced: boolean; mountDecoration: DecorationRuntime['mountDecoration'];
 }) {
-	const element = useRef<HTMLDivElement>(null);
+	const foreground = useRef<HTMLDivElement>(null);
+	const background = useRef<HTMLDivElement>(null);
 	const scenes = useRef(new Map<string, Scene>());
 	useLayoutEffect(() => {
 		const mounted = scenes.current;
 		return () => { for (const scene of mounted.values()) scene.destroy(); mounted.clear(); };
 	}, [reduced, mountDecoration]);
 	useLayoutEffect(() => {
-		const host = element.current;
-		if (!host) return;
+		const host = foreground.current;
+		const backgroundHost = background.current;
+		if (!host || !backgroundHost) return;
 		const mounted = scenes.current;
 		for (const [id, scene] of mounted) if (!order.includes(id)) { scene.destroy(); mounted.delete(id); }
 		for (const id of order) {
-			if (!mounted.has(id)) mounted.set(id, mountDecoration(host, id, { reducedMotion: reduced, paused }));
+			if (!mounted.has(id)) mounted.set(id, mountDecoration(host, id, { backgroundHost, reducedMotion: reduced, paused }));
 		}
 		order.forEach((id, index) => mounted.get(id)?.setPriority?.(index));
-		const layers = order.map(id => host.querySelector(`:scope > .fuyao-decoration[data-fuyao-effect="${id}"]`));
-		const children: (Element | null)[] = [...host.children];
-		const moving = toMove(layers.map(layer => children.indexOf(layer)));
-		let anchor: Node | null = null;
-		for (let index = order.length - 1; index >= 0; index -= 1) {
-			const layer = layers[index];
-			if (!layer) continue;
-			if (moving[index] && layer.nextSibling !== anchor) host.insertBefore(layer, anchor);
-			anchor = layer;
-		}
-		orderTierFrames(host, order);
+		orderLayers(backgroundHost, order);
+		orderLayers(host, order);
 	}, [order, paused, reduced, mountDecoration]);
 	useLayoutEffect(() => { for (const scene of scenes.current.values()) scene.setPaused(paused); }, [paused, reduced, mountDecoration]);
-	return <div ref={element} className="platform-decoration-stage" aria-hidden="true" inert />;
+	return <>
+		<div ref={background} className="platform-decoration-background" aria-hidden="true" inert />
+		<div ref={foreground} className="platform-decoration-stage" aria-hidden="true" inert />
+	</>;
 }
 
 // Adapted from robot-platform/frontend/components/platform/PlatformDecoration.tsx.

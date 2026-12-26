@@ -36,7 +36,7 @@
 		"antd": "^6.7.2",
 		"dayjs": "^1.11.23",
 		"distortion-waves": "^0.1.0",
-		"fuyao-decorations": "file:vendor/fuyao-decorations-27.3.0.tgz",
+		"fuyao-decorations": "file:vendor/fuyao-decorations-27.4.0.tgz",
 		"github-slugger": "^2.0.0",
 		"manager-ui": "file:vendor/manager-ui-27.0.8.tgz",
 		"mdast-util-to-string": "^4.0.0",
