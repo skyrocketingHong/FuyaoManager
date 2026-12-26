@@ -344,8 +344,10 @@ describe('PlatformVersion (library StatusPopover capsule)', () => {
 	const response = { data: { version: '1.2.3', commit: 'abcdef0123' }, etag: null };
 
 	function renderVersion(compact = false) {
+		// Mocked button bounds enable antd's click wave, which mounts a separate React
+		// root outside cleanup(). Keep the capsule's own Web Animations under test.
 		render(
-			<ConfigProvider theme={{ token: { motion: false } }}>
+			<ConfigProvider wave={{ disabled: true }} theme={{ token: { motion: false } }}>
 				<PlatformVersion compact={compact} />
 			</ConfigProvider>
 		);
