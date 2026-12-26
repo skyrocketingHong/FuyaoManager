@@ -6,7 +6,7 @@
  */
 import { useMemo, useSyncExternalStore, type ReactNode } from 'react';
 import { App as AntApp } from 'antd';
-import { PlatformTheme, platformThemeVariables } from 'manager-ui/theme';
+import { PlatformTheme } from 'manager-ui/theme';
 import { UiDefaultsProvider, CalendarI18nProvider, type UiDefaults, type CalendarI18n } from 'manager-ui/forms';
 import { createManagerUiDefaults, createManagerCalendarI18n } from '../lib/uiDefaults';
 import { TableMotionScopeContext } from 'manager-ui/tables';
@@ -21,10 +21,14 @@ import { useReducedMotion } from '../lib/ui/useReducedMotion';
 
 export default function AppearanceProvider({ children }: { children: ReactNode }) {
 	const { locale } = useSyncExternalStore(subscribeI18n, i18nSnapshot);
-	const { dark, accent, contentBackground, opacity } = useSyncExternalStore(subscribeTheme, themeSnapshot);
+	const { dark, accent, contentBackground, opacity, skin, customSkinAccent } = useSyncExternalStore(subscribeTheme, themeSnapshot);
 	const mode = dark ? 'dark' : 'light';
 	const reducedMotion = useReducedMotion();
-	const variables = useMemo(() => platformThemeVariables(mode, accent), [mode, accent]);
+	const recommended = dark && skin === 'navy-tech' && !customSkinAccent;
+	const variables = useMemo(
+		() => appearanceTheme(mode, recommended ? undefined : accent, contentBackground, skin).variables,
+		[mode, recommended, accent, contentBackground, skin]
+	);
 	const uiDefaults: UiDefaults = useMemo(() => ({
 		...createManagerUiDefaults(),
 		icons: {
@@ -34,16 +38,7 @@ export default function AppearanceProvider({ children }: { children: ReactNode }
 		}
 	}), [locale]);
 	const calendarI18n: CalendarI18n = useMemo(() => createManagerCalendarI18n(), [locale]);
-	const extraVariables = useMemo(() => {
-		const local = appearanceTheme(mode, accent, contentBackground).variables;
-		return {
-			'--content-surface': local['--content-surface'],
-			'--surface': local['--surface'],
-			'--focus-ring': local['--focus-ring'],
-			'--primary-border': local['--primary-border'],
-			'--appearance-opacity': `${opacity}%`
-		};
-	}, [mode, accent, contentBackground, opacity]);
+	const extraVariables = useMemo(() => ({ '--appearance-opacity': `${opacity}%` }), [opacity]);
 
 	return (
 		<PlatformTheme

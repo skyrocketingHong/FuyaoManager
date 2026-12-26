@@ -3,7 +3,7 @@ import { useId, useSyncExternalStore } from 'react';
 import { Button, ColorPicker, Segmented, Select, Slider, Switch } from 'antd';
 import { ActionButton } from 'manager-ui/buttons';
 import { Panel } from 'manager-ui/cards';
-import { PageTabs, ViewSwitchLabel, usePageHeader } from 'manager-ui/forms';
+import { SkinPicker, PageTabs, ViewSwitchLabel, usePageHeader } from 'manager-ui/forms';
 import Icon from '../../components/icons/Icon';
 import { useNarrowSidebar } from '../../components/layout/sidebarMode';
 import DateTimeSettings from './DateTimeSettings';
@@ -74,7 +74,7 @@ export default function AppearancePage() {
 	const sidebarHoverId = `${id}-sidebar-hover`;
 	const tint = appearance.contentBackground;
 	const isDefault =
-		appearance.mode === defaultAppearance.mode &&
+		!appearance.skin && appearance.mode === defaultAppearance.mode &&
 		appearance.accent === defaultAppearance.accent &&
 		tint === defaultAppearance.contentBackground &&
 		appearance.opacity === defaultAppearance.opacity &&
@@ -83,6 +83,7 @@ export default function AppearancePage() {
 		time.preset === defaultTimePreferences.preset &&
 		time.dateFormat === defaultTimePreferences.dateFormat &&
 		time.dateTimeFormat === defaultTimePreferences.dateTimeFormat;
+	const navyActive = appearance.dark && appearance.skin === 'navy-tech';
 	const currentPreset = accentPresets.find((preset) => preset.color === appearance.accent);
 	const reset = (
 		<ActionButton
@@ -147,11 +148,25 @@ export default function AppearancePage() {
 						/>
 					</div>
 					<div className="appearance-setting">
+						<span className="appearance-setting-label">{t('appearance.skin')}</span>
+						<SkinPicker label={t('appearance.skin')} value={appearance.skin}
+							labels={{ standard: t('appearance.standard'), 'navy-tech': t('appearance.navy') }}
+							onChange={(skin) => setAppearance({ skin })} />
+					</div>
+					<div className="appearance-setting">
 						<span id={accentLabel} className="appearance-setting-label">
 							{t('appearance.accent')}
 						</span>
 						<div className="appearance-setting-controls">
-							<Select
+							{navyActive && <Segmented
+								aria-label={t('appearance.accentSource')}
+								value={appearance.customSkinAccent ? 'custom' : 'recommended'}
+								options={[
+									{ value: 'recommended', label: t('appearance.recommended') },
+									{ value: 'custom', label: t('appearance.custom') }
+								]}
+								onChange={(value) => setAppearance({ customSkinAccent: value === 'custom' })} />}
+							{(!navyActive || appearance.customSkinAccent) && <><Select
 								aria-labelledby={accentLabel}
 								className="appearance-accent-select"
 								value={currentPreset?.color ?? 'custom'}
@@ -176,7 +191,7 @@ export default function AppearancePage() {
 								label={t('appearance.custom')}
 								color={appearance.accent}
 								onChange={(accent) => setAppearance({ accent })}
-							/>
+							/></>}
 						</div>
 					</div>
 					<div className="appearance-setting">

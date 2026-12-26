@@ -1,8 +1,9 @@
-// Preference validation and mode resolution adapted from
-// robot-platform/libraries/platform-ui/lib/appearance.ts.
+import type { PlatformSkin } from 'manager-ui/theme';
 export type ThemeMode = 'light' | 'dark' | 'system';
 export interface AppearancePreferences {
 	mode: ThemeMode;
+	skin?: PlatformSkin;
+	customSkinAccent?: boolean;
 	accent: string;
 	/** Personal tint mixed into the content surface; null follows the theme. */
 	contentBackground: string | null;
@@ -48,6 +49,7 @@ export function normalizeAppearance(value: unknown): AppearancePreferences {
 	// The former setting stored the complement of opacity, up to 70%.
 	const legacyTransparency = normalizePercentage(input.transparency);
 	return {
+		...(input.skin === 'navy-tech' && { skin: input.skin, ...(input.customSkinAccent === true && { customSkinAccent: true }) }),
 		mode:
 			input.mode === 'light' || input.mode === 'dark' || input.mode === 'system'
 				? input.mode
@@ -136,6 +138,8 @@ export function setAppearance(patch: Partial<AppearancePreferences>): void {
 			appearanceStorageKey,
 			JSON.stringify({
 				mode: state.mode,
+				skin: state.skin,
+				customSkinAccent: state.customSkinAccent,
 				accent: state.accent,
 				contentBackground: state.contentBackground,
 				opacity: state.opacity,
@@ -148,7 +152,7 @@ export function setAppearance(patch: Partial<AppearancePreferences>): void {
 	emit();
 }
 export function resetAppearance(): void {
-	setAppearance(defaultAppearance);
+	setAppearance({ ...defaultAppearance, skin: undefined, customSkinAccent: undefined });
 }
 export function toggleTheme(): void {
 	setAppearance({ mode: state.dark ? 'light' : 'dark' });

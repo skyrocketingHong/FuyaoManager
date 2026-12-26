@@ -267,6 +267,12 @@ it('applies the real mode and palette controls to both antd and CSS and resets t
 	fireEvent.click(controls.getByRole('radio', { name: 'Dark' }));
 	await waitFor(() => expect(document.documentElement.classList.contains('dark')).toBe(true));
 	expect(document.documentElement.style.colorScheme).toBe('dark');
+	fireEvent.click(controls.getByRole('radio', { name: 'Navy Tech' }));
+	await waitFor(() => expect(document.documentElement.dataset.uiSkin).toBe('navy-tech'));
+	expect(JSON.parse(localStorage.getItem(appearanceStorageKey)!).skin).toBe('navy-tech');
+	expect(document.documentElement.style.getPropertyValue('--card')).toBe('#0e2848');
+	fireEvent.click(controls.getByRole('radio', { name: 'Standard' }));
+	await waitFor(() => expect(document.documentElement.dataset.uiSkin).toBe('standard'));
 	fireEvent.mouseDown(controls.getByRole('combobox', { name: 'Accent color' }));
 	fireEvent.click(await screen.findByText('Purple', { selector: '.ant-select-item-option-content span' }));
 	await waitFor(() => expect(themeSnapshot().accent).toBe('#722ed1'));
