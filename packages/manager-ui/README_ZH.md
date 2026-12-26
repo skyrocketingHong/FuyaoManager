@@ -12,6 +12,8 @@
 
 使用 `Panel layout="overlay"` 在地图或视频上放置浮层。`disclosure` 的 `open`、`toggle` 和 `label` 由调用方提供，`tags`、`actions` 分别放置状态和操作。紧凑事件使用 `EventList`，调用方提供已授权、按时间排列的展示值。`ProgressBar` 的 `percent` 取 0 至 100，未知时省略，不能用零代替。通过 `ui-immersive`、`ui-overlay-tools` 和 `ui-readings` 使用沉浸式颜色、工具区和读数网格。
 
+控件组样式提供测量滑条、月历、分类与详情行、内联操作和透明点击区等局部变体。图像上的大触控按钮使用悬浮面板样式。静态登录主题在同步时嵌入 `styles/login-controls.css` 的公共片段，恢复入口和隔离归档都能离线使用。
+
 ## 安装
 
 从 `manager-ui-vY.M.P` 版本下载同一发布中的 `manager-ui-Y.M.P.tgz` 和 `SHA256SUMS`，在两份文件所在目录校验。将命令中的 `Y.M.P` 换成所选版本号。只有校验通过后才安装。

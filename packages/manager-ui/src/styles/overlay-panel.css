@@ -76,3 +76,138 @@
 @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
   .ui-immersive, .ui-overlay { --ui-surface: var(--ui-chassis); --ui-text-shadow: none; }
 }
+
+.ui-overlay-action.ant-btn {
+  display: inline-flex;
+  inline-size: auto;
+  min-inline-size: var(--touch-size, 44px);
+  block-size: auto;
+  min-block-size: var(--touch-size, 44px);
+  margin: 0;
+  padding: 6px 12px;
+  gap: 8px;
+  justify-content: flex-start;
+  border: 1px solid var(--ui-line);
+  border-radius: var(--surface-radius-md, 12px);
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+  font-size: var(--text-secondary, 13px);
+  font-weight: 500;
+  line-height: 20px;
+  text-align: start;
+  white-space: nowrap;
+  box-shadow: none;
+  text-shadow: var(--ui-text-shadow);
+  touch-action: manipulation;
+}
+@media (hover: hover) {
+  .ui-overlay-action.ant-btn:not(.ant-btn-dangerous, :disabled, [aria-disabled="true"]):hover {
+    border-color: color-mix(in srgb, var(--ui-ink) 45%, var(--ui-line));
+    background: rgb(9 15 22 / 96%);
+    color: var(--ui-ink);
+  }
+}
+.ui-overlay-action.ant-btn:not(:disabled, [aria-disabled="true"]):active {
+  transform: scale(0.97);
+}
+.ui-overlay-action.ant-btn:is(:disabled, [aria-disabled="true"]) {
+  border-color: color-mix(in srgb, var(--ui-line) 60%, transparent);
+  background: rgb(9 15 22 / 62%);
+  color: color-mix(in srgb, #afc2d0 72%, transparent);
+  text-shadow: none;
+}
+
+/* 急停使用危险语义颜色，并保留文字与图标，不只靠颜色区分。 */
+.ui-overlay-action.ant-btn.ant-btn-dangerous {
+  border-color: color-mix(in srgb, var(--ui-danger) 62%, var(--ui-line));
+  background: color-mix(in srgb, var(--ui-danger) 14%, var(--ui-canvas));
+  color: var(--ui-danger);
+}
+@media (hover: hover) {
+  .ui-overlay-action.ant-btn.ant-btn-dangerous:not(:disabled, [aria-disabled="true"]):hover {
+    border-color: var(--ui-danger);
+    background: color-mix(in srgb, var(--ui-danger) 22%, var(--ui-canvas));
+    color: var(--ui-danger);
+  }
+}
+.ui-overlay-action.ant-btn.ant-btn-dangerous:is(:disabled, [aria-disabled="true"]) {
+  border-color: color-mix(in srgb, var(--ui-danger) 40%, transparent);
+  background: rgb(9 15 22 / 62%);
+  color: color-mix(in srgb, var(--ui-danger) 62%, transparent);
+}
+
+.ui-immersive .ui-overlay-select.ant-select-single .ant-select-selector {
+  block-size: var(--touch-size, 44px);
+  border: 1px solid var(--ui-line);
+  border-radius: var(--surface-radius-md, 12px);
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+  font-size: var(--text-secondary, 13px);
+  font-weight: 500;
+}
+.ui-immersive .ui-overlay-select.ant-select :is(.ant-select-selection-item, .ant-select-selection-placeholder, .ant-select-arrow) {
+  color: var(--ui-ink);
+  font-size: var(--text-secondary, 13px);
+}
+.ui-immersive .ui-overlay-select.ant-select .ant-select-selection-placeholder {
+  color: var(--ui-secondary);
+}
+@media (prefers-reduced-transparency: reduce) {
+  .ui-overlay-action.ant-btn {
+    background: var(--ui-canvas);
+  }
+}
+@media (forced-colors: active) {
+  .ui-overlay-action.ant-btn {
+    text-shadow: none;
+  }
+}
+
+.status-capsule .ant-btn.ui-capsule-action:not(.ant-btn-link) {
+  height: var(--status-capsule-inner-height, 28px);
+  min-height: var(--status-capsule-inner-height, 28px);
+  padding-block: 0;
+  padding-inline: 12px;
+  font-size: var(--text-secondary, 13px);
+  font-weight: 400;
+  line-height: 1;
+}
+
+.status-capsule .ant-select.ui-capsule-choice {
+  height: var(--status-capsule-inner-height, 28px);
+}
+
+.status-capsule :is(.ui-capsule-action:not(.ant-btn-dangerous), .ui-capsule-choice):not(
+  :hover, :active, :disabled, [aria-disabled="true"], .ant-select-disabled, .ant-select-focused
+) {
+  border-color: color-mix(in srgb, var(--control-border) 55%, var(--border));
+  background: var(--card);
+}
+
+.status-capsule .ant-btn.ui-capsule-action:is(:disabled, [aria-disabled="true"]) {
+  border-color: color-mix(in srgb, var(--border) 85%, transparent);
+  background: color-mix(in srgb, var(--muted) 72%, var(--card));
+  color: var(--muted-foreground);
+}
+
+.status-capsule .ant-btn.ui-capsule-action.ant-btn-dangerous:not(:disabled, [aria-disabled="true"]) {
+  border-color: color-mix(in srgb, var(--danger) 55%, var(--border));
+  background: color-mix(in srgb, var(--danger) 8%, var(--card));
+  color: var(--danger);
+}
+
+@media (hover: hover) {
+  .status-capsule .ant-btn.ui-capsule-action:not(.ant-btn-dangerous, :disabled, [aria-disabled="true"]):hover {
+    border-color: var(--control-border);
+    background: var(--accent);
+  }
+
+  .status-capsule .ant-btn.ui-capsule-action.ant-btn-dangerous:not(:disabled, [aria-disabled="true"]):hover {
+    border-color: var(--danger);
+    background: color-mix(in srgb, var(--danger) 15%, var(--card));
+  }
+}
+
+.status-capsule .ant-btn.ui-capsule-action:not(:disabled, [aria-disabled="true"]):active {
+  transform: scale(0.97);
+}

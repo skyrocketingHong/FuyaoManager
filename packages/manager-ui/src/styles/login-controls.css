@@ -1,0 +1,82 @@
+.login-page .login-carousel-playback.ant-btn {
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline-end: 0;
+  width: var(--login-carousel-control-size);
+  height: var(--login-carousel-control-size);
+  z-index: 1;
+  color: var(--login-text);
+}
+
+/* next control */
+
+.login-page .login-form-panel .ant-input,
+.login-page .login-form-panel .ant-input-affix-wrapper {
+  height: var(--login-control-height, 48px);
+  min-height: var(--login-control-height, 48px);
+  padding: 0 14px;
+  border: 1px solid var(--login-line);
+  border-radius: var(--surface-radius-md, 12px);
+  corner-shape: var(--surface-corner-shape, superellipse(2));
+  color: var(--login-text);
+  background: var(--login-control);
+  font: inherit;
+  font-size: 14px;
+  transition: border-color var(--motion-mid);
+}
+/* 密码框内部输入框：边框、焦点描边一律清除，视觉只留外层 affix-wrapper 一圈，
+   避免与上方 .ant-input 通配规则叠加出双重边框 */
+.login-page .login-form-panel .ant-input-affix-wrapper .ant-input {
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.login-page .login-form-panel .ant-input-affix-wrapper .ant-input:focus {
+  border: none;
+  box-shadow: none;
+}
+/* 输入行间距统一 20px：账号框为裸 .ant-input，密码框外层是
+   affix-wrapper（内部 input 已被上方规则重置，不受本条影响）——
+   只给账号框留间距会让登录按钮紧贴密码框。 */
+.login-page .login-form-panel input#login-account,
+.login-page .login-form-panel .ant-input-affix-wrapper {
+  margin-bottom: 20px;
+}
+.login-page .login-form-panel .ant-input:focus,
+.login-page .login-form-panel .ant-input-affix-wrapper-focused {
+  border-color: var(--primary);
+}
+.login-page .login-form-panel .ant-input-affix-wrapper-disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+.login-page .login-form-panel > form :is(input#login-account[aria-invalid="true"], .ant-input-affix-wrapper:has(.ant-input[aria-invalid="true"])) {
+  border-color: var(--danger);
+}
+
+/* next control */
+
+.login-page .login-submit {
+  height: var(--login-control-height, 48px);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  border: 1px solid var(--login-button);
+  border-radius: var(--surface-radius-md, 12px);
+  corner-shape: var(--surface-corner-shape, superellipse(2));
+  background: var(--login-button);
+  color: var(--login-button-text);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background var(--motion-mid);
+}
+.login-page .login-submit:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--login-button), var(--login-button-text) 8%);
+  color: var(--login-button-text);
+}
