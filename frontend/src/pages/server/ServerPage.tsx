@@ -4,7 +4,7 @@ import { RefreshButton, RetryButton } from 'manager-ui/buttons';
 import { Panel, TablePanel } from 'manager-ui/cards';
 import { PageTabs, usePageHeader } from 'manager-ui/forms';
 import { PageLoading, StatusTag } from 'manager-ui/indicators';
-import { DataTable } from 'manager-ui/tables';
+import { DataTable, compareTableValues } from 'manager-ui/tables';
 import { useAdminQuery } from '../../lib/admin/requests';
 import { bytes, timeText } from '../../lib/admin/presentation';
 import { api } from '../../lib/api/client';
@@ -38,6 +38,10 @@ function Facts({ entries }: { entries: [string, ReactNode][] }) {
 			))}
 		</dl>
 	);
+}
+
+function diskUsage({ used, available }: Snapshot['disks'][number]) {
+	return used + available ? (used * 100) / (used + available) : undefined;
 }
 
 function Usage({ value, label }: { value?: number; label: string }) {
@@ -103,6 +107,7 @@ function Metrics({ data }: { data: Snapshot }) {
 					columns={[
 						{
 							title: t('host.filesystem'),
+							dataIndex: 'roles',
 							width: 220,
 							render: (_, row) => (
 								<div className="tag-group">
@@ -122,13 +127,9 @@ function Metrics({ data }: { data: Snapshot }) {
 						},
 						{
 							title: t('host.usage'),
+							sorter: (a, b) => compareTableValues(diskUsage(a), diskUsage(b)),
 							width: 180,
-							render: (_, r) => (
-								<Usage
-									label={t('host.usage')}
-									value={r.used + r.available ? (r.used * 100) / (r.used + r.available) : undefined}
-								/>
-							)
+							render: (_, row) => <Usage label={t('host.usage')} value={diskUsage(row)} />
 						},
 						{ title: t('host.capacity'), dataIndex: 'total', render: bytes },
 						{ title: t('host.used'), dataIndex: 'used', render: bytes },

@@ -145,6 +145,8 @@ function FriendsTable({
 			: []),
 		...fields.map(([field, label]) => ({
 			key: field,
+			dataIndex: ['value', field],
+			sorter: field === 'avatar' ? false as const : undefined,
 			title: t(label),
 			className: field === 'description' ? 'friends-description-cell' : undefined,
 			render: (_: unknown, node: FriendNode) => {
@@ -184,6 +186,7 @@ function FriendsTable({
 	return (
 		<TablePanel className="friends-table" contentRef={reorder.listRef}>
 			<DataTable<FriendNode>
+				manualSorting={editable}
 				tableRef={tableRef}
 				scrollLabel={t('nav.friends')}
 				rowKey={nodeKey}

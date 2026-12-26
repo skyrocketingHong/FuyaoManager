@@ -308,7 +308,7 @@ export default function ThemesCatalogPage() {
 									</div>
 								)
 							},
-							{ title: t('themeSources.version'), width: 145, render: (_, theme) => <VersionText className="theme-catalog-version">{theme.version}</VersionText> },
+							{ title: t('themeSources.version'), dataIndex: 'version', width: 145, render: (_, theme) => <VersionText className="theme-catalog-version">{theme.version}</VersionText> },
 							{
 								title: t('themes.capabilitiesColumn'),
 								dataIndex: 'capabilities',
@@ -322,6 +322,7 @@ export default function ThemesCatalogPage() {
 							{
 								title: t('admin.actions'),
 								key: 'actions',
+								sorter: false,
 								width: authorized ? 250 : 120,
 								render: (_: unknown, theme: Theme) => (
 									<div className="control-group">

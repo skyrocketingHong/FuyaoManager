@@ -17,7 +17,7 @@ import type { ContentTarget } from '../../../lib/api/content';
 import type { AlbumPhotoEntry } from '../../../lib/api/management';
 import { t } from '../../../lib/i18n/index';
 import { AlbumLightbox, AlbumLightboxTrigger } from './AlbumLightbox';
-import { cameraFacts, formatPhotoCoordinates, photoId } from './albumPhoto';
+import { cameraFacts, formatPhotoCoordinates, photoCamera, photoId } from './albumPhoto';
 
 export type PhotoRemoval = 'detach' | 'delete';
 
@@ -192,9 +192,10 @@ export default function AlbumPhotos({
 					},
 					{
 						title: t('albums.cameraColumn'),
+						sorter: (a, b) => compareTableValues(photoCamera(a), photoCamera(b)),
 						width: 200,
 						render: (_, photo) => (
-							<span className="cell-text">{cameraFacts(photo).find(({ label }) => label === 'camera')?.value || '—'}</span>
+							<span className="cell-text">{photoCamera(photo) || '—'}</span>
 						)
 					},
 					{

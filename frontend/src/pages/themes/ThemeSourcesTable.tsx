@@ -168,12 +168,14 @@ export default function ThemeSourcesTable({ onInstalled, themes, onLocateInstall
 						},
 						{
 							title: t('themeSources.version'),
+							dataIndex: ['latest', 'version'],
 							render: (_, { latest }) => latest ? (
 								<VersionBadge version={latest.version} details={<VersionText>{latest.commit}</VersionText>} />
 							) : '—'
 						},
 						{
 							title: t('admin.status'),
+							dataIndex: ['latest', 'state'],
 							render: (_, { latest }) => latest ? (
 								<Space orientation="vertical" size={2}>
 									<StatusTag kind={statusKinds[latest.state]}>{t(`themeSources.${latest.state}`)}</StatusTag>
@@ -187,6 +189,7 @@ export default function ThemeSourcesTable({ onInstalled, themes, onLocateInstall
 						},
 						{
 							title: t('admin.actions'),
+							sorter: false,
 							render: (_, source) => {
 								const { registered, installable } = source;
 								return (

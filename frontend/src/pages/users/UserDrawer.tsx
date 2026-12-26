@@ -400,6 +400,7 @@ export default function UserDrawer({
 									{ title: t('admin.expiresAt'), dataIndex: 'expiresAt', render: timeText },
 									{
 										title: t('admin.sessionKind'),
+										dataIndex: 'kind',
 										render: (_, value) => (
 											<Space orientation="vertical" size={4}>
 												<span>

@@ -108,7 +108,7 @@ function ManualDisplayPanel({ effects, manualEnabled, manualItems }: {
 					}}>{t('decoration.addManual')}</Button>
 			</div>}>
 			{canReorder && <ReorderFeedback reorder={reorder} />}
-			<DataTable title={() => <span className="subtle">{t('decoration.manualHint')}</span>}
+			<DataTable manualSorting title={() => <span className="subtle">{t('decoration.manualHint')}</span>}
 				dataSource={rows} columns={columns} rowKey={({ item }) => item.id} pagination={false}
 				scroll={{ x: 640 }} scrollLabel={t('decoration.manualTitle')}
 				onRow={canReorder ? () => ({ className: 'reorder-item' }) : undefined}
@@ -315,7 +315,7 @@ function DecorationScheduleTable({ effects, rules, mountDecorationCalendar, sche
 					onClick={event => setEditor({ open: true, trigger: event.currentTarget })}>{t('decoration.add')}</Button></div>}>
 				{expanded ? <>
 					{canReorder && <ReorderFeedback reorder={reorder} />}
-					<DataTable id={scheduleId} title={() => filters} tableRef={tableRef} className="decoration-rules"
+					<DataTable manualSorting id={scheduleId} title={() => filters} tableRef={tableRef} className="decoration-rules"
 						dataSource={visibleRows} columns={columns} rowKey={({ rule }) => rule.id} pagination={false}
 						scroll={{ x: 760 }} scrollLabel={t('decoration.title')}
 						onRow={canReorder ? () => ({ className: 'reorder-item' }) : undefined}

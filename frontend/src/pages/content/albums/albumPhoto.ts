@@ -87,10 +87,14 @@ export function formatPhotoCoordinates(photo: AlbumPhotoEntry): [latitude: strin
 	];
 }
 
+export function photoCamera(photo: AlbumPhotoEntry): string {
+	return [photo.make, photo.model].filter(Boolean).join(' ');
+}
+
 /** Every camera-setting fact a photo carries, in display order; empty facts are left out. */
 export function cameraFacts(photo: AlbumPhotoEntry): { label: 'camera' | 'lens' | 'aperture' | 'exposure' | 'iso' | 'focal' | 'position' | 'altitude'; value: string }[] {
 	const facts: { label: 'camera' | 'lens' | 'aperture' | 'exposure' | 'iso' | 'focal' | 'position' | 'altitude'; value: string }[] = [];
-	const camera = [photo.make, photo.model].filter(Boolean).join(' ');
+	const camera = photoCamera(photo);
 	if (camera) facts.push({ label: 'camera', value: camera });
 	if (photo.lensModel) facts.push({ label: 'lens', value: photo.lensModel });
 	if (photo.aperture !== undefined) facts.push({ label: 'aperture', value: formatAperture(photo.aperture) });

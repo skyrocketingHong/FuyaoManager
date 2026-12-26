@@ -380,6 +380,7 @@ export default function FootprintsPage() {
 		},
 		{
 			key: 'description',
+			dataIndex: ['entry', 'description'],
 			title: t('footprints.description'),
 			render: (_, node) => text(node.entry.description)
 		},

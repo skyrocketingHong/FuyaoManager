@@ -1,10 +1,5 @@
-/* Page-level shared surfaces: Panel cards, the single-surface TablePanel,
-   section rhythm, form reading width, and inline feedback.
-   General visual rules (panel anatomy, table header/cell density, control
-   density, button reset) are ported from the robot platform's
-   libraries/ui/styles/{panel,forms,controls}.css (read-only reference), adapted
-   to this console's tokens; surface colors come from the antd theme tokens
-   (Table.headerBg, Table.rowHoverBg) instead of duplicated CSS. */
+/* Table frames, density and column sorting belong to manager-ui.
+   This workspace sets sticky offsets and the scroll owner for each layout. */
 
 .page-stack {
 	display: flex;
@@ -76,7 +71,7 @@
 
 	.shell-content .table-panel-content {
 		--panel-sticky-base: var(--scroll-edge-depth);
-	--table-panel-column-inset: var(--panel-sticky-base);
+		--table-panel-column-inset: var(--panel-sticky-base);
 	}
 
 	/* A short page fills the room between the workspace spacers. */
@@ -263,10 +258,6 @@
 	font-variant-numeric: tabular-nums;
 }
 
-.data-table :is(.ant-table-content, .ant-table-body)[role='region']:focus-visible {
-	outline-offset: -2px;
-}
-
 @media (max-width: 991px) {
 	.page-stack--fill,
 	.page-stack--fill > .fill-height {
@@ -432,48 +423,6 @@
 	overflow: clip;
 }
 
-.table-panel-content:has(> .data-table),
-.table-panel-content:has(> .standard-card-heading) {
-	--table-panel-border-width: 1px;
-	--table-panel-radius: var(--radius-lg);
-	--table-panel-inner-radius: max(var(--radius-sm), calc(var(--table-panel-radius) - var(--table-panel-border-width)));
-	background: var(--card);
-	border: var(--table-panel-border-width) solid var(--border);
-	border-radius: var(--table-panel-radius);
-	corner-shape: var(--surface-corner-shape);
-}
-
-.table-panel-content > .data-table .ant-table {
-	background: transparent;
-}
-
-.table-panel-content > .data-table :is(.ant-table, .ant-table-container, .ant-table-header, .ant-table-content),
-.table-panel-content > .data-table .ant-table-container::before,
-.table-panel-content > .data-table .ant-table-container::after,
-.table-panel-content > .data-table .ant-table-container > :is(.ant-table-content, .ant-table-header, .ant-table-body) > table,
-.table-panel-content > .data-table .ant-table-container > :is(.ant-table-content, .ant-table-header) > table > thead > tr:first-child > :is(th, td),
-.table-panel-content:has(> .standard-card-heading) > .data-table {
-	border-start-start-radius: 0;
-	border-start-end-radius: 0;
-}
-
-.table-panel-content > .data-table .ant-table-container > :is(.ant-table-content, .ant-table-body)
-	> table > tbody > :is(.ant-table-row, .ant-table-expanded-row) > :is(th, td) {
-	border-block-end: 0;
-}
-
-.table-panel-content > .data-table .ant-table-container > :is(.ant-table-content, .ant-table-body)
-	> table > tbody > :is(.ant-table-row, .ant-table-expanded-row) ~ :is(.ant-table-row, .ant-table-expanded-row) > :is(th, td) {
-	border-block-start: 1px solid var(--border);
-}
-
-/* Keep row headers semantic and let Ant Design paint interactive cell states. */
-.table-panel-content > .data-table .ant-table-container > :is(.ant-table-content, .ant-table-body)
-	> table > tbody > .ant-table-row:not(.ant-table-row-selected)
-	> th[scope='row']:not(.ant-table-cell-row-hover, .ant-table-cell-fix) {
-	background: transparent;
-}
-
 /* Ant Design draws a divider after every header cell but the last. Next
    to the narrow expand column or the reorder handle it floats in empty
    space, so those neighbours go without one. */
@@ -483,33 +432,6 @@
 
 .ant-table-tbody > tr > .ant-table-row-expand-icon-cell {
 	padding-inline-end: 0;
-}
-
-/* Table density: compact header and cell metrics shared by every list page
-   (ported from the reference forms.css). Header and hover backgrounds come
-   from the antd Table tokens. */
-.ant-table-thead > tr > th {
-	height: 32px;
-	color: var(--muted-foreground);
-	padding: 4px 12px;
-	font-size: var(--text-secondary);
-	font-weight: 600;
-	white-space: nowrap;
-}
-
-.ant-table-cell {
-	padding: 6px 12px;
-	font-size: var(--text-secondary);
-	overflow-wrap: anywhere;
-}
-
-.ant-empty-description,
-.ant-table-placeholder .ant-table-cell {
-	color: var(--muted-foreground);
-}
-
-.ant-table-cell code {
-	font-size: var(--text-caption);
 }
 
 /* Ant Design 6 applies input styling to the Select root. Measure the
