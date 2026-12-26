@@ -1,0 +1,15 @@
+/* Both planes share the same transition. Keep their content mounted on pause. */
+[data-decoration-stage][data-paused] {
+  opacity: 0;
+  visibility: hidden;
+}
+
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  [data-decoration-stage][data-available] {
+    transition: opacity var(--motion-mid, 300ms) ease-in-out, visibility var(--motion-mid, 300ms) ease-in-out;
+  }
+
+  @starting-style {
+    [data-decoration-stage][data-available]:not([data-paused]) { opacity: 0; }
+  }
+}

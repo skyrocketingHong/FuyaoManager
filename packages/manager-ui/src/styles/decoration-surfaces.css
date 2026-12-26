@@ -1,0 +1,27 @@
+/* The host paints the page background. Let it show through sandboxed pages and the
+   inner documents of workbench cards without fading text, controls or scrollbars. */
+@media screen and (forced-colors: none) and (prefers-contrast: no-preference) and (not (prefers-reduced-transparency: reduce)) {
+  body:has(> #app > :is(.module-page-app, .module-card-app)):not(:has(.cockpit-deck)),
+  #app > .ant-app.module-card-app {
+    background-color: transparent;
+  }
+
+  #app > .ant-app.module-card-app { --page-table-fill: transparent; }
+
+  :where(.app-shell:has(> [data-decoration-stage][data-available]:not([data-effects-paused])) .shell-content,
+         .app-shell:has(> .platform-decoration-stage[data-active-tiers]) .workspace:not([data-cockpit]),
+         #app > .module-page-app:not(:has(> .cockpit-deck)), #app > .module-card-app) {
+    --page-card-fill: color-mix(in srgb, var(--card) 86%, transparent);
+
+    /* A TablePanel paints its inner scrolling surface, not its outer section. */
+    & :is(.ant-card, .panel:not(.table-panel), .table-panel-content):not(.panel--media, .panel--control, .panel--map, .ant-modal *, .ant-drawer *, [role="dialog"] *) {
+      background-color: var(--page-card-fill);
+      --page-table-fill: transparent;
+    }
+
+    /* Keep Ant Design's opaque sticky headings, fixed cells and row states. */
+    & :is(.data-table .ant-table, .data-table.driver-table):not(.ant-modal *, .ant-drawer *, [role="dialog"] *) {
+      background-color: var(--page-table-fill, var(--page-card-fill));
+    }
+  }
+}

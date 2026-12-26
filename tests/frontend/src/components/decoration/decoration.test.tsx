@@ -153,6 +153,29 @@ function setAlwaysEffects(...effects: string[]) {
 	updateDecorationRules(() => effects.map((effect, index) => ({ ...always, id: `rule-${index}`, effect })));
 }
 
+it('fades both planes before pausing the existing scenes and resumes without remounting', async () => {
+	setLocale('en-US');
+	setAlwaysEffects('winter-village', 'snowfall');
+	const { container } = render(<Layers />);
+	const planes = [...container.querySelectorAll<HTMLElement>('[data-decoration-stage]')];
+	const layers = layersOf(container);
+	expect(planes).toHaveLength(2);
+	expect(layers).toHaveLength(2);
+	let finish!: () => void;
+	const finished = new Promise<void>(resolve => { finish = resolve; });
+	Object.defineProperty(planes[1], 'getAnimations', {
+		value: () => [{ transitionProperty: 'opacity', finished }]
+	});
+	fireEvent.click(screen.getByRole('button', { name: 'Pause decorations' }));
+	expect(planes.every(plane => plane.hasAttribute('data-paused'))).toBe(true);
+	expect(layers.every(layer => !layer.hasAttribute('data-paused'))).toBe(true);
+	await act(async () => finish());
+	expect(layers.every(layer => layer.hasAttribute('data-paused'))).toBe(true);
+	fireEvent.click(screen.getByRole('button', { name: 'Resume decorations' }));
+	expect(layersOf(container).every((node, index) => node === layers[index])).toBe(true);
+	expect(layers.every(layer => !layer.hasAttribute('data-paused'))).toBe(true);
+});
+
 it('preserves the same snow and sleigh nodes across pages and suspends them in the editor', async () => {
 	setLocale('en-US');
 	setAlwaysEffects('snowfall', 'santa-flight');

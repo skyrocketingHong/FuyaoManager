@@ -26,3 +26,4 @@ export type { LoginWave, LoginWaveDestination, LoginWavePointer } from "../motio
 export { LoginSurface, LoginMotionToggle, LoginSubmitStatus, useLoginMotion, animateLoginError, stopLoginErrorAnimation } from "../motion/LoginSurface";
 export { LoginCarousel } from "../motion/LoginCarousel";
 export { createLoginTransition, useLoginButton, type LoginWaveTrigger } from "../motion/loginTransition";
+export { useDecorationMotion } from "../motion/useDecorationMotion";

@@ -18,6 +18,8 @@ import './styles/shell.css';
 import './styles/sidebar/sidebar.css';
 import './styles/statusbar/statusbar.css';
 import './styles/pages.css';
+import 'manager-ui/motion/decoration.css';
+import 'manager-ui/styles/decoration-surfaces.css';
 import './pages/content/posts/post-editor.css';
 import './pages/appearance/appearance.css';
 import './pages/users/users.css';

@@ -121,7 +121,7 @@ describe('page change transitions', () => {
 	});
 
 	it('composites only the live decoration above the workspace snapshot', () => {
-		expect(shellStyles).toMatch(/\.app-shell:has\(> \.platform-decoration-background:not\(:empty\)\)\s*\{\s*isolation:\s*isolate/);
+		expect(shellStyles).toMatch(/\.app-shell:has\(> \.platform-decoration-background:not\(:empty, \[data-effects-paused\]\)\)\s*\{\s*isolation:\s*isolate/);
 		expect(shellStyles).toMatch(/\.platform-decoration-background\s*\{\s*z-index:\s*-1/);
 		expect(shellStyles).toMatch(/\.platform-decoration-stage\s*\{\s*z-index:\s*40/);
 		// The module pauses its own layers, so the stage joins the transition while one of them shows.

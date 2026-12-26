@@ -1,5 +1,6 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Button, Tooltip } from 'antd';
+import { useDecorationMotion } from 'manager-ui/motion/useDecorationMotion';
 import { t } from '../../lib/i18n/index';
 import { Temporal } from '../../lib/time/temporal';
 import { decorationState, subscribeDecoration } from '../../lib/ui/decorationPreferences';
@@ -86,10 +87,10 @@ function orderLayers(host: HTMLElement, order: string[]) {
 	orderTierFrames(host, order);
 }
 
-function DecorationStage({ order, paused, reduced, mountDecoration }: {
-	order: string[]; paused: boolean; reduced: boolean; mountDecoration: DecorationRuntime['mountDecoration'];
+function DecorationStage({ order, available, paused: requestedPause, reduced, mountDecoration }: {
+	order: string[]; available: boolean; paused: boolean; reduced: boolean; mountDecoration: DecorationRuntime['mountDecoration'];
 }) {
-	const foreground = useRef<HTMLDivElement>(null);
+	const { stageRef: foreground, stageProps, effectsPaused: paused } = useDecorationMotion({ available, paused: requestedPause });
 	const background = useRef<HTMLDivElement>(null);
 	const scenes = useRef(new Map<string, Scene>());
 	useLayoutEffect(() => {
@@ -111,8 +112,8 @@ function DecorationStage({ order, paused, reduced, mountDecoration }: {
 	}, [order, paused, reduced, mountDecoration]);
 	useLayoutEffect(() => { for (const scene of scenes.current.values()) scene.setPaused(paused); }, [paused, reduced, mountDecoration]);
 	return <>
-		<div ref={background} className="platform-decoration-background" aria-hidden="true" inert />
-		<div ref={foreground} className="platform-decoration-stage" aria-hidden="true" inert />
+		<div ref={background} className="platform-decoration-background" {...stageProps} />
+		<div ref={foreground} className="platform-decoration-stage" {...stageProps} />
 	</>;
 }
 
@@ -142,7 +143,6 @@ export function usePlatformDecoration(eligible: boolean, sessionGeneration: numb
 	}, [minute, reduced, rules, scheduleEnabled, manualEnabled, manualItems, runtime]);
 	const [pausedSession, setPausedSession] = useState<number>();
 	const paused = pausedSession === sessionGeneration;
-	const hidden = suspended || paused || !visible;
 	const single = active.length === 1 && runtime?.effects.find(({ id }) => id === active[0]);
 	const label = single
 		? t(paused ? 'decoration.resume' : 'decoration.pause', { effect: effectLabel(single) })
@@ -156,7 +156,7 @@ export function usePlatformDecoration(eligible: boolean, sessionGeneration: numb
 			</Tooltip>
 		),
 		overlay: active.length > 0 && runtime && (
-			<DecorationStage order={active} paused={hidden} reduced={reduced} mountDecoration={runtime.mountDecoration} />
+			<DecorationStage order={active} available={visible && !suspended} paused={paused} reduced={reduced} mountDecoration={runtime.mountDecoration} />
 		)
 	};
 }
