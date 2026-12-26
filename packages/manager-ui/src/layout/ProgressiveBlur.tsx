@@ -1,5 +1,6 @@
 import type { Ref } from "react";
 import "../styles/progressive-blur.css";
+import "../styles/sidebar-edges.css";
 
 export function ProgressiveBlur({ edge, className, ref }: {
   edge: "top" | "bottom";

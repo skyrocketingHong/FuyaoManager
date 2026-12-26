@@ -229,9 +229,17 @@
 		var(--sidebar-bg) var(--sidebar-width),
 		var(--content-surface, var(--background)) var(--sidebar-width));
 }
-.app-shell:has(> .platform-decoration-background:not(:empty)) :is(.shell-main, .shell-content),
-.app-shell:has(> .platform-decoration-background:not(:empty)):not([data-sidebar-overlay]) > .app-sider:not([data-peeking]) .sidebar-panel {
+.app-shell:has(> .platform-decoration-background:not(:empty)) :is(.shell-main, .shell-content) {
 	background-color: transparent;
+}
+@supports (backdrop-filter: blur(6px)) or (-webkit-backdrop-filter: blur(6px)) {
+	@media (not (prefers-reduced-transparency: reduce)) and (not (forced-colors: active)) and (not (prefers-contrast: more)) {
+		.app-shell:has(> .platform-decoration-background:not(:empty)):not([data-sidebar-overlay]) > .app-sider:not([data-peeking]) .sidebar-panel {
+			background-color: color-mix(in srgb, var(--sidebar-bg) 78%, transparent);
+			-webkit-backdrop-filter: blur(6px);
+			backdrop-filter: blur(6px);
+		}
+	}
 }
 .platform-decoration-background,
 .platform-decoration-stage {

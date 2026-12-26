@@ -150,6 +150,10 @@ describe('sidebar modes', () => {
 		fireEvent.scroll(menu);
 		expect(menu.hasAttribute('data-scroll-fade-bottom')).toBe(true);
 		expect(menu.hasAttribute('data-scroll-fade-top')).toBe(false);
+		menu.scrollTop = 110;
+		fireEvent.scroll(menu);
+		expect(menu.hasAttribute('data-scroll-fade-top')).toBe(true);
+		expect(menu.hasAttribute('data-scroll-fade-bottom')).toBe(true);
 		menu.scrollTop = 220;
 		fireEvent.scroll(menu);
 		expect(menu.hasAttribute('data-scroll-fade-bottom')).toBe(false);

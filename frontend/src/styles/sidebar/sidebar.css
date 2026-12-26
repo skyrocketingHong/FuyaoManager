@@ -74,28 +74,8 @@
 	flex: none;
 }
 
-.sidebar-actions {
-	padding-block-end: var(--space-2);
-}
-
-.sidebar-actions::after,
-.sidebar-foot::before {
-	content: '';
-	display: block;
-	margin-inline: var(--sidebar-axis-inset);
-	border-block-start: 1px solid var(--border);
-}
-
-.sidebar-actions::after {
-	margin-block-start: var(--space-2);
-}
-
 .sidebar-foot {
-	padding-block: var(--space-2);
-}
-
-.sidebar-foot::before {
-	margin-block-end: var(--space-2);
+	padding-block-end: var(--space-2);
 }
 
 /* robot-platform frontend/styles/sidebar/sidebar.css. Only the menu scrolls. */
@@ -107,13 +87,6 @@
 	min-block-size: var(--sidebar-row-height);
 	--edge-color: var(--sidebar-bg);
 }
-.sidebar-scroll > .scroll-edge-blur[data-edge] {
-	block-size: var(--scroll-edge-fade-depth);
-	z-index: 2;
-}
-.sidebar-scroll > .scroll-edge-blur[data-edge='top'] { inset-block: 0 auto; }
-.sidebar-scroll > [data-scroll-fade-top] ~ [data-edge='top'],
-.sidebar-scroll > [data-scroll-fade-bottom] ~ [data-edge='bottom'] { --edge-opacity: 1; }
 
 .sidebar-nav {
 	position: relative;

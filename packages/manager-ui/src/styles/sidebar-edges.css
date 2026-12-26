@@ -1,0 +1,60 @@
+/* The two fixed sections frame the menu. Keep the rules outside the blurred
+   region so scrolling cannot soften them or change their position. */
+.sidebar-panel:has(.sidebar-scroll > .progressive-blur) {
+  --sidebar-divider-inset: var(--sidebar-axis-inset, var(--sidebar-content-inset, 14px));
+  --sidebar-edge-gap: var(--space-2, 8px);
+
+  & .sidebar-actions {
+    position: relative;
+    padding-block-end: var(--sidebar-edge-gap);
+    margin-block-end: var(--sidebar-edge-gap);
+  }
+  & .sidebar-foot {
+    position: relative;
+    padding-block-start: var(--sidebar-edge-gap);
+    margin-block-start: var(--sidebar-edge-gap);
+  }
+  & .sidebar-actions::after,
+  & .sidebar-foot::before {
+    content: "";
+    position: absolute;
+    inset-inline: var(--sidebar-divider-inset);
+    border-block-end: 0;
+    border-block-start: 1px solid var(--border);
+    pointer-events: none;
+  }
+  & .sidebar-actions::after { inset-block-end: 0; }
+  & .sidebar-foot::before { inset-block-start: 0; }
+
+  /* The inset footer already has side margins. Draw its only divider above
+     the entire footer, including any edition and copyright text. */
+  & > .sidebar-foot::before { inset-inline: var(--sidebar-gutter, var(--sidebar-divider-inset)); }
+  & > .sidebar-foot > .sidebar-account {
+    border-block-start: 0;
+    padding-block-start: 0;
+  }
+}
+
+/* Only the overlay is masked. Keep text, focus rings and hit targets intact. */
+.sidebar-scroll:has(> .progressive-blur) > [data-scroll-fade] {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+.sidebar-scroll > .progressive-blur {
+  --progressive-blur-opacity: var(--edge-opacity, 0);
+  visibility: var(--edge-visibility, hidden);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sidebar-scroll > .progressive-blur { transition: visibility var(--motion-mid, 300ms); }
+}
+.sidebar-scroll > .progressive-blur[data-edge] {
+  block-size: min(12px, 25%);
+  z-index: 2;
+}
+.sidebar-scroll > .progressive-blur[data-edge="top"] { inset-block: 0 auto; }
+.sidebar-scroll > .progressive-blur[data-edge="bottom"] { inset-block: auto 0; }
+.sidebar-scroll > [data-scroll-fade-top] ~ .progressive-blur[data-edge="top"],
+.sidebar-scroll > [data-scroll-fade-bottom] ~ .progressive-blur[data-edge="bottom"] {
+  --edge-opacity: 1;
+  --edge-visibility: visible;
+}
