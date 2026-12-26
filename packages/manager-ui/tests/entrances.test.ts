@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { test } from "vitest";
+import { test, vi } from "vitest";
+import { observeEntrances } from "../src/motion/entrances";
 import assert from "node:assert/strict";
 import { curve, defaults, kinds, motion, parseMotion, serializeMotion, spring, stagger } from "../src/motion/motionTokens";
 import { anchor, clickOrigin, surfaceMotion } from "../src/motion/surfaceMotion";
@@ -98,4 +99,27 @@ test("Masonry 子树退出通用列表进退场与位置过渡，避免缩放污
   assert.doesNotMatch(css, /--motion-list-time/);
   assert.doesNotMatch(css, /\.ant-masonry-item[^{}]*\{[^}]*\b(?:left|top|right)\s*:/);
   assert.doesNotMatch(source, /set\("list-time"/);
+});
+
+test("列表按批读取动效参数，每行仍保留原来的错峰入场", async () => {
+  const list = document.createElement("ul");
+  document.body.append(list);
+  const stop = observeEntrances();
+  try {
+    await Promise.resolve();
+    const read = vi.spyOn(globalThis, "getComputedStyle");
+    const rows = Array.from({ length: 12 }, () => document.createElement("li"));
+    const animations = rows.map(row => vi.spyOn(row, "animate"));
+    list.append(...rows);
+    await Promise.resolve();
+    assert.equal(read.mock.calls.filter(([element]) => element === document.documentElement).length, 1);
+    for (const [index, animate] of animations.entries()) {
+      assert.equal(animate.mock.calls.length, 2);
+      assert.equal((animate.mock.calls[0][1] as KeyframeAnimationOptions).delay, stagger(index, defaults("list")));
+    }
+  } finally {
+    stop?.();
+    list.remove();
+    vi.restoreAllMocks();
+  }
 });

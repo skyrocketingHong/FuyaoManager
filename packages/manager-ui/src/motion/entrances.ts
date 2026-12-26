@@ -1,4 +1,4 @@
-import { kinds, motion, stagger, standard, timing, type Kind } from "./motionTokens";
+import { kinds, motion, stagger, standard, timing, type Kind, type Motion } from "./motionTokens";
 import { surfaceMotion, surfaceSelector } from "./surfaceMotion";
 import "./entrance.css";
 const cssSupports = (property: string, value: string) => typeof CSS !== "undefined" && typeof CSS.supports === "function" ? CSS.supports(property, value) : false;
@@ -42,8 +42,7 @@ function category(el: HTMLElement): Kind {
   return "list";
 }
 
-function reveal(el: HTMLElement, kind: Kind, index: number, reduce: boolean, reverse = false, replay = false, inserted = false) {
-  const t = motion(kind);
+function reveal(el: HTMLElement, kind: Kind, index: number, reduce: boolean, reverse = false, replay = false, inserted = false, t = motion(kind)) {
   const { duration, easing } = timing(kind, t);
   const delay = reduce ? 0 : kind === "list" ? stagger(index, t) + (inserted ? duration * .38 : 0) : kind === "toolbar" ? 0 : t.stagger * t.speed;
   const previous = !replay && moving.get(el)?.length ? getComputedStyle(el) : undefined;
@@ -85,7 +84,7 @@ function listMotion() {
   const boxes = new WeakMap<HTMLElement, { x: number; y: number; width: number }>();
   const members = new WeakMap<HTMLElement, HTMLElement[]>();
   const shifts = new WeakMap<HTMLElement, { animation: Animation; dx: number; dy: number }>();
-  return (parent: HTMLElement, reduce: boolean, changed: boolean) => {
+  return (parent: HTMLElement, reduce: boolean, changed: boolean, t: Motion) => {
     if (parent.closest(excluded) ||
       parent.querySelector(":scope > [data-waypoint-id],:scope > [data-action-id],:scope > [aria-roledescription=sortable]")) return;
     const rows = Array.from(parent.children).filter((el): el is HTMLElement =>
@@ -93,7 +92,6 @@ function listMotion() {
     const previous = members.get(parent);
     members.set(parent, rows);
     const layout = rows.map(row => ({ x: row.offsetLeft, y: row.offsetTop, width: row.offsetWidth }));
-    const t = motion("list");
     let delay = 0;
     // A whole collection replacement can be an account or permission change.
     // Only fade ordinary display rows within the same, still populated list.
@@ -216,6 +214,9 @@ export function observeEntrances() {
     const indexes = new Map<Element, number>();
     const entering = new Set<HTMLElement>();
     const incremental = new Set<HTMLElement>();
+    const reveals: { el: HTMLElement; kind: Kind; index: number; inserted: boolean }[] = [];
+    const settings: Partial<Record<Kind, Motion>> = {};
+    const preset = (kind: Kind) => settings[kind] ??= motion(kind);
     for (const parent of changed) if (Array.from(parent.children).some(child =>
       child instanceof HTMLElement && !roots.has(child) && child.matches(item) && !child.hasAttribute("data-motion-retiring"))) incremental.add(parent);
     for (const el of new Set([...nodes, ...attributes])) {
@@ -251,10 +252,15 @@ export function observeEntrances() {
       const index = indexes.get(parent) || 0;
       indexes.set(parent, index + 1);
       recent.set(kind, el);
-      reveal(el, kind, index, preference.matches, reverse, false, incremental.has(parent));
+      reveals.push({ el, kind, index, inserted: incremental.has(parent) });
     }
     for (const parent of changed) if (parent.isConnected && parent.matches(groups)) parents.add(parent);
-    for (const parent of parents) layout(parent, preference.matches, changed.has(parent));
+    // Read row visibility before starting any row animation. Each batch uses
+    // the current theme once per kind, retaining every row's individual delay.
+    for (const { el, kind, index, inserted } of reveals) {
+      reveal(el, kind, index, preference.matches, reverse, false, inserted, preset(kind));
+    }
+    for (const parent of parents) layout(parent, preference.matches, changed.has(parent), preset("list"));
     for (const [kind, el] of recent) if (!el.isConnected) recent.delete(kind);
     surfaces.prune();
   }

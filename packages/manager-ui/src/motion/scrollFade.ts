@@ -31,7 +31,10 @@ export function observeScrollFade(root: HTMLElement) {
   const regions = new Map<HTMLElement, ScrollRegion>();
   const childOwners = new Map<Element, HTMLElement>();
   const resizeReferences = new Map<Element, number>();
+  const subtrees = new Set<Element>();
   const pending = new Set<HTMLElement>();
+  const geometry = new Set<HTMLElement>();
+  const previousStyles = new Map<HTMLElement, string | null>();
   let frame = 0;
   let destroyed = false;
 
@@ -81,12 +84,16 @@ export function observeScrollFade(root: HTMLElement) {
     element.after(layer);
     return layer;
   }
-  function updateEdges(region: ScrollRegion) {
+  function readEdges(region: ScrollRegion) {
     const { element, rtl } = region;
     const edges = scrollFadeEdges(element.scrollTop, element.clientHeight, element.scrollHeight);
     const horizontal = scrollFadeEdges(rtl ? -element.scrollLeft : element.scrollLeft, element.clientWidth, element.scrollWidth);
     const left = region.horizontal && (rtl ? horizontal.bottom : horizontal.top);
     const right = region.horizontal && (rtl ? horizontal.top : horizontal.bottom);
+    return { region, edges, left, right };
+  }
+  function updateEdges({ region, edges, left, right }: ReturnType<typeof readEdges>) {
+    const { element } = region;
     setFlag(element, "data-scroll-fade", edges.top || edges.bottom);
     setFlag(element, "data-scroll-fade-top", edges.top);
     setFlag(element, "data-scroll-fade-bottom", edges.bottom);
@@ -118,7 +125,7 @@ export function observeScrollFade(root: HTMLElement) {
   function scroll(event: Event) {
     const element = event.target;
     const region = element instanceof HTMLElement && regions.get(element);
-    if (region) updateEdges(region);
+    if (region) updateEdges(readEdges(region));
   }
   function release(region: ScrollRegion) {
     clearEdges(region.element);
@@ -148,39 +155,71 @@ export function observeScrollFade(root: HTMLElement) {
     }
     region.children = current;
   }
-  function schedule(element: HTMLElement) {
-    if (destroyed) return;
-    pending.add(element);
-    if (!frame) frame = requestAnimationFrame(flush);
+  function schedule() {
+    if (!destroyed && !frame) frame = requestAnimationFrame(flush);
   }
   function ancestors(element: Element | null) {
     for (let current = element; current; current = current.parentElement) {
-      if (current instanceof HTMLElement && regions.has(current)) schedule(current);
+      if (current instanceof HTMLElement && regions.has(current)) {
+        geometry.add(current);
+        schedule();
+      }
       if (current === root) break;
     }
   }
   function discover(element: Element) {
-    if (element.closest(excluded)) return;
-    if (element instanceof HTMLElement) schedule(element);
-    for (const child of element.querySelectorAll("*")) {
-      if (child instanceof HTMLElement && !child.closest(excluded)) schedule(child);
+    subtrees.add(element);
+    schedule();
+  }
+
+  // Transforms can grow ancestor scroll bounds, but do not change inherited
+  // styles. Compare parsed declarations once per frame, including priorities.
+  let before: CSSStyleDeclaration | undefined;
+  const visual = new Set(["transform", "transform-origin", "translate", "rotate", "scale", "opacity"]);
+  function needsDiscovery(element: HTMLElement, previous: string | null) {
+    if (previous === element.getAttribute("style")) return false;
+    before ??= document.createElement("div").style;
+    before.cssText = previous ?? "";
+    const current = element.style;
+    for (const key of new Set([...before, ...current])) {
+      if (!visual.has(key) && (before.getPropertyValue(key) !== current.getPropertyValue(key) ||
+        before.getPropertyPriority(key) !== current.getPropertyPriority(key))) return true;
     }
+    return false;
   }
   function flush() {
     frame = 0;
     if (destroyed) return;
     for (const region of regions.values()) {
-      if (!region.element.isConnected) release(region);
+      if (!region.element.isConnected || !root.contains(region.element)) release(region);
     }
+    for (const [element, previous] of previousStyles) {
+      if (element.isConnected && !subtrees.has(element) && needsDiscovery(element, previous)) subtrees.add(element);
+    }
+    previousStyles.clear();
+    // A single React commit can update a container and many descendants.
+    // Traverse only the outermost changed subtrees, once per animation frame.
+    subtree: for (const element of subtrees) {
+      if (!element.isConnected || !root.contains(element) || element.closest(excluded)) continue;
+      for (let parent = element.parentElement; parent; parent = parent.parentElement) {
+        if (subtrees.has(parent)) continue subtree;
+      }
+      if (element instanceof HTMLElement) pending.add(element);
+      for (const child of element.querySelectorAll("*")) {
+        if (child instanceof HTMLElement) pending.add(child);
+      }
+    }
+    subtrees.clear();
     const elements = [...pending];
     pending.clear();
     // Read authored masks without our own fade so an existing mask always wins.
     for (const element of elements) {
+      if (!regions.has(element)) continue;
       element.removeAttribute("data-scroll-fade");
       element.removeAttribute("data-scroll-inline");
     }
     const readings = elements.map((element) => {
-      if (!element.isConnected || element.closest(excluded)) return { element, eligible: false };
+      if (!element.isConnected || !root.contains(element) || element.closest(excluded)) return { element, eligible: false };
       const style = getComputedStyle(element);
       const customMask = [style.maskImage, style.getPropertyValue("-webkit-mask-image")].some(
         (mask) => mask && mask !== "none",
@@ -212,22 +251,36 @@ export function observeScrollFade(root: HTMLElement) {
       region.vertical = !!vertical;
       region.rtl = !!rtl;
       watchChildren(region);
-      updateEdges(region);
-      const controls = region.controls;
-      if (controls) {
-        controls.style.left = element.offsetLeft + "px";
-        controls.style.top = element.offsetTop + "px";
-        controls.style.width = element.offsetWidth + "px";
-        controls.style.height = element.offsetHeight + "px";
-      }
+      geometry.add(element);
+    }
+    // Keep reads together. Inserting controls can change the offset parent,
+    // so measure their positions after all scroll regions have been updated.
+    const edges = [];
+    for (const element of geometry) {
+      const region = regions.get(element);
+      if (region) edges.push(readEdges(region));
+    }
+    geometry.clear();
+    for (const reading of edges) updateEdges(reading);
+    const bounds = [];
+    for (const { region: { element, controls } } of edges) {
+      if (controls) bounds.push({ controls, left: element.offsetLeft, top: element.offsetTop,
+        width: element.offsetWidth, height: element.offsetHeight });
+    }
+    for (const { controls, left, top, width, height } of bounds) {
+      controls.style.left = left + "px";
+      controls.style.top = top + "px";
+      controls.style.width = width + "px";
+      controls.style.height = height + "px";
     }
   }
   const resize = new ResizeObserver((entries) => {
     for (const entry of entries) {
-      if (entry.target instanceof HTMLElement && regions.has(entry.target)) schedule(entry.target);
+      if (entry.target instanceof HTMLElement && regions.has(entry.target)) geometry.add(entry.target);
       const owner = childOwners.get(entry.target);
-      if (owner) schedule(owner);
+      if (owner) geometry.add(owner);
     }
+    if (geometry.size) schedule();
   });
   const content = new MutationObserver((records) => {
     for (const record of records) {
@@ -235,9 +288,13 @@ export function observeScrollFade(root: HTMLElement) {
         record.target instanceof Element ? record.target : record.target.parentElement;
       if (!element || element.closest(excluded)) continue;
       ancestors(element);
-      if (record.type === "attributes") discover(element);
+      if (record.attributeName === "style" && element instanceof HTMLElement) {
+        if (!previousStyles.has(element)) previousStyles.set(element, record.oldValue);
+        schedule();
+      } else if (record.type === "attributes") discover(element);
       if (record.type === "childList") {
-        if (element instanceof HTMLElement) schedule(element);
+        if (element instanceof HTMLElement) pending.add(element);
+        schedule();
         for (const node of record.addedNodes) {
           if (node instanceof Element) discover(node);
         }
@@ -249,6 +306,7 @@ export function observeScrollFade(root: HTMLElement) {
     childList: true,
     characterData: true,
     attributes: true,
+    attributeOldValue: true,
     attributeFilter: ["class", "style"],
   });
   const refresh = () => discover(root);
@@ -281,6 +339,9 @@ export function observeScrollFade(root: HTMLElement) {
     regions.clear();
     childOwners.clear();
     resizeReferences.clear();
+    subtrees.clear();
+    previousStyles.clear();
+    geometry.clear();
     pending.clear();
     document.removeEventListener("scroll", scroll, true);
     root.removeEventListener("load", loaded, true);
