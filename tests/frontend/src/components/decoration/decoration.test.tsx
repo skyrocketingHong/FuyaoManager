@@ -76,7 +76,7 @@ it('matches Mid-Autumn by the Chinese calendar and the memorial day on December 
 	expect(effectOn('2026-09-25T12:00')).toContain('osmanthus-moon');
 	expect(effectOn('2026-09-24T12:00')).toEqual(['autumn-leaves']);
 	expect(effectOn('1995-10-09T12:00')).toEqual(['solar-hanlu', 'autumn-leaves']); // Leap eighth month, without Mid-Autumn
-	expect(effectOn('2026-12-02T12:00')).toEqual([]);
+	expect(effectOn('2026-12-02T12:00')).toEqual(['snowfall']);
 	expect(effectOn('2026-12-13T12:00')).toContain('memorial-day');
 });
 
@@ -275,12 +275,18 @@ it('keeps illustrations and the memorial grayscale static under reduced motion, 
 	vi.spyOn(window, 'matchMedia').mockImplementation(query => ({
 		...original(query), matches: query === '(prefers-reduced-motion: reduce)' || (forced && query === '(forced-colors: active)')
 	}));
-	setAlwaysEffects('snowfall', 'lantern-court', 'fireworks', 'memorial-day');
+	setAlwaysEffects('snowfall', 'lantern-court', 'fireworks');
 	const { container } = render(<Layers />);
-	expect(layersOf(container).map(node => node.dataset.fuyaoEffect)).toEqual(['lantern-court', 'snowfall', 'fireworks', 'memorial-day']);
+	expect(layersOf(container).map(node => node.dataset.fuyaoEffect)).toEqual(['lantern-court', 'snowfall', 'fireworks']);
 	expect(container.querySelector('.platform-decoration-stage [data-fuyao-effect="fireworks"]')).not.toBeNull();
 	expect(container.querySelectorAll('.holiday-scene img.decoration-illustration')).toHaveLength(2);
 	expect(container.querySelector('.holiday-scene [hidden]')).toBeNull();
+	act(() => {
+		updateDecorationDisplay({ manualEnabled: true, manualItems: [{ id: 'manual', effect: 'summer-pond' }] });
+		setAlwaysEffects('snowfall', 'lantern-court', 'fireworks', 'memorial-day');
+	});
+	expect(layersOf(container).map(node => node.dataset.fuyaoEffect)).toEqual(['memorial-day']);
+	expect(container.querySelector('.fuyao-perimeter-stage')).toBeNull();
 	act(() => { forced = true; window.dispatchEvent(new Event('focus')); });
 	expect(layersOf(container)).toEqual([]);
 	expect(screen.queryByRole('button')).toBeNull();

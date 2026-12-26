@@ -2,7 +2,7 @@
 import { afterEach, expect, it } from 'vitest';
 import { calendarStartDate } from 'fuyao-decorations/calendar';
 import { Temporal } from '../../../../../frontend/src/lib/time/temporal';
-import { allPresetRules, decorationEffects, holidayRules } from '../../../../../frontend/src/lib/ui/decorationCatalog';
+import { allPresetRules, decorationEffects, effectLabel, holidayRules, presetLabel } from '../../../../../frontend/src/lib/ui/decorationCatalog';
 import {
 	decorationSnapshot, decorationState, decorationStorageKey, initDecorationPreferences, readDecorationRules, resetDecorationRules,
 	subscribeDecoration, updateDecorationDisplay, updateDecorationRules
@@ -14,12 +14,12 @@ const activeOn = (rules: readonly DecorationRule[], time: string) =>
 	selectDecorationRules(rules, effects, Temporal.PlainDateTime.from(time)).map(rule => rule.effect);
 afterEach(() => localStorage.clear());
 
-it('loads 43 default provider presets, sharing effects across holidays and stacking overlapping dates in list order', () => {
+it('loads all 48 provider presets by default and stacks overlapping dates in list order', () => {
 	expect(decorationEffects).toHaveLength(40);
-	expect(allPresetRules).toHaveLength(46);
-	expect(holidayRules).toHaveLength(43);
+	expect(allPresetRules).toHaveLength(48);
+	expect(holidayRules).toEqual(allPresetRules);
 	for (const [time, expected] of [
-		['2026-01-01', ['fireworks']], ['2026-02-16', ['fireworks']], ['2026-02-17', ['fireworks', 'lantern-court']],
+		['2026-01-01', ['fireworks', 'snowfall']], ['2026-02-16', ['fireworks', 'snowfall']], ['2026-02-17', ['fireworks', 'lantern-court', 'snowfall']],
 		['2026-03-03', ['lantern-court', 'spring-blossoms']], ['2026-04-05', ['willow-rain', 'solar-qingming', 'spring-blossoms']], ['2026-05-02', ['harbour-shift', 'spring-blossoms']],
 		['2026-06-19', ['dragon-regatta', 'summer-pond']], ['2026-08-19', ['magpie-bridge', 'summer-pond']], ['2026-09-25', ['osmanthus-moon', 'autumn-leaves']],
 		['2026-10-18', ['chrysanthemum-ridge', 'autumn-leaves']], ['2026-12-13', ['memorial-day']], ['2026-12-25', ['winter-village', 'santa-flight', 'snowfall']],
@@ -27,7 +27,52 @@ it('loads 43 default provider presets, sharing effects across holidays and stack
 	] as const) expect(activeOn(holidayRules, time + 'T12:00')).toEqual(expected);
 
 	const july = { id: 'july', effect: 'fireworks', enabled: true, schedule: { mode: 'always' } } as const;
-	expect(activeOn([july, ...holidayRules].reverse(), '2026-02-17T12:00')).toEqual(['lantern-court', 'fireworks']);
+	expect(activeOn([july, ...holidayRules].reverse(), '2026-02-17T12:00')).toEqual(['snowfall', 'lantern-court', 'fireworks']);
+});
+
+it('keeps winter snow, adds evenings only on Christmas Eve and New Year’s Eve and gives mourning exclusive display', () => {
+	const memorial = decorationEffects.find(effect => effect.id === 'memorial-day')!;
+	expect(effectLabel(memorial)).toBe('黑白悼念');
+	const names = new Map(decorationEffects.flatMap(effect => (effect.presets ?? []).map(preset => [preset.id, presetLabel(preset)] as const)));
+	expect(names.get('national-memorial')).toBe('黑白悼念');
+	expect(names.get('christmas-eve')).toBe('平安夜');
+	expect(names.get('gregorian-new-years-eve')).toBe('跨年夜');
+	expect(names.get('new-years-eve')).toBe('除夕');
+	const on = (date: string) => activeOn(holidayRules, '2026-12-' + date);
+	expect(on('02T20:00')).toEqual(['snowfall']);
+	expect(on('13T20:00')).toEqual(['memorial-day']);
+	expect(on('24T17:59')).toEqual(['snowfall']);
+	expect(on('24T18:00')).toEqual(['winter-village', 'santa-flight', 'snowfall']);
+	expect(on('31T17:59')).toEqual(['snowfall']);
+	expect(on('31T23:59')).toEqual(['fireworks', 'snowfall']);
+});
+
+it('resolves a previous full import against the new catalog without rewriting preferences', () => {
+	const oldOptional = ['preset:fireworks:evening', 'preset:winter-village:winter'];
+	const winter = 'preset:snowfall:winter';
+	const previous = allPresetRules.filter(rule => !rule.id.endsWith(':christmas-eve') && !rule.id.endsWith(':gregorian-new-years-eve'));
+	const [deleted, ...rest] = previous;
+	const retained = rest.reverse().map(rule => rule.id);
+	const custom = { id: 'custom', effect: 'santa-flight', enabled: false, schedule: { mode: 'always' } };
+	const manualItems = [{ id: 'm', effect: 'fireworks', enabled: true }];
+	const oldOverride = { id: oldOptional[0], effect: 'fireworks', enabled: true, schedule: { mode: 'daily', start: '19:00', end: '22:00' } };
+	const state = { rules: [custom, oldOverride], order: [...oldOptional, custom.id, ...retained], hidden: [deleted.id],
+		disabled: [winter], manualItems, manualEnabled: true, scheduleEnabled: false };
+	localStorage.setItem(decorationStorageKey, JSON.stringify(state));
+	const stop = initDecorationPreferences();
+	try {
+		const rules = decorationSnapshot();
+		expect(rules.map(rule => rule.id)).toEqual([custom.id, ...retained,
+			...allPresetRules.filter(rule => !previous.includes(rule)).map(rule => rule.id)]);
+		expect(rules.filter(rule => rule.schedule.mode === 'period' && rule.schedule.period === 'winter'))
+			.toEqual([expect.objectContaining({ id: winter, enabled: false })]);
+		expect(activeOn(rules, '2026-12-02T20:00')).toEqual([]);
+		expect(decorationState()).toMatchObject({ manualItems, manualEnabled: true, scheduleEnabled: false });
+		expect(JSON.parse(localStorage.getItem(decorationStorageKey)!)).toEqual(state);
+		updateDecorationRules(current => [...current]);
+		expect(readDecorationRules(localStorage)).toEqual(rules);
+		expect(JSON.parse(localStorage.getItem(decorationStorageKey)!).rules).toContainEqual(oldOverride);
+	} finally { stop(); }
 });
 
 it('appends new seasonal defaults after a saved layout without changing its rows', () => {
