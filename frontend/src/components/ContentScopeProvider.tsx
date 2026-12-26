@@ -13,6 +13,7 @@ import {
 } from '../lib/api/content';
 import type { Site } from '../lib/api/management';
 import { t } from '../lib/i18n/index';
+import IntegrationLink from './IntegrationLink';
 import { RetryButton } from 'manager-ui/buttons';
 import { PageLoading } from 'manager-ui/indicators';
 
@@ -92,7 +93,7 @@ function RequestedMapKey({ children }: { children: (key: string) => ReactNode })
 	const query = useAdminQuery(getPlatformAMap);
 	if (query.error) {
 		return <Alert type="warning" showIcon title={t('footprints.mapUnavailable')}
-			description={t(query.error)} action={<RetryButton onClick={query.reload} />} />;
+			description={t(query.error)} action={<div className="control-group"><RetryButton onClick={query.reload} /><IntegrationLink service="map" /></div>} />;
 	}
 	if (!query.data) return <PageLoading spec="section" />;
 	return children(query.data.data.browserKey);

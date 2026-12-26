@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Alert } from 'antd';
 import { t } from '../lib/i18n/index';
+import IntegrationLink from './IntegrationLink';
 import { RetryButton } from 'manager-ui/buttons';
 import { PageLoading } from 'manager-ui/indicators';
 import './amap-frame.css';
@@ -152,7 +153,10 @@ function MapFrameInstance(props: MapProps & { renew: () => void }) {
 		const message = t(`footprints.mapFailure.${state}`);
 		return <Alert type="warning" showIcon title={t('footprints.mapUnavailable')}
 			description={props.mode === 'pick' ? t('footprints.mapFailureWithCoordinates', { message }) : message}
-			action={state !== 'missingKey' && <RetryButton onClick={renew} />} />;
+			action={<div className="control-group">
+				{state !== 'missingKey' && <RetryButton onClick={renew} />}
+				<IntegrationLink service="map" />
+			</div>} />;
 	}
 
 	return (

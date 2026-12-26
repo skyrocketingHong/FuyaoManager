@@ -162,7 +162,7 @@ FuyaoManager/
 | [CONFIGURATION_ZH.md](./CONFIGURATION_ZH.md) | 环境变量与运行时配置说明 |
 | [CHANGELOG_ZH.md](./CHANGELOG_ZH.md) | 版本更新记录 |
 | [docs/CONTENT_WORKSPACES_ZH.md](./docs/CONTENT_WORKSPACES_ZH.md) | 平台内容库、逐站内容来源与发布流程 |
-| [docs/ADMINISTRATION_ZH.md](./docs/ADMINISTRATION_ZH.md) | 账号管理、权限、操作日志、平台设置与 GitHub 主题安装 |
+| [docs/ADMINISTRATION_ZH.md](./docs/ADMINISTRATION_ZH.md) | 账号管理、权限、操作日志、个人偏好、服务接入与 GitHub 主题安装 |
 | [docs/CADDY_INTEGRATION_ZH.md](./docs/CADDY_INTEGRATION_ZH.md) | Caddy 站点托管、接管规则与预览入口 |
 | [docs/CI_UPDATES_ZH.md](./docs/CI_UPDATES_ZH.md) | CI 构建包与服务端应用更新机制 |
 | [docs/ADMIN_UI_GUIDE_ZH.md](./docs/ADMIN_UI_GUIDE_ZH.md) | 管理系统通用界面与交互设计指南 |

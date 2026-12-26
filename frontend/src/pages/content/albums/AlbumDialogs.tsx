@@ -1,3 +1,4 @@
+import IntegrationLink from '../../../components/IntegrationLink';
 import { useAnchoredModalMotion, type ModalMotionOrigin } from '../../../components/useAnchoredModalMotion';
 import { Input, Modal, Select } from 'antd';
 import { AlbumThumbnail } from './AlbumThumbnail';
@@ -146,7 +147,7 @@ export default function AlbumDialogs({
 					{editable && (
 						<AiAction
 							label={t('ai.describePhoto')}
-							title={t('ai.describeTitle')}
+							title={<span className="control-group">{t('ai.describeTitle')}<IntegrationLink service="ai" /></span>}
 							disabled={busy}
 							run={async () => {
 								const draft = await describePhoto(String(album.year), photo.uuid ?? photo.filename);

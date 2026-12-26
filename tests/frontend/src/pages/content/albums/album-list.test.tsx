@@ -182,6 +182,7 @@ it('shows the model failure next to the button', async () => {
 	fireEvent.click(await screen.findByRole('button', { name: 'Open photo Harbour' }));
 	const dialog = await screen.findByRole('dialog', { name: 'Edit photo' });
 	fireEvent.click(within(dialog).getByRole('button', { name: 'Generate with AI' }));
-	await within(dialog).findByText('No model is configured for the platform. Set one in Platform settings.');
+	await within(dialog).findByText('No model is configured for the platform.');
+	expect(within(dialog).getByRole('link', { name: 'AI service' }).getAttribute('href')).toBe('/integrations?tab=ai');
 	expect((within(dialog).getByRole('textbox', { name: 'Title' }) as HTMLInputElement).value).toBe('Harbour');
 });

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { getVisibleButton } from '../../../../fixtures/visible-button';
 import { compareVersions, displayVersion } from '../../../../../frontend/src/lib/updates/version.mjs';
 import { afterAll, afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -219,16 +220,21 @@ it('requires confirmation and sends a checked commit and run, then retains the t
 	);
 });
 
-it('disables deployments while pinned and distinguishes an absent supervisor', async () => {
+it('keeps checks available but disables deployments while pinned', async () => {
 	vi.mocked(service.readUpdates).mockResolvedValue({ ...initial(), pinned: true });
 	const view = mount();
 	await screen.findByText('Application');
 	expect(screen.queryByRole('button', { name: 'Install latest' })).toBeNull();
 	expect(button('Check updates')).toBeTruthy();
 	await more('Application', 'Choose build');
-	expect((await screen.findByRole('button', { name: 'Deploy selected build' })).hasAttribute('disabled')).toBe(true);
+	const deploy = await screen.findByText('Deploy selected build');
+	const row = deploy.closest('tr')!;
+	expect(getVisibleButton(row, 'Deploy selected build').hasAttribute('disabled')).toBe(true);
 	expect(service.manageUpdates).not.toHaveBeenCalled();
 	view.unmount();
+});
+
+it('distinguishes an absent supervisor', async () => {
 	vi.mocked(service.readUpdates).mockResolvedValue({ ...initial(), enabled: false });
 	mount();
 	await screen.findByText('The platform update supervisor has not been configured.');
@@ -285,7 +291,7 @@ it('rechecks the repository before clearing its configured token', async () => {
 
 	vi.mocked(service.readUpdates).mockResolvedValue({ ...configured, repository: 'other/repo' });
 	fireEvent.click(within(dialog).getByRole('button', { name: 'Clear token' }));
-	await screen.findByText('Repository settings changed. Review the current repository before clearing its token.');
+	await screen.findByText('The repository or channel changed. Review the current settings before changing the token.');
 	expect(service.manageUpdates).not.toHaveBeenCalled();
 });
 
@@ -425,4 +431,16 @@ it('shows the verified terminal receipt instead of the last running phase', asyn
 	expect(screen.getByText('27 (1A99)')).toBeTruthy();
 	expect(screen.queryByText('Switching and verifying the running commit')).toBeNull();
 	expect(screen.getByRole('link', { name: 'Related audit events' }).getAttribute('href')).toBe('/logs?operation=managePlatformUpdates');
+});
+
+it('guards an unsaved token against channel changes and a replaced repository', async () => {
+	mount('/updates?tab=settings');
+	const input = await screen.findByLabelText('GitHub read token');
+	fireEvent.change(input, { target: { value: 'unsaved-example' } });
+	expect((screen.getByRole('combobox') as HTMLInputElement).disabled).toBe(true);
+	vi.mocked(service.readUpdates).mockResolvedValue({ ...initial(), repository: 'other/repo' });
+	fireEvent.click(button('Save'));
+	await screen.findByText('The repository or channel changed. Review the current settings before changing the token.');
+	expect(service.manageUpdates).not.toHaveBeenCalled();
+	expect((input as HTMLInputElement).value).toBe('unsaved-example');
 });

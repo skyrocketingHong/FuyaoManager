@@ -8,8 +8,10 @@ import { useConfirmDialog } from '../../lib/ui/confirmation';
 import { currentAuthGeneration } from '../../lib/api/client';
 import type { UpdatePageProps } from './UpdatesPage';
 
-export default function UpdateSettings({ data, manager, disabled, onError }: UpdatePageProps) {
+export default function UpdateSettings({ data, manager, disabled: blocked, onError }: UpdatePageProps) {
 	const confirmDialog = useConfirmDialog(currentAuthGeneration());
+	const [verifying, setVerifying] = useState(false);
+	const disabled = blocked || verifying;
 	const [draft, setDraft] = useState({ token: '', repository: '', channel: '' });
 	const { token } = draft;
 	const setToken = (token: string) => setDraft({ token, repository: data.repository, channel: data.channel });
@@ -66,12 +68,21 @@ export default function UpdateSettings({ data, manager, disabled, onError }: Upd
 				{changed && <Alert type="warning" showIcon title={t('updates.credentialsChanged')} />}
 				<form
 					className="updates-token"
-					onSubmit={(event) => {
+					onSubmit={async (event) => {
 						event.preventDefault();
 						if (disabled || !token.trim() || changed) return;
-						void manager.run({ action: 'token', token }).then((ok) => {
-							if (ok) setToken('');
-						});
+						setVerifying(true);
+						const current = await manager.refresh();
+						setVerifying(false);
+						if (!current?.enabled || current.repository !== draft.repository ||
+							current.channel !== draft.channel || current.updating || current.checking ||
+							current.task?.status === 'recovery_required') {
+							if (!current || current.repository === draft.repository && current.channel === draft.channel)
+								onError(t('updates.changed'));
+							return;
+						}
+						onError('');
+						if (await manager.run({ action: 'token', token })) setToken('');
 					}}
 				>
 					<label htmlFor="github-update-token">{t('updates.token')}</label>

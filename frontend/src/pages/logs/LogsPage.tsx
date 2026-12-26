@@ -1,7 +1,10 @@
 import { queryChoice, queryValue, usePageQuery } from '../../lib/navigation/query';
 // Generic table, filters and inline detail anatomy from robot-platform's
 // modules/frontend-logs/ui/src/LogsPage.tsx.
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { allowSitePage } from '../../lib/navigation/workspace';
+import { siteListSnapshot, subscribeSiteList } from '../../lib/sites/site-list';
+import type { Site } from '../../lib/api/management';
 import { Link } from 'react-router-dom';
 import { Alert, Button, DatePicker, Empty, Input, Select, Space } from 'antd';
 import { timeText } from '../../lib/admin/presentation';
@@ -23,17 +26,35 @@ import './logs.css';
 const entriesOf = (data: AuditPage) => data.entries;
 const entryKey = (event: AuditEvent) => event.id;
 
-function operationLink(event: AuditEvent) {
-	if (event.route.startsWith('/api/v1/admin/updates')) return '/updates?tab=activity';
-	if (!event.siteId) return null;
-	const base = `/sites/${encodeURIComponent(event.siteId)}`;
-	const id = event.resourceId && event.resourceId !== event.siteId ? encodeURIComponent(event.resourceId) : '';
-	if (event.operation === 'deploySelectedTheme' && id) return `${base}/releases?task=${id}`;
-	if (event.route.includes('/releases')) return `${base}/releases${id ? `?releaseId=${id}` : ''}`;
-	if (event.route.includes('/builds') || event.operation === 'uploadStaticPackage') {
-		return `${base}/builds${id ? `?buildId=${id}` : ''}`;
+function operationLink(event: AuditEvent, sites: Site[]) {
+	const route = event.route;
+	if (route.startsWith('/api/v1/admin/updates')) return '/updates?tab=activity';
+	if (route.startsWith('/api/v1/admin/caddy/apps')) return '/caddy';
+	if (route.startsWith('/api/v1/admin/server')) return '/server';
+	if (route.startsWith('/api/v1/admin/services/apple-watch-challenge-radar')) return '/services/apple-watch-challenge-radar';
+	if (route.startsWith('/api/v1/admin/users')) {
+		return event.resourceId ? '/users?user=' + encodeURIComponent(event.resourceId) : '/users';
 	}
-	if (event.route.includes('/caddy')) return `${base}/caddy`;
+	if (route.startsWith('/api/v1/content/amap')) return '/integrations?tab=map';
+	if (route.startsWith('/api/v1/content/ai')) return '/integrations?tab=ai';
+	const resource = ['posts', 'albums', 'friends', 'footprints'].find((key) => route.includes('/' + key));
+	if (!event.siteId) return resource && route.startsWith('/api/v1/content/') ? '/content/' + resource : null;
+	const site = sites.find((entry) => entry.siteId === event.siteId);
+	if (!site) return null;
+	const base = '/sites/' + encodeURIComponent(site.siteId);
+	const id = event.resourceId && event.resourceId !== event.siteId ? encodeURIComponent(event.resourceId) : '';
+	if (allowSitePage(site, 'site.releases')) {
+		if (event.operation === 'deploySelectedTheme' && id) return base + '/releases?task=' + id;
+		if (route.includes('/releases')) return base + '/releases' + (id ? '?releaseId=' + id : '');
+		if (route.includes('/builds') || event.operation === 'uploadStaticPackage')
+			return base + '/releases?tab=activity' + (id ? '&buildId=' + id : '');
+	}
+	if (route.includes('/theme') && allowSitePage(site, 'site.theme')) return base + '/releases?tab=theme';
+	if (resource && allowSitePage(site, 'site.' + resource)) return base + '/' + resource;
+	if (route.includes('/caddy') && allowSitePage(site, 'site.caddy')) return base + '/caddy';
+	if (route.includes('/settings') && allowSitePage(site, 'site.settings')) return base + '/settings';
+	if (route.includes('/content-sources') && allowSitePage(site, 'site.sources')) return base + '/content-sources';
+	if (route.includes('/public-page') && allowSitePage(site, 'site.public-page')) return base + '/public-page';
 	return base;
 }
 
@@ -70,9 +91,9 @@ function recordDetail(event: AuditEvent) {
 	);
 }
 
-function recordSummary(event: AuditEvent) {
+function recordSummary(event: AuditEvent, sites: Site[]) {
 	const field = event.details?.field;
-	const target = operationLink(event);
+	const target = operationLink(event, sites);
 	return (
 		<div className="log-summary">
 			<span>{field ? `${changeValueText(field, event.details?.before)} → ${changeValueText(field, event.details?.after)}` : `${event.method} ${event.route}`}</span>
@@ -83,6 +104,7 @@ function recordSummary(event: AuditEvent) {
 }
 
 export default function LogsPage() {
+	const { sites } = useSyncExternalStore(subscribeSiteList, siteListSnapshot);
 	const [url, setURL] = usePageQuery();
 	const q = (queryValue(url, 'q') ?? '').slice(0, 128);
 	const actor = (queryValue(url, 'actor') ?? '').slice(0, 128);
@@ -257,7 +279,7 @@ export default function LogsPage() {
 						<VersionText>{event.resourceId || t('admin.never')}</VersionText>
 					</Space> },
 					{ title: t('audit.outcome'), dataIndex: 'outcome', width: 100, ...sortColumn('outcome', ordering), render: (value: string) => <Tag tone={value === 'success' ? 'success' : 'danger'}>{t(value === 'success' ? 'audit.success' : 'audit.failure')}</Tag> },
-					{ title: t('audit.recordDetail'), render: (_, event) => recordSummary(event) },
+					{ title: t('audit.recordDetail'), render: (_, event) => recordSummary(event, sites) },
 					{ title: t('audit.peer'), dataIndex: 'peerIp', width: 175, ...sortColumn('peerIp', ordering), render: (value: string) => <VersionText className="log-address">{value || t('admin.never')}</VersionText> }
 				]}
 			/>

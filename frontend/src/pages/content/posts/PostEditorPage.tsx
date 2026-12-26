@@ -1,3 +1,4 @@
+import IntegrationLink from '../../../components/IntegrationLink';
 import ContentImpactAction from '../ContentImpactAction';
 import { postRouteKey } from './postRoute';
 import { initialPostTitle } from './postTitleTransition';
@@ -651,7 +652,7 @@ export default function PostEditorPage({ mode }: { mode: 'new' | 'edit' }) {
 						{editable && (
 							<AiAction
 								label={t('ai.draftPost')}
-								title={t('ai.draftTitle')}
+								title={<span className="control-group">{t('ai.draftTitle')}<IntegrationLink service="ai" /></span>}
 								disabled={saving}
 								run={async () => {
 									const title = String(form.getFieldValue('title') ?? '');

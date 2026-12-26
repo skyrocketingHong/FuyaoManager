@@ -231,7 +231,7 @@ it('makes shared site content read-only and links to its platform editor', async
 	);
 	expect(
 		(await screen.findByRole('link', { name: 'Manage platform content' })).getAttribute('href')
-	).toBe('/content/posts');
+	).toBe('/content/posts?fromSite=site');
 	await waitFor(() => expect(content.listPosts).toHaveBeenCalledWith('site', '', 1, 20));
 	expect((screen.getByRole('button', { name: 'New post' }) as HTMLButtonElement).disabled).toBe(
 		true

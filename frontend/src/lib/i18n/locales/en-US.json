@@ -1355,7 +1355,7 @@
 	"updates.noPrevious": "No previous version",
 	"updates.readFailed": "Updater status is unavailable. Refresh to verify the original task.",
 	"updates.actionFailed": "The update action failed.",
-	"updates.credentialsChanged": "Repository settings changed. Review the current repository before clearing its token.",
+	"updates.credentialsChanged": "The repository or channel changed. Review the current settings before changing the token.",
 	"updates.unknownSettings": "The result is unknown. Refresh Update settings to verify the change.",
 	"updates.unknown": "The result is awaiting confirmation. Refresh the original task; this action will not be submitted again automatically.",
 	"updates.checked": "Update check completed.",
@@ -1365,7 +1365,7 @@
 	"updates.needsAttention": "Needs attention",
 	"updates.ready": "Ready",
 	"updates.notChecked": "Not checked",
-	"updates.checking": "Checking for available builds…",
+	"updates.checking": "Checking for updates…",
 	"updates.noBuilds": "No successful builds in this channel",
 	"updates.task.running": "In progress",
 	"updates.task.succeeded": "Completed and verified",
@@ -1556,5 +1556,8 @@
 	"settings.basicTab": "Basic information",
 	"sites.editPublicPage": "Edit public page",
 	"overview.appliedRevision": "Applied revision",
-	"nav.backToSite": "Back to {name}"
+	"nav.backToSite": "Back to {name}",
+	"ai.unconfigured": "No model is configured for the platform.",
+	"updates.caddyVersions": "Caddy versions",
+	"updates.switchingCaddy": "Switching and verifying Caddy"
 }

@@ -280,8 +280,12 @@ export default function UpdateComponents({ data, manager, disabled, onError }: U
 
 	function status(row: Row) {
 		if (row.unmanaged) return <StatusTag kind="neutral">{row.unmanaged}</StatusTag>;
-		if (data.checking && (row.id === 'app' || row.id === 'frontend')) return t('updates.checking');
-		if (data.lastError && !data.task?.error) return t('updates.needsAttention');
+		if ((data.task?.component ?? 'app') === row.id) {
+			if (data.updating) return <StatusTag kind="info">{t('updates.running')}</StatusTag>;
+			if (data.task?.status === 'recovery_required') return <StatusTag kind="warning">{t('updates.needsAttention')}</StatusTag>;
+		}
+		if (!manager.fresh || (data.lastError && !data.task?.error && (row.id === 'app' || row.id === 'frontend')))
+			return t('updates.needsAttention');
 		if (row.available) return <StatusTag kind="info">{t('updates.available')}</StatusTag>;
 		if (!row.checked) return t('updates.notChecked');
 		if (row.id === 'app' || row.id === 'frontend') {

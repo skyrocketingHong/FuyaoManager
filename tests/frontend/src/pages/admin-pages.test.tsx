@@ -45,6 +45,8 @@ vi.mock('../../../../frontend/src/lib/api/client', async (original) => ({
 	currentAuthGeneration: () => runtime.generation
 }));
 vi.mock('../../../../frontend/src/lib/sites/site-list', () => ({
+	subscribeSiteList: () => () => undefined,
+	siteListSnapshot: vi.fn().mockReturnValue({ sites: [{ siteId: '33333333-3333-3333-3333-333333333333' }] }),
 	loadSiteList: vi.fn().mockResolvedValue(undefined)
 }));
 vi.mock('../../../../frontend/src/lib/api/admin', async (original) => ({
@@ -559,6 +561,7 @@ it('filters logs by outcome and expands metadata without inventing record detail
 	});
 	mount(LogsPage);
 	expect(await screen.findByText('Change platform role')).toBeDefined();
+	expect(document.querySelector('a[href="/users?user=' + member.id + '"]')).not.toBeNull();
 	const disclosure = await screen.findByRole('button', { name: 'Expand row' });
 	fireEvent.click(disclosure);
 	expect(disclosure.getAttribute('aria-expanded')).toBe('true');

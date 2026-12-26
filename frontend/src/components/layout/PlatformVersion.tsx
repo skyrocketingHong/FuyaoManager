@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { version as productVersion, buildNumber } from '../../../package.json';
 import { displayVersion } from '../../lib/updates/version.mjs';
@@ -9,7 +10,7 @@ import { t } from '../../lib/i18n/index';
 const version = displayVersion(productVersion);
 type RuntimeVersion = { version: string; buildNumber?: string; commit: string };
 
-export default function PlatformVersion({ compact = false }: { compact?: boolean }) {
+export default function PlatformVersion({ compact = false, admin = false }: { compact?: boolean; admin?: boolean }) {
 	const [open, setOpen] = useState(false);
 	const [runtime, setRuntime] = useState<RuntimeVersion>();
 	const [failed, setFailed] = useState(false);
@@ -56,6 +57,7 @@ export default function PlatformVersion({ compact = false }: { compact?: boolean
 								<span>{t(failed ? 'updates.versionUnknown' : 'common.loading')}</span>
 							)}
 						</div>
+						{admin && <Link to="/updates" onClick={() => setOpen(false)}>{t('nav.updates')}</Link>}
 					</div>
 				}
 			>

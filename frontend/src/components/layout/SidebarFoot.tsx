@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from 'react';
+import { sessionSnapshot, subscribeSession } from '../../lib/session';
 import { siGithub } from 'simple-icons';
 import { Tooltip } from 'antd';
 import { t } from '../../lib/i18n/index';
@@ -5,6 +7,7 @@ import AccountMenu from './AccountMenu';
 import PlatformVersion from './PlatformVersion';
 
 export default function SidebarFoot({ compact }: { compact: boolean }) {
+	const admin = useSyncExternalStore(subscribeSession, sessionSnapshot).user?.platformRole === 'admin';
 	const repository = t('app.projectRepository');
 	return (
 		<footer className="sidebar-foot">
@@ -25,7 +28,7 @@ export default function SidebarFoot({ compact }: { compact: boolean }) {
 				</a>
 			</Tooltip>
 			<AccountMenu compact={compact} />
-			<PlatformVersion compact={compact} />
+			<PlatformVersion compact={compact} admin={admin} />
 		</footer>
 	);
 }

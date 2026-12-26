@@ -283,7 +283,7 @@ func (a *API) handleDraftPost(w http.ResponseWriter, r *http.Request, auth store
 	}
 	config, _, _, err := a.content.GetSiteConfig(target.ID)
 	if err != nil || config.Services.AI.Model == "" || config.Services.AI.BaseURL == "" {
-		httprequest.WriteProblem(w, http.StatusServiceUnavailable, "ai_unconfigured", "No model is configured for the platform. Set one in Platform settings.")
+		httprequest.WriteProblem(w, http.StatusServiceUnavailable, "ai_unconfigured", "No model is configured for the platform.")
 		return
 	}
 	// Bound the text sent: the opening of a long article is enough for a summary.
@@ -378,7 +378,7 @@ func (a *API) handleDescribePhoto(w http.ResponseWriter, r *http.Request, auth s
 	}
 	config, _, _, err := a.content.GetSiteConfig(target.ID)
 	if err != nil || config.Services.AI.Model == "" || config.Services.AI.BaseURL == "" {
-		httprequest.WriteProblem(w, http.StatusServiceUnavailable, "ai_unconfigured", "No model is configured for the platform. Set one in Platform settings.")
+		httprequest.WriteProblem(w, http.StatusServiceUnavailable, "ai_unconfigured", "No model is configured for the platform.")
 		return
 	}
 	year, _, err := a.content.GetAlbumYear(target.ID, body.Year)

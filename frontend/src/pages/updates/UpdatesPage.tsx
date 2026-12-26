@@ -27,13 +27,6 @@ export type UpdatePageProps = {
 
 const phasePercents: Record<string, number> = { accepted: 15, downloading: 35, preparing: 60, switching: 85 };
 
-export function updateTaskProgress(task: NonNullable<UpdateStatus['task']>): { percent: number; status: 'active' | 'success' | 'exception' | 'normal' } {
-	if (task.status === 'succeeded') return { percent: 100, status: 'success' };
-	if (task.status === 'failed' || task.status === 'rolled_back') return { percent: 100, status: 'exception' };
-	if (task.status === 'recovery_required') return { percent: phasePercents[task.phase] ?? 50, status: 'normal' };
-	return { percent: phasePercents[task.phase] ?? 20, status: 'active' };
-}
-
 const taskTones: Record<NonNullable<UpdateStatus['task']>['status'], StatusKind> = {
 	running: 'info',
 	succeeded: 'success',
@@ -48,13 +41,13 @@ function TaskReceipt({ data, showActivity }: { data: UpdateStatus; showActivity?
 	if (!task) return compact ? null : <Empty description={t('updates.noTask')} />;
 	const decorations = task.component === 'decorations';
 	if (compact && task.status === 'succeeded') {
-		return decorations ? <Alert type="success" showIcon title={t('updates.decorationsReload')} /> : null;
+		return null;
 	}
 	const running = task.status === 'running';
-	const progress = updateTaskProgress(task);
 	const component = decorations ? t('updates.decorations') : task.component === 'frontend'
 		? t('updates.console') : task.component === 'caddy' ? 'Caddy' : t('updates.application');
-	const phase = !running ? null : decorations && task.phase === 'switching' ? t('updates.switchingDecorations')
+	const phase = !running ? null : task.component === 'caddy' && task.phase === 'switching'
+		? t('updates.switchingCaddy') : decorations && task.phase === 'switching' ? t('updates.switchingDecorations')
 		: t(`updates.phase.${task.phase}` as MessageKey);
 	const known = data.versions.find((version) => version.commit === task.commit);
 	const target = decorations ? decorationVersion(task.version ?? '') : task.component === 'caddy'
@@ -82,7 +75,7 @@ function TaskReceipt({ data, showActivity }: { data: UpdateStatus; showActivity?
 						? [{ key: 'result', label: t('updates.result'), children: task.error || t('updates.decorationsReload') }] : [])
 				]} />
 			)}
-			{running && <div className="updates-task-progress"><ProgressBar {...progress} label={t('updates.task')} /></div>}
+			{running && <div className="updates-task-progress"><ProgressBar percent={phasePercents[task.phase] ?? 20} status="active" label={t('updates.task')} /></div>}
 		</Panel>
 	);
 }
@@ -95,6 +88,16 @@ export default function UpdatesPage() {
 	const requested = queryChoice(params, 'tab', ['versions', 'activity', 'settings', 'credentials'], 'versions');
 	const tab = requested === 'credentials' ? 'settings' : requested;
 	const [confirmationError, setConfirmationError] = useState('');
+	const observedTask = useRef<string | undefined>(undefined);
+	useEffect(() => {
+		const task = data?.task;
+		if (task?.component !== 'decorations') return;
+		if (task.status === 'running') observedTask.current = task.id;
+		if (task.status === 'succeeded' && observedTask.current === task.id) {
+			observedTask.current = undefined;
+			feedback.success(t('updates.decorationsReload'));
+		}
+	}, [data?.task, feedback]);
 	const lastNotice = useRef<typeof manager.note>(null);
 	useEffect(() => {
 		if (!manager.note) {
@@ -146,6 +149,7 @@ export default function UpdatesPage() {
 			{data?.lastError && data.lastError !== data.task?.error && <Alert type="warning" showIcon title={data.lastError} />}
 			{data && !data.enabled && <Empty description={t('updates.unavailable')} />}
 			{data?.enabled && tab === 'versions' && <>
+				{data.checking && <Alert type="info" showIcon title={t('updates.checking')} />}
 				{data.pinned && <Alert type="info" showIcon title={t('updates.pinnedReason')}
 					action={<Button onClick={() => setParams({ tab: 'settings' })}>{t('updates.settings')}</Button>} />}
 				<TaskReceipt data={data} showActivity={() => setParams({ tab: 'activity' })} />

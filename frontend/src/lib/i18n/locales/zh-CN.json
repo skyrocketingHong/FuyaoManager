@@ -1355,7 +1355,7 @@
 	"updates.noPrevious": "暂无上一版本",
 	"updates.readFailed": "暂时无法读取更新状态，请刷新核对原任务。",
 	"updates.actionFailed": "更新操作未完成。",
-	"updates.credentialsChanged": "仓库设置已变化。请核对当前仓库后再清除令牌。",
+	"updates.credentialsChanged": "仓库或通道已变化，请核对当前设置后再修改令牌。",
 	"updates.unknownSettings": "更改结果待确认，请刷新更新设置核对当前状态。",
 	"updates.unknown": "操作结果待确认，请刷新核对原任务；系统不会自动重复提交。",
 	"updates.checked": "更新检查已完成。",
@@ -1365,7 +1365,7 @@
 	"updates.needsAttention": "需要处理",
 	"updates.ready": "就绪",
 	"updates.notChecked": "尚未检查",
-	"updates.checking": "正在检查可部署的构建…",
+	"updates.checking": "正在检查更新…",
 	"updates.noBuilds": "此通道暂无成功构建",
 	"updates.task.running": "执行中",
 	"updates.task.succeeded": "已完成并验证",
@@ -1556,5 +1556,8 @@
 	"settings.basicTab": "基本信息",
 	"sites.editPublicPage": "编辑公网页面",
 	"overview.appliedRevision": "已应用修订",
-	"nav.backToSite": "返回{name}"
+	"nav.backToSite": "返回{name}",
+	"ai.unconfigured": "平台尚未配置 AI 模型。",
+	"updates.caddyVersions": "Caddy 版本",
+	"updates.switchingCaddy": "正在切换并核验 Caddy"
 }

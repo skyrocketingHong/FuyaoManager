@@ -1,8 +1,8 @@
 English | [简体中文](./ADMINISTRATION_ZH.md)
 
-# Accounts, operation logs and platform settings
+# Users, permissions, audit logs and integrations
 
-The platform sidebar's settings group provides user management, operation logs and the Platform settings page. User management and audit reads require a full administrator session; writes also require an allowed Origin and CSRF token. Members can use their own account settings and console the personal appearance options of Platform settings.
+Under Platform administration, Users & access, Integrations and Operation logs require a full administrator session. The server checks the platform role and validates Origin and CSRF for writes. All users can open Account settings and Preferences from the account menu at the bottom of the sidebar.
 
 ## Accounts and authorization
 
@@ -30,21 +30,23 @@ The log covers authentication, administrative/business mutations and denied requ
 
 The management HTTP surface provides audit reads only. PostgreSQL records follow the existing database backup process; no external centralized audit archive is configured in this iteration. Detailed build output remains on the builds page.
 
-## Platform settings
+## Preferences and integrations
 
-The Platform settings page holds the personal appearance, date and time, decoration schedule, and the map service that only platform administrators may edit.
+Preferences (`/appearance`) stores appearance, date and time, and decoration choices in this browser. Decorations includes manual display, schedules and the calendar. Administrators can open Platform updates to manage the decoration package.
 
-The personal appearance provides light, dark and system modes, twelve accent presets, a custom color picker and reset. Changes immediately update console components and CSS variables and persist in the browser. System mode follows OS changes; other tabs synchronize. The account menu also links to appearance, and the top-bar quick toggle preserves the accent. Error/warning colors remain semantic; custom accent text is adjusted for contrast against its actual surfaces.
+Integrations (`/integrations`) provides separate tabs for the map and AI services. Each tab loads, tests and saves its own configuration. The console asks before leaving a modified form.
+
+The personal appearance provides light, dark and system modes, twelve accent presets, a custom color picker and reset. Changes immediately update console components and CSS variables and persist in the browser. System mode follows OS changes; other tabs synchronize. The quick toggle in the account menu preserves the accent. Error/warning colors remain semantic; custom accent text is adjusted for contrast against its actual surfaces.
 
 The map service stores the platform library's AMap browser key, service host, and security code. The `GET|PUT /api/v1/content/amap` endpoint guards saves with an ETag and keeps the security code write-only. Site builds that use platform sources can use the configured service host. The console's Places picker and album map run the AMap SDK in a sandboxed frame and use the console's own `/_AMapService/` proxy. The console obtains a one-hour map ticket from the same-origin proxy and passes it to the frame. The proxy verifies the ticket and adds the security code to the upstream request. Update the backend and console together for this feature. Redact the ticket path segment from proxy access logs. The SDK connects directly to AMap for initialization and basemap assets. Manual coordinate entry remains available if the picker fails to load.
 
-"Model access" configures the model behind the console's AI actions: the API format (OpenAI-compatible Chat Completions or Anthropic Messages), the base URL, the model name and a write-only API key, with nothing preset. The photo dialog's "Generate with AI" produces a title, description and alt text from the picture; the article editor's "Draft summary and tags" produces a summary and tag suggestions. Both call the model through the backend and fill the form as a draft; saving stays with the administrator. The endpoints are `GET|PUT /api/v1/content/ai`, `POST /api/v1/ai/describe-photo` and `POST /api/v1/ai/draft-post`.
+The AI service settings include the API format (OpenAI-compatible Chat Completions or Anthropic Messages), the base URL, the model name and a write-only API key, with nothing preset. The photo dialog's "Generate with AI" produces a title, description and alt text from the picture; the article editor's "Draft summary and tags" produces a summary and tag suggestions. Both call the model through the backend and fill the form as a draft; saving stays with the administrator. The endpoints are `GET|PUT /api/v1/content/ai`, `POST /api/v1/ai/describe-photo` and `POST /api/v1/ai/draft-post`.
 
 See the [management OpenAPI](../contracts/openapi/openapi.yaml) for the contract and [UI_REFERENCE.md](./UI_REFERENCE.md) for reused UI sources. Business publishing stays isolated: account authorization and appearance changes do not apply Caddy or switch running websites.
 
 ## Manage static outputs
 
-A platform administrator who owns the site can select individual or multiple entries in Builds and Releases. **Delete output** keeps the history. Removing a build's output closes its preview and publishing options. Removing a historical release's output makes it unavailable for rollback.
+A platform administrator who owns the site can select individual or multiple entries in the site’s deployment records. **Delete output** keeps the history. Removing a build's output closes its preview and publishing options. Removing a historical release's output makes it unavailable for rollback.
 
 **Delete records and files** permanently removes the selected records and the files they own. For builds this includes preview output and the entire task workspace. Failed records and records whose output has already been removed are eligible. Close any active preview and remove historical releases that reference a build before deleting the build. Running tasks and live releases are protected.
 

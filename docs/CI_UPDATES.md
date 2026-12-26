@@ -44,6 +44,14 @@ A dedicated job builds and tests the shared package. The console verifies its SH
 | `/api/v1/admin/updates`             | Administrator and CSRF protected proxy over a fixed Unix socket                                       |
 | `/updates`                          | Version checks, selected deployment, channel, automatic updates, pinning, rollback and task/log views |
 
+## Updating from the console
+
+Components lists the application, console, Caddy and decoration package. Running versions, candidates and confirmations show the full build number for application and console builds, such as `27 (1A99)`. A short commit identifies older builds without a build number. Open a version to see the full commit and CI run. Caddy and decorations use their own upstream versions.
+
+Use the application row’s menu to choose a build. Rollbacks appear in the corresponding row menu when available. A console-only update rechecks the candidate on confirmation. The supervisor checks its run ID and commit under the admission lock. A full application update switches both application and console.
+
+Tasks and logs shows the latest task phase or terminal receipt and links to related audit events. Audit success records the HTTP result. Verify the actual switch in the task receipt. Update settings covers the channel, automatic updates, pinning and the read-only GitHub token.
+
 ## Update behavior
 
 The supervisor selects successful runs of this repository's `ci.yml`, excluding
@@ -109,7 +117,7 @@ log. Root-only task state and token files live under `/srv/fuyao-admin/update/`.
 
 Check both services and `/api/v1/version` after installation. Verify that the
 application cannot write the installation or read the token. Normal updates then
-use **Platform settings → Platform updates**. Keep backups and the previous
+use **Operations → Platform updates**. Keep backups and the previous
 release until operational verification is complete. Release cleanup is an
 operator action and must preserve external theme dependency references.
 
@@ -123,11 +131,11 @@ The updater manages the console behind its own pointer: `/srv/fuyao-admin/ui/cur
 
 ### Caddy executable updates
 
-The **Caddy** section in Platform updates checks the installed daemon against the latest stable Linux build from `caddyserver/caddy`. An administrator confirms the exact version change and service restart. The platform pin also blocks Caddy updates. The automatic application update setting applies only to FuyaoManager.
+The **Caddy** row under Components checks the installed daemon against the latest stable Linux build from `caddyserver/caddy`. An administrator confirms the exact version change and service restart. The platform pin also blocks Caddy updates. The automatic application update setting applies only to FuyaoManager.
 
 Enrollment is an operator action. The updater expects `/usr/bin/caddy` to resolve to the regular executable `<updater root>/caddy/caddy`. That executable and its ancestors must be root-owned and unwritable by group or others. Use the host package manager’s diversion or alternatives mechanism when it owns `/usr/bin/caddy`. First preserve the installed binary, copy it with its permissions to the managed path, and point the original executable path there. Restart `caddy.service` in a maintenance window and confirm that its MainPID is running the managed executable. The service needs permission to bind its configured ports via the systemd unit. Keep the complete configuration at `/etc/caddy/Caddyfile` and the private admin socket at `/run/caddy/admin.sock`.
 
-Choose **Check Caddy version**, then **Update Caddy**. The updater verifies the archive SHA-256 against the checked GitHub release, compares nonstandard modules, and validates and adapts the full configuration as the service user under the shared Caddy deployment lock. It keeps the previous binary at `<updater root>/caddy/caddy.previous`, replaces the executable atomically, restarts Caddy and checks the running executable and active configuration. Custom installations whose modules or adapted configuration would change require operator maintenance. For a failed restart, refresh **Activity** to read the original result. If recovery requires intervention, restore Caddy as the operator and choose **Check Caddy version** to verify the repaired target or previous version.
+Choose **Check Caddy version**, then **Update Caddy**. The updater verifies the archive SHA-256 against the checked GitHub release, compares nonstandard modules, and validates and adapts the full configuration as the service user under the shared Caddy deployment lock. It keeps the previous binary at `<updater root>/caddy/caddy.previous`, replaces the executable atomically, restarts Caddy and checks the running executable and active configuration. Custom installations whose modules or adapted configuration would change require operator maintenance. For a failed restart, refresh **Tasks and logs** to read the original result. If recovery requires intervention, restore Caddy as the operator and choose **Check Caddy version** to verify the repaired target or previous version.
 
 ### Decoration package updates
 

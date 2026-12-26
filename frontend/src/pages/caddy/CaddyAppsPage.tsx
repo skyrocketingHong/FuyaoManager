@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { useState } from 'react';
 import { Alert, Button, Empty, Input, Segmented, Select, Typography } from 'antd';
 import { api, currentAuthGeneration } from '../../lib/api/client';
@@ -95,6 +96,7 @@ function Editor() {
 
 	const actions = (
 		<div className="control-group">
+			<Link to="/updates">{t('updates.caddyVersions')}</Link>
 			<RefreshButton disabled={pending} onClick={() => void refresh()} />
 			{section && (
 				<ActionButton

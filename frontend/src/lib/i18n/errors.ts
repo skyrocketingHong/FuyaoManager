@@ -10,6 +10,7 @@ const codeToKey: Record<string, MessageKey> = {
 	radar_operation_rejected: 'radar.operationRejected',
 	radar_file_not_found: 'radar.fileNotFound',
 	radar_file_too_large: 'radar.fileTooLarge',
+	ai_unconfigured: 'ai.unconfigured',
 	ai_response_invalid: 'ai.responseInvalid',
 	ai_unusable: 'ai.failed',
 	artifact_protected: 'artifacts.protected',

@@ -1,3 +1,5 @@
+import { Link } from 'react-router-dom';
+import { siteListSnapshot, subscribeSiteList } from '../../lib/sites/site-list';
 import { RetryButton } from 'manager-ui/buttons';
 import { Panel, TablePanel } from 'manager-ui/cards';
 import { DialogTitle } from 'manager-ui/forms';
@@ -45,6 +47,7 @@ export default function UserDrawer({
 	const motion = useAnchoredDrawerMotion(origin?.motion, titleRef, closeInput);
 	const confirmDialog = useConfirmDialog(id);
 	const feedback = useFeedback();
+	const accessible = useSyncExternalStore(subscribeSiteList, siteListSnapshot).sites;
 	const session = useSyncExternalStore(subscribeSession, sessionSnapshot);
 	const load = useCallback((signal: AbortSignal) => service.getUser(id, signal), [id]);
 	const query = useAdminQuery(load, { retainOnError: true });
@@ -139,6 +142,7 @@ export default function UserDrawer({
 					<>
 						<Panel flush={false}
 							title={t('admin.profile')}
+							actions={<Link to={'/logs?' + new URLSearchParams({ q: user.username })}>{t('nav.logs')}</Link>}
 							tags={
 								<StatusTag kind={active ? 'success' : 'neutral'}>
 									{t(`admin.status.${user.status}` as MessageKey)}
@@ -280,7 +284,12 @@ export default function UserDrawer({
 								dataSource={data.access.sites}
 								pagination={false}
 								columns={[
-									{ title: t('site.name'), dataIndex: 'name' },
+									{
+										title: t('site.name'), dataIndex: 'name',
+										render: (name, site) => accessible.some((item) => item.siteId === site.siteId)
+											? <Link to={'/sites/' + encodeURIComponent(site.siteId)}>{name}</Link>
+											: name
+									},
 									{
 										title: t('sidebar.role'),
 										dataIndex: 'role',

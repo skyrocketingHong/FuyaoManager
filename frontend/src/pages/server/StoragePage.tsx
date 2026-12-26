@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { useCallback, useState } from 'react';
 import { Alert, Button, Empty, Typography } from 'antd';
 import { api, currentAuthGeneration } from '../../lib/api/client';
@@ -119,6 +120,7 @@ export default function StoragePage({ kind }: { kind: 'images' | 'releases' }) {
 	}
 	const actions = (
 		<div className="control-group">
+			{kind === 'releases' && <Link to="/updates">{t('nav.updates')}</Link>}
 			<RefreshButton disabled={busy} onClick={refresh} />
 			{selected.length > 0 && (
 				<Button

@@ -162,7 +162,7 @@ Server deployment templates—including systemd units, environment examples, the
 | [CONFIGURATION.md](./CONFIGURATION.md) | Environment variables and runtime configuration |
 | [CHANGELOG.md](./CHANGELOG.md) | Release history |
 | [docs/CONTENT_WORKSPACES.md](./docs/CONTENT_WORKSPACES.md) | Platform content library, per-site sources, and publishing workflow |
-| [docs/ADMINISTRATION.md](./docs/ADMINISTRATION.md) | User accounts, permissions, audit logs, platform settings, and GitHub themes |
+| [docs/ADMINISTRATION.md](./docs/ADMINISTRATION.md) | User accounts, permissions, audit logs, preferences, integrations, and GitHub themes |
 | [docs/CADDY_INTEGRATION.md](./docs/CADDY_INTEGRATION.md) | Managed Caddy sites, takeover rules, and preview entry |
 | [docs/CI_UPDATES.md](./docs/CI_UPDATES.md) | CI release bundles and server-side application updates |
 | [docs/ADMIN_UI_GUIDE.md](./docs/ADMIN_UI_GUIDE.md) | Shared console UI and interaction guidelines |

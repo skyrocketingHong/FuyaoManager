@@ -68,21 +68,6 @@ vi.mock('../../../../frontend/src/lib/sites/site-list', () => ({
 	loadSiteList: vi.fn(),
 	upsertSite: vi.fn()
 }));
-// The settings page reads the platform AMap keys; keep that read answered
-// instead of going through the stub client, which has no ETag to return.
-vi.mock('../../../../frontend/src/lib/api/content', async (original) => ({
-	...(await original<typeof import('../../../../frontend/src/lib/api/content')>()),
-	getPlatformAMap: async () => ({
-		data: { browserKey: '', serviceHost: '', amapSecurityCodeSet: false, digest: 'sha256:none' },
-		etag: '"sha256:none"'
-	}),
-	putPlatformAMap: vi.fn(),
-	getPlatformAI: async () => ({
-		data: { format: '', baseUrl: '', model: '', apiKeySet: false, digest: 'sha256:none' },
-		etag: '"sha256:none"'
-	}),
-	putPlatformAI: vi.fn()
-}));
 vi.mock('../../../../frontend/src/lib/api/client', async (original) => ({
 	...(await original<typeof import('../../../../frontend/src/lib/api/client')>()),
 	currentAuthGeneration: () => 0,
@@ -168,11 +153,13 @@ describe('PageBoundary', () => {
 			}
 		};
 
-		const appearance = screen.getByRole('link', { name: entryTitle('appearance') });
+		fireEvent.click(document.querySelector<HTMLElement>('.sidebar-account')!);
+		const appearance = await screen.findByRole('menuitem', { name: entryTitle('appearance') });
 		fireEvent.click(appearance);
-		expect(await within(workspace).findByText(zh['appearance.interface'])).toBeDefined();
+		expect(await topBarActions.findByRole('radio', { name: zh['appearance.interface'] })).toBeDefined();
 		expect(within(workspace).queryByRole('form', { name: zh['settings.publicPage.title'] })).toBeNull();
-		expect(appearance.getAttribute('aria-current')).toBe('page');
+		expect(router.state.location.pathname).toBe('/appearance');
+		expect(document.querySelector('.sidebar-nav [aria-current]')).toBeNull();
 		expect(topBarActions.getByRole('button', { name: zh['appearance.reset'] })).toBeDefined();
 		expect(topBarActions.queryByRole('button', { name: saveName })).toBeNull();
 		expectPersistentShell();
@@ -181,11 +168,11 @@ describe('PageBoundary', () => {
 		expect(within(workspace).getByRole('textbox', { name: zh['account.usernameLabel'] })).toBeDefined();
 		expect(topBarActions.getByRole('button', { name: saveName })).toBeDefined();
 		expect(topBarActions.queryByRole('button', { name: zh['appearance.reset'] })).toBeNull();
-		expect(appearance.getAttribute('aria-current')).toBeNull();
+		expect(router.state.location.pathname).toBe('/account');
 		expectPersistentShell();
 
 		await act(async () => { await router.navigate(1); });
-		expect(within(workspace).getByText(zh['appearance.interface'])).toBeDefined();
+		expect(topBarActions.getByRole('radio', { name: zh['appearance.interface'] })).toBeDefined();
 		expect(topBarActions.getByRole('button', { name: zh['appearance.reset'] })).toBeDefined();
 		expectPersistentShell();
 	});

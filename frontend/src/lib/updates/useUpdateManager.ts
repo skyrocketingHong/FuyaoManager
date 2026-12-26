@@ -62,11 +62,13 @@ export function useUpdateManager() {
 		// once the first read landed (a fresh updater, or a channel just
 		// switched) gets one check so the builds show without a click.
 		void refresh(controller.signal).then(async (first) => {
-			if (!first?.enabled || first.checking || first.lastCheck !== '' || mutation.current) return;
-			// A background check: its result arrives through the regular reads.
+			if (!first?.enabled || first.checking || first.updating || first.task?.status === 'recovery_required' ||
+				first.lastCheck !== '' || mutation.current) return;
+			// A newer read or a user action supersedes the initial catalog request.
+			const request = ++sequence.current;
 			try {
 				const data = await manageUpdates({ action: 'check' });
-				if (current()) setState({ generation, data, error: '', loading: false });
+				if (current() && request === sequence.current) setState({ generation, data, error: '', loading: false });
 			} catch {
 				// The reads keep reporting the updater's own last error.
 			}
@@ -93,7 +95,9 @@ export function useUpdateManager() {
 			setState({ generation, data, error: '', loading: false });
 			setNote({
 				type: 'success',
-				text: t(checking ? 'updates.checked' : setting ? 'common.saved' : 'updates.accepted')
+				text: t(checking ? 'updates.checked' : setting ? 'common.saved' :
+					data.task?.component === 'decorations' && data.task.status === 'succeeded'
+						? 'updates.decorationsReload' : 'updates.accepted')
 			});
 			return true;
 		} catch (cause) {

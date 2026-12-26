@@ -2,6 +2,8 @@ English | [简体中文](./CONTENT_WORKSPACES_ZH.md)
 
 # Content, websites and publishing
 
+Select a website name to open its overview. Site settings keeps basic information at `/settings` and site profile, services and social links at `/config` and its tabs, relative to the site. Changing sources requires a separate build and publication. Shared content is read-only at the site. Open the platform library to edit it and use the sidebar to return to the site. Deployments groups themes and deployment records.
+
 The platform content library owns blogs, albums, places and friends independently of websites. Its storage scope is not a website record. Full sessions may read the library; platform administrators may edit it. Blogs use PostgreSQL and digest ETags; other content retains its existing file or database storage.
 
 Each managed website chooses platform or independent content separately for the four categories. Site members can read the resolved data. Shared data remains read-only in the site workspace and links to the platform editor; editors do not gain platform-write permission through a site or background media task. Switching sources changes only the mapping, guarded by its own revision ETag. Independent data and site configuration stay available when switching back.
@@ -31,7 +33,7 @@ flowchart LR
   Build --> Publication[Registered root publication capability]
 ```
 
-Source kind and workspace capabilities are separate. Managed redirects and reverse proxies can be edited on the Caddy page. Protected management endpoints retain their existing access controls. Static sites created by the platform or acquired from authorized sources can select a registered theme, configure the theme and site profile, build and preview. Menus and API guards consume the same workspace model. Overview counts come from the selected content; no traffic numbers are invented when analytics is unconfigured.
+Source kind and workspace capabilities are separate. Managed redirects and reverse proxies can be edited under Addresses and routes. Protected management endpoints retain their existing access controls. Static sites created by the platform or acquired from authorized sources can select a registered theme, configure the theme and site profile, build and preview. Menus and API guards consume the same workspace model. Overview counts come from the selected content; no traffic numbers are invented when analytics is unconfigured.
 
 Build creation freezes the source mapping. Execution exports a database blog snapshot and copies the other selected content and site configuration into the private task; theme preparation and album indexing cannot modify the library through the build. Blog images and album media are frozen alongside the artifacts. Preview serves those frozen files and rejects service-worker registration; closing a preview revokes leases and removes the wrapper frame. Old links do not start another origin.
 
