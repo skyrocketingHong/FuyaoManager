@@ -36,7 +36,7 @@ func (a *API) handleUpdateAction(w http.ResponseWriter, r *http.Request, auth st
 	if !httprequest.DecodeJSON(w, r, &action, false) {
 		return
 	}
-	if action.Action == "check" || action.Action == "check-caddy" {
+	if action.Action == "check" || action.Action == "check-caddy" || action.Action == "check-decorations" {
 		raw, _ := json.Marshal(action)
 		a.proxyUpdate(w, r, "POST", "/action", raw)
 		return

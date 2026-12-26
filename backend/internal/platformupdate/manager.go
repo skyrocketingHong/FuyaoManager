@@ -31,7 +31,9 @@ type Manager struct {
 	restartSelf func()
 	// github returns the client for the configured repository; tests replace
 	// it to keep catalog checks off the network.
-	github func() *githubClient
+	github           func() *githubClient
+	decorationSource *githubClient
+	decorationHTTP   *http.Client
 }
 
 func (m *Manager) SetRestart(restart func()) { m.restartSelf = restart }
@@ -50,6 +52,10 @@ func New(cfg Config) (*Manager, error) {
 	}
 	m := &Manager{cfg: cfg, state: diskState{Channel: "main", Logs: []string{}}, versions: []Version{}, run: runCommand}
 	m.health = m.waitHealthy
+	if cfg.Decorations {
+		m.decorationSource = newGitHub(decorationRepository, "")
+		m.decorationHTTP = &http.Client{Timeout: 5 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	}
 	m.github = func() *githubClient {
 		// The stored token is read each time so a saved token applies at once.
 		raw, _ := os.ReadFile(filepath.Join(cfg.Root, "update", "github-token"))
@@ -134,6 +140,15 @@ func (m *Manager) Info() Status {
 		s.Caddy = &caddy
 	}
 	s.Frontend = m.frontendStateLocked()
+	if m.cfg.Decorations {
+		if active, err := m.currentDecoration(); err == nil {
+			state := m.state.Decorations
+			if state.Current != active {
+				state.Current, state.Previous, state.CanRollback = active, "", false
+			}
+			s.Decorations = &state
+		}
+	}
 	return s
 }
 
@@ -227,6 +242,9 @@ func (m *Manager) Check(ctx context.Context) error {
 }
 
 func (m *Manager) Action(ctx context.Context, action Action) error {
+	if action.Action == "check-decorations" {
+		return m.checkDecorations(ctx)
+	}
 	if action.Action == "check-caddy" {
 		return m.checkCaddy(ctx)
 	}
@@ -276,6 +294,15 @@ func (m *Manager) Action(ctx context.Context, action Action) error {
 		m.versions = []Version{}
 		m.state.Versions = nil
 		m.state.LastCheck = ""
+	case "update-decorations", "rollback-decorations":
+		if err := m.admitDecorations(action); err != nil {
+			return err
+		}
+		unlock = false
+		digest := m.state.DecorationDigest
+		previousDigest := m.state.DecorationPreviousDigest
+		go func() { defer m.op.Unlock(); m.deployDecorations(action, digest, previousDigest) }()
+		return nil
 	case "update-caddy":
 		if err := m.admitCaddy(action); err != nil {
 			return err

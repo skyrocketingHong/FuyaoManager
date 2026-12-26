@@ -17,6 +17,7 @@ var shaPattern = regexp.MustCompile(`^[a-f0-9]{40}$`)
 var repositoryPattern = regexp.MustCompile(`^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$`)
 
 type Config struct {
+	Decorations    bool          `json:"decorations,omitempty"`
 	Storage        StoragePolicy `json:"storage,omitempty"`
 	Repository     string        `json:"repository"`
 	Root           string        `json:"root"`
@@ -73,7 +74,8 @@ type Action struct {
 type Task struct {
 	Version string `json:"version,omitempty"`
 	// Component names the part a task switches: empty for the service with
-	// its console, "frontend" for console assets and "caddy" for the web server.
+	// its console, "frontend" for console assets, "decorations" for independent
+	// browser releases and "caddy" for the web server.
 	Component  string `json:"component,omitempty"`
 	ID         string `json:"id"`
 	Status     string `json:"status"`
@@ -102,6 +104,8 @@ type Status struct {
 	Versions       []Version   `json:"versions"`
 	Task           *Task       `json:"task"`
 	Caddy          *CaddyState `json:"caddy,omitempty"`
+
+	Decorations *DecorationState `json:"decorations,omitempty"`
 	// Frontend reports the console release behind the updater's own console
 	// pointer; nil means the installation has no pointer yet and the
 	// console still follows the service release.
@@ -127,7 +131,19 @@ type CaddyState struct {
 	CheckedAt string `json:"checkedAt"`
 }
 
+type DecorationState struct {
+	Current     string `json:"current"`
+	Previous    string `json:"previous"`
+	CanRollback bool   `json:"canRollback"`
+	Latest      string `json:"latest"`
+	CheckedAt   string `json:"checkedAt"`
+}
+
 type diskState struct {
+	Decorations              DecorationState `json:"decorations,omitempty"`
+	DecorationDigest         string          `json:"decorationDigest,omitempty"`
+	DecorationPreviousDigest string          `json:"decorationPreviousDigest,omitempty"`
+
 	Caddy         CaddyState `json:"caddy,omitempty"`
 	CaddyDigest   string     `json:"caddyDigest,omitempty"`
 	Channel       string     `json:"channel"`
@@ -158,6 +174,10 @@ func readManifest(dir string) (Manifest, error) {
 }
 
 func atomicJSON(path string, value any) error {
+	return atomicJSONMode(path, value, 0600)
+}
+
+func atomicJSONMode(path string, value any, mode os.FileMode) error {
 	raw, err := json.MarshalIndent(value, "", "  ")
 	if err != nil {
 		return err
@@ -168,6 +188,9 @@ func atomicJSON(path string, value any) error {
 	}
 	defer os.Remove(f.Name())
 	if _, err = f.Write(raw); err == nil {
+		err = f.Chmod(mode)
+	}
+	if err == nil {
 		err = f.Sync()
 	}
 	closeErr := f.Close()

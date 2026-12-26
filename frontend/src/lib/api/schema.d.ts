@@ -109,7 +109,7 @@ export interface paths {
         get: operations["getPlatformUpdates"];
         put?: never;
         /**
-         * Check, configure or admit an asynchronous platform or Caddy update
+         * Check, configure or admit a platform, Caddy or decoration update
          * @description Full platform administrator, Origin and CSRF are required. Check reads
          *     successful CI builds; deploy must name a checked commit and run ID.
          *     A successful response records admission, not completed deployment.
@@ -2926,7 +2926,7 @@ export interface components {
              * @description Component targeted independently of an application release.
              * @enum {string}
              */
-            component?: "frontend" | "caddy";
+            component?: "frontend" | "caddy" | "decorations";
         };
         PlatformUpdateComponent: {
             current: components["schemas"]["PlatformUpdateVersion"];
@@ -2935,6 +2935,16 @@ export interface components {
         };
         PlatformCaddyUpdateState: {
             current: string;
+            latest: string;
+            checkedAt: string;
+        };
+        PlatformDecorationUpdateState: {
+            /** @description Active browser package version. Empty selects the bundled renderer. */
+            current: string;
+            /** @description Rollback destination. Empty selects the bundled renderer when rollback is available. */
+            previous: string;
+            canRollback: boolean;
+            /** @description Latest checked stable release or an empty string. */
             latest: string;
             checkedAt: string;
         };
@@ -2954,6 +2964,7 @@ export interface components {
             versions: components["schemas"]["PlatformUpdateVersion"][];
             task: components["schemas"]["PlatformUpdateTask"] | null;
             caddy?: components["schemas"]["PlatformCaddyUpdateState"];
+            decorations?: components["schemas"]["PlatformDecorationUpdateState"];
             /**
              * @description The console release behind the updater's console pointer
              *     (`ui/current`), absent or null while the installation has no
@@ -2971,12 +2982,16 @@ export interface components {
              *     alone (no restart) and need the console pointer of the installation.
              *     `check-caddy` reads the enrolled executable and the official stable release.
              *     `update-caddy` requires the checked currentVersion and target version.
+             *     `check-decorations` checks the trusted FuyaoDecorations browser release.
+             *     `update-decorations` and `rollback-decorations` switch only the decoration package.
+             *     Send the observed currentVersion and the exact latest or previous version.
+             *     An empty decoration version represents the bundled renderer.
              * @enum {string}
              */
-            action: "check" | "update" | "deploy" | "rollback" | "update-frontend" | "rollback-frontend" | "check-caddy" | "update-caddy" | "channel" | "auto" | "pin" | "token";
-            /** @description Observed Caddy version at confirmation. */
+            action: "check" | "update" | "deploy" | "rollback" | "update-frontend" | "rollback-frontend" | "check-caddy" | "update-caddy" | "check-decorations" | "update-decorations" | "rollback-decorations" | "channel" | "auto" | "pin" | "token";
+            /** @description Observed component version at confirmation. */
             currentVersion?: string;
-            /** @description Exact checked Caddy target version. */
+            /** @description Exact checked target version for a component switch. */
             version?: string;
             /** Format: int64 */
             runId?: number;

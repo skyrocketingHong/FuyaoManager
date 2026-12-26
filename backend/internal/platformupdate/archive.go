@@ -2,6 +2,8 @@ package platformupdate
 
 import (
 	"archive/tar"
+	"bufio"
+	"bytes"
 	"compress/gzip"
 	"crypto/sha256"
 	"debug/elf"
@@ -48,17 +50,30 @@ func Stage(archive, dir, repository string, expected Version) (Manifest, error) 
 // ASVS 5.2.2/5.3.1: extract only regular, bounded, unique files into a new
 // root-owned staging directory. No links, inherited executable modes or paths.
 func extractArchive(archive, dir string) error {
+	return extractPackage(archive, dir, "")
+}
+
+// The console archive contains flat file entries. A browser release additionally
+// includes directories and is rooted at the exact version selected at admission.
+func extractPackage(archive, dir, version string) error {
 	f, err := os.Open(archive)
 	if err != nil {
 		return err
 	}
 	defer f.Close()
-	gz, err := gzip.NewReader(f)
+	input := bufio.NewReader(f)
+	gz, err := gzip.NewReader(input)
 	if err != nil {
 		return err
 	}
 	defer gz.Close()
-	tr := tar.NewReader(gz)
+	gz.Multistream(false)
+	limit := int64(512 << 20)
+	if version != "" {
+		limit = 64 << 20
+	}
+	expanded := &io.LimitedReader{R: gz, N: limit + 16<<20}
+	tr := tar.NewReader(expanded)
 	seen := map[string]bool{}
 	var total int64
 	for {
@@ -69,14 +84,23 @@ func extractArchive(archive, dir string) error {
 		if err != nil {
 			return err
 		}
-		if !safeName(h.Name) || seen[h.Name] || len(seen) >= 10000 || h.Typeflag != tar.TypeReg || h.Size < 0 || h.Size > 128<<20 {
+		directory := version != "" && h.Typeflag == tar.TypeDir && h.Size == 0
+		name := h.Name
+		if directory {
+			name = strings.TrimSuffix(name, "/")
+		}
+		if !safeName(name) || seen[name] || len(seen) >= 10000 || (!directory && h.Typeflag != tar.TypeReg) ||
+			h.Size < 0 || h.Size > 128<<20 || (version != "" && !(directory && name == version) && !strings.HasPrefix(name, version+"/")) {
 			return errors.New("invalid archive entry")
 		}
+		seen[name] = true
+		if directory {
+			continue
+		}
 		total += h.Size
-		if total > 512<<20 {
+		if total > limit {
 			return errors.New("archive exceeds expanded size limit")
 		}
-		seen[h.Name] = true
 		dst := filepath.Join(dir, filepath.FromSlash(h.Name))
 		if err := os.MkdirAll(filepath.Dir(dst), 0755); err != nil {
 			return err
@@ -95,8 +119,12 @@ func extractArchive(archive, dir string) error {
 		}
 	}
 	// Force gzip trailer/checksum validation; tar EOF alone does not read it.
-	if _, err := io.Copy(io.Discard, io.LimitReader(gz, 1<<20)); err != nil {
-		return err
+	padding, err := io.ReadAll(io.LimitReader(expanded, 1<<20))
+	if err != nil || len(padding) == 1<<20 || expanded.N == 0 || len(bytes.Trim(padding, "\x00")) != 0 {
+		return errors.New("invalid archive trailer")
+	}
+	if _, err := input.Peek(1); err != io.EOF {
+		return errors.New("unexpected data after gzip stream")
 	}
 	return nil
 }

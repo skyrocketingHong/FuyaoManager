@@ -319,6 +319,14 @@ func (m *Manager) recover() error {
 	if task == nil || task.Status != "running" {
 		return nil
 	}
+	if task.Component == "decorations" {
+		if task.Phase == "switching" {
+			m.finish("recovery_required", errors.New("check the decoration pointer after the interrupted switch"))
+		} else {
+			m.finish("failed", errors.New("decoration update interrupted before activation"))
+		}
+		return nil
+	}
 	if task.Component == "caddy" {
 		m.recoverCaddy(task)
 		return nil

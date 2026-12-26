@@ -266,7 +266,7 @@ paths:
         '503': { $ref: '#/components/responses/Problem' }
     post:
       operationId: managePlatformUpdates
-      summary: Check, configure or admit an asynchronous platform or Caddy update
+      summary: Check, configure or admit a platform, Caddy or decoration update
       description: |
         Full platform administrator, Origin and CSRF are required. Check reads
         successful CI builds; deploy must name a checked commit and run ID.
@@ -6787,7 +6787,7 @@ components:
         error: { type: string }
         component:
           type: string
-          enum: [frontend, caddy]
+          enum: [frontend, caddy, decorations]
           description: Component targeted independently of an application release.
     PlatformUpdateComponent:
       type: object
@@ -6805,6 +6805,15 @@ components:
       properties:
         current: { type: string }
         latest: { type: string }
+        checkedAt: { type: string }
+    PlatformDecorationUpdateState:
+      type: object
+      required: [current, previous, canRollback, latest, checkedAt]
+      properties:
+        current: { type: string, description: Active browser package version. Empty selects the bundled renderer. }
+        previous: { type: string, description: Rollback destination. Empty selects the bundled renderer when rollback is available. }
+        canRollback: { type: boolean }
+        latest: { type: string, description: Latest checked stable release or an empty string. }
         checkedAt: { type: string }
     PlatformUpdateStatus:
       type: object
@@ -6852,6 +6861,8 @@ components:
             - type: 'null'
         caddy:
           $ref: '#/components/schemas/PlatformCaddyUpdateState'
+        decorations:
+          $ref: '#/components/schemas/PlatformDecorationUpdateState'
         frontend:
           oneOf:
             - $ref: '#/components/schemas/PlatformUpdateComponent'
@@ -6872,15 +6883,19 @@ components:
       properties:
         action:
           type: string
-          enum: [check, update, deploy, rollback, update-frontend, rollback-frontend, check-caddy, update-caddy, channel, auto, pin, token]
+          enum: [check, update, deploy, rollback, update-frontend, rollback-frontend, check-caddy, update-caddy, check-decorations, update-decorations, rollback-decorations, channel, auto, pin, token]
           description: |
             `update`/`rollback` switch the service with its console;
             `update-frontend`/`rollback-frontend` re-point the console assets
             alone (no restart) and need the console pointer of the installation.
             `check-caddy` reads the enrolled executable and the official stable release.
             `update-caddy` requires the checked currentVersion and target version.
-        currentVersion: { type: string, description: Observed Caddy version at confirmation. }
-        version: { type: string, description: Exact checked Caddy target version. }
+            `check-decorations` checks the trusted FuyaoDecorations browser release.
+            `update-decorations` and `rollback-decorations` switch only the decoration package.
+            Send the observed currentVersion and the exact latest or previous version.
+            An empty decoration version represents the bundled renderer.
+        currentVersion: { type: string, description: Observed component version at confirmation. }
+        version: { type: string, description: Exact checked target version for a component switch. }
         runId: { type: integer, format: int64, minimum: 1 }
         commit: { type: string, pattern: '^[a-f0-9]{40}$' }
         channel: { type: string, enum: [main, dev] }

@@ -84,6 +84,7 @@ type workflowRun struct {
 }
 
 type githubRelease struct {
+	URL        string        `json:"html_url"`
 	Tag        string        `json:"tag_name"`
 	Name       string        `json:"name"`
 	Body       string        `json:"body"`

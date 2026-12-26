@@ -10,11 +10,13 @@ Fuyao 管理平台在目标服务器上的部署产物。部署刻意采用文�
 /srv/fuyao-admin/
 ├── current -> releases/<commit-sha>     # 当前部署版本
 ├── releases/<commit-sha>/               # 程序：二进制 + 控制台 + 权威契约
-├── ui/                                 # 控制台指针：current → 某个 release 的 frontend/dist，previous 保留上一份
-
 │   ├── fuyao-admin                      # linux/amd64 二进制
 │   ├── frontend/                        # 构建后的 React 控制台（vite dist）
 │   └── contracts/                       # 管理 HTTP 与主题契约
+├── ui/                                 # 控制台指针：current → 某个 release 的 frontend/dist，previous 保留上一份
+├── decorations/                        # 可选，浏览器装饰包由 root 管理
+│   ├── current.json                     # 使用内置版时没有此文件
+│   └── versions/<Y.M.P>/                # 已核验的浏览器版本
 ├── themes/<theme-id>/<version>/         # 独立主题包、锁文件、site/ 和依赖
 ├── static-page/                         # 独立公网静态页，不含管理台 bundle
 ├── backups/                             # 受限访问的程序、数据库与配置备份
@@ -25,7 +27,8 @@ Fuyao 管理平台在目标服务器上的部署产物。部署刻意采用文�
 │   └── releases/                        # 冻结发布目录 + 按站点 current 指针
 └── etc/
     ├── db.env                           # FUYAO_ADMIN_DATABASE_URL（权限 600）
-    └── config.env                       # 其余环境变量（权限 600）
+    ├── config.env                       # 其余环境变量（权限 600）
+    └── updater.json                     # 由 root 持有的更新器配置
 ```
 
 程序与数据分离：更换 `current` 不影响内容、发布与数据库。
@@ -122,13 +125,28 @@ fuyao-admin revoke-sessions --username fuyao
 
 ## 装饰模块独立更新
 
-启用独立更新时，设置 `FUYAO_ADMIN_DECORATIONS_DIR=/srv/fuyao-admin/decorations`。目录应独立于控制台发布目录，由运维账号写入、服务账号只读。浏览器会以同源应用代码运行已安装模块，站点上传和其他用户可写内容应保存在独立目录。
+“平台更新”（`/updates`）中的“装饰包”与 Caddy 并列。平台管理员可以在这里检查、安装和回滚控制台装饰包。浏览器会把这些文件作为受信任的同源代码执行，须与站点上传文件及其他用户可写数据分开存放。
 
-完成一次服务端配置和控制台更新后，使用 FuyaoDecorations 的发布工具安装并激活浏览器版本。
+### 首次接入更新器
 
-```sh
-node tools/publish-browser.mjs /srv/fuyao-admin/decorations browser-dist/27.4.1
-curl -fsS https://manager.fuyaoskyrocket.ing/decorations/current.json
-```
+1. 备份应用、更新器、配置和已有的装饰指针及版本目录。同步升级后端、控制台和独立更新器 `fuyao-manager-updater`。[更新器配置](./updater.example.json)中的 `root` 指定安装根目录，以下示例使用 `/srv/fuyao-admin`。
+2. 由 root 预建 `<root>/decorations` 和 `<root>/decorations/versions`，权限均为 `0755`。安装根目录、这两个目录及已有装饰包文件都须由 root 持有，组和其他用户无写权限。接管已有目录前先核对属主和内容，避免使用符号链接或带硬链接的文件。
 
-指针应返回已安装的版本。回滚时执行 `node tools/publish-browser.mjs /srv/fuyao-admin/decorations --activate <上一版本>`，将占位符替换为实际版本号。保留历史版本目录供已打开的页面读取。新开页面读取当前指针，加载失败时使用控制台内置装饰包。后续激活装饰版本无需重建控制台或重启服务。
+   ```sh
+   install -d -o root -g root -m 0755 /srv/fuyao-admin/decorations /srv/fuyao-admin/decorations/versions
+   ```
+
+3. 在 root 持有的 `<root>/etc/updater.json` 中将顶层字段设为 `"decorations": true`，默认值为 `false`。在[应用环境配置](./config.example.env)中将 `FUYAO_ADMIN_DECORATIONS_DIR` 指向同一个 `<root>/decorations`，服务账号只读。沿用现有更新器 Unix 套接字。
+
+   ```dotenv
+   FUYAO_ADMIN_DECORATIONS_DIR=/srv/fuyao-admin/decorations
+   FUYAO_ADMIN_UPDATER_SOCKET=/run/fuyao-manager-updater/control.sock
+   ```
+
+4. 重启 `fuyao-manager-updater.service` 和 `fuyao-admin.service` 使配置生效。确认“装饰包”显示运行版本或“内置版”。如提示尚未接入，检查更新器版本、配置、目录权限和套接字。
+
+### 安装与回滚
+
+点击“检查装饰包更新”。更新器查询 [skyrocketingHong/FuyaoDecorations](https://github.com/skyrocketingHong/FuyaoDecorations/releases) 最新的 `vY.M.P` 正式版。核对运行版本和目标版本，确认“安装装饰包”或“回滚装饰包”。在“任务与日志”中查看原任务的核验结果，切换成功后刷新已打开的页面。后续切换无需重建控制台或重启服务。
+
+保留旧版本目录供回滚和已打开的页面使用。首次从内置版安装后，可回滚到内置版。归档格式、指针核验和故障处理见[装饰包更新](../../docs/CI_UPDATES_ZH.md#装饰包更新)。

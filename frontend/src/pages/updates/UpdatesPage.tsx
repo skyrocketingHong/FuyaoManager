@@ -20,6 +20,7 @@ import { timeText } from '../../lib/admin/presentation';
 import { currentAuthGeneration } from '../../lib/api/client';
 import type { UpdateAction, UpdateStatus, UpdateVersion } from '../../lib/api/updates';
 import CaddyUpdatePanel from './CaddyUpdatePanel';
+import DecorationUpdatePanel, { decorationVersion } from './DecorationUpdatePanel';
 import './updates.css';
 
 const versionKey = (version: UpdateVersion) => `${version.runId}:${version.commit}`;
@@ -97,6 +98,10 @@ export default function UpdatesPage() {
 		data.checking ||
 		data.task?.status === 'recovery_required';
 	const deployDisabled = disabled || !!data?.pinned;
+	const decorationTask = data?.task?.component === 'decorations';
+	const taskPhase = data?.task && (decorationTask && data.task.phase === 'switching'
+		? t('updates.switchingDecorations')
+		: t(`updates.phase.${data.task.phase}` as MessageKey));
 	const latest = data?.versions[0];
 	const currentVersion = data?.current.version ?? '';
 	const canUpdate = latest && compareVersions(latest.version, currentVersion) > 0;
@@ -327,6 +332,7 @@ export default function UpdatesPage() {
 						/>
 					</Panel>
 					<CaddyUpdatePanel manager={manager} disabled={disabled} />
+					<DecorationUpdatePanel manager={manager} disabled={disabled} onError={setConfirmationError} />
 					<Panel title={t('updates.policy')}>
 						<div className="maintenance-controls">
 							<label>
@@ -375,6 +381,7 @@ export default function UpdatesPage() {
 							title={t('updates.task')}
 							tags={
 								<>
+									{data.task.component === 'decorations' && <StatusTag kind="neutral">{t('updates.decorations')}</StatusTag>}
 									{data.task.component === 'caddy' && <StatusTag kind="neutral">Caddy</StatusTag>}
 									{data.task.component === 'frontend' && <StatusTag kind="neutral">{t('updates.console')}</StatusTag>}
 									<StatusTag kind={taskTones[data.task.status]}>{t(`updates.task.${data.task.status}` as MessageKey)}</StatusTag>
@@ -384,7 +391,8 @@ export default function UpdatesPage() {
 						>
 							<div className="maintenance-receipt" role="status">
 								<VersionText>{data.task.id}</VersionText>
-								{t(`updates.phase.${data.task.phase}` as MessageKey)}
+								{taskPhase}
+								{decorationTask && data.task.status === 'succeeded' && <span>{t('updates.decorationsReload')}</span>}
 							</div>
 							<div className="updates-task-progress">
 								<ProgressBar percent={updateTaskProgress(data.task).percent} status={updateTaskProgress(data.task).status} label={t('updates.task')} />
@@ -484,8 +492,10 @@ export default function UpdatesPage() {
 									},
 									{
 										key: 'target',
-										label: t('updates.target'),
-										children: data.task.component === 'caddy' ? <VersionText>Caddy {data.task.version}</VersionText> : (
+										label: t(data.task.component === 'decorations' ? 'updates.targetVersion' : 'updates.target'),
+										children: data.task.component === 'decorations' ? (
+											<VersionText>{t('updates.decorations')} {decorationVersion(data.task.version ?? '')}</VersionText>
+										) : data.task.component === 'caddy' ? <VersionText>Caddy {data.task.version}</VersionText> : (
 											<VersionBadge
 												version={displayVersion(
 													data.task.version ||
@@ -499,9 +509,9 @@ export default function UpdatesPage() {
 									{
 										key: 'phase',
 										label: t('updates.phase'),
-										children: t(`updates.phase.${data.task.phase}` as MessageKey)
+										children: taskPhase
 									},
-									{ key: 'result', label: t('updates.result'), children: data.task.error || '—' }
+									{ key: 'result', label: t('updates.result'), children: data.task.error || (decorationTask && data.task.status === 'succeeded' ? t('updates.decorationsReload') : '—') }
 								]}
 							/>
 						) : (

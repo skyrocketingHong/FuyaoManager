@@ -10,10 +10,13 @@ Deployment artifacts for the Fuyao management platform on the target server. The
 /srv/fuyao-admin/
 ├── current -> releases/<commit-sha>     # the deployed version
 ├── releases/<commit-sha>/               # program: binary + console + contracts
-├── ui/                                 # console pointer: current -> a release's frontend/dist, previous keeps the one before
 │   ├── fuyao-admin                      # linux/amd64 binary
 │   ├── frontend/                        # built React console (vite dist)
 │   └── contracts/                       # management HTTP and theme contracts
+├── ui/                                 # console pointer: current -> a release's frontend/dist, previous keeps the one before
+├── decorations/                        # optional, root-owned browser packages
+│   ├── current.json                     # absent when the bundled package is selected
+│   └── versions/<Y.M.P>/                # verified browser release
 ├── themes/<theme-id>/<version>/         # independent theme package, site/ and deps
 ├── static-page/                         # public page; no management bundle
 ├── backups/                             # access-restricted program/DB/config backups
@@ -24,7 +27,8 @@ Deployment artifacts for the Fuyao management platform on the target server. The
 │   └── releases/                        # frozen release dirs + per-site `current` pointer
 └── etc/
     ├── db.env                           # FUYAO_ADMIN_DATABASE_URL (mode 600)
-    └── config.env                       # remaining environment (mode 600)
+    ├── config.env                       # remaining environment (mode 600)
+    └── updater.json                     # root-owned supervisor configuration
 ```
 
 Program and data are separated: replacing `current` never touches content, releases, or the database.
@@ -123,13 +127,28 @@ fuyao-admin revoke-sessions --username fuyao
 
 ## Independent decoration releases
 
-Set `FUYAO_ADMIN_DECORATIONS_DIR=/srv/fuyao-admin/decorations` when enabling independent decoration updates. Use an operator-owned directory outside the console release tree, readable by the service and writable only by the release operator. The browser treats the installed modules as trusted same-origin application code. Keep site uploads and other user-writable content out of that directory.
+In **Platform updates** (`/updates`), **Decoration package** appears alongside **Caddy**. A platform administrator can check, install and roll back console decorations. The browser runs these files as trusted same-origin code. Keep them separate from site uploads and other user-writable data.
 
-After the one-time backend configuration and console update, use the FuyaoDecorations publish tool to install and activate a browser release.
+### Enable the supervisor once
 
-```sh
-node tools/publish-browser.mjs /srv/fuyao-admin/decorations browser-dist/27.4.1
-curl -fsS https://manager.fuyaoskyrocket.ing/decorations/current.json
-```
+1. Back up the application, supervisor, configuration and any existing decoration pointer and versions. Upgrade the backend, console and independent `fuyao-manager-updater` together. In the [supervisor configuration](./updater.example.json), `root` names the installation directory. The examples below use `/srv/fuyao-admin`.
+2. As root, create `<root>/decorations` and `<root>/decorations/versions` with mode `0755`. The installation root, both directories and any existing package files must be root-owned and unwritable by group or others. Check existing ownership and contents before adopting a directory. Do not use symbolic links or hard-linked files.
 
-The pointer should return the installed version. Use `node tools/publish-browser.mjs /srv/fuyao-admin/decorations --activate <previous-version>` with the actual prior version to roll back. Keep prior version directories for old tabs. A fresh tab reads the current pointer, and the console uses its bundled decorations if no usable release is available. Subsequent decoration activations need no console build or service restart.
+   ```sh
+   install -d -o root -g root -m 0755 /srv/fuyao-admin/decorations /srv/fuyao-admin/decorations/versions
+   ```
+
+3. Set the top-level field `"decorations": true` in the root-owned `<root>/etc/updater.json`. It defaults to `false`. In the [application environment](./config.example.env), point `FUYAO_ADMIN_DECORATIONS_DIR` at the same `<root>/decorations` directory. Give the service account read-only access. Keep the existing supervisor Unix socket.
+
+   ```dotenv
+   FUYAO_ADMIN_DECORATIONS_DIR=/srv/fuyao-admin/decorations
+   FUYAO_ADMIN_UPDATER_SOCKET=/run/fuyao-manager-updater/control.sock
+   ```
+
+4. Restart `fuyao-manager-updater.service` and `fuyao-admin.service` to load these settings. Check that **Decoration package** reports the running version or **Bundled**. If it reports that management is unavailable, check the supervisor version, configuration, directory permissions and socket.
+
+### Install or roll back
+
+Choose **Check decoration updates**. The supervisor checks the latest stable `vY.M.P` release from [skyrocketingHong/FuyaoDecorations](https://github.com/skyrocketingHong/FuyaoDecorations/releases). Confirm the running and target versions before choosing **Install decoration package** or **Roll back decoration package**. Follow the original task in **Tasks and logs** through verification. Reload open pages after a successful switch. Subsequent switches require no console build or service restart.
+
+Keep previous version directories for rollback and open tabs. The first rollback can return to the bundled package. See [package verification and recovery](../../docs/CI_UPDATES.md#decoration-package-updates) for the archive format, pointer checks and failure handling.

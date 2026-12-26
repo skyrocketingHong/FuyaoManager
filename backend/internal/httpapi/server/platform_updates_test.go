@@ -59,12 +59,21 @@ func TestPlatformUpdatesRequireFullAdministratorAndCSRF(t *testing.T) {
 	}
 	adminRequest(t, env.clientFor(restricted, restrictedCSRF), "POST", path, map[string]any{"action": "pin", "on": true}, 403)
 	adminRequest(t, env.clientFor(admin.token, ""), "POST", path, map[string]any{"action": "pin", "on": true}, 403)
+	for _, action := range []string{"check-decorations", "update-decorations", "rollback-decorations"} {
+		body := map[string]string{"action": action, "version": "27.4.1"}
+		adminRequest(t, env.clientFor(token, csrf), "POST", path, body, 403)
+		adminRequest(t, env.clientFor(restricted, restrictedCSRF), "POST", path, body, 403)
+		adminRequest(t, env.clientFor(admin.token, ""), "POST", path, body, 403)
+	}
 	if calls.Load() != 0 {
 		t.Fatal("unprivileged request reached root supervisor")
 	}
 	adminRequest(t, admin, "GET", path, nil, 200)
 	adminRequest(t, admin, "POST", path, map[string]any{"action": "pin", "on": true}, 200)
-	if calls.Load() != 2 {
+	for _, action := range []string{"check-decorations", "update-decorations", "rollback-decorations"} {
+		adminRequest(t, admin, "POST", path, map[string]string{"action": action, "version": "27.4.1"}, 200)
+	}
+	if calls.Load() != 5 {
 		t.Fatal("authorized request did not reach supervisor")
 	}
 	// Admission repeats the session validity check, even for a stale AuthSession.

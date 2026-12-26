@@ -308,3 +308,80 @@ it('compares complete product versions independently of build and CI provenance'
 	expect(displayVersion('27.10.0')).toBe('27.10');
 	expect(displayVersion('27.0.0-rc.1+01')).toBe('27.0.0-rc.1+01');
 });
+
+const decorations = {
+	current: '27.4.1', latest: '27.5.2', previous: '', canRollback: true, checkedAt: '2026-12-26T01:00:00Z'
+};
+
+it('checks and installs the exact decoration release after confirmation and shows the receipt', async () => {
+	const first = { ...initial(), decorations: { ...decorations, current: '', latest: '', checkedAt: '', canRollback: false } };
+	const checked = { ...first, decorations: { ...first.decorations, latest: decorations.latest, checkedAt: decorations.checkedAt } };
+	vi.mocked(service.readUpdates).mockResolvedValue(first);
+	vi.mocked(service.manageUpdates).mockImplementationOnce(async () => {
+		vi.mocked(service.readUpdates).mockResolvedValue(checked);
+		return checked;
+	});
+	mount();
+	await screen.findByText('Decoration package');
+	expect(screen.queryByText('Install decoration package')).toBeNull();
+	fireEvent.click(button('Check decoration updates'));
+	await screen.findByText('27.5.2');
+	expect(service.manageUpdates).toHaveBeenCalledWith({ action: 'check-decorations' });
+	fireEvent.click(button('Install decoration package'));
+	const dialog = await screen.findByRole('dialog', { name: 'Install decoration package' });
+	expect(within(dialog).getByText(/Bundled /)).toBeTruthy();
+	expect(within(dialog).getByText('27.5.2')).toBeTruthy();
+	expect(service.manageUpdates).toHaveBeenCalledTimes(1);
+	const installed: service.UpdateStatus = {
+		...checked, decorations: { ...decorations, current: '27.5.2' },
+		task: { id: 'decor-install', status: 'succeeded', phase: 'switching', component: 'decorations', version: '27.5.2', startedAt: '', commit: '' }
+	};
+	vi.mocked(service.manageUpdates).mockImplementationOnce(async () => {
+		vi.mocked(service.readUpdates).mockResolvedValue(installed);
+		return installed;
+	});
+	fireEvent.click(within(dialog).getByRole('button', { name: 'Install decoration package' }));
+	await screen.findByText('Reload the page to use the selected decoration package.');
+	expect(service.manageUpdates).toHaveBeenLastCalledWith({ action: 'update-decorations', currentVersion: '', version: '27.5.2' });
+	expect(service.manageUpdates).toHaveBeenCalledTimes(2);
+});
+
+it('allows returning from the first independent decoration package to the bundled renderer', async () => {
+	const status = { ...initial(), decorations };
+	vi.mocked(service.readUpdates).mockResolvedValue(status);
+	vi.mocked(service.manageUpdates).mockResolvedValue(status);
+	mount();
+	await screen.findByText('Decoration package');
+	fireEvent.click(button('Roll back decoration package'));
+	const dialog = await screen.findByRole('dialog', { name: 'Roll back decoration package' });
+	expect(within(dialog).getByText(/Bundled /)).toBeTruthy();
+	fireEvent.click(within(dialog).getByRole('button', { name: 'Roll back decoration package' }));
+	await waitFor(() => expect(service.manageUpdates).toHaveBeenCalledWith({
+		action: 'rollback-decorations', currentVersion: '27.4.1', version: ''
+	}));
+});
+
+it('does not switch decoration packages when the checked target or pin changes', async () => {
+	vi.mocked(service.readUpdates).mockResolvedValueOnce({ ...initial(), decorations }).mockResolvedValue({
+		...initial(), pinned: true, decorations: { ...decorations, latest: '27.5.3' }
+	});
+	mount();
+	await screen.findByText('Decoration package');
+	fireEvent.click(button('Install decoration package'));
+	const dialog = await screen.findByRole('dialog', { name: 'Install decoration package' });
+	fireEvent.click(within(dialog).getByRole('button', { name: 'Install decoration package' }));
+	await screen.findByText('Update source or running version changed. Check updates again.');
+	expect(service.manageUpdates).not.toHaveBeenCalled();
+});
+
+it('hides switching actions on an unmanaged installation and offers no downgrade', async () => {
+	const view = mount();
+	await screen.findByText(/To manage decoration packages/);
+	expect(screen.queryByText('Check decoration updates')).toBeNull();
+	view.unmount();
+	vi.mocked(service.readUpdates).mockResolvedValue({ ...initial(), decorations: { ...decorations, latest: '27.3.9', canRollback: false } });
+	mount();
+	await screen.findByText('27.3.9');
+	expect(screen.queryByText('Install decoration package')).toBeNull();
+	expect(screen.queryByText('Roll back decoration package')).toBeNull();
+});
