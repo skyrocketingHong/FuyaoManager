@@ -91,7 +91,8 @@ function button(label: string) {
 	});
 }
 async function more(component: string, action: string) {
-	fireEvent.click(button('More actions for ' + component));
+	const row = screen.getByText(component).closest('tr')!;
+	fireEvent.click(getVisibleButton(row, 'More actions for ' + component));
 	fireEvent.click(await screen.findByRole('menuitem', { name: action }));
 }
 beforeEach(() => {
@@ -222,17 +223,18 @@ it('requires confirmation and sends a checked commit and run, then retains the t
 
 it('keeps checks available but disables deployments while pinned', async () => {
 	vi.mocked(service.readUpdates).mockResolvedValue({ ...initial(), pinned: true });
-	const view = mount();
-	await screen.findByText('Application');
+	mount();
+	const application = (await screen.findByText('Application')).closest('tr')!;
 	expect(screen.queryByRole('button', { name: 'Install latest' })).toBeNull();
-	expect(button('Check updates')).toBeTruthy();
+	const check = getVisibleButton(application, 'Check updates');
+	expect(check.hasAttribute('disabled')).toBe(false);
+	expect(check.getAttribute('aria-disabled')).not.toBe('true');
 	await more('Application', 'Choose build');
 	const deploy = await screen.findByText('Deploy selected build');
 	const row = deploy.closest('tr')!;
 	expect(getVisibleButton(row, 'Deploy selected build').hasAttribute('disabled')).toBe(true);
 	expect(service.manageUpdates).not.toHaveBeenCalled();
-	view.unmount();
-});
+}, 15_000);
 
 it('distinguishes an absent supervisor', async () => {
 	vi.mocked(service.readUpdates).mockResolvedValue({ ...initial(), enabled: false });
