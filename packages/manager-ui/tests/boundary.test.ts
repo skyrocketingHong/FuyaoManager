@@ -42,3 +42,15 @@ describe('package self-containment boundary', () => {
 		}
 	});
 });
+
+it('ships every technology mask inline independently of the host CSS pipeline', () => {
+	const skin = 'theme/skins/navy-tech';
+	const css = readFileSync(join(root, 'dist', skin, 'ornaments.css'), 'utf8');
+	const directory = join(root, 'src', skin, 'svg');
+	const files = readdirSync(directory).filter(file => file.endsWith('.svg'));
+	expect(files.length).toBeGreaterThan(0);
+	for (const file of files) {
+		expect(css, file).toContain('data:image/svg+xml;base64,' + readFileSync(join(directory, file)).toString('base64'));
+	}
+	expect(css).not.toMatch(/url\(["']?\.\//);
+});

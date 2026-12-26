@@ -21,11 +21,11 @@
   to { transform: scaleX(1); opacity: 1; }
 }
 @media screen and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  /* Only the 10px header strip runs continuously. Card traces play once. */
-  .app-shell:not([data-signals-paused]):not(:has([data-decoration-stage][data-available][data-effects-paused])) .theme-rail-signal {
+  /* Pause both ambient elements together. The dial is bounded to a single 264px layer. */
+  :root:not([data-ui-reduced-motion]) .app-shell:not([data-signals-paused]):not(:has([data-decoration-stage][data-available][data-effects-paused])) .theme-rail-signal {
     animation: manager-tech-signal 4.8s linear infinite;
   }
-  [data-ui-skin="navy-tech"] .standard-card-glass::before {
+  :root:not([data-ui-reduced-motion])[data-ui-skin="navy-tech"] .standard-card-glass::before {
     content: "";
     position: absolute;
     inset: auto 0 0;
@@ -36,5 +36,50 @@
     pointer-events: none;
   }
 }
-:root[data-ui-reduced-motion] .app-shell .theme-rail-signal,
-:root[data-ui-reduced-motion] .standard-card-glass::before { animation: none; }
+@keyframes tech-dial-turn {
+  to { transform: rotate(360deg); }
+}
+@keyframes tech-preview-line {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes tech-key-glint {
+  from { background-position: -100% 0, center; }
+  to { background-position: 200% 0, center; }
+}
+@media screen and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  :root:not([data-ui-reduced-motion]) .ant-segmented-item-selected .skin-preview-trace {
+    stroke-dasharray: 1;
+    animation: tech-preview-line 420ms ease-out;
+  }
+  :root:not([data-ui-reduced-motion])[data-ui-skin="navy-tech"] .app-shell:not([data-signals-paused], [data-background]):not(:has([data-decoration-stage][data-available][data-effects-paused]))::after {
+    animation: tech-dial-turn 78s linear infinite;
+  }
+  :root:not([data-ui-reduced-motion])[data-ui-skin="navy-tech"] .ant-btn-primary:not(.ant-btn-dangerous, .safety-action, [disabled], [aria-disabled="true"], .ant-btn-loading):is(:hover, :focus-visible) {
+    animation: tech-key-glint 420ms ease-in-out;
+  }
+  :root:not([data-ui-reduced-motion])[data-ui-skin="navy-tech"] .numeric-readout-measurement {
+    transition: text-shadow 180ms ease-out;
+  }
+}
+@media screen and (hover: hover) and (forced-colors: none) {
+  [data-ui-skin="navy-tech"] .numeric-readout:hover .numeric-readout-measurement { text-shadow: var(--tech-luminous); }
+  [data-ui-skin="navy-tech"] :is(.standard-card, .table-panel-content):focus-within {
+    border-color: var(--tech-glint);
+  }
+}
+@media screen and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  :root[data-ui-skin="navy-tech"]:not([data-ui-reduced-motion]) .loading-state::before {
+    animation: tech-dial-turn 1.8s linear infinite;
+  }
+  :root[data-ui-skin="navy-tech"]:not([data-ui-reduced-motion]) :is(.standard-card-header, .ui-overlay-heading, .panel-heading)::after {
+    animation: manager-tech-trace 360ms ease-out;
+    transform-origin: right center;
+  }
+  :root[data-ui-skin="navy-tech"]:not([data-ui-reduced-motion]) .ant-btn[data-action-button]:not(.ant-btn-dangerous, .safety-action)::after {
+    transition: opacity 150ms ease-out;
+    opacity: .65;
+  }
+  :root[data-ui-skin="navy-tech"]:not([data-ui-reduced-motion]) .ant-btn[data-action-button]:is(:hover, :focus-visible)::after { opacity: 1; }
+  :root[data-ui-skin="navy-tech"]:not([data-ui-reduced-motion]) .ant-btn[data-action-button]:active::after { opacity: .25; }
+}

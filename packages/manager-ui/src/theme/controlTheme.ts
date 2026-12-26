@@ -50,7 +50,7 @@ export const selectConfig: ConfigProviderProps["select"] = {
 
 export function controlTheme(mode: PlatformThemeMode, v: PlatformThemeVariables, cssVar: boolean): ThemeConfig {
   const primary = v["--primary-fill"], selected = v["--accent"], text = v["--primary"];
-  const tech = mode === "dark" && v["--ui-skin"] === "navy-tech";
+  const tech = v["--ui-skin"] === "navy-tech";
   const skin = tech ? techControls(v) : undefined;
   return {
     algorithm: skin?.algorithm ?? (mode === "dark" ? theme.darkAlgorithm : theme.defaultAlgorithm),
@@ -102,7 +102,7 @@ export function controlTheme(mode: PlatformThemeMode, v: PlatformThemeVariables,
       Menu: { itemBg: v["--sidebar-bg"], subMenuItemBg: v["--sidebar-bg"], itemSelectedBg: selected, itemSelectedColor: text, itemHoverBg: v["--muted"] },
       ...skin?.components,
       Card: { headerBg: v["--card"] },
-      Segmented: { trackBg: v["--muted"], itemSelectedBg: selected, itemSelectedColor: text },
+      Segmented: { trackBg: v["--muted"], itemSelectedBg: selected, itemSelectedColor: text, ...skin?.components?.Segmented },
       Table: { headerBg: v["--surface-high"], borderColor: v["--border"], ...skin?.components?.Table },
       Button: { primaryColor: v["--primary-fill-foreground"], primaryShadow: "none", ...skin?.components?.Button },
     },

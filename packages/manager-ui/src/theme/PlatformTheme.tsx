@@ -27,9 +27,10 @@ export function PlatformTheme({ mode, variables, cssVar = false, scrollOverflowT
   const owned = useRef(new Set<string>());
   useLayoutEffect(() => {
     const root = document.documentElement;
-    root.classList.toggle("dark", mode === "dark");
-    root.style.colorScheme = mode;
-    const skin = variables["--ui-skin"] === "navy-tech" && mode === "dark" ? "navy-tech" : "standard";
+    const skin = variables["--ui-skin"] === "navy-tech" ? "navy-tech" : "standard";
+    const scheme = skin === "navy-tech" ? "dark" : mode;
+    root.classList.toggle("dark", scheme === "dark");
+    root.style.colorScheme = scheme;
     if (root.dataset.uiSkin !== skin) root.dataset.uiSkin = skin;
     root.toggleAttribute("data-ui-reduced-motion", reducedMotion);
     const next = { ...variables, ...extraVariables };

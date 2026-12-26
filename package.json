@@ -24,5 +24,6 @@
 		"ui:test": "npm --prefix packages/manager-ui test",
 		"ui:sync": "node scripts/sync-manager-ui.mjs",
 		"ui:check": "node scripts/sync-manager-ui.mjs --check"
-	}
+	},
+	"betaFrom": 15
 }

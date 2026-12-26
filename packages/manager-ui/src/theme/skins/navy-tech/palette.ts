@@ -1,9 +1,9 @@
 export const navy = {
-  background: "#07162c", sidebar: "#091e39", card: "#0e2848",
-  surface: "#133355", elevated: "#173c60", muted: "#1b426b",
-  canvas: "#091f38", grid: "#244563", stage: "#050e1c",
+  background: "#040e21", sidebar: "#071832", card: "#0b213e",
+  surface: "#102f50", elevated: "#143659", muted: "#193e63",
+  canvas: "#071b33", grid: "#245275", stage: "#030b17",
   foreground: "#eaf4ff", secondary: "#afc8e6",
-  border: "#295378", controlBorder: "#80abd2",
+  border: "#23547a", controlBorder: "#80abd2",
   good: "#51d6a2", warning: "#ffc363", danger: "#ff9ca4", info: "#80baff",
   accent: "#53d6ff", fill: "#126be8", hover: "#2370e8", outline: "#62b9f6", selected: "#124978",
   series: ["#4cc9ff", "#45e0c1", "#a78bfa", "#ffd166", "#7ea8ff", "#f58fc7", "#a4de75", "#ff9f66"],

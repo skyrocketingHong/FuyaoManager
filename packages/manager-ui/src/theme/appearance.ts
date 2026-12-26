@@ -52,11 +52,12 @@ export function readableColor(color: string, background: string, minimum = 4.5):
 const hexColor = (value: unknown): value is string => typeof value === "string" && /^#[\da-f]{6}$/i.test(value);
 
 export function platformThemeVariables(mode: PlatformThemeMode, accent?: string, skin: PlatformSkin = "standard", tint?: string | null) {
-  const tech = mode === "dark" && skin === "navy-tech";
+  const tech = skin === "navy-tech";
+  const dark = tech || mode === "dark";
   const recommended = tech && (!hexColor(accent) || accent.toLowerCase() === navy.accent);
   const color = hexColor(accent) ? accent : tech ? navy.accent : DEFAULT_PLATFORM_ACCENT;
   const p = tech ? techPalette(color.toLowerCase()) : palettes[mode];
-  const selected = recommended ? navy.selected : mixColor(p.card, color, mode === "dark" ? 0.16 : 0.1);
+  const selected = recommended ? navy.selected : mixColor(p.card, color, dark ? 0.16 : 0.1);
   const content = hexColor(tint) ? mixColor(p.background, tint, 0.1) : p.background;
   const surfaces = [selected, p.card, p.surface, p.elevated, p.muted, p.sidebar, p.background, content];
   if (tech) surfaces.push(mixColor(p.card, "#ffffff", 0.14));
@@ -71,7 +72,7 @@ export function platformThemeVariables(mode: PlatformThemeMode, accent?: string,
     "--foreground": p.foreground,
     "--card": p.card,
     "--primary": primaryText,
-    "--primary-foreground": mode === "dark" ? p.background : "#ffffff",
+    "--primary-foreground": dark ? p.background : "#ffffff",
     "--primary-fill": primary,
     "--primary-fill-hover": primaryHover,
     "--primary-border": recommended ? navy.outline : readable(color, 3),
@@ -110,7 +111,7 @@ export const platformThemeVariableNames = Object.keys(defaultPalettes.light) as 
 
 export function moduleThemeVariables(mode: PlatformThemeMode, supplied?: Record<string, string>, primary?: string): PlatformThemeVariables {
   // ASVS 2.2.1: the only non-color skin value allowed across the theme bridge is a built-in ID.
-  const tech = mode === "dark" && supplied?.["--ui-skin"] === "navy-tech";
+  const tech = supplied?.["--ui-skin"] === "navy-tech";
   const values = { ...(tech ? platformThemeVariables(mode, undefined, "navy-tech")
     : hexColor(primary) ? platformThemeVariables(mode, primary) : defaultPalettes[mode]) };
   for (const key of platformThemeVariableNames) {

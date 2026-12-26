@@ -1,0 +1,58 @@
+/* Light is concentrated at the active value or control. Never tint the actual
+   video, change a measured percentage or replace an alarm with the accent. */
+@media screen and (forced-colors: none) {
+  [data-ui-skin="navy-tech"] .status-tag {
+    box-shadow: inset 2px 0 var(--status-color), inset 0 0 8px color-mix(in srgb, var(--status-color) 8%, transparent);
+    border-color: color-mix(in srgb, var(--status-color) 42%, var(--card));
+  }
+  [data-ui-skin="navy-tech"] .numeric-readout-value {
+    font-variant-numeric: tabular-nums;
+    text-shadow: 0 0 8px var(--tech-hairline);
+  }
+  [data-ui-skin="navy-tech"] .numeric-readout-measurement {
+    background: linear-gradient(90deg, transparent, var(--tech-hairline)) right bottom / 100% 1px no-repeat;
+  }
+  [data-ui-skin="navy-tech"] .manager-progress-bar .ant-progress-rail {
+    background-color: var(--canvas);
+    box-shadow: inset 0 0 0 1px var(--border);
+  }
+  [data-ui-skin="navy-tech"] :is(.manager-progress-bar .ant-progress-track, .battery-gauge-fill) {
+    background-image: repeating-linear-gradient(90deg, transparent 0 8px, rgb(0 8 24 / 48%) 8px 10px);
+    box-shadow: inset 0 1px rgb(255 255 255 / 30%);
+  }
+  [data-ui-skin="navy-tech"] .data-table .ant-table-thead > tr > th {
+    background-image: linear-gradient(to bottom, var(--tech-wash), transparent 80%);
+    box-shadow: inset 0 -1px var(--tech-hairline);
+    color: var(--tech-ink);
+  }
+  [data-ui-skin="navy-tech"] .data-table .ant-table-tbody > tr:is(.ant-table-row-selected, :hover) > td:first-child {
+    box-shadow: inset 3px 0 var(--primary);
+  }
+  [data-ui-skin="navy-tech"] :is(.ant-modal-container, .ant-popover-container, .ant-select-dropdown, .ant-dropdown-menu, .ant-drawer-section) {
+    box-shadow: inset 0 0 0 1px var(--tech-hairline), inset 0 2px var(--panel-highlight), 0 12px 38px rgb(0 5 18 / 52%);
+    background-image: linear-gradient(120deg, var(--tech-wash), transparent 42%);
+  }
+  [data-ui-skin="navy-tech"] .ant-btn-primary:not(.ant-btn-dangerous, .safety-action, [disabled], [aria-disabled="true"], .ant-btn-loading) {
+    background-image: linear-gradient(116deg, transparent 15%, rgb(255 255 255 / 15%) 45%, transparent 70%),
+      linear-gradient(180deg, transparent, rgb(0 0 0 / 16%));
+    background-size: 48% 100%, 100% 100%;
+    background-position: -100% 0, center;
+    background-repeat: no-repeat;
+  }
+  [data-ui-skin="navy-tech"] :is(.topbar-tab-indicator, .ant-segmented:not(.ant-segmented-disabled) .ant-segmented-item-selected) {
+    box-shadow: inset 0 -2px var(--primary), inset 0 0 10px var(--tech-wash);
+    color: var(--primary);
+  }
+  [data-ui-skin="navy-tech"] :is(.ant-input-outlined, .ant-picker-outlined, .ant-input-number-outlined, .ant-select-outlined):focus-within:not([class*="status-error"], [class*="status-warning"]) {
+    background-image: linear-gradient(90deg, var(--tech-wash), transparent);
+  }
+  [data-ui-skin="navy-tech"] .platform-chart {
+    background: linear-gradient(180deg, transparent 55%, var(--tech-wash));
+  }
+  [data-ui-skin="navy-tech"] .ui-readings {
+    background-image: linear-gradient(90deg, var(--tech-hairline), transparent 75%);
+    background-position: left bottom;
+    background-size: 100% 1px;
+    background-repeat: no-repeat;
+  }
+}

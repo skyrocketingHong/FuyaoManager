@@ -1,4 +1,5 @@
-import { cp, mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
+import { readFileSync } from 'node:fs';
+import { mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { dirname, join, relative, resolve } from 'node:path';
@@ -42,7 +43,14 @@ async function copyStyles(fromDir) {
 		else if (entry.name.endsWith('.css')) {
 			const target = join(dist, relative(src, full));
 			await mkdir(dirname(target), { recursive: true });
-			await cp(full, target);
+			// Nested CSS imports can be flattened by the host before URL resolution.
+			// Keep each trusted skin mask self-contained, including in sandboxed driver pages.
+			const css = await readFile(full, 'utf8');
+			const bundled = css.replace(/url\("\.\/svg\/([a-z0-9-]+\.svg)"\)/g, (_, file) => {
+				const svg = readFileSync(join(fromDir, 'svg', file));
+				return 'url("data:image/svg+xml;base64,' + svg.toString('base64') + '")';
+			});
+			await writeFile(target, bundled);
 		}
 	}
 }

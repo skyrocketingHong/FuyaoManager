@@ -8,9 +8,9 @@
 
 ## 管理界面皮肤
 
-通过 `manager-ui/forms` 的 `SkinPicker` 选择深色皮肤。将 `platformThemeVariables(mode, accent, skin, contentTint)` 的结果传给 `PlatformTheme`。可选皮肤为标准深色 `standard` 和科技深蓝 `navy-tech`。浅色模式保留标准配色。省略强调色即可使用深蓝推荐色，无需删除已保存的自定义颜色。控件主题 `controlTheme` 和局部预览使用同一组变量。主题组件设置根节点的 `.dark` 类、明暗模式及 `data-ui-skin`。隔离文档用 `moduleThemeVariables` 校验完整快照，在本地应用解析后的皮肤。主题通道仅接收内置标识、六位十六进制颜色和受限动效参数。偏好及权限由宿主管理。
+通过 `manager-ui/forms` 的 `SkinPicker` 选择商务或科技。将 `platformThemeVariables(mode, accent, skin, contentTint)` 的结果传给 `PlatformTheme`。商务（`standard`）支持浅色和深色。科技（`navy-tech`）固定深色，宿主锁定深浅模式并单独记住商务偏好。控件主题 `controlTheme` 和局部预览使用同一组变量。主题组件设置根节点的 `.dark` 类、明暗模式及 `data-ui-skin`。隔离文档用 `moduleThemeVariables` 校验完整快照，在本地应用解析后的皮肤。主题通道仅接收内置标识、六位十六进制颜色和受限动效参数。偏好及权限由宿主管理。
 
-给 `SkinPicker` 传入 `accent` 和 `onAccentChange`，可选冰蓝、青绿、星紫、琥珀金、银灰或自定义色。科技配色与标准强调色分开保存。顶栏引入 `manager-ui/operationbar` 的 `ThemeRail`。控制期间外壳设置 `data-signals-paused`。减少动态时保留静态线条。标准色板在 `src/theme/skins/standard/`。科技深蓝的色板、控件、图表、顶栏线条、表面与动效在 `src/theme/skins/navy-tech/`。第三方代码出处见[许可说明](NOTICE.md)。
+给 `SkinPicker` 传入 `accent` 和 `onAccentChange`，可选冰蓝、青绿、星紫、琥珀金、银灰或自定义色。科技配色与商务强调色分开保存。顶栏引入 `manager-ui/operationbar` 的 `ThemeRail`。控制期间外壳设置 `data-signals-paused`。减少动态时保留静态线条。商务色板在 `src/theme/skins/standard/`。科技的色板、控件、图表、顶栏线条、表面与动效在 `src/theme/skins/navy-tech/`。第三方代码出处见[许可说明](NOTICE.md)。
 
 ## 统一控件
 

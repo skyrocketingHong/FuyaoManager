@@ -1,0 +1,76 @@
+/* Ambient field, registration marks and a cropped instrument dial. All layers
+   stay behind the workspace, with no input or per-frame canvas callbacks. */
+@media screen and (forced-colors: none) {
+  [data-ui-skin="navy-tech"] {
+    --tech-field:
+      radial-gradient(ellipse 62% 48% at 50% -8%, var(--tech-halo), transparent),
+      radial-gradient(ellipse 45% 60% at 98% 88%, var(--tech-wash), transparent),
+      radial-gradient(circle, var(--tech-hairline) .8px, transparent 1.1px),
+      radial-gradient(circle, var(--tech-glint) .7px, transparent 1.2px),
+      linear-gradient(to right, var(--tech-grid) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--tech-grid) 1px, transparent 1px);
+  }
+  [data-ui-skin="navy-tech"] .app-shell { isolation: isolate; }
+  [data-ui-skin="navy-tech"] :is(.app-shell:not([data-background]), .auth-screen, .login-page) {
+    background-image: var(--tech-field);
+    background-position: center top, center, 0 0, 83px 51px, 24px 24px, 24px 24px;
+    background-size: auto, auto, 48px 48px, 223px 173px, 48px 48px, 48px 48px;
+  }
+  [data-ui-skin="navy-tech"] .shell-main > .workspace-surface > .shell-content {
+    background-color: color-mix(in srgb, var(--content-surface) 70%, transparent);
+  }
+  [data-ui-skin="navy-tech"] :is(.app-shell:not([data-background], [data-signals-paused]), .auth-screen, .login-page)::before {
+    content: "";
+    position: fixed;
+    z-index: -1;
+    inset: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(circle at 95% 21%, transparent 0 115px, var(--tech-hairline) 116px, transparent 117px 135px, var(--tech-hairline) 136px, transparent 137px 191px, var(--tech-grid) 192px, transparent 193px),
+      radial-gradient(circle at 16% 96%, transparent 0 164px, var(--tech-hairline) 165px, transparent 166px 184px, var(--tech-grid) 185px, transparent 186px);
+    opacity: .58;
+  }
+  [data-ui-skin="navy-tech"] .app-shell:not([data-background], [data-signals-paused])::after {
+    content: "";
+    position: fixed;
+    z-index: -1;
+    left: calc(95% - 132px);
+    top: calc(21% - 132px);
+    width: 264px;
+    height: 264px;
+    pointer-events: none;
+    border-radius: 50%;
+    background: conic-gradient(from 28deg, transparent 27%, var(--tech-glint) 35%, transparent 35.5% 79%, var(--tech-glint) 85%, transparent 85.5%),
+      repeating-conic-gradient(var(--tech-hairline) 0deg .55deg, transparent .6deg 4deg);
+    mask-image: radial-gradient(closest-side, transparent 90%, black 91% 97%, transparent 98%);
+  }
+  [data-ui-skin="navy-tech"] .sidebar-panel {
+    background-image: linear-gradient(180deg, var(--tech-wash), transparent 24% 74%, var(--tech-wash)),
+      linear-gradient(180deg, transparent, var(--tech-hairline) 23% 78%, transparent);
+    background-size: 100% 100%, 1px 100%;
+    background-position: top, right;
+    background-repeat: no-repeat;
+  }
+  [data-ui-skin="navy-tech"] :is(.sidebar-selection, .sidebar-actions .sidebar-row[aria-current], .sidebar-navigation:not([data-selection-indicator]) .sidebar-link[aria-current="page"]) {
+    box-shadow: var(--navigation-indicator);
+    background-image: linear-gradient(102deg, var(--tech-hairline), transparent 76%),
+      repeating-linear-gradient(115deg, transparent 0 4px, var(--tech-hairline) 4px 6px);
+    background-position: left, right 6px center;
+    background-size: 100% 100%, 12px 12px;
+    background-repeat: no-repeat;
+  }
+  [data-ui-skin="navy-tech"] :is(.sidebar-link, .sidebar-row)[aria-current] {
+    color: var(--primary);
+    text-shadow: var(--tech-luminous);
+  }
+  [data-ui-skin="navy-tech"] .topbar {
+    background-image: linear-gradient(90deg, transparent, var(--tech-hairline) 25%, transparent 45% 55%, var(--tech-hairline) 75%, transparent);
+    background-size: 100% 1px;
+    background-repeat: no-repeat;
+    background-position: bottom;
+  }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  [data-ui-skin="navy-tech"] .shell-main > .workspace-surface > .shell-content { background-color: var(--content-surface); }
+  [data-ui-skin="navy-tech"] .app-shell::before, [data-ui-skin="navy-tech"] .app-shell::after { display: none; }
+}

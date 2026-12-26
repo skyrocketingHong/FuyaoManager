@@ -2,7 +2,7 @@ import { memo, useEffect, useMemo, useRef } from "react";
 import { Area, Column, Line } from "@ant-design/plots";
 import { theme } from "antd";
 import { Temporal } from "../core/time/temporal";
-import { techSeries, techChart, techChartEnter } from "../theme/skins/navy-tech/chart";
+import { techSeries, techChart, techChartEnter, techFill } from "../theme/skins/navy-tech/chart";
 import "./chart.css";
 
 /** 时间轴接受带时区时间或 Unix 毫秒。点按展示顺序传入，null 和 segmentStart 可标记缺测。 */
@@ -116,6 +116,10 @@ export const PlatformChart = memo(function PlatformChart({
   const { token } = theme.useToken();
   const colors = useChartColors();
   const chartTheme = useMemo(() => techChart(token), [token]);
+  const seriesColors = useMemo(() => series.map((line, i) => line.color ?? chartSeriesColor(colors, i)), [series, colors]);
+  const fill = useMemo(() => chartTheme && type !== "line"
+    ? techFill(new Map(series.map((line, i) => [line.id, seriesColors[i]])), type, token.colorBgContainer)
+    : undefined, [chartTheme, series, seriesColors, type, token.colorBgContainer]);
   const container = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const node = container.current;
@@ -163,12 +167,14 @@ export const PlatformChart = memo(function PlatformChart({
     {data.length ? <Chart theme={chartTheme} autoFit clip containerStyle={{ height: "100%", minWidth: 0 }}
       data={data} xField="time" yField="level" colorField="curve"
       {...(type === "column" ? { group: series.length > 1 } : { seriesField: "segment" })}
-      scale={{ color: { domain: series.map(line => line.id), range: series.map((line, i) => line.color ?? chartSeriesColor(colors, i)) },
+      scale={{ color: { domain: series.map(line => line.id), range: seriesColors },
         x: categories ? { type: "band" } : { type: "linear", tickCount: compact ? 3 : 6, ...(range && { domain: [range.from, range.until], nice: false }) },
         y: relative ? { domain: [0, 100], nice: false } : { nice: true, zero: type !== "line", tickCount: compact ? 3 : 6 } }}
+      {...(chartTheme && type === "column" && { style: { fill, radiusTopLeft: 3, radiusTopRight: 3 } })}
+      {...(chartTheme && type === "area" && { style: { fill, fillOpacity: .45 }, line: { style: { lineWidth: 2 } } })}
       {...(type === "line" && {
         style: { lineWidth: compact ? 1.8 : 2.4, lineJoin: "round" },
-        point: { size: data.length < 48 ? 2.8 : 1.1, style: { lineWidth: 0 } },
+        point: { size: data.length < 48 ? 2.8 : 1.1, style: chartTheme && data.length < 48 ? { lineWidth: 1, stroke: token.colorBgContainer } : { lineWidth: 0 } },
       })}
       axis={{ x: { ...(xAxis === "time" && { labelFormatter: (v: number) => axisTime.format(Number(v)) }),
           labelFill: token.colorTextSecondary, labelAutoHide: true },

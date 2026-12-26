@@ -31,7 +31,13 @@ export function ThemeRail() {
     aria-hidden="true" focusable="false" stroke="currentColor">
     <metadata>{notice}</metadata>
     <polyline vectorEffect="non-scaling-stroke" opacity=".44" points={circuit} />
-    <polyline className="theme-rail-signal" pathLength="100" points={circuit} strokeWidth="1.6" strokeDasharray="6 94" />
+    <polyline className="theme-rail-signal" pathLength="100" points={circuit} strokeWidth="3.5"
+      opacity=".22" strokeDasharray="9 91" />
+    <polyline className="theme-rail-signal" pathLength="100" points={circuit} strokeWidth="1.5"
+      strokeDasharray=".45 .45 4 95.1" />
+    <path d="M25 5h89m772 0h89" strokeDasharray="1 4" opacity=".55" />
+    <path d="M438 3h30l5 3h54l5-3h30" opacity=".55" fill="none" />
+    <path d="M493 6l7-4 7 4-7 3z" fill="currentColor" />
     <path d="M300 8H700" vectorEffect="non-scaling-stroke" opacity=".7" />
     <path d="M202 7h44M754 7h44" strokeWidth="2" strokeDasharray="5 3" />
     <path d="M267 6l3-2 3 2-3 2zM717 6l3-2 3 2-3 2z" fill="currentColor" />

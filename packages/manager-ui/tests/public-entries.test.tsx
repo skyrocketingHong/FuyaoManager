@@ -1,3 +1,4 @@
+import { techFill } from '../src/theme/skins/navy-tech/chart';
 import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import * as root from '../src/index';
@@ -44,7 +45,9 @@ it('preserves navy roles across isolated documents and clears overrides on a liv
 	const navy = platformThemeVariables('dark', undefined, 'navy-tech');
 	expect(theme.moduleThemeVariables('dark', navy, navy['--primary-fill'])).toEqual(navy);
 	expect(theme.moduleThemeVariables('dark', { '--ui-skin': 'invalid' })['--ui-skin']).toBe('standard');
-	expect(platformThemeVariables('light', undefined, 'navy-tech')).toEqual(platformThemeVariables('light'));
+	expect(platformThemeVariables('light', undefined, 'navy-tech')).toEqual(navy);
+	expect(theme.moduleThemeVariables('light', navy)).toEqual(navy);
+	expect(platformThemeVariables('light', undefined, 'standard')['--background']).not.toBe(navy['--background']);
 	for (const cssVar of [true, false]) {
 		const token = root.theme.getDesignToken(theme.controlTheme('dark', navy, cssVar));
 		expect(token.colorPrimary).toBe(navy['--primary-fill']);
@@ -52,8 +55,10 @@ it('preserves navy roles across isolated documents and clears overrides on a liv
 		expect(token).toHaveProperty('managerSkin', 'navy-tech');
 		expect(theme.contrastRatio(token.colorLink, token.colorPrimaryBg)).toBeGreaterThanOrEqual(4.5);
 	}
-	const view = render(<PlatformTheme mode="dark" variables={navy} extraVariables={{ '--temporary': '1' }}>A</PlatformTheme>);
+	const view = render(<PlatformTheme mode="light" variables={navy} extraVariables={{ '--temporary': '1' }}>A</PlatformTheme>);
 	expect(document.documentElement.dataset.uiSkin).toBe('navy-tech');
+	expect(document.documentElement.style.colorScheme).toBe('dark');
+	expect(document.documentElement.classList.contains('dark')).toBe(true);
 	view.rerender(<PlatformTheme mode="light" variables={platformThemeVariables('light')}>B</PlatformTheme>);
 	expect(document.documentElement.dataset.uiSkin).toBe('standard');
 	expect(document.documentElement.style.getPropertyValue('--temporary')).toBe('');
@@ -83,4 +88,11 @@ it('renders the licensed signal rail only under the technology skin', () => {
 	expect(view.container.querySelector('.theme-rail metadata')?.textContent).toContain('DataV-Team');
 	view.rerender(<PlatformTheme mode="dark" variables={platformThemeVariables('dark')}><root.ThemeRail /></PlatformTheme>);
 	expect(view.container.querySelector('.theme-rail')).toBeNull();
+});
+
+it('uses the plot series identity for the gradient, preserving a custom data color', () => {
+	const colors = new Map([['current', '#53d6ff'], ['limit', 'hsl(10, 70%, 55%)']]);
+	const fill = techFill(colors, 'column', '#0b213e');
+	expect(fill({ curve: 'current' })).toContain('#53d6ff 6%');
+	expect(fill({ curve: 'limit' })).toBe(colors.get('limit'));
 });
