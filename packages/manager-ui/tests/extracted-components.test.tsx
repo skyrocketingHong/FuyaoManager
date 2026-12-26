@@ -282,3 +282,21 @@ describe('shared immersive and compact controls', () => {
 		expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('0');
 	});
 });
+
+it('sorts the complete local data before paging and clamps a shorter result', () => {
+  const rows = [{ value: 10 }, { value: 1 }, { value: 4 }];
+  const table = (data: typeof rows) => <DriverTable rows={data} pageSize={1} label="Measurements"
+    rowKey={row => row.value} empty="Empty" columns={[{ key: 'reading', title: 'Reading',
+      dataIndex: 'value', render: (_, row, index) => row.value + '/' + index }]} />;
+  const { container, rerender } = render(table(rows));
+  const cell = () => container.querySelector('tbody td')?.textContent;
+  expect(cell()).toBe('10/0');
+  fireEvent.click(screen.getByText('2'));
+  expect(cell()).toBe('1/1');
+  fireEvent.click(screen.getByRole('button', { name: 'Reading' }));
+  expect(cell()).toBe('1/1');
+  fireEvent.click(screen.getByText('3'));
+  expect(cell()).toBe('10/0');
+  rerender(table(rows.slice(1)));
+  expect(cell()).toBe('4/1');
+});

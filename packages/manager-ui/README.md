@@ -14,6 +14,8 @@ Use `Panel layout="overlay"` above media or maps. Pass `open`, `toggle` and `lab
 
 The control groups stylesheet includes scoped variants for measured sliders, calendar grids, category and detail rows, inline actions and transparent hit areas. Use the overlay stylesheet for large touch controls over imagery. Static login themes embed the shared `styles/login-controls.css` fragments during synchronization so they remain usable without external styles or a runtime connection.
 
+Set `DriverTable.pageSize` for a complete local list to sort before pagination. For server paging pass only the current rows, disable client sorting and use a controlled `Pagination`.
+
 ## Installation
 
 Download `manager-ui-Y.M.P.tgz` and `SHA256SUMS` from the same `manager-ui-vY.M.P` release. In their directory, replace `Y.M.P` with the selected version and verify the checksum before installation.
