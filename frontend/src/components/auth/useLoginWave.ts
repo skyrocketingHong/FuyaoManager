@@ -1,5 +1,5 @@
 import { useEffect, useRef, type MouseEvent } from 'react';
-import type { LoginWavePointer } from './loginWave';
+import type { LoginWavePointer } from 'manager-ui/motion/loginWave';
 
 let engine: typeof import('./loginWave') | undefined;
 

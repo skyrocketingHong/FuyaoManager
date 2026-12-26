@@ -13,17 +13,17 @@
 import { describe, expect, it, vi, afterEach, beforeEach } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import zh from '../../../../../frontend/src/lib/i18n/locales/zh-CN.json';
-import { auroraCycleMs } from '../../../../../deploy/fuyao-admin/static-page/aurora-painter.js';
+import { auroraCycleMs } from 'manager-ui/motion/aurora-painter';
 
 const mocks = vi.hoisted(() => ({ paint: vi.fn() }));
 // The painter is replaced so the frames the component draws can be counted.
-vi.mock('../../../../../deploy/fuyao-admin/static-page/aurora-painter.js', async (importOriginal) => ({
-	...(await importOriginal<typeof import('../../../../../deploy/fuyao-admin/static-page/aurora-painter.js')>()),
+vi.mock('manager-ui/motion/aurora-painter', async (importOriginal) => ({
+	...(await importOriginal<typeof import('manager-ui/motion/aurora-painter')>()),
 	createAuroraPainter: vi.fn(() => mocks.paint)
 }));
 
-const [{ default: AuthAurora }, { default: AuthLayout }, { setLocale }] = await Promise.all([
-	import('../../../../../frontend/src/components/auth/AuthAurora'),
+const [{ LoginAurora }, { default: AuthLayout }, { setLocale }] = await Promise.all([
+	import('manager-ui/motion/LoginAurora'),
 	import('../../../../../frontend/src/components/auth/AuthLayout'),
 	import('../../../../../frontend/src/lib/i18n/index')
 ]);
@@ -123,9 +123,9 @@ afterEach(() => {
 	Reflect.deleteProperty(document, 'hidden');
 });
 
-describe('AuthAurora', () => {
+describe('LoginAurora', () => {
 	it('paints one still frame and requests no frames while motion is off', () => {
-		render(<AuthAurora moving={false} />);
+		render(<LoginAurora className="auth-aurora" moving={false} />);
 		const canvas = document.querySelector('canvas')!;
 		expect(resizes).toHaveLength(1);
 		expect(observe).toHaveBeenCalledWith(canvas);
@@ -139,7 +139,7 @@ describe('AuthAurora', () => {
 	});
 
 	it('keeps the canvas at most 720px on its long side', () => {
-		render(<AuthAurora moving={false} />);
+		render(<LoginAurora className="auth-aurora" moving={false} />);
 		const canvas = document.querySelector('canvas')!;
 
 		// A large screen: 0.375 of 1920 is 720.
@@ -155,7 +155,7 @@ describe('AuthAurora', () => {
 	});
 
 	it('plays while moving and continues the same loop across pause and resume', () => {
-		const view = render(<AuthAurora moving />);
+		const view = render(<LoginAurora className="auth-aurora" moving />);
 		reportSize(800, 600);
 		// The first frame is painted at once, then frames are requested.
 		expect(mocks.paint).toHaveBeenCalledTimes(1);
@@ -168,13 +168,13 @@ describe('AuthAurora', () => {
 		act(() => runFrames(1100));
 		expect(mocks.paint).toHaveBeenLastCalledWith(100 / auroraCycleMs);
 
-		view.rerender(<AuthAurora moving={false} />);
+		view.rerender(<LoginAurora className="auth-aurora" moving={false} />);
 		expect(frames.size).toBe(0);
 		expect(cancelFrame).toHaveBeenCalled();
 		expect(mocks.paint).toHaveBeenCalledTimes(3);
 
 		// Resuming keeps the existing observation and phase.
-		view.rerender(<AuthAurora moving />);
+		view.rerender(<LoginAurora className="auth-aurora" moving />);
 		expect(observe).toHaveBeenCalledTimes(1);
 		expect(mocks.paint).toHaveBeenLastCalledWith(100 / auroraCycleMs);
 		expect(frames.size).toBe(1);
@@ -185,7 +185,7 @@ describe('AuthAurora', () => {
 	});
 
 	it('stops while the tab is hidden and continues when it is shown', () => {
-		render(<AuthAurora moving />);
+		render(<LoginAurora className="auth-aurora" moving />);
 		reportSize(800, 600);
 		act(() => runFrames(1000));
 		act(() => runFrames(1200));
@@ -204,8 +204,20 @@ describe('AuthAurora', () => {
 		expect(mocks.paint).toHaveBeenLastCalledWith(200 / auroraCycleMs);
 	});
 
+	it('stops drawing while the canvas is collapsed and resumes the same frame when visible', () => {
+		render(<LoginAurora moving />);
+		reportSize(800, 600);
+		act(() => runFrames(100));
+		act(() => runFrames(300));
+		reportSize(0, 0);
+		expect(frames.size).toBe(0);
+		reportSize(800, 600);
+		expect(frames.size).toBe(1);
+		expect(mocks.paint).toHaveBeenLastCalledWith(200 / auroraCycleMs);
+	});
+
 	it('ignores an empty size and cleans up on unmount', () => {
-		const view = render(<AuthAurora moving />);
+		const view = render(<LoginAurora className="auth-aurora" moving />);
 		const canvas = document.querySelector('canvas')!;
 		reportSize(0, 0);
 		expect(mocks.paint).not.toHaveBeenCalled();
@@ -224,7 +236,7 @@ describe('AuthAurora', () => {
 
 	it('shows only the sky when there is no 2D context', () => {
 		getContext.mockReturnValue(null);
-		render(<AuthAurora moving />);
+		render(<LoginAurora className="auth-aurora" moving />);
 		reportSize(800, 600);
 		expect(document.querySelector('.auth-aurora canvas')).not.toBeNull();
 		expect(mocks.paint).not.toHaveBeenCalled();
@@ -285,4 +297,40 @@ describe('AuthLayout', () => {
 		expect(screen.queryByRole('button', { name: zh['auth.pauseMotion'] })).toBeNull();
 		expect(screen.queryByRole('button', { name: zh['auth.resumeMotion'] })).toBeNull();
 	});
+});
+
+it('reveals each wrapped heading line once and cancels all text effects when motion stops', async () => {
+	const { LoginHeading, LoginCaption } = await import('manager-ui/motion/LoginText');
+	const prototype = HTMLElement.prototype;
+	const original = Object.getOwnPropertyDescriptor(prototype, 'animate');
+	const cancel = vi.fn();
+	const animate = vi.fn(() => ({ cancel, finished: new Promise(() => {}) }));
+	Object.defineProperty(prototype, 'animate', { configurable: true, value: animate });
+	vi.spyOn(prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 300, 80));
+	const nativeStyle = window.getComputedStyle;
+	vi.spyOn(window, 'getComputedStyle').mockImplementation((element) => {
+		const style = nativeStyle(element);
+		style.lineHeight = '40px';
+		return style;
+	});
+	const content = (moving: boolean) => (
+		<>
+			<h1><LoginHeading value="Console" moving={moving} /></h1>
+			<p><LoginCaption value="Manage sites" moving={moving} /></p>
+		</>
+	);
+	try {
+		const view = render(content(true));
+		const copies = view.container.querySelector('[aria-hidden="true"]');
+		expect(copies?.childElementCount).toBe(2);
+		expect(view.container.querySelector('p')?.textContent).toBe('Manage sites');
+		expect(animate).toHaveBeenCalledTimes(5);
+		view.rerender(content(false));
+		expect(cancel).toHaveBeenCalledTimes(5);
+		expect(copies?.childElementCount).toBe(0);
+		expect(view.container.querySelector('h1')?.textContent).toBe('Console');
+	} finally {
+		if (original) Object.defineProperty(prototype, 'animate', original);
+		else Reflect.deleteProperty(prototype, 'animate');
+	}
 });

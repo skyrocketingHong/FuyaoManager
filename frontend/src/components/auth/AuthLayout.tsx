@@ -7,22 +7,24 @@
  * stays still from the start and the control is left out.
  */
 import { useState, type ReactNode } from 'react';
-import AuthAurora from './AuthAurora';
+import { LoginAurora } from 'manager-ui/motion/LoginAurora';
+import { LoginCaption, LoginHeading } from 'manager-ui/motion/LoginText';
 import { t } from '../../lib/i18n/index';
 import { useReducedMotion } from '../../lib/ui/useReducedMotion';
 
 export default function AuthLayout({ children }: { children: ReactNode }) {
 	const reduced = useReducedMotion();
 	const [paused, setPaused] = useState(false);
+	const moving = !reduced && !paused;
 	return (
 		<main className="auth-screen auth-layout" data-motion-paused={paused && !reduced ? '' : undefined}>
 			<div className="auth-atmosphere" aria-hidden="true">
-				<AuthAurora moving={!reduced && !paused} />
+				<LoginAurora className="auth-aurora" moving={moving} />
 			</div>
 			<div className="auth-layout-inner">
 				<header className="auth-identity">
-					<h1>FuyaoManager</h1>
-					<p>{t('auth.workspace')}</p>
+					<h1><LoginHeading value="FuyaoManager" moving={moving} /></h1>
+					<p><LoginCaption value={t('auth.workspace')} moving={moving} /></p>
 				</header>
 				<div className="auth-stack">{children}</div>
 			</div>
