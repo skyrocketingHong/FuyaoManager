@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { App as AntApp } from 'antd';
 import { ApiError } from '../../../../../frontend/src/lib/api/client';
 import * as content from '../../../../../frontend/src/lib/api/content';
 import { setLocale } from '../../../../../frontend/src/lib/i18n/index';
-import AMapSettings from '../../../../../frontend/src/pages/appearance/AMapSettings';
+import AMapSettings from '../../../../../frontend/src/pages/integrations/AMapSettings';
 
 // The snapshot object must stay stable between calls: a fresh object every
 // time sends useSyncExternalStore into an endless redraw.
@@ -32,9 +33,9 @@ const stored = {
 };
 function mount() {
 	return render(
-		<AntApp>
-			<AMapSettings />
-		</AntApp>
+		<RouterProvider router={createMemoryRouter([{
+			path: '/', element: <AntApp><AMapSettings /></AntApp>
+		}])} />
 	);
 }
 beforeEach(() => {

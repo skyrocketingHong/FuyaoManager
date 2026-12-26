@@ -1,56 +1,54 @@
 /**
- * Model access: the chat model the console calls for the AI actions (photo
- * captions, article drafts). Nothing is preset; the administrator names
- * the API format, the base URL and the model, and the API key stays on
- * the backend, write-only. The configuration lives in the platform
- * library's site.yaml behind an If-Match save.
+ * Platform AMap keys: the browser key and service host that the platform
+ * Places page and the builds of sites on platform sources use. They live in
+ * the platform library's site.yaml behind an If-Match save. The security
+ * code is write-only: the form reports whether one is stored and sends it
+ * only when the administrator typed a replacement.
  */
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Alert, Button, Input, Select, Space } from 'antd';
+import { Alert, Button, Input, Modal, Space } from 'antd';
 import { RetryButton } from 'manager-ui/buttons';
 import { Panel } from 'manager-ui/cards';
 import { PageLoading, StatusTag } from 'manager-ui/indicators';
+import AMapFrame from '../../components/AMapFrame';
 import Trans from '../../components/i18n/Trans';
 import { ApiError, isTemporaryReadFailure } from '../../lib/api/client';
-import { getPlatformAI, putPlatformAI, testPlatformAI, type PlatformAI } from '../../lib/api/content';
+import { getPlatformAMap, putPlatformAMap, type PlatformAMap } from '../../lib/api/content';
 import { apiErrorKey } from '../../lib/i18n/errors';
 import { t, type MessageKey } from '../../lib/i18n/index';
 import { sessionSnapshot, subscribeSession } from '../../lib/session';
+import { useUnsavedGuard } from '../../lib/editing/useUnsavedGuard';
 import { useFeedback } from '../../lib/ui/feedback';
 
-const formats = ['openai', 'anthropic'] as const;
-type Format = (typeof formats)[number] | '';
-
-export default function ModelSettings() {
+export default function AMapSettings() {
 	const session = useSyncExternalStore(subscribeSession, sessionSnapshot);
 	const feedback = useFeedback();
-	const [current, setCurrent] = useState<PlatformAI | null>(null);
-	const [format, setFormat] = useState<Format>('');
-	const [baseUrl, setBaseUrl] = useState('');
-	const [model, setModel] = useState('');
-	const [keyInput, setKeyInput] = useState('');
+	const [current, setCurrent] = useState<PlatformAMap | null>(null);
+	const [browserKey, setBrowserKey] = useState('');
+	const [serviceHost, setServiceHost] = useState('');
+	const [securityInput, setSecurityInput] = useState('');
 	const [etag, setEtag] = useState<string | null>(null);
 	const [errorKey, setErrorKey] = useState<MessageKey | null>(null);
 	const [writeError, setWriteError] = useState<MessageKey | null>(null);
 	const [conflict, setConflict] = useState(false);
 	const [saving, setSaving] = useState(false);
-	const [testing, setTesting] = useState(false);
+	const [testOpen, setTestOpen] = useState(false);
 	const epoch = useRef(0);
 	const editable = session.user?.platformRole === 'admin';
 
+	// Only platform administrators reach the endpoint at all.
 	const load = useCallback(async () => {
 		if (!editable) return;
 		const my = ++epoch.current;
 		setErrorKey(null);
 		try {
-			const { data, etag: header } = await getPlatformAI();
+			const { data, etag: header } = await getPlatformAMap();
 			if (my !== epoch.current) return;
 			setCurrent(data);
 			setEtag(header);
-			setFormat((formats.includes(data.format as (typeof formats)[number]) ? data.format : '') as Format);
-			setBaseUrl(data.baseUrl);
-			setModel(data.model);
-			setKeyInput('');
+			setBrowserKey(data.browserKey);
+			setServiceHost(data.serviceHost);
+			setSecurityInput('');
 			setConflict(false);
 			setWriteError(null);
 		} catch (error) {
@@ -69,7 +67,9 @@ export default function ModelSettings() {
 
 	const dirty =
 		current !== null &&
-		(format !== (current.format || '') || baseUrl !== current.baseUrl || model !== current.model || keyInput !== '');
+		(browserKey !== current.browserKey || serviceHost !== current.serviceHost || securityInput !== '');
+
+	useUnsavedGuard(editable && (dirty || saving));
 
 	async function save() {
 		if (!current || etag === null || saving || conflict) return;
@@ -77,24 +77,22 @@ export default function ModelSettings() {
 		setSaving(true);
 		setWriteError(null);
 		try {
-			const saved = await putPlatformAI(
+			const saved = await putPlatformAMap(
 				{
-					format,
-					baseUrl: baseUrl.trim(),
-					model: model.trim(),
-					// The key is write-only: send it only when the user typed one.
-					...(keyInput !== '' ? { apiKey: keyInput } : {})
+					browserKey,
+					serviceHost,
+					// The code is write-only: send it only when the user typed one.
+					...(securityInput !== '' ? { securityCode: securityInput } : {})
 				},
 				etag
 			);
 			if (my !== epoch.current) return;
 			setCurrent(saved);
 			setEtag(`"${saved.digest}"`);
-			setFormat((formats.includes(saved.format as (typeof formats)[number]) ? saved.format : '') as Format);
-			setBaseUrl(saved.baseUrl);
-			setModel(saved.model);
-			setKeyInput('');
-			feedback.success(t('settings.ai.saved'));
+			setBrowserKey(saved.browserKey);
+			setServiceHost(saved.serviceHost);
+			setSecurityInput('');
+			feedback.success(t('settings.amap.saved'));
 		} catch (error) {
 			if (my !== epoch.current) return;
 			if (error instanceof ApiError && error.code === 'precondition_failed') setConflict(true);
@@ -104,42 +102,28 @@ export default function ModelSettings() {
 		}
 	}
 
-	async function test() {
-		if (!etag || !current?.model || !current.baseUrl || dirty || testing || saving || conflict) return;
-		const my = epoch.current;
-		setTesting(true);
-		setWriteError(null);
-		try {
-			await testPlatformAI(etag);
-			if (my === epoch.current) feedback.success(t('settings.ai.testPassed'));
-		} catch (error) {
-			if (my !== epoch.current) return;
-			if (error instanceof ApiError && error.code === 'precondition_failed') setConflict(true);
-			else setWriteError(apiErrorKey(error) ?? 'error.generic');
-		} finally {
-			setTesting(false);
-		}
-	}
-
 	if (!editable) return null;
 
 	const missing = errorKey === 'error.notFound';
 	return (
 		<Panel flush={false}
-			title={t('settings.ai.title')}
+			title={t('settings.amap.title')}
 			actions={
 				current ? (
 					<Space>
-						<Button loading={testing} disabled={dirty || saving || conflict || !current.model || !current.baseUrl} onClick={() => void test()}>
+						<Button disabled={dirty || saving || conflict || !current.browserKey} onClick={() => setTestOpen(true)}>
 							{t('settings.testSaved')}
 						</Button>
-						<Button type="primary" loading={saving} disabled={!dirty || conflict || testing} onClick={() => void save()}>
+						<Button type="primary" loading={saving} disabled={!dirty || conflict} onClick={() => void save()}>
 							<Trans text={t('common.save')} />
 						</Button>
 					</Space>
 				) : null
 			}
 		>
+			<Modal open={testOpen} destroyOnHidden title={t('settings.amap.test')} footer={null} onCancel={() => setTestOpen(false)}>
+				{current && testOpen && <AMapFrame mapKey={current.browserKey} title={t('settings.amap.test')} className="" mode="album" points={[]} onMarker={() => undefined} />}
+			</Modal>
 			{errorKey && (
 				<Alert
 					type="error"
@@ -168,50 +152,37 @@ export default function ModelSettings() {
 					}}
 				>
 					<label className="field">
-						<span className="field-label">{t('settings.ai.format')}</span>
-						<Select<Format>
-							aria-label={t('settings.ai.format')}
-							value={format}
+						<span className="field-label">{t('config.amapKey')}</span>
+						<Input
+							value={browserKey}
+							maxLength={128}
 							disabled={saving}
-							options={[
-								{ value: '', label: t('settings.ai.formatNone') },
-								...formats.map((value) => ({ value, label: t(`settings.ai.format.${value}`) }))
-							]}
-							onChange={setFormat}
+							onChange={(event) => setBrowserKey(event.target.value)}
 						/>
 					</label>
 					<label className="field">
-						<span className="field-label">{t('settings.ai.baseUrl')}</span>
+						<span className="field-label">{t('config.amapServiceHost')}</span>
 						<Input
-							value={baseUrl}
+							value={serviceHost}
 							maxLength={512}
-							placeholder="https://api.example.com/v1"
+							placeholder="https://…/_AMapService"
 							disabled={saving}
-							onChange={(event) => setBaseUrl(event.target.value)}
-						/>
-					</label>
-					<label className="field">
-						<span className="field-label">{t('settings.ai.model')}</span>
-						<Input
-							value={model}
-							maxLength={200}
-							disabled={saving}
-							onChange={(event) => setModel(event.target.value)}
+							onChange={(event) => setServiceHost(event.target.value)}
 						/>
 					</label>
 					<label className="field">
 						<span className="field-label">
-							{t('settings.ai.apiKey')} {current.apiKeySet && <StatusTag kind="info">{t('config.securitySet')}</StatusTag>}
+							{t('config.securityCode')} {current.amapSecurityCodeSet && <StatusTag kind="info">{t('config.securitySet')}</StatusTag>}
 						</span>
 						<Input.Password
-							value={keyInput}
-							maxLength={512}
+							value={securityInput}
+							maxLength={128}
 							disabled={saving}
 							placeholder={t('config.securityPlaceholder')}
-							onChange={(event) => setKeyInput(event.target.value)}
+							onChange={(event) => setSecurityInput(event.target.value)}
 						/>
 					</label>
-					<p className="subtle section-caption">{t('settings.ai.caption')}</p>
+					<p className="subtle section-caption">{t('settings.amap.caption')}</p>
 				</form>
 			)}
 		</Panel>

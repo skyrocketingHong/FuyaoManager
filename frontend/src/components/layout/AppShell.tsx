@@ -41,7 +41,7 @@ import { allowSitePage } from '../../lib/navigation/workspace';
 const navIcons: Partial<Record<string, IconName>> = {
 	api: 'code2',
 	themes: 'palette',
-	appearance: 'monitor',
+	integrations: 'monitor',
 	users: 'usersRound',
 	logs: 'scrollText',
 	server: 'panelsTopLeft',

@@ -108,6 +108,7 @@ vi.mock('../../../frontend/src/pages/sites/SitesPage', async () => {
 vi.mock('../../../frontend/src/pages/themes/ThemesCatalogPage', () => ({ default: () => <div>page-themes</div> }));
 vi.mock('../../../frontend/src/pages/users/UsersPage', () => ({ default: () => <div>page-users</div> }));
 vi.mock('../../../frontend/src/pages/logs/LogsPage', () => ({ default: () => <div>page-logs</div> }));
+vi.mock('../../../frontend/src/pages/integrations/IntegrationsPage', () => ({ default: () => <div>page-integrations</div> }));
 vi.mock('../../../frontend/src/pages/appearance/AppearancePage', () => ({ default: () => <div>page-appearance</div> }));
 vi.mock('../../../frontend/src/pages/api-reference/ApiPage', () => ({ default: () => <div>page-api</div> }));
 vi.mock('../../../frontend/src/pages/sites/[siteId]/SiteDetailPage', () => ({ default: () => <div>page-overview</div> }));
@@ -508,6 +509,7 @@ describe('sidebar shell', () => {
 
 	it.each([
 		['/users', 'page-users', 'nav.users'],
+		['/integrations?tab=ai', 'page-integrations', 'nav.integrations'],
 		['/logs', 'page-logs', 'nav.logs']
 	])('allows administrators at %s', async (path, marker, title) => {
 		renderAt(path);
@@ -517,7 +519,7 @@ describe('sidebar shell', () => {
 		);
 	});
 
-	it.each(['/users', '/logs', '/server', '/server?tab=images', '/caddy'])(
+	it.each(['/users', '/integrations?tab=ai', '/updates', '/logs', '/server', '/server?tab=images', '/caddy'])(
 		'blocks a member deep link to %s and hides management menus',
 		async (path) => {
 			mockSession = { ...mockSession, user: { ...alice, platformRole: 'member' } };
@@ -527,7 +529,8 @@ describe('sidebar shell', () => {
 			expect(screen.queryByText('page-logs')).toBeNull();
 			expect(screen.queryByRole('link', { name: zh['nav.users'] })).toBeNull();
 			expect(screen.queryByRole('link', { name: zh['nav.logs'] })).toBeNull();
-			expect(screen.getByRole('link', { name: zh['nav.appearance'] })).toBeDefined();
+			expect(screen.queryByRole('link', { name: zh['nav.integrations'] })).toBeNull();
+			expect(screen.queryByRole('link', { name: zh['nav.appearance'] })).toBeNull();
 		}
 	);
 
@@ -552,7 +555,7 @@ describe('sidebar shell', () => {
 		expect(document.querySelector('.sidebar-location')).toBeNull();
 		expect(screen.queryByText(zh['nav.sites'])).toBeNull();
 		expect(screen.getByRole('link', { name: zh['nav.themesCatalog'] }).querySelector('[data-icon="palette"]')).not.toBeNull();
-		expect(screen.getByRole('link', { name: zh['nav.appearance'] }).querySelector('[data-icon="monitor"]')).not.toBeNull();
+		expect(screen.getByRole('link', { name: zh['nav.integrations'] }).querySelector('[data-icon="monitor"]')).not.toBeNull();
 		const home = screen.getByText(zh['nav.platformHome']).closest('a');
 		expect(home).not.toBeNull();
 		expect(home?.getAttribute('aria-current')).toBe('page');

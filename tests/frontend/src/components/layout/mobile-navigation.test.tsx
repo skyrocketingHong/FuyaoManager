@@ -405,7 +405,8 @@ it('keeps site links and current page visible in the rail and filters admin-only
 	expect(screen.queryByRole('link', { name: zh['nav.logs'] })).toBeNull();
 	expect(screen.queryByRole('link', { name: zh['nav.server'] })).toBeNull();
 	expect(screen.queryByRole('link', { name: zh['nav.caddyApps'] })).toBeNull();
-	expect(screen.getByRole('link', { name: zh['nav.appearance'] })).toBeDefined();
+	expect(screen.queryByRole('link', { name: zh['nav.integrations'] })).toBeNull();
+	expect(screen.queryByRole('link', { name: zh['nav.appearance'] })).toBeNull();
 });
 
 it('plays a navigation icon motion once per activation and returns to rest', async () => {

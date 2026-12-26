@@ -19,6 +19,7 @@ import { initTimePreferences, subscribeTime, timeSnapshot } from './lib/time/ind
 import LoginPage from './pages/login/LoginPage';
 import BindPasskeyPage from './pages/register-passkey/BindPasskeyPage';
 import AccountSettingsPage from './pages/account/AccountSettingsPage';
+import IntegrationsPage from './pages/integrations/IntegrationsPage';
 import AppearancePage from './pages/appearance/AppearancePage';
 import UsersPage from './pages/users/UsersPage';
 import LogsPage from './pages/logs/LogsPage';
@@ -89,6 +90,7 @@ const pageByNavId: Record<string, ComponentType> = {
 	'site.releases': SiteDeploymentPage,
 	account: AccountSettingsPage,
 	appearance: AppearancePage,
+	integrations: IntegrationsPage,
 	users: UsersPage,
 	logs: LogsPage,
 	updates: UpdatesPage,

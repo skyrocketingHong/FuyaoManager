@@ -131,11 +131,12 @@ export const navItems: readonly NavItem[] = [
 		adminOnly: true
 	},
 	{
-		id: 'appearance',
-		path: '/appearance',
+		id: 'integrations',
+		path: '/integrations',
 		scope: 'platform',
 		group: 'administration',
-		titleKey: 'nav.appearance'
+		titleKey: 'nav.integrations',
+		adminOnly: true
 	},
 	{
 		id: 'logs',
@@ -151,6 +152,14 @@ export const navItems: readonly NavItem[] = [
 		scope: 'platform',
 		group: 'administration',
 		titleKey: 'nav.api'
+	},
+	{
+		id: 'appearance',
+		path: '/appearance',
+		scope: 'platform',
+		group: 'platform',
+		titleKey: 'nav.appearance',
+		menu: false
 	},
 	// The account settings page lives outside the sidebar menus: it is
 	// reached from the account dropdown.

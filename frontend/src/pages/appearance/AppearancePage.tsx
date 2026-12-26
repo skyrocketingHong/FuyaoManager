@@ -3,13 +3,14 @@ import { useId, useSyncExternalStore } from 'react';
 import { Button, ColorPicker, Segmented, Select, Slider, Switch } from 'antd';
 import { ActionButton } from 'manager-ui/buttons';
 import { Panel } from 'manager-ui/cards';
-import { ViewSwitchLabel, usePageHeader } from 'manager-ui/forms';
+import { PageTabs, ViewSwitchLabel, usePageHeader } from 'manager-ui/forms';
 import Icon from '../../components/icons/Icon';
 import { useNarrowSidebar } from '../../components/layout/sidebarMode';
 import DateTimeSettings from './DateTimeSettings';
 import DecorationSettings from './DecorationSettings';
-import AMapSettings from './AMapSettings';
-import ModelSettings from './ModelSettings';
+import { Link } from 'react-router-dom';
+import { sessionSnapshot, subscribeSession } from '../../lib/session';
+import { queryChoice, usePageQuery } from '../../lib/navigation/query';
 import { t } from '../../lib/i18n/index';
 import {
 	defaultTimePreferences,
@@ -100,12 +101,25 @@ export default function AppearancePage() {
 			{t('appearance.reset')}
 		</ActionButton>
 	);
-	const inHeader = usePageHeader({ actions: reset });
+	const admin = useSyncExternalStore(subscribeSession, sessionSnapshot).user?.platformRole === 'admin';
+	const [params, setParams] = usePageQuery();
+	const tab = queryChoice(params, 'tab', ['appearance', 'time', 'decorations'], 'appearance');
+	const tabs = <PageTabs ariaLabel={t('nav.appearance')} value={tab}
+		options={[
+			{ value: 'appearance', label: t('appearance.interface') },
+			{ value: 'time', label: t('datetime.title') },
+			{ value: 'decorations', label: t('appearance.decorations') }
+		]}
+		onChange={(value) => setParams({ tab: value === 'appearance' ? null : value })} />;
+	const actions = tab === 'decorations'
+		? admin && <Link to="/updates">{t('updates.updatePackLink')}</Link>
+		: reset;
+	const inHeader = usePageHeader({ leading: tabs, actions });
 
 	return (
 		<div className="page-stack appearance-page">
-			{!inHeader && <div className="table-panel-header">{reset}</div>}
-			<Panel flush={false} title={t('appearance.interface')}>
+			{!inHeader && <div className="table-panel-header">{tabs}{actions}</div>}
+			{tab === 'appearance' && <Panel flush={false}>
 				<div className="appearance-settings">
 					<div className="appearance-setting">
 						<span id={modeLabel} className="appearance-setting-label">
@@ -228,11 +242,9 @@ export default function AppearancePage() {
 						</div>
 					)}
 				</div>
-			</Panel>
-			<DateTimeSettings />
-			<DecorationSettings />
-			<AMapSettings />
-			<ModelSettings />
+			</Panel>}
+			{tab === 'time' && <DateTimeSettings />}
+			{tab === 'decorations' && <DecorationSettings />}
 		</div>
 	);
 }
