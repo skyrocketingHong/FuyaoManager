@@ -77,6 +77,13 @@ function Harness() {
 // surface around it. Anything else measures as jsdom's default zero box.
 function rectFor(element: Element) {
 	const classes = (element.getAttribute('class') ?? '').split(/\s+/);
+	if (classes.includes('version-capsule')) {
+		return new DOMRect(6, 520, element.closest('.sidebar-version--compact') ? 40 : 192, 38);
+	}
+	if (classes.includes('status-popover')) return new DOMRect(6, 416, 240, 96);
+	if (classes.includes('status-popover-surface')) {
+		return new DOMRect(visibleSurface.left, visibleSurface.top, visibleSurface.width, visibleSurface.height);
+	}
 	const { left, top, width, height } = classes.includes('topbar-version')
 		? capsuleBounds
 		: classes.includes('version-popover-surface')
@@ -173,6 +180,7 @@ beforeEach(() => {
 
 afterEach(() => {
 	cleanup();
+	vi.unstubAllGlobals();
 	vi.restoreAllMocks();
 	Reflect.deleteProperty(Element.prototype, 'animate');
 });
@@ -335,10 +343,10 @@ describe('VersionPopover', () => {
 describe('PlatformVersion (library StatusPopover capsule)', () => {
 	const response = { data: { version: '1.2.3', commit: 'abcdef0123' }, etag: null };
 
-	function renderVersion() {
+	function renderVersion(compact = false) {
 		render(
 			<ConfigProvider theme={{ token: { motion: false } }}>
-				<PlatformVersion />
+				<PlatformVersion compact={compact} />
 			</ConfigProvider>
 		);
 	}
@@ -348,6 +356,91 @@ describe('PlatformVersion (library StatusPopover capsule)', () => {
 		apiRequest.mockReturnValueOnce(new Promise<typeof response>((done) => { resolve = done; }));
 		return () => resolve(response);
 	}
+
+	function installSidebarMotion() {
+		installAnimate();
+		vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(800);
+		vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(600);
+		visibleSurface = { ...detailsSize, left: 6, top: 416 };
+		return deferVersion();
+	}
+
+	it.each([
+		['mouse', false, 240, 160],
+		['touch', true, 300, 210],
+		['keyboard', true, 180, 120]
+	] as const)('opens upward from the actual sidebar trigger and closes with %s timing', async (input, compact, enter, exit) => {
+		installSidebarMotion();
+		renderVersion(compact);
+		const button = capsule();
+		const activate = () => {
+			if (input !== 'keyboard') fireEvent.pointerDown(button, { pointerType: input });
+			fireEvent.click(button, { detail: input === 'keyboard' ? 0 : 1 });
+		};
+		activate();
+		await waitFor(() => expect(animations).toHaveLength(2));
+		const [surface, body] = animations;
+		const start = `translate(${(compact ? 20 : 96) * (1 - 0.93)}px, ${96 * (1 - 0.93) + 6}px) scale(0.93, 0.93)`;
+		expect(surface.keyframes[0]).toMatchObject({ transform: start, opacity: 0 });
+		expect(surface.options).toMatchObject({ duration: enter, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+		expect(button.style.getPropertyValue('--version-duration')).toBe(`${enter}ms`);
+		expect(body.keyframes[0]).toMatchObject({ transform: 'translateY(4px)', opacity: 0 });
+		expect(body.options).toMatchObject({ duration: enter, easing: 'ease-out' });
+		expect(body.options.delay).toBeUndefined();
+		expect(dialog()!.querySelector('.status-popover-joint')).toBeNull();
+		expect(surface.target.hasAttribute('data-status-popover-panel')).toBe(false);
+		await act(async () => surface.finish());
+		if (input === 'keyboard') fireEvent.keyDown(dialog()!, { key: 'Escape' });
+		else activate();
+		await waitFor(() => expect(animations).toHaveLength(4));
+		expect(animations[2].options).toMatchObject({ duration: exit, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' });
+		expect(animations[2].keyframes.at(-1)).toMatchObject({ transform: start, opacity: 0 });
+		expect(animations[3].options.duration).toBe(exit * 0.7);
+		expect(animations[3].keyframes[1]).toMatchObject({ opacity: 0 });
+		expect(document.activeElement).toBe(button);
+	});
+
+	it('reverses the sidebar surface and text from the displayed frame without reopening a stale transition', async () => {
+		const finishAbortedRequest = installSidebarMotion();
+		const finishRetry = deferVersion();
+		renderVersion();
+		const button = capsule();
+		fireEvent.click(button, { detail: 1 });
+		await waitFor(() => expect(animations).toHaveLength(2));
+		const [surface, body] = animations;
+		// jsdom does not apply WAAPI transforms. Supply the same frame to layout and computed style.
+		vi.stubGlobal('DOMMatrixReadOnly', class { a = 0.96875; d = 0.96875; e = 4; f = 9; });
+		visibleSurface = { left: 10, top: 425, width: 232.5, height: 93 };
+		Object.assign((surface.target as HTMLElement).style, { transform: 'matrix(0.96875, 0, 0, 0.96875, 4, 9)', opacity: '0.6' });
+		(body.target as HTMLElement).style.opacity = '0.25';
+		fireEvent.click(button, { detail: 1 });
+		expect(surface.cancel).toHaveBeenCalled();
+		fireEvent.click(button, { detail: 1 });
+		expect(animations[2].cancel).toHaveBeenCalled();
+		for (const index of [2, 4]) {
+			expect(animations[index].keyframes[0]).toMatchObject({ opacity: 0.6, transform: 'translate(4px, 9px) scale(0.96875, 0.96875)' });
+			expect(animations[index + 1].keyframes[0]).toMatchObject({ opacity: 0.25, transform: 'translateY(3px)' });
+		}
+		await act(async () => {
+			animations[2].finish();
+			finishAbortedRequest();
+		});
+		expect(button.getAttribute('aria-expanded')).toBe('true');
+		expect(document.activeElement).toBe(dialog());
+		expect(dialog()!.querySelector('[aria-busy="true"]')).not.toBeNull();
+		await act(async () => finishRetry());
+		expect(dialog()!.textContent).toContain(response.data.commit);
+	});
+
+	it('uses only a short fade for the sidebar when motion is reduced', async () => {
+		installSidebarMotion();
+		reduceMotion(true);
+		renderVersion();
+		fireEvent.click(capsule());
+		await waitFor(() => expect(animations).toHaveLength(1));
+		expect(animations[0].options.duration).toBe(120);
+		expect(animations[0].keyframes).toEqual([{ opacity: 0 }, { opacity: 1 }]);
+	});
 
 	it('loads the running service version inside the shared capsule popover on open', async () => {
 		const finish = deferVersion();
@@ -363,9 +456,15 @@ describe('PlatformVersion (library StatusPopover capsule)', () => {
 		expect(capsule()).toBe(trigger);
 		expect(dialog()).not.toBeNull();
 		expect(dialog()!.querySelector('[aria-busy="true"]')).not.toBeNull();
+		expect(dialog()!.querySelectorAll('.status-trigger-wave > i')).toHaveLength(4);
+		const commit = dialog()!.querySelector('.version-commit');
+		expect(commit?.closest('[aria-hidden="true"]')).toBeTruthy();
 
 		await act(async () => { finish(); });
 		expect(dialog()!.querySelector('[aria-busy="false"]')).not.toBeNull();
+		expect(dialog()!.querySelector('.status-trigger-wave')).toBeNull();
+		expect(dialog()!.querySelector('.version-commit')).toBe(commit);
+		expect(commit?.textContent).toBe(response.data.commit);
 		expect(dialog()!.textContent).toContain(buildNumber);
 		expect(dialog()!.textContent).toContain('abcdef0123');
 		expect(dialog()!.textContent).toContain('1.2.3');

@@ -84,6 +84,8 @@ The exposed left corners of right-hand drawers follow the clearance from the lef
 
 Both platforms place a `StatusPopover` below the account button in the sidebar and use `placement="topLeft"` to open details upward. The expanded sidebar keeps the source label and the 52px rail hides it. Center the version in monospace, with the larger year above the smaller remaining digits. For `27.12.9`, the lines read `27` and `12.9`. Center a lone year on one line. Ellipsize long lines, keeping the full version in the accessible name and details. Toggling details leaves the trigger text and layout unchanged.
 
+The console reuses the [version popover motion](../packages/manager-ui/src/motion/pillBounds.ts). The button surface extends 2px on each side. The panel scales uniformly around the midpoint of the horizontal overlap with the button and moves up 6px. Its contents fade in while moving up 4px and fade out over the first 70% of closing. Opening and closing take 240/160ms with a mouse, 300/210ms on touch, and 180/120ms with a keyboard. Reduced motion uses a 120ms fade. On first load, a four-bar indicator occupies the space reserved for the service version and commit. The loaded values fade into place.
+
 Click, Enter or Space toggles details, and Escape closes and restores focus to the trigger. The details show the console build number plus the running service version and commit (fetched from `GET /api/v1/version` on first open and cached; failures show version unknown and retry on reopen). [StatusPopover](../packages/manager-ui/src/operationbar/StatusPopover.tsx) · [PlatformVersion](../frontend/src/components/layout/PlatformVersion.tsx)
 
 ## Source mapping

@@ -84,6 +84,8 @@ API 参考页使用折叠列表，展开的接口可通过 URL 分享。详情�
 
 两个平台在侧栏账号按钮下方使用 `StatusPopover`，设置 `placement="topLeft"` 让详情向上展开。展开档保留来源，52px 图标栏隐藏来源。版本号用等宽字体，上行放大年度段，下行以较小字号显示其余部分。例如 `27.12.9` 上行显示 `27`，下行显示 `12.9`。只有年度段时单行居中。超长内容按行省略，可访问名称与详情保留完整版本。开合详情时按钮文字与排布保持不变。
 
+管理台复用[版本浮层动效](../packages/manager-ui/src/motion/pillBounds.ts)。胶囊底板向两侧各舒展 2px。详情面板以按钮和面板水平重叠区域的中点为锚，等比放大并向上移动 6px。正文同步上移 4px 淡入，收起时在前 70% 的时间内淡出。鼠标展开和收起分别用 240ms、160ms，触屏用 300ms、210ms，键盘用 180ms、120ms。开启减少动态效果后仅做 120ms 淡变。首次加载在详情内显示四条波形，为服务版本和提交标识预留位置，数据返回后原位淡入。
+
 点击胶囊或按 Enter、空格键展收详情，Esc 收起并归还焦点到触发按钮。详情内容保持管理台版本构建号、运行服务版本与提交（首次展开请求 `GET /api/v1/version` 并缓存结果，失败显示版本未知并在重开时重试）。[StatusPopover](../packages/manager-ui/src/operationbar/StatusPopover.tsx) · [PlatformVersion](../frontend/src/components/layout/PlatformVersion.tsx)
 
 ## 源码对应关系

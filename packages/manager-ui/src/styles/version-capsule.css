@@ -10,6 +10,8 @@
   min-inline-size: 0;
 }
 .sidebar-version .version-capsule {
+  --version-radius: 19px;
+  isolation: isolate;
   box-sizing: border-box;
   inline-size: 100%;
   min-inline-size: 0;
@@ -20,11 +22,45 @@
   padding-inline: var(--space-2, 8px);
   padding-block: 2px;
   font-size: var(--text-caption, 12px);
-  background: var(--surface-high);
-  border-color: var(--control-border);
-  border-radius: 999px;
+  background: transparent;
+  border-color: transparent;
+  border-radius: var(--version-radius);
+  corner-shape: round;
 }
-.sidebar-version .version-capsule:hover { background: var(--accent); }
+/* Only the painted surface moves. Keep text, hit target and popover anchor fixed. */
+.sidebar-version .version-capsule::before {
+  content: "";
+  position: absolute;
+  inset: -1px 1px;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--surface-high);
+  border: 1px solid var(--control-border);
+  border-radius: inherit;
+}
+.sidebar-version .version-capsule:is(:focus-visible, [aria-expanded="true"])::before {
+  background: var(--surface-elevated, var(--card));
+  border-color: color-mix(in srgb, var(--primary) 32%, var(--control-border));
+}
+@media (hover: hover) {
+  .sidebar-version .version-capsule:hover:not(:disabled, [aria-expanded="true"])::before {
+    background: var(--accent);
+    border-color: color-mix(in srgb, var(--primary) 20%, var(--control-border));
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sidebar-version .version-capsule::before {
+    transition-property: left, right, border-radius, background-color, border-color;
+    transition-duration: var(--version-duration, 160ms);
+    transition-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+  }
+  .sidebar-version .version-capsule[aria-expanded="true"]::before {
+    inset-inline: -1px;
+    border-start-start-radius: calc(var(--version-radius) - 6px);
+    border-start-end-radius: calc(var(--version-radius) - 6px);
+    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
 .sidebar-version .version-capsule > span {
   min-inline-size: 0;
   overflow: hidden;
@@ -49,13 +85,13 @@
 .sidebar-version--compact {
   padding-inline: 2px;
 }
+@media (pointer: coarse) {
+  .sidebar-version .version-capsule { --version-radius: 22px; min-block-size: 44px; }
+}
 .sidebar-version--compact .version-capsule {
+  --version-radius: var(--surface-radius-md, 12px);
   gap: 0;
   padding-inline: 2px;
-  border-radius: var(--surface-radius-md, 12px);
 }
 /* Ant Design's click wave inserts a holder before the label. */
 .sidebar-version--compact .version-capsule > span:not(.version-text) { display: none; }
-@media (pointer: coarse) {
-  .sidebar-version .version-capsule { min-block-size: 44px; }
-}

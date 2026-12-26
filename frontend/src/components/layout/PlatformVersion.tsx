@@ -14,7 +14,7 @@ export default function PlatformVersion({ compact = false, admin = false }: { co
 	const [open, setOpen] = useState(false);
 	const [runtime, setRuntime] = useState<RuntimeVersion>();
 	const [failed, setFailed] = useState(false);
-	const loading = open && !runtime && !failed;
+	const pending = !runtime && !failed;
 
 	useEffect(() => {
 		if (!open || runtime) return;
@@ -42,20 +42,30 @@ export default function PlatformVersion({ compact = false, admin = false }: { co
 				label={t('common.versionDetails', { version })}
 				content={
 					<div className="version-popover-content">
-						<div className="version-facts" aria-busy={loading}>
+						<div className="version-facts" aria-busy={open && pending}>
 							<span>
 								{t('updates.appLabel')} <VersionText>{version} ({buildNumber})</VersionText>
 							</span>
-							{runtime ? (
-								<>
-									<span>
-										{t('updates.backendLabel')} <VersionText>{displayVersion(runtime.version)}{runtime.buildNumber && ` (${runtime.buildNumber})`}</VersionText>
+							<div className="version-runtime" role="status">
+								{pending && (
+									<span className="version-loading">
+										<span className="status-trigger-wave" aria-hidden="true"><i /><i /><i /><i /></span>
+										{t('common.loading')}
 									</span>
-									<VersionText>{runtime.commit}</VersionText>
-								</>
-							) : (
-								<span>{t(failed ? 'updates.versionUnknown' : 'common.loading')}</span>
-							)}
+								)}
+								<div className="version-result" aria-hidden={pending}>
+									<span>
+										{failed && t('updates.versionUnknown')}
+										{runtime && (
+											<>
+												{t('updates.backendLabel')}{' '}
+												<VersionText>{displayVersion(runtime.version)}{runtime.buildNumber && ` (${runtime.buildNumber})`}</VersionText>
+											</>
+										)}
+									</span>
+									<VersionText className="version-commit">{runtime?.commit ?? ''}</VersionText>
+								</div>
+							</div>
 						</div>
 						{admin && <Link to="/updates" onClick={() => setOpen(false)}>{t('nav.updates')}</Link>}
 					</div>

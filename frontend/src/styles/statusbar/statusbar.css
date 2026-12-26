@@ -300,3 +300,29 @@
 	overflow: auto;
 	overscroll-behavior: contain;
 }
+
+/* The loading indicator shares the service and commit rows with the result. */
+.version-runtime,
+.version-result {
+	display: grid;
+	gap: var(--space-1);
+	min-inline-size: 0;
+}
+.version-runtime > * { grid-area: 1 / 1; }
+.version-loading {
+	display: flex;
+	align-items: center;
+	gap: var(--space-2);
+	color: var(--muted-foreground);
+}
+.version-result > span { min-block-size: 1lh; }
+.version-result .version-commit {
+	inline-size: min(41ch, calc(100dvw - 48px));
+}
+@media (max-width: 26rem) {
+	.version-result .version-commit { min-block-size: 2lh; }
+}
+.version-result[aria-hidden="true"] { opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+	.version-result { transition: opacity var(--motion-fast, 100ms) ease-out; }
+}

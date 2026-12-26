@@ -75,6 +75,8 @@ From top to bottom, a desktop sidebar contains the brand, the current workspace 
 
 Place any environment label and copyright information above the signed-in account button. Keep the account button outside the scrolling navigation. In expanded mode, show the account icon and sign-in name. In icon-rail mode, retain a centered account icon and accessible name. Mouse or keyboard activation opens the account menu upward, aligned to the leading edge. Keep account actions in this menu. Use the environment label to identify the current environment. Give the software version a fixed capsule entry below the account avatar in the sidebar footer, after the account button. Show the source and version in the expanded sidebar and only the version on the icon rail. Both use centered monospace text with the larger year above the smaller remaining components. Center a lone year on one line. Ellipsize long lines and keep the full accessible name. Clicking or activating the button by keyboard opens the full version and build details above it without changing the trigger text or its position.
 
+Only the background of the sidebar version button expands. The standard details panel scales uniformly from 93% on the side nearest the button, retaining its rounded corners and gap. The panel and text start moving together and reverse from the current frame. Show loading feedback within the panel and reserve space for the data rows.
+
 | Desktop shell baseline | Dimensions and behavior |
 | --- | --- |
 | Sidebar width | 208px expanded and 52px in icon-rail mode |

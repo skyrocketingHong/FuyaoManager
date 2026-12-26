@@ -8,6 +8,9 @@ import {
 import { StatusTriggerEffects, type StatusCapsuleEffect } from "./StatusTriggerEffects";
 import { statusCapsuleStage, type CapsuleProgress } from "./statusCapsuleStage";
 import { VersionCapsuleContext } from "./versionCapsule";
+import {
+  animatePillBounds, collapsedPillTransform as versionTransform, pillMotionDuration as versionDuration, rebasePillBounds,
+} from "../motion/pillBounds";
 import "./statusPopover.css";
 import "./statusCapsuleMorph.css";
 import "../styles/version-capsule.css";
@@ -55,6 +58,23 @@ function travel(from: PillTransform, to: PillTransform, layout: PillRect) {
     Math.abs(from.scaleX - to.scaleX), Math.abs(from.scaleY - to.scaleY));
 }
 
+function animateVersionDetails(surface: HTMLElement, body: HTMLElement | null, displayed: PillRect | undefined,
+  trigger: PillRect, layout: PillRect, closing: boolean, duration: number, opacity: number, bodyOpacity: number) {
+  const panel = animatePillBounds(surface, displayed, trigger, layout, closing, duration, opacity);
+  if (!panel || !body) return panel;
+  // The same opacity always maps to the same offset, including a reversal during the fade.
+  const shift = layout.top < trigger.top ? 4 : -4;
+  const frame = (alpha: number) => ({ opacity: alpha, transform: `translateY(${shift * (1 - alpha)}px)` });
+  try {
+    const text = body.animate([frame(bodyOpacity), frame(closing ? 0 : 1)], {
+      duration: closing ? duration * 0.7 : duration, easing: "ease-out", fill: "both",
+    });
+    return { finished: panel.finished, cancel: () => { text.cancel(); panel.cancel(); } };
+  } catch {
+    panel.cancel();
+  }
+}
+
 export function StatusPopover({ open, onOpenChange, onRequestClose, onTriggerClose, triggerRef, attachmentRef, retainFocusedContent, forceRender, label,
   icon, iconOnly, children, content, className = "", disabled, placement = "bottomRight", effect, activity, flowContent = false,
   morphActivity = false, morphReady = true }: {
@@ -83,12 +103,15 @@ export function StatusPopover({ open, onOpenChange, onRequestClose, onTriggerClo
   morphReady?: boolean;
 }) {
   const id = useId();
+  const versionCapsule = className.split(/\s+/).includes("version-capsule");
+  const sidebarVersion = versionCapsule && placement === "topLeft" && !attachmentRef;
   const triggerLabel = activity ? `${label}，${activity.title}，${activity.status}，${activity.progress}%` : label;
   const capsuleStage = morphActivity && morphReady ? statusCapsuleStage(activity) : undefined;
   const defaultTrigger = useRef<HTMLButtonElement>(null);
   const trigger = triggerRef ?? defaultTrigger;
   const activation = useRef(false);
   const keyboardMotion = useRef(false);
+  const touchMotion = useRef<boolean | undefined>(undefined);
   const panelFocused = useRef(false);
   const [panel, setPanel] = useState<HTMLElement | null>(null);
   const surface = panel?.closest<HTMLElement>(".status-popover-surface");
@@ -123,6 +146,11 @@ export function StatusPopover({ open, onOpenChange, onRequestClose, onTriggerClo
   useLayoutEffect(() => {
     const button = trigger.current;
     const preferred = attachmentRef?.current ?? button;
+    const versionTiming = sidebarVersion && button && presenting
+      ? versionDuration(touchMotion.current ?? button.ownerDocument.defaultView?.matchMedia("(pointer: coarse)").matches ?? false,
+          keyboardMotion.current, closing)
+      : undefined;
+    if (versionTiming !== undefined) button?.style.setProperty("--version-duration", `${versionTiming}ms`);
     if (!presenting || !surface || !panel || !preferred) {
       cancel();
       if (closing) setVisible(false);
@@ -183,7 +211,8 @@ export function StatusPopover({ open, onOpenChange, onRequestClose, onTriggerClo
       const radius = Number.parseFloat(getComputedStyle(surface).getPropertyValue("--status-popover-radius")) || 20;
       let origin = preferred;
       let originRect = origin.getBoundingClientRect();
-      let shape = measurePillAttachment(layout, originRect, radius);
+      // Version details float independently. The trigger keeps its own rounded outline.
+      let shape = sidebarVersion ? undefined : measurePillAttachment(layout, originRect, radius);
       if (!shape && button && button !== preferred) {
         origin = button;
         originRect = button.getBoundingClientRect();
@@ -215,7 +244,7 @@ export function StatusPopover({ open, onOpenChange, onRequestClose, onTriggerClo
       setAligned(true);
       if (resized || !first && !active) return;
       if (first && open && !panel.contains(panel.ownerDocument.activeElement)) panel.focus({ preventScroll: true });
-      const collapsed = collapsedPillTransform(layout, originRect);
+      const collapsed = sidebarVersion ? versionTransform(layout, originRect) : collapsedPillTransform(layout, originRect);
       const target = closing ? collapsed : expandedPillTransform;
       const from = active ? rebasePillTransform(transform, active.layout, layout)
         : closing ? expandedPillTransform : collapsed;
@@ -223,7 +252,7 @@ export function StatusPopover({ open, onOpenChange, onRequestClose, onTriggerClo
       const initialOpacity = active ? Number.parseFloat(getComputedStyle(surface).opacity) : closing ? 1 : 0;
       const initialBodyOpacity = active && body ? Number.parseFloat(getComputedStyle(body).opacity) : closing ? 1 : 0;
       const duration = active?.closing === closing ? active.duration
-        : pillMotionDuration(view?.matchMedia("(pointer: coarse)").matches ?? false, keyboardMotion.current, closing);
+        : versionTiming ?? pillMotionDuration(view?.matchMedia("(pointer: coarse)").matches ?? false, keyboardMotion.current, closing);
       keyboardMotion.current = false;
       cancel();
       if (!collapsed || !target || !from) {
@@ -233,11 +262,14 @@ export function StatusPopover({ open, onOpenChange, onRequestClose, onTriggerClo
       const fullTravel = travel(collapsed, expandedPillTransform, layout);
       const remaining = fullTravel > 0 ? travel(from, target, layout) / fullTravel : 1;
       const side: "below" | "above" = shape?.side ?? (layout.top + layout.height / 2 >= originRect.top + originRect.height / 2 ? "below" : "above");
-      const animation = animatePillTransform(surface, body, from, target, {
-        reducedMotion: reduce, closing, duration, initialOpacity, initialBodyOpacity, remaining,
-        large: layout.width > 520 || layout.height > 360,
-        anchor: { side, joint: shape && joint ? joint : undefined },
-      });
+      const animation = sidebarVersion && !reduce
+        ? animateVersionDetails(surface, body, active ? rebasePillBounds(displayed, active.layout, layout) : undefined,
+            originRect, layout, closing, duration * Math.max(0.35, Math.min(1, remaining)), initialOpacity, initialBodyOpacity)
+        : animatePillTransform(surface, body, from, target, {
+            reducedMotion: reduce, closing, duration, initialOpacity, initialBodyOpacity, remaining,
+            large: layout.width > 520 || layout.height > 360,
+            anchor: { side, joint: shape && joint ? joint : undefined },
+          });
       if (!animation) {
         if (closing) setVisible(false);
         return;
@@ -261,7 +293,7 @@ export function StatusPopover({ open, onOpenChange, onRequestClose, onTriggerClo
     if (button && button !== preferred) size?.observe(button);
     view?.addEventListener("resize", measure);
     return () => { position?.disconnect(); size?.disconnect(); view?.removeEventListener("resize", measure); clear(); };
-  }, [open, closing, presenting, panel, surface, trigger, attachmentRef, retainFocusedContent, id, cancel]);
+  }, [open, closing, presenting, panel, surface, trigger, attachmentRef, retainFocusedContent, id, cancel, sidebarVersion]);
 
   function changeOpen(next: boolean, keyboard = activation.current, dismissed = false) {
     if (next === open) return;
@@ -325,7 +357,7 @@ export function StatusPopover({ open, onOpenChange, onRequestClose, onTriggerClo
         if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) panelFocused.current = false;
       }}
       onKeyDown={onEscapeKeyDown}>
-      <span className="status-popover-joint" aria-hidden="true" />
+      {!sidebarVersion && <span className="status-popover-joint" aria-hidden="true" />}
       <div className="status-popover-motion-clip">
         <div className="status-popover-motion-body">{typeof content === "function" ? content(() => closeAndFocus(), open || closing) : content}</div>
       </div>
@@ -337,6 +369,7 @@ export function StatusPopover({ open, onOpenChange, onRequestClose, onTriggerClo
         data-capsule-stage={capsuleStage}
         data-capsule-icon-only={icon && iconOnly ? "" : undefined}
         aria-controls={open ? id : undefined} onKeyDown={onEscapeKeyDown}
+        onPointerDownCapture={sidebarVersion ? (event) => { touchMotion.current = event.pointerType !== "mouse"; } : undefined}
         onMouseDown={onTriggerClose && ((event) => {
           const focused = document.activeElement;
           if (event.nativeEvent.isTrusted && event.button === 0 && focused instanceof HTMLIFrameElement && panel?.contains(focused))
@@ -356,7 +389,7 @@ export function StatusPopover({ open, onOpenChange, onRequestClose, onTriggerClo
         }}>
         {icon && <span className="status-trigger-icon" aria-hidden="true">{icon}</span>}
         {icon ? <span className="status-trigger-details">{children}{activityLabel}</span>
-          : className.split(/\s+/).includes("version-capsule")
+          : versionCapsule
             ? <VersionCapsuleContext value={true}>{children}</VersionCapsuleContext>
             : children}
         {!icon && activityLabel}
