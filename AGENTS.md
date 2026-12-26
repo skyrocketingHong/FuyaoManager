@@ -64,7 +64,7 @@ FuyaoManager 项目约定。
 
 ## 7. 前端与构建
 
-- 共享 UI 组件源码统一维护在 `packages/manager-ui`（独立包 `manager-ui`），FuyaoManager `frontend` 与机器人平台均经各自 `vendor/` 中的版本化 tgz 消费。通用组件修改只改包内 `src`；改后运行 `npm run ui:sync -- --bump` 升补丁并同步 tgz（传入 `--platform <检出>` 同时写机器人平台 `vendor/`），提交前运行 `npm run ui:check` 核对源码与 `frontend/vendor` 产物一致。消费方不手改转发 shim。
+- `packages/manager-ui/src` 是共享 UI 唯一源码。首次安装用 `npm run frontend:install`。包内容变化用 `npm run ui:sync -- --bump` 同步补丁版本、前端引用和公网脚本，提交前 `npm run ui:check`。不提交 manager-ui tgz。main CI 将管理台验证过的同一归档发布到独立 GitHub Release，外部消费见[包说明](packages/manager-ui/README_ZH.md)。不手改消费方转发 shim。
 
 - 管理台、前端测试与内容编辑按前端附录实施。涉及构建时同时核对后端和前端的数据来源与冻结规则。
 

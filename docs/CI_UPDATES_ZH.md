@@ -15,11 +15,22 @@ GitHub Actions 使用 PostgreSQL 验证后端，构建前端并交叉编译 Linu
 
 更新架构与维护流程移植自机器人平台的 `deploy/server/manager`、`backend/internal/httpapi/platform_update.go`、`libraries/platform-ui/lib/platformMaintenance.ts` 和 `modules/frontend-updates/ui/src/PlatformComponentsPage.tsx`。GitHub 替代 GitLab，systemd 不可变程序目录替代 Docker 槽位。FuyaoManager 保留一个生产应用及 main、dev 两个更新通道，PostgreSQL、主题、站点数据、已发布网站和 Caddy 沿用现有持久位置。
 
+## 共享组件包
+
+首次检出在仓库根运行 `npm run frontend:install`。它先安装共享包的依赖，再运行 `npm run ui:check`，从源码构建 `packages/manager-ui/dist/manager-ui-Y.M.P.tgz`，校验管理台的依赖版本和公网极光脚本，最后安装管理台依赖。修改包内容后运行 `npm run ui:sync -- --bump`，重新安装前端。Git 只保存源码与版本引用。
+
+CI 在独立任务中构建并测试共享包。管理台核对 SHA-256 后安装该归档。后端、管理台和本次选定的主题联调全部通过后，CI 构建 Linux 应用包。只有最后的发布任务有仓库写权限。
+
+- `main` 的推送或手动构建会为新包版本创建独立的 [GitHub Release](https://github.com/skyrocketingHong/FuyaoManager/releases)，标签为 `manager-ui-vY.M.P`，附件是管理台验证过的同一份 tgz 和 `SHA256SUMS`。它不会成为应用的 Latest，也不进入应用更新通道。发布渠道为 GitHub Releases，npm registry 保持关闭。
+- 相同版本与摘要复用已有发布。摘要不同、标签被占用或发布不完整时停止。核对源码与构建环境后，为内容变化分配新版本，保留旧标签。重试发布时选择重新运行全部任务，让应用清单与尝试次数一致。
+- `dev` 仅发布应用预发布版。PR 只验证。机器人平台需要离线归档时，发布后从本仓根运行 `npm run ui:sync -- --platform <检出>`。脚本按包清单版本下载 Release 资产，核对 GitHub 提供的 SHA-256 后写入目标 `vendor/` 并更新依赖。该操作与升版分开执行。
+
 ## 组件分工
 
 | 组件                                | 职责                                                       |
 | ----------------------------------- | ---------------------------------------------------------- |
-| `.github/workflows/ci.yml`          | 测试、一次前端构建、Linux 构包和不可变 CI 预发布版本       |
+| `.github/workflows/ci.yml`          | 共享包与应用测试、构包和发布                               |
+| `scripts/publish-releases.mjs`       | 校验构建来源与摘要、发布共享组件和应用                     |
 | `scripts/package-release.py`        | 交叉编译、构建身份、逐文件 SHA-256 清单和归档              |
 | `backend/cmd/fuyao-manager-updater` | 独立且由 root 持有的 systemd 更新管理器                    |
 | `backend/internal/platformupdate`   | GitHub 来源核验、解包、任务受理、切换日志、激活与恢复      |
@@ -50,7 +61,7 @@ fuyao-manager-updater stage ARCHIVE NEW_RELEASE_DIR OWNER/REPO COMMIT RUN_ID ATT
 
 安装后核对两个服务及 `/api/v1/version`，并确认应用账号不能写安装目录或读取令牌。后续从“平台设置 → 平台更新”操作。运维核验完成前保留备份与上一程序；清理旧 release 时须保留外部主题的依赖引用。
 
-三个 npm 版本清单及 Go 默认版本通过 `npm run version:set -- Y.M.P` 从根产品版本统一同步。修改年度标识和第二段前，继续遵循仓库的授权规则。
+前端清单及 Go 默认版本通过 `npm run version:set -- Y.M.P` 从根产品版本统一同步。修改年度标识和第二段前，继续遵循仓库的授权规则。
 
 ## 前后端分离更新
 

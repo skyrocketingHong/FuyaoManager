@@ -8,13 +8,16 @@ React、TypeScript 和 Ant Design 管理台提供平台内容、站点工作区�
 
 平台管理员可在 `/services/apple-watch-challenge-radar` 部署待发布的挑战雷达镜像、管理容器，并抓取运行或部署日志。打开已发布的日历文件可查看挑战日期和详情、查阅 ICS 源文件或下载。
 
-共享 UI 组件（面板、表格、标签、操作按钮、加载与版本胶囊、顶栏插槽与页签、锚定浮层和排序手柄）由 `../packages/manager-ui/` 的 `manager-ui` 包实现。本应用经 `frontend/vendor/` 中版本化 tgz（`manager-ui: file:vendor/...`）消费；`src/components/` 与 `src/lib/ui/` 下的同名文件只绑定管理台词典、Kubai 图标动效或 classic 布局预设。Ant Design 6 基础控件（`Input`、`Select`、`Form`、`Modal` 等）继续直接从 `antd` 导入。修改包源码后在仓库根运行 `npm run ui:sync -- --bump`，并用 `npm run ui:check` 核对。
+共享面板、表格、标签、操作按钮、加载与版本胶囊、顶栏插槽与页签、锚定浮层和排序手柄由 [`manager-ui`](../packages/manager-ui/README_ZH.md) 提供。管理台负责词典、Kubai 图标动效和布局预设，Ant Design 6 基础控件直接从 `antd` 导入。
 
-在仓库根目录执行：
+首次检出或依赖变化后，在仓库根目录运行 `npm run frontend:install`。该命令先安装共享包依赖，再通过 `ui:check` 构建共享包、核对清单和公网说明页的极光脚本，最后安装管理台依赖。管理台引用 `file:../packages/manager-ui/dist/manager-ui-<版本>.tgz`，生成的归档不提交到 Git。
+
+修改共享组件源码后，运行 `npm run ui:sync -- --bump` 递增包的补丁版本，同步管理台清单和公网脚本。再运行 `npm run frontend:install` 安装新版本。`main` 分支通过 [CI 验证](../docs/CI_UPDATES_ZH.md)后，新版本会以 `manager-ui-vY.M.P` 标签独立发布到 GitHub Releases。外部项目可下载归档并用 `SHA256SUMS` 校验。
+
+开发和验证命令均在仓库根目录执行。
 
 ```bash
-npm --prefix frontend install
-npm run frontend:dev
+npm run frontend:install
 npm run frontend:check
 npm --prefix frontend test -- --maxWorkers=2
 npm run frontend:build
@@ -23,6 +26,7 @@ npm run api:check
 npm run api:lint
 npm run ui:test
 npm run ui:check
+npm run frontend:dev
 ```
 
 管理台在登录后从 `/decorations/` 加载四季节景包。`frontend/vendor/` 中的固定版本 npm 归档用于回退，前端构建直接使用该归档。合并包首次使用时载入当前默认预设，排班编辑与其他外观偏好独立保存。

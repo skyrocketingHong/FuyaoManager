@@ -22,11 +22,22 @@ slots. FuyaoManager keeps one production application and main/dev update channel
 Its PostgreSQL database, themes, site data, published websites and Caddy remain
 in their existing persistent locations.
 
+## Shared UI package
+
+On a fresh checkout, run `npm run frontend:install` at the repository root. It installs the shared package dependencies and runs `npm run ui:check` to build `packages/manager-ui/dist/manager-ui-Y.M.P.tgz` from source and verify the console dependency and public aurora scripts. It then installs the console dependencies. After changing package contents, run `npm run ui:sync -- --bump` and reinstall the console. Keep generated archives out of Git.
+
+A dedicated job builds and tests the shared package. The console verifies its SHA-256 and installs that archive. Linux packaging waits for the backend, console and any requested theme integration tests. Only the publication job has write access to repository contents.
+
+- A push or manual build on `main` publishes new package versions as separate [GitHub Releases](https://github.com/skyrocketingHong/FuyaoManager/releases) tagged `manager-ui-vY.M.P`. Each carries the exact tarball tested by the console and `SHA256SUMS`. Package releases stay out of the app's Latest slot and update channels. The npm registry is unused.
+- A matching version and digest reuse the existing release. A digest mismatch, occupied tag or incomplete release stops publication. Check the source and build environment, and assign a new version to changed content. Preserve previous tags. Re-run all jobs on a publication retry to keep the application manifest and run attempt aligned.
+- `dev` publishes application prereleases only. Pull requests only validate. To prepare robot platform for offline builds, run `npm run ui:sync -- --platform <checkout>` at this repository's root after publication. It downloads the release asset for the package manifest version, verifies GitHub's SHA-256, writes to the target `vendor/` and updates its dependency. Run this separately from a version bump.
+
 ## Components
 
 | Component                           | Responsibility                                                                                        |
 | ----------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `.github/workflows/ci.yml`          | Tests, one frontend build, Linux package and immutable CI prerelease                                  |
+| `.github/workflows/ci.yml`          | Shared package and application checks, builds and releases                                            |
+| `scripts/publish-releases.mjs`       | Provenance and digest checks, package and application publication                                     |
 | `scripts/package-release.py`        | Cross-compilation, build identity, per-file SHA-256 manifest and archive                              |
 | `backend/cmd/fuyao-manager-updater` | Independent root-owned systemd supervisor                                                             |
 | `backend/internal/platformupdate`   | GitHub provenance, extraction, admission, task journal, activation and recovery                       |
@@ -102,7 +113,7 @@ use **Platform settings → Platform updates**. Keep backups and the previous
 release until operational verification is complete. Release cleanup is an
 operator action and must preserve external theme dependency references.
 
-The three npm version manifests and the default Go version are synchronized
+The console manifest and the default Go version are synchronized
 from the root package version with `npm run version:set -- Y.M.P`. Apply the
 repository's authorization rules before changing the annual or major segment.
 

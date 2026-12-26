@@ -30,7 +30,7 @@ API 参考页使用折叠列表，展开的接口可通过 URL 分享。详情�
 
 ## 组件选用与调用
 
-共享 UI 组件的源码统一维护在本仓 [`packages/manager-ui`](../packages/manager-ui/)（npm 包名 `manager-ui`），包含原机器人平台 `libraries/ui` 的全部组件、布局、动效、操作栏、主题与样式，以及原先在 FuyaoManager 本地维护的通用控件。管理台通过 `frontend/package.json` 的 `file:vendor/manager-ui-<版本>.tgz` 内嵌包消费，构建不依赖同级检出；机器人平台也通过自身 `vendor/` 中的同一 tgz 调用该包（其 `libraries/ui` 文件为转发 shim，详情见机器人平台分支说明）。修改通用组件只改 `packages/manager-ui/src`，随后运行 `npm run ui:sync -- --bump` 升补丁同步 tgz，提交前运行 `npm run ui:check` 核对 `frontend/vendor` 与源码构建一致。管理台页面与外壳直接从 `manager-ui` 各子路径导入共享组件，不再保留本地同名包装实现；主题与动效统一由库 `PlatformTheme`（内部启动 `observeEntrances`、溢出文本观察与库的 `ConfigProvider` 令牌）驱动，右上角不再放置旧自定义版本胶囊。宿主词典、Kubai 图标与 AI 错误格式化经 `UiDefaultsProvider` 在根部注入一次（并由 `lib/uiDefaults.ts` 注册模块级回退工厂，保证独立渲染子树也使用当前语言词典），Kubai 图标经 `Icon` 组件传入。新增通用组件（`AiAction`、`CalendarIntervalEditor` 多语言版、`ContentStatistics`、`ProgressBar`、`CaddyIcon`、错误边界视图）已并入包内导出。Ant Design 6 基础控件（`Input`、`Select`、`Form`、`Modal` 等）继续直接从 `antd` 导入。
+共享 UI 组件的源码统一维护在本仓 [`packages/manager-ui`](../packages/manager-ui/)（npm 包名 `manager-ui`），包含原机器人平台 `libraries/ui` 的全部组件、布局、动效、操作栏、主题与样式，以及原先在 FuyaoManager 本地维护的通用控件。在仓库根执行 `npm run frontend:install`，管理台安装从本次检出构建的版本化归档。修改通用组件只改 `packages/manager-ui/src`，用 `npm run ui:sync -- --bump` 同步版本和公网脚本，再执行 `npm run ui:check`。机器人平台通过 `libraries/ui` 转发到[CI 发布的包](./CI_UPDATES_ZH.md#共享组件包)。管理台页面与外壳直接从 `manager-ui` 各子路径导入共享组件，不再保留本地同名包装实现；主题与动效统一由库 `PlatformTheme`（内部启动 `observeEntrances`、溢出文本观察与库的 `ConfigProvider` 令牌）驱动，右上角不再放置旧自定义版本胶囊。宿主词典、Kubai 图标与 AI 错误格式化经 `UiDefaultsProvider` 在根部注入一次（并由 `lib/uiDefaults.ts` 注册模块级回退工厂，保证独立渲染子树也使用当前语言词典），Kubai 图标经 `Icon` 组件传入。新增通用组件（`AiAction`、`CalendarIntervalEditor` 多语言版、`ContentStatistics`、`ProgressBar`、`CaddyIcon`、错误边界视图）已并入包内导出。Ant Design 6 基础控件（`Input`、`Select`、`Form`、`Modal` 等）继续直接从 `antd` 导入。
 
 应用在入口用 `StyleProvider layer` 管理 CSS 级联，通过 `AppearanceProvider` 把同一套配色送入 `ConfigProvider` 和 CSS 变量，Ant Design `App` 提供当前主题下的反馈与确认。Ant Design 基础圆角为 4、8、12px，共享表面轮廓为 6、12、20px。普通文字、主操作填充、选中态和焦点分别使用各自的语义色，状态色独立于强调色。操作栏内容溢出时提供具名的可聚焦滚动区，减少透明度及强制配色使用实色表面。
 
@@ -115,6 +115,6 @@ API 参考页使用折叠列表，展开的接口可通过 URL 分享。详情�
 
 原通用组件核对基线为 robot-platform `dev` 提交 `34a4b2fb`（前端 `27.58.1`）；本次全量迁入的 `libraries/ui` 源码取自 robot-platform `dev` 提交 `7249b7bf`，此后唯一维护入口为 `packages/manager-ui`。仓库独立构建，不依赖同级检出。
 
-后端参考 `43f0f670`、`2b49c132`、`b5223cb8` 按业务归属整理 HTTP 登记，保留同包的运行状态和现有 OpenAPI 契约。源项目的账号授权预设和工作区归档回退（`bd11ea24`、`12d9e487`）基于其工作区及归档模型。FuyaoManager 由平台角色、站点成员角色和工作区能力共同控制访问。整体职责与数据走向见[架构](../README_ZH.md#架构)。
+后端参考 `43f0f670`、`2b49c132`、`b5223cb8` 按业务归属整理 HTTP 登记，保留同包的运行状态和现有 OpenAPI 契约。源项目的账号授权预设和工作区归档回退（`bd11ea24`、`12d9e487`）基于其工作区及归档模型。FuyaoManager 由平台角色、站点成员角色和工作区能力共同控制访问。整体职责与数据走向见[架构](../README_ZH.md#系统架构)。
 
 设备、驱动、驾驶舱和监控工作台属于机器人业务。装饰随管理台构建交付，FuyaoDecorations 为每个命中效果创建独立图层。构建预览独立打开，以全高 iframe 隔离来源。临时连接失败时保留内容并显示重连状态，探测确认访问失效或租约结束时关闭预览。宽屏与窄屏侧栏均保留浏览器原生链接行为和草稿保护。到边滚动沿用机器人平台的滚动面。工作区统一提供与侧边一致的底部留白。桌面文章编辑器使用独立滚动面并贴到窗口底边。桌面 `.shell-content` 的顶部留白由 `::before` 占位，避免 Chromium 将内边距计入吸顶偏移。启用列头吸顶的表格通过 `TablePanel` 将列表标题高度写入 `--panel-heading-block`。文章列表的列标题随行滚动。带 `scroll.x` 的表格保留 Ant Design 内层横向视口。

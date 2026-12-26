@@ -2,7 +2,7 @@
 
 [English](./README.md) | 简体中文
 
-Fuyao 管理平台在目标服务器上的部署产物。部署刻意采用文件方式（构建产物 + 受控源码包，经 SSH 上传），不依赖 git push 或镜像仓库。
+日常部署与升级使用[经过校验的 CI 应用包](../../docs/CI_UPDATES_ZH.md)，其中包含已编入 `manager-ui` 的管理台。单独发布的 `manager-ui-vY.M.P` 供自行构建前端的项目使用。
 
 ## 服务器目录布局
 
@@ -55,10 +55,11 @@ Fuyao 管理平台在目标服务器上的部署产物。部署刻意采用文�
 
 构建执行器逐个运行主题构建。单个任务从领取开始默认限时 45 分钟，涵盖准备、编译和产物收集。需要更长时间时，在 `config.env` 中设置正数时长，例如 `FUYAO_ADMIN_BUILD_TIMEOUT=1h`。任务详情区分超时、服务停止和进程异常退出。服务重启打断构建后，待服务恢复再发起新构建。
 
-## 部署 / 升级流程
+## 从源码构建并手动部署
 
-1. 备份数据库、当前程序和配置，记录当前指针；从本仓库根目录构建独立 release：
+1. 备份数据库、当前程序和配置，记录当前指针。在构建机的仓库根目录执行以下命令。第一条命令会先构建并校验 `manager-ui`，再安装管理台依赖。
    ```bash
+   npm run frontend:install
    manager_stage="$(mktemp -d "${TMPDIR:-/tmp}/fuyao-manager-release.XXXXXX")"
    mkdir -p "$manager_stage/frontend/dist" "$manager_stage/contracts" "$manager_stage/backend/album-indexer"
    CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go -C backend build -o "$manager_stage/fuyao-admin" ./cmd/fuyao-admin
@@ -72,7 +73,7 @@ Fuyao 管理平台在目标服务器上的部署产物。部署刻意采用文�
    cp -R deploy/fuyao-admin/static-page "$manager_stage/static-page"
    chmod 0755 "$manager_stage/fuyao-admin"
    ```
-   新检出或依赖变化时先执行 `npm --prefix frontend install`。任一步失败时停止打包，不替换线上指针；验证结束后可删除该临时目录。
+   任一步失败时停止打包，保持线上指针不变。验证结束后可删除该临时目录。
 2. 将已登记的每个主题版本保存在 `/srv/fuyao-admin/themes/<theme-id>/<version>/`，包含主题自身源码、package.json、锁文件与已安装依赖；保留仍被站点引用的版本。依赖由服务用户安装，root 安装后须恢复属主。
 3. 上传到全新的 `/srv/fuyao-admin/releases/<sha>/`，核对二进制摘要和执行权限；静态页放入独立 `static-page/`。复用旧配置时，将 `FUYAO_ADMIN_THEME_CONTRACTS` 指向新版本的 `contracts/theme`，不能保留拆分前的 `theme/contracts/theme`。
 4. 停止管理服务后，在服务用户可进入的新 release 目录中，加载运维环境并以新二进制执行 `migrate`；再用显式 `--contracts` 和每个主题包的 `site/` 路径执行 `register-theme`。成功后再原子切换 `current` 并启动服务。不能先重启一个要求新迁移的程序，也不能从不可访问的 root 私有目录运行服务用户 CLI。

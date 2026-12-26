@@ -2,7 +2,7 @@
 
 English | [简体中文](./README_ZH.md)
 
-Deployment artifacts for the Fuyao management platform on the target server. The deployment is deliberately file-based (build artifacts plus a controlled source package, uploaded over SSH) — no git push, no registry.
+Use the [verified CI application bundle](../../docs/CI_UPDATES.md) for routine deployments and updates. The bundle includes the compiled console with `manager-ui`. The separate `manager-ui-vY.M.P` release is for projects that build their own frontends.
 
 ## Layout on the server
 
@@ -55,10 +55,11 @@ Program and data are separated: replacing `current` never touches content, relea
 
 The runner executes one theme build at a time. The default 45-minute limit covers preparation, compilation, and artifact collection once the runner claims the task. Set `FUYAO_ADMIN_BUILD_TIMEOUT` in `config.env` to a positive duration such as `1h` when builds need more time. Task details distinguish a deadline, a service shutdown, and an unexpected process exit. Start a new build after a service restart interrupts a running one.
 
-## Deploy / upgrade procedure
+## Manual deployment from a source checkout
 
-1. Back up the database, current program and configuration, record the current pointer, and build a separate release from the repository root:
+1. Back up the database, current program and configuration. Record the current pointer. On the build machine, run the following commands from the repository root. The first command builds and checks `manager-ui` before installing console dependencies.
    ```bash
+   npm run frontend:install
    manager_stage="$(mktemp -d "${TMPDIR:-/tmp}/fuyao-manager-release.XXXXXX")"
    mkdir -p "$manager_stage/frontend/dist" "$manager_stage/contracts" "$manager_stage/backend/album-indexer"
    CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go -C backend build -o "$manager_stage/fuyao-admin" ./cmd/fuyao-admin
@@ -72,7 +73,7 @@ The runner executes one theme build at a time. The default 45-minute limit cover
    cp -R deploy/fuyao-admin/static-page "$manager_stage/static-page"
    chmod 0755 "$manager_stage/fuyao-admin"
    ```
-   Run `npm --prefix frontend install` first for a fresh checkout or changed dependencies. Stop packaging on any failure and keep the live pointer unchanged. Remove the temporary directory when verification is finished.
+   Stop packaging on any failure and keep the live pointer unchanged. Remove the temporary directory when verification is finished.
 2. Keep every registered theme version under `/srv/fuyao-admin/themes/<theme-id>/<version>/`, including its source, package.json, lockfile and installed dependencies. Retain versions referenced by sites. Install dependencies as the service user, or restore ownership after a root install.
 3. Upload into a new `/srv/fuyao-admin/releases/<sha>/`, verify the binary digest and executable mode, and install the public page into its separate `static-page/` directory. When retaining an old environment file, repoint `FUYAO_ADMIN_THEME_CONTRACTS` to the new release's `contracts/theme`, not the pre-split `theme/contracts/theme`.
 4. Stop the management service. From a new-release working directory accessible to the service user, load the operator environment and run the new binary's `migrate`; then run `register-theme` with explicit `--contracts` and each theme package's `site/` path. Only after success, atomically replace `current` and start the service. Do not start a binary requiring unapplied migrations or invoke the service user's CLI from an inaccessible root working directory.

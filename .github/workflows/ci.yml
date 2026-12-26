@@ -12,6 +12,8 @@ on:
       - 'scripts/**'
       - 'deploy/fuyao-admin/**'
       - 'package.json'
+      - '.npmrc'
+      - '.gitignore'
       - 'LICENSE'
       - '.github/workflows/ci.yml'
   pull_request:
@@ -31,6 +33,10 @@ permissions:
 
 env:
   TZ: Asia/Shanghai
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   backend:
@@ -54,8 +60,10 @@ jobs:
       FUYAO_ADMIN_TEST_DSN: postgresql://fuyao_test@localhost:5432/fuyao_mvp_test?sslmode=disable
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: Deployment helper regression tests
-        run: python3 -m unittest discover -s scripts/tests -p 'test_*.py'
+        run: python3 -B -m unittest discover -s scripts/tests -p 'test_*.py'
       - uses: actions/setup-go@v7
         with:
           go-version-file: backend/go.mod
@@ -63,6 +71,8 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
+          cache: npm
+          cache-dependency-path: backend/album-indexer/package-lock.json
       - name: Install album processor
         run: npm --prefix backend/album-indexer ci --ignore-scripts
       - name: gofmt
@@ -76,53 +86,91 @@ jobs:
         working-directory: backend
         run: go test ./... -v -count=1
 
+  manager-ui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: packages/manager-ui/package.json
+      - run: npm run version:check
+      - name: Reject prebuilt manager-ui archives in Git
+        run: |
+          tracked="$(git ls-files -- 'manager-ui-*.tgz' '**/manager-ui-*.tgz')"
+          if [[ -n "$tracked" ]]; then echo "$tracked"; exit 1; fi
+      - run: npm --prefix packages/manager-ui install
+      - name: Build and check the package and public scripts
+        run: npm run ui:check
+      - name: Shared UI tests
+        working-directory: packages/manager-ui
+        run: ./node_modules/.bin/vitest run --maxWorkers=2
+      - uses: actions/upload-artifact@v7
+        with:
+          name: manager-ui
+          path: |
+            packages/manager-ui/dist/manager-ui-*.tgz
+            packages/manager-ui/dist/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 7
+
   frontend:
+    needs: manager-ui
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-      - run: npm run version:check
-      - name: Install frontend dependencies
-        working-directory: frontend
-        run: npm install
-      - name: Install shared UI package dependencies
-        working-directory: packages/manager-ui
-        run: npm install
-      - name: Shared UI package tests and vendor archive check
-        run: npm run ui:test && npm run ui:check
+          cache: npm
+          cache-dependency-path: frontend/package.json
+      - uses: actions/download-artifact@v8
+        with:
+          name: manager-ui
+          path: packages/manager-ui/dist
+      - name: Verify and install the CI package
+        run: |
+          (cd packages/manager-ui/dist && sha256sum --check SHA256SUMS)
+          npm --prefix frontend install
       - name: OpenAPI type drift check
         working-directory: frontend
         run: npm run api:check
       - name: OpenAPI semantic lint
         working-directory: frontend
         run: npm run api:lint
-      - name: typecheck
-        working-directory: frontend
-        run: npm run check
       - name: vitest
         working-directory: frontend
         run: npm test -- --maxWorkers=2
-      - name: build
+      - name: Typecheck and build
         working-directory: frontend
         run: npm run build
       - uses: actions/upload-artifact@v7
         with:
           name: frontend-dist
           path: frontend/dist
+          if-no-files-found: error
           retention-days: 7
 
   package:
-    if: github.event_name != 'pull_request' && (github.ref_name == 'main' || github.ref_name == 'dev')
-    needs: [backend, frontend]
+    needs: [backend, frontend, backend-theme-integration]
+    if: >-
+      !cancelled() && github.event_name != 'pull_request' &&
+      (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev') &&
+      needs.backend.result == 'success' && needs.frontend.result == 'success' &&
+      (needs.backend-theme-integration.result == 'success' || needs.backend-theme-integration.result == 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    permissions:
-      contents: write
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-go@v7
         with:
           go-version-file: backend/go.mod
@@ -140,22 +188,37 @@ jobs:
         with:
           name: fuyao-manager-linux-amd64
           path: .fuyao/ci-package/*
+          if-no-files-found: error
           retention-days: 30
-      - name: Publish immutable CI build
+
+  publish:
+    needs: package
+    if: ${{ !cancelled() && needs.package.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: fuyao-manager-linux-amd64
+          path: .fuyao/ci-package
+      - uses: actions/download-artifact@v8
+        if: github.ref == 'refs/heads/main'
+        with:
+          name: manager-ui
+          path: packages/manager-ui/dist
+      - name: Verify provenance and publish immutable releases
         env:
           GH_TOKEN: ${{ github.token }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          tag="build-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-          # Older updaters parse the complete SemVer from the title. Shorten only the notes.
-          version="$(node -p 'require("./.fuyao/ci-package/release.json").version')"
-          build="$(node -p 'require("./.fuyao/ci-package/release.json").buildNumber')"
-          display="$(node scripts/set-version.mjs check)"
-          gh release create "$tag" .fuyao/ci-package/* \
-            --target "$GITHUB_SHA" --prerelease \
-            --title "${version} · ${GITHUB_REF_NAME} · ${GITHUB_SHA:0:8}" \
-            --notes "Build: ${build}"$'\n'"FuyaoManager ${display}. CI build for ${GITHUB_REF_NAME}, commit ${GITHUB_SHA}. / ${GITHUB_REF_NAME} 通道构建，提交 ${GITHUB_SHA}。"
+        run: node scripts/publish-releases.mjs
 
   # Real external-theme integration: checks out the first theme (FuyaoHomepage)
   # at a pinned ref, installs its dependencies, and runs the Go suite with
@@ -185,8 +248,11 @@ jobs:
       FUYAO_TEST_THEME_ROOT: ${{ github.workspace }}/theme/site
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/checkout@v7
         with:
+          persist-credentials: false
           repository: skyrocketingHong/FuyaoHomepage
           ref: ${{ github.event.inputs.theme-ref || 'main' }}
           path: theme

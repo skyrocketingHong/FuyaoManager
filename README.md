@@ -55,19 +55,18 @@ Themes are external projects connected through versioned contracts. The first th
 
 ## Quick Start
 
-1. Build the console:
+1. From the repository root, build the shared UI package and the console.
 
 ```bash
-cd frontend
-npm install
+npm run frontend:install
 npm run api:generate
-npm run build
+npm run frontend:build
 ```
 
 2. Prepare the backend, run migrations, create the first administrator, and start the server:
 
 ```bash
-cd ../backend
+cd backend
 npm --prefix album-indexer ci --ignore-scripts
 export FUYAO_ADMIN_DATABASE_URL='postgres://fuyao:password@127.0.0.1:5432/fuyao_admin?sslmode=disable'
 go run ./cmd/fuyao-admin migrate
@@ -101,6 +100,7 @@ Run frontend and API contract commands from the repository root:
 | :------ | :------ |
 | `npm run version:show` / `version:check` / `version:sync` | Show, verify or regenerate the console and backend versions |
 | `npm run build:bump` / `npm run version:set -- Y.M.P` | Record one Beta batch or promote the final Beta to a release |
+| `npm run frontend:install` | Install shared UI dependencies, build and check `manager-ui`, then install the console dependencies |
 | `npm run frontend:dev` | Start the Vite dev server (port 5174, proxying `/api` to the backend) |
 | `npm run frontend:build` | Run TypeScript type checking and build the production console |
 | `npm run frontend:check` / `frontend:test` | Run TypeScript checks / Vitest suites |
@@ -143,7 +143,7 @@ flowchart LR
 FuyaoManager/
 ├── backend/       # Go management API, CLI, PostgreSQL storage, album indexer, and Go tests
 ├── frontend/      # React + TypeScript + Ant Design console
-├── packages/manager-ui/  # Standalone shared UI package (source of truth for shared UI, consumed via vendor tgz)
+├── packages/manager-ui/  # Shared UI source and build tools for the standalone npm package
 ├── contracts/     # OpenAPI and theme JSON Schema contracts
 ├── deploy/        # systemd, environment samples, public page, and Caddy deployment templates
 ├── docs/          # Administration, content workspaces, Caddy, CI update, and UI guides
@@ -171,6 +171,7 @@ Server deployment templates—including systemd units, environment examples, the
 | [deploy/fuyao-admin/README.md](./deploy/fuyao-admin/README.md) | Production server layout, low-memory builds, and companion services |
 | [backend/README.md](./backend/README.md) | Backend development and Go test setup |
 | [frontend/README.md](./frontend/README.md) | Console structure and development commands |
+| [packages/manager-ui/README.md](./packages/manager-ui/README.md) | Shared UI components and versioned GitHub Release packages |
 | [tests/README.md](./tests/README.md) | Frontend test layout and fixtures |
 
 ## License

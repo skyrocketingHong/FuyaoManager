@@ -55,19 +55,18 @@ FuyaoManager 是一套自托管的多站点内容管理与发布平台。你可�
 
 ## 快速开始
 
-1. 构建前端管理台：
+1. 在仓库根目录构建共享 UI 包和管理台。
 
 ```bash
-cd frontend
-npm install
+npm run frontend:install
 npm run api:generate
-npm run build
+npm run frontend:build
 ```
 
 2. 准备后端依赖、执行数据库迁移、创建首个管理员并启动服务：
 
 ```bash
-cd ../backend
+cd backend
 npm --prefix album-indexer ci --ignore-scripts
 export FUYAO_ADMIN_DATABASE_URL='postgres://fuyao:password@127.0.0.1:5432/fuyao_admin?sslmode=disable'
 go run ./cmd/fuyao-admin migrate
@@ -101,6 +100,7 @@ go run ./cmd/fuyao-admin register-theme \
 | :--- | :--- |
 | `npm run version:show` / `version:check` / `version:sync` | 查看版本，校验或重新生成前后端版本文件 |
 | `npm run build:bump` / `npm run version:set -- Y.M.P` | 记录一批 Beta 或从末版 Beta 生成正式版本 |
+| `npm run frontend:install` | 安装共享 UI 包的依赖，构建并校验 `manager-ui`，再安装管理台依赖 |
 | `npm run frontend:dev` | 启动 Vite 开发服务器（端口 5174，代理 `/api` 到后端） |
 | `npm run frontend:build` | 执行 TypeScript 类型检查并生成前端生产构建 |
 | `npm run frontend:check` / `frontend:test` | 运行类型检查 / Vitest 前端测试 |
@@ -143,7 +143,7 @@ flowchart LR
 FuyaoManager/
 ├── backend/       # Go 管理服务、CLI、PostgreSQL 存储、相册索引器与 Go 测试
 ├── frontend/      # React + TypeScript + Ant Design 管理台
-├── packages/manager-ui/  # 独立共享 UI 组件包（共享组件唯一权威源码，经 vendor tgz 供双端消费）
+├── packages/manager-ui/  # 共享 UI 组件源码和独立 npm 包构建工具
 ├── contracts/     # OpenAPI 接口定义与主题 JSON Schema 契约
 ├── deploy/        # systemd 单元、环境样例、公网静态页与 Caddy 部署模板
 ├── docs/          # 管理、内容工作区、Caddy、CI 更新与界面设计文档
@@ -171,6 +171,7 @@ FuyaoManager/
 | [deploy/fuyao-admin/README_ZH.md](./deploy/fuyao-admin/README_ZH.md) | 生产目录布局、低内存构建与伴生服务部署 |
 | [backend/README_ZH.md](./backend/README_ZH.md) | 后端开发与 Go 测试说明 |
 | [frontend/README_ZH.md](./frontend/README_ZH.md) | 管理台结构与开发命令 |
+| [packages/manager-ui/README_ZH.md](./packages/manager-ui/README_ZH.md) | 共享 UI 组件和 GitHub Release 版本包 |
 | [tests/README_ZH.md](./tests/README_ZH.md) | 前端测试结构与夹具说明 |
 
 ## 许可证

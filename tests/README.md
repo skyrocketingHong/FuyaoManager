@@ -7,10 +7,11 @@ files sits next to their closest common directory. Fixtures shared across
 suites live in `fixtures/`. Go tests and their `testdata/` stay next to the
 package they test.
 
-The suites run from `frontend/`, which owns the dependencies:
+Run these commands from the repository root. The install step builds the
+shared `manager-ui` package before installing the test dependencies in `frontend/`.
 
 ```bash
-npm --prefix frontend ci
+npm run frontend:install
 npm --prefix frontend run check
 npm --prefix frontend test -- --maxWorkers=2
 ```

@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, stat } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -28,6 +28,7 @@ try {
 		}
 	}
 	const sha256 = createHash('sha256').update(await readFile(target)).digest('hex');
+	await writeFile(join(dist, 'SHA256SUMS'), `${sha256}  ${archiveName}\n`);
 	console.log(`Archive: dist/${archiveName}\nSHA-256: ${sha256}`);
 } finally {
 	await rm(stage, { recursive: true, force: true });
