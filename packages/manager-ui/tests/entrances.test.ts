@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { curve, defaults, kinds, motion, parseMotion, serializeMotion, spring, stagger } from "../src/motion/motionTokens";
-import { anchor, clickOrigin } from "../src/motion/surfaceMotion";
+import { anchor, clickOrigin, surfaceMotion } from "../src/motion/surfaceMotion";
 
 test("十类参数往返、调速和异常主题输入", () => {
   assert.equal(kinds.length, 10);
@@ -47,6 +47,39 @@ test("浮层上下左右翻转，预览原点落在窗口内", () => {
   const box = { left: 300, top: 100, width: 480, height: 240 };
   assert.equal(clickOrigin({ x: 380, y: 155 }, box), "80px 55px");
   assert.equal(clickOrigin({ x: 5, y: 450 }, box), "0px 240px");
+});
+
+test("下拉列表首开和重开按原尺寸定位，展开动效跟随最终方向", () => {
+  const surfaces = surfaceMotion(window.matchMedia("(prefers-reduced-motion: reduce)"));
+  const popup = document.createElement("div");
+  document.body.append(popup);
+  const value = (name: string) => popup.style.getPropertyValue("--" + name);
+  try {
+    for (const action of ["appear", "enter"]) {
+      const motionClass = "ant-slide-up-" + action;
+      for (const step of ["prepare", "start"]) {
+        popup.className = `ant-select-dropdown ant-select-dropdown-placement-bottomLeft ${motionClass}-${step}`;
+        surfaces.update(popup);
+        assert.equal(value("from-alpha"), "0");
+        assert.equal(value("from-scale"), "1");
+        assert.equal(value("from-shift"), "0px 0px");
+      }
+      // jsdom 不解析样式表中的 var(--from-alpha)，手动提供暂停时的透明度。
+      popup.style.opacity = value("from-alpha");
+      popup.className = `ant-select-dropdown ant-select-dropdown-placement-topLeft ${motionClass}-active`;
+      surfaces.update(popup);
+      assert.equal(popup.dataset.motionPhase, "in");
+      assert.equal(value("surface-origin"), "0% 100%");
+      assert.equal(value("from-shift"), anchor("topLeft", defaults("menu").offset).shift);
+      assert.equal(value("from-scale"), value("closed-scale"));
+      popup.style.opacity = "";
+      popup.className = "ant-select-dropdown ant-select-dropdown-hidden";
+      surfaces.update(popup);
+    }
+  } finally {
+    surfaces.dispose();
+    popup.remove();
+  }
 });
 
 test("Masonry 子树退出通用列表进退场与位置过渡，避免缩放污染测高和定位", () => {

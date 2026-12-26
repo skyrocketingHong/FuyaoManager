@@ -147,8 +147,10 @@ export function surfaceMotion(reduced: MediaQueryList) {
     const closed = pose(el, kind, t, point);
     const alpha = from ? Number(from.alpha) : closing ? 1 : 0;
     set("from-alpha", String(alpha));
-    set("from-shift", from ? from.shift : closing ? "0px 0px" : closed.shift);
-    set("from-scale", from ? from.scale : closing ? "1" : closed.scale);
+    // Ant measures the popup during preparation. Keep its resting bounds until
+    // entry starts, unless we are resuming an interrupted animation.
+    set("from-shift", from?.shift ?? (next === "in" ? closed.shift : "0px 0px"));
+    set("from-scale", from?.scale ?? (next === "in" ? closed.scale : "1"));
     set("closed-shift", closed.shift);
     set("closed-scale", closed.scale);
     if (!closing || !previous) set("surface-origin", closed.origin);
