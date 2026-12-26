@@ -1,8 +1,8 @@
 {
 	"name": "fuyao-manager",
 	"private": true,
-	"version": "27.0.0",
-	"buildTrain": "1A",
+	"version": "27.1.0",
+	"buildTrain": "1B",
 	"build": 15,
 	"type": "module",
 	"description": "Convenience scripts for the FuyaoManager repository; frontend dependencies are managed independently.",
@@ -24,6 +24,5 @@
 		"ui:test": "npm --prefix packages/manager-ui test",
 		"ui:sync": "node scripts/sync-manager-ui.mjs",
 		"ui:check": "node scripts/sync-manager-ui.mjs --check"
-	},
-	"betaFrom": 1
+	}
 }
