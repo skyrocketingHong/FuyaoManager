@@ -75,6 +75,7 @@ export const auditLabels: Record<string, MessageKey> = {
 	uploadStaticPackage: 'delivery.upload',
 	deploySelectedTheme: 'delivery.deployTheme',
 	restoreOriginalWebsite: 'delivery.restoreOriginal',
+	managePlatformUpdates: 'nav.updates',
 	getHostInfo: 'nav.server',
 	getServerStorage: 'storage.title',
 	removeServerStorage: 'storage.remove',

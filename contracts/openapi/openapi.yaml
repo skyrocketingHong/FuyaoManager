@@ -6775,6 +6775,7 @@ components:
       type: object
       required: [id, status, phase, commit, startedAt]
       properties:
+        buildNumber: { type: string }
         version: { type: string }
         id: { type: string }
         status:
@@ -6846,6 +6847,7 @@ components:
         updating: { type: boolean }
         tokenSet: { type: boolean }
         managerVersion: { type: string }
+        managerBuildNumber: { type: string }
         managerCommit: { type: string }
         current: { $ref: '#/components/schemas/PlatformUpdateVersion' }
         previous:
@@ -6888,6 +6890,7 @@ components:
             `update`/`rollback` switch the service with its console;
             `update-frontend`/`rollback-frontend` re-point the console assets
             alone (no restart) and need the console pointer of the installation.
+            For `update-frontend`, send runId and commit together to guard the confirmed build.
             `check-caddy` reads the enrolled executable and the official stable release.
             `update-caddy` requires the checked currentVersion and target version.
             `check-decorations` checks the trusted FuyaoDecorations browser release.

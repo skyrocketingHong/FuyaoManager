@@ -72,7 +72,8 @@ type Action struct {
 }
 
 type Task struct {
-	Version string `json:"version,omitempty"`
+	BuildNumber string `json:"buildNumber,omitempty"`
+	Version     string `json:"version,omitempty"`
 	// Component names the part a task switches: empty for the service with
 	// its console, "frontend" for console assets, "decorations" for independent
 	// browser releases and "caddy" for the web server.
@@ -89,21 +90,22 @@ type Task struct {
 }
 
 type Status struct {
-	Enabled        bool        `json:"enabled"`
-	Repository     string      `json:"repository"`
-	Channel        string      `json:"channel"`
-	Auto           bool        `json:"auto"`
-	Pinned         bool        `json:"pinned"`
-	Checking       bool        `json:"checking"`
-	Updating       bool        `json:"updating"`
-	TokenSet       bool        `json:"tokenSet"`
-	ManagerVersion string      `json:"managerVersion,omitempty"`
-	ManagerCommit  string      `json:"managerCommit"`
-	Current        Version     `json:"current"`
-	Previous       *Version    `json:"previous"`
-	Versions       []Version   `json:"versions"`
-	Task           *Task       `json:"task"`
-	Caddy          *CaddyState `json:"caddy,omitempty"`
+	Enabled            bool        `json:"enabled"`
+	Repository         string      `json:"repository"`
+	Channel            string      `json:"channel"`
+	Auto               bool        `json:"auto"`
+	Pinned             bool        `json:"pinned"`
+	Checking           bool        `json:"checking"`
+	Updating           bool        `json:"updating"`
+	TokenSet           bool        `json:"tokenSet"`
+	ManagerBuildNumber string      `json:"managerBuildNumber,omitempty"`
+	ManagerVersion     string      `json:"managerVersion,omitempty"`
+	ManagerCommit      string      `json:"managerCommit"`
+	Current            Version     `json:"current"`
+	Previous           *Version    `json:"previous"`
+	Versions           []Version   `json:"versions"`
+	Task               *Task       `json:"task"`
+	Caddy              *CaddyState `json:"caddy,omitempty"`
 
 	Decorations *DecorationState `json:"decorations,omitempty"`
 	// Frontend reports the console release behind the updater's own console

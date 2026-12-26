@@ -61,7 +61,7 @@ const initial = (): service.UpdateStatus => ({
 
 function Header() {
 	const header = usePageHeaderContent();
-	return <header>{header?.actions}</header>;
+	return <header>{header?.leading}{header?.actions}</header>;
 }
 function mount(path = '/updates') {
 	const router = createMemoryRouter(
@@ -89,6 +89,10 @@ function button(label: string) {
 		name: (name) => name.replace(/\s/g, '') === label.replace(/\s/g, '')
 	});
 }
+async function more(component: string, action: string) {
+	fireEvent.click(button('More actions for ' + component));
+	fireEvent.click(await screen.findByRole('menuitem', { name: action }));
+}
 beforeEach(() => {
 	setLocale('en-US');
 	vi.mocked(service.readUpdates).mockResolvedValue(initial());
@@ -104,17 +108,21 @@ it('keeps header hooks stable across load, failure, retry and success', async ()
 	mount();
 	await screen.findByText('Updater status is unavailable. Refresh to verify the original task.');
 	fireEvent.click(button('Retry'));
-	await screen.findByText('Application and supervisor');
-	expect(button('Check updates')).toBeTruthy();
+	await screen.findByText('Application');
+	expect(screen.queryByRole('switch')).toBeNull();
+	expect(screen.queryByText('Available CI builds')).toBeNull();
 	expect(button('Install latest').hasAttribute('disabled')).toBe(false);
+	fireEvent.click(screen.getByText('Update settings'));
+	await screen.findByText('Update policy');
+	expect(screen.queryByRole('button', { name: 'Install latest' })).toBeNull();
 	expect(screen.getByRole('switch', { name: 'Automatic updates' }).getAttribute('aria-checked')).toBe('false');
 	expect(screen.getByRole('switch', { name: 'Pin running version' }).getAttribute('aria-checked')).toBe('false');
 });
 
 it('shows the completed update check as an antd message without moving the page', async () => {
 	mount();
-	await screen.findByText('Application and supervisor');
-	fireEvent.click(button('Check updates'));
+	await screen.findByText('Application');
+	await more('Application', 'Check updates');
 	const notice = await screen.findByText('Update check completed.');
 	expect(notice.closest('.ant-message')).not.toBeNull();
 	expect(document.querySelector('.updates-page')?.textContent).not.toContain(
@@ -140,13 +148,13 @@ it('updates and rolls back the console on its own behind its pointer', async () 
 	await screen.findByText('Console');
 	expect(screen.queryByText(/The console switches together with the application release/)).toBeNull();
 	// No console release to go back to yet.
-	expect(button('Roll back console').hasAttribute('disabled')).toBe(true);
+	expect(screen.queryByText('Roll back console')).toBeNull();
 	fireEvent.click(button('Update console'));
 	const dialog = await screen.findByRole('dialog', { name: 'Update the console?' });
 	expect(within(dialog).getByText(/Only the console assets switch/)).toBeTruthy();
 	expect(service.manageUpdates).not.toHaveBeenCalled();
 	fireEvent.click(within(dialog).getByRole('button', { name: 'Update console' }));
-	await waitFor(() => expect(service.manageUpdates).toHaveBeenCalledWith({ action: 'update-frontend' }));
+	await waitFor(() => expect(service.manageUpdates).toHaveBeenCalledWith({ action: 'update-frontend', runId: 2, commit: 'b'.repeat(40) }));
 	expect(await screen.findByText('task-console')).toBeTruthy();
 	expect(screen.getByText('Console', { selector: '.status-tag' })).toBeTruthy();
 });
@@ -161,8 +169,8 @@ it('refuses a console rollback whose previous release changed before confirmatio
 		.mockResolvedValue({ ...consoleState, frontend: { ...consoleState.frontend, previous: null } });
 	vi.mocked(service.manageUpdates).mockResolvedValue(consoleState);
 	mount();
-	await screen.findByText('Previous console');
-	fireEvent.click(button('Roll back console'));
+	await screen.findByText('Console');
+	await more('Console', 'Roll back console');
 	const dialog = await screen.findByRole('dialog', { name: 'Roll back the console?' });
 	fireEvent.click(within(dialog).getByRole('button', { name: 'Roll back console' }));
 	await screen.findByText('Update source or running version changed. Check updates again.');
@@ -175,7 +183,7 @@ it('checks once on its own when the updater has no catalog yet', async () => {
 	vi.mocked(service.readUpdates).mockResolvedValue({ ...initial(), lastCheck: '', versions: [] });
 	vi.mocked(service.manageUpdates).mockResolvedValue(initial());
 	mount();
-	await screen.findByText('Application and supervisor');
+	await screen.findByText('Application');
 	await waitFor(() => expect(service.manageUpdates).toHaveBeenCalledWith({ action: 'check' }));
 	expect(service.manageUpdates).toHaveBeenCalledTimes(1);
 	// The check's own reply filled the catalog; the page asks for nothing more.
@@ -195,7 +203,7 @@ it('requires confirmation and sends a checked commit and run, then retains the t
 		}
 	}));
 	mount();
-	await screen.findByText('Application and supervisor');
+	await screen.findByText('Application');
 	fireEvent.click(button('Install latest'));
 	const dialog = await screen.findByRole('dialog', { name: 'Deploy this application build?' });
 	expect(service.manageUpdates).not.toHaveBeenCalled();
@@ -214,11 +222,12 @@ it('requires confirmation and sends a checked commit and run, then retains the t
 it('disables deployments while pinned and distinguishes an absent supervisor', async () => {
 	vi.mocked(service.readUpdates).mockResolvedValue({ ...initial(), pinned: true });
 	const view = mount();
-	await screen.findByText('Application and supervisor');
-	const install = button('Install latest');
-	expect(install.getAttribute('disabled')).toBe('');
-	fireEvent.click(install);
-	expect(screen.queryByRole('dialog')).toBeNull();
+	await screen.findByText('Application');
+	expect(screen.queryByRole('button', { name: 'Install latest' })).toBeNull();
+	expect(button('Check updates')).toBeTruthy();
+	await more('Application', 'Choose build');
+	expect((await screen.findByRole('button', { name: 'Deploy selected build' })).hasAttribute('disabled')).toBe(true);
+	expect(service.manageUpdates).not.toHaveBeenCalled();
 	view.unmount();
 	vi.mocked(service.readUpdates).mockResolvedValue({ ...initial(), enabled: false });
 	mount();
@@ -227,7 +236,7 @@ it('disables deployments while pinned and distinguishes an absent supervisor', a
 
 it('rejects a confirmation after another client changes the update channel', async () => {
 	mount();
-	await screen.findByText('Application and supervisor');
+	await screen.findByText('Application');
 	fireEvent.click(button('Install latest'));
 	const dialog = await screen.findByRole('dialog', { name: 'Deploy this application build?' });
 	vi.mocked(service.readUpdates).mockResolvedValue({ ...initial(), channel: 'dev', versions: [] });
@@ -240,7 +249,7 @@ it('rejects a confirmation after another client changes the update channel', asy
 
 it('polls the original receipt after a lost response without submitting twice', async () => {
 	mount();
-	await screen.findByText('Application and supervisor');
+	await screen.findByText('Application');
 	fireEvent.click(button('Install latest'));
 	const dialog = await screen.findByRole('dialog', { name: 'Deploy this application build?' });
 	vi.mocked(service.manageUpdates).mockImplementationOnce(async () => {
@@ -286,7 +295,7 @@ it('confirms the checked Caddy versions before requesting a service restart', as
 	vi.mocked(service.manageUpdates).mockResolvedValue(status);
 	mount();
 	await screen.findByText('2.10.0');
-	fireEvent.click(button('Check Caddy version'));
+	await more('Caddy', 'Check Caddy version');
 	await screen.findByText('Update check completed.');
 	fireEvent.click(button('Update Caddy'));
 	const dialog = await screen.findByRole('dialog', { name: 'Update Caddy' });
@@ -352,7 +361,7 @@ it('allows returning from the first independent decoration package to the bundle
 	vi.mocked(service.manageUpdates).mockResolvedValue(status);
 	mount();
 	await screen.findByText('Decoration package');
-	fireEvent.click(button('Roll back decoration package'));
+	await more('Decoration package', 'Roll back decoration package');
 	const dialog = await screen.findByRole('dialog', { name: 'Roll back decoration package' });
 	expect(within(dialog).getByText(/Bundled /)).toBeTruthy();
 	fireEvent.click(within(dialog).getByRole('button', { name: 'Roll back decoration package' }));
@@ -376,6 +385,8 @@ it('does not switch decoration packages when the checked target or pin changes',
 
 it('hides switching actions on an unmanaged installation and offers no downgrade', async () => {
 	const view = mount();
+	const row = (await screen.findByText('Decoration package')).closest('tr')!;
+	fireEvent.click(within(row).getByRole('button', { name: 'Details' }));
 	await screen.findByText(/To manage decoration packages/);
 	expect(screen.queryByText('Check decoration updates')).toBeNull();
 	view.unmount();
@@ -384,4 +395,34 @@ it('hides switching actions on an unmanaged installation and offers no downgrade
 	await screen.findByText('27.3.9');
 	expect(screen.queryByText('Install decoration package')).toBeNull();
 	expect(screen.queryByText('Roll back decoration package')).toBeNull();
+});
+
+it('shows build trains for same-version targets and rejects a changed console candidate', async () => {
+	const status = initial();
+	status.current.buildNumber = '1A98';
+	status.frontend = { managed: true, current: status.current, previous: null };
+	status.versions[0] = { ...status.versions[0], version: status.current.version, buildNumber: '1A99' };
+	vi.mocked(service.readUpdates).mockResolvedValue(status);
+	mount('/updates?tab=versions');
+	const row = (await screen.findByText('Console')).closest('tr')!;
+	expect(row.textContent).toContain('0.7 (1A98)');
+	expect(row.textContent).toContain('0.7 (1A99)');
+	fireEvent.click(button('Update console'));
+	const dialog = await screen.findByRole('dialog');
+	expect(dialog.textContent).toContain('0.7 (1A99)');
+	vi.mocked(service.readUpdates).mockResolvedValue({ ...status, versions: [{ ...status.versions[0], runId: 3 }] });
+	fireEvent.click(within(dialog).getByRole('button', { name: 'Update console' }));
+	await screen.findByText('Update source or running version changed. Check updates again.');
+	expect(service.manageUpdates).not.toHaveBeenCalled();
+});
+
+it('shows the verified terminal receipt instead of the last running phase', async () => {
+	vi.mocked(service.readUpdates).mockResolvedValue({ ...initial(),
+		task: { id: 'verified', status: 'succeeded', phase: 'switching', version: '27.0.0',
+			buildNumber: '1A99', commit: 'b'.repeat(40), startedAt: '', finishedAt: '2026-12-26T01:00:00Z' } });
+	mount('/updates?tab=activity');
+	await screen.findByText('Completed and verified');
+	expect(screen.getByText('27 (1A99)')).toBeTruthy();
+	expect(screen.queryByText('Switching and verifying the running commit')).toBeNull();
+	expect(screen.getByRole('link', { name: 'Related audit events' }).getAttribute('href')).toBe('/logs?operation=managePlatformUpdates');
 });

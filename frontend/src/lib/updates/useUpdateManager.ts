@@ -81,6 +81,7 @@ export function useUpdateManager() {
 	}, [generation, refresh]);
 	const run = async (action: UpdateAction) => {
 		if (!current() || mutation.current) return false;
+		const setting = ['channel', 'auto', 'pin', 'token'].includes(action.action);
 		const checking = action.action === 'check' || action.action === 'check-caddy' || action.action === 'check-decorations';
 		mutation.current = true;
 		sequence.current++;
@@ -92,7 +93,7 @@ export function useUpdateManager() {
 			setState({ generation, data, error: '', loading: false });
 			setNote({
 				type: 'success',
-				text: t(checking ? 'updates.checked' : 'updates.accepted')
+				text: t(checking ? 'updates.checked' : setting ? 'common.saved' : 'updates.accepted')
 			});
 			return true;
 		} catch (cause) {
@@ -101,14 +102,7 @@ export function useUpdateManager() {
 					!checking && (!(cause instanceof ApiError) || cause.status >= 500);
 				// Every switching action is admitted as a task whose outcome the
 				// receipt decides; settings changes fail or succeed at once.
-				const hasTask =
-					action.action === 'update-caddy' ||
-					action.action === 'update-decorations' ||
-					action.action === 'rollback-decorations' ||
-					action.action === 'deploy' ||
-					action.action === 'rollback' ||
-					action.action === 'update-frontend' ||
-					action.action === 'rollback-frontend';
+				const hasTask = !setting && !checking;
 				setNote({
 					type: 'warning',
 					text: unknown

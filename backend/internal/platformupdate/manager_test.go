@@ -252,6 +252,9 @@ func TestConsoleSwitchRunsNoServiceCommandAndRollsBack(t *testing.T) {
 	if current, _ := m.currentPath(); current != candidate {
 		t.Fatalf("service release moved: %s", current)
 	}
+	if err = m.Action(t.Context(), Action{Action: actionUpdateFrontend, RunID: v.RunID + 1, Commit: v.Commit}); err == nil || !strings.Contains(err.Error(), "checked console build changed") {
+		t.Fatalf("changed console target was not rejected: %v", err)
+	}
 	older := v
 	older.Commit = strings.Repeat("a", 40)
 	older.Version = "0.6.0"

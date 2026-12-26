@@ -24,7 +24,7 @@ const entriesOf = (data: AuditPage) => data.entries;
 const entryKey = (event: AuditEvent) => event.id;
 
 function operationLink(event: AuditEvent) {
-	if (event.route.startsWith('/api/v1/admin/updates')) return '/updates';
+	if (event.route.startsWith('/api/v1/admin/updates')) return '/updates?tab=activity';
 	if (!event.siteId) return null;
 	const base = `/sites/${encodeURIComponent(event.siteId)}`;
 	const id = event.resourceId && event.resourceId !== event.siteId ? encodeURIComponent(event.resourceId) : '';

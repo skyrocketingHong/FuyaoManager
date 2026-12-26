@@ -115,7 +115,7 @@ func (m *Manager) releasePath(p string) bool {
 func (m *Manager) Info() Status {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	s := Status{Enabled: true, Repository: m.cfg.Repository, Channel: m.state.Channel, Auto: m.state.Auto, Pinned: m.state.Pinned, Checking: m.checking, ManagerCommit: buildinfo.Commit, ManagerVersion: buildinfo.Version, Versions: append([]Version{}, m.versions...), Logs: append([]string{}, m.state.Logs...), LastCheck: m.state.LastCheck, LastError: m.state.LastError}
+	s := Status{Enabled: true, Repository: m.cfg.Repository, Channel: m.state.Channel, Auto: m.state.Auto, Pinned: m.state.Pinned, Checking: m.checking, ManagerCommit: buildinfo.Commit, ManagerVersion: buildinfo.Version, ManagerBuildNumber: buildinfo.BuildNumber, Versions: append([]Version{}, m.versions...), Logs: append([]string{}, m.state.Logs...), LastCheck: m.state.LastCheck, LastError: m.state.LastError}
 	if m.state.Task != nil {
 		task := *m.state.Task
 		s.Task = &task
@@ -330,6 +330,11 @@ func (m *Manager) Action(ctx context.Context, action Action) error {
 				return errors.New("check updates before selecting a release")
 			}
 			selected = m.versions[0]
+			// Older consoles send only the action. When a build was confirmed,
+			// check its identity under the same lock that admits the switch.
+			if (action.RunID != 0 || action.Commit != "") && (action.RunID != selected.RunID || action.Commit != selected.Commit) {
+				return errors.New("the checked console build changed")
+			}
 			_, validCandidate := productVersion(selected.Version)
 			_, validCurrent := productVersion(active.Current.Version)
 			if !validCandidate || !validCurrent || compareProductVersions(selected.Version, active.Current.Version) < 0 {
@@ -340,7 +345,7 @@ func (m *Manager) Action(ctx context.Context, action Action) error {
 			return errors.New("selected commit is already active")
 		}
 		previous, _ := m.releaseOfConsoleLink(m.consoleCurrent())
-		task := &Task{ID: fmt.Sprintf("%d", time.Now().UnixNano()), Status: "running", Phase: "accepted", Component: "frontend", Commit: selected.Commit, Version: selected.Version, Previous: previous, StartedAt: now()}
+		task := &Task{ID: fmt.Sprintf("%d", time.Now().UnixNano()), Status: "running", Phase: "accepted", Component: "frontend", Commit: selected.Commit, Version: selected.Version, BuildNumber: selected.BuildNumber, Previous: previous, StartedAt: now()}
 		m.state.Task = task
 		m.state.LastError = ""
 		m.logLocked("Accepted " + action.Action + " " + selected.Commit)
@@ -389,7 +394,7 @@ func (m *Manager) Action(ctx context.Context, action Action) error {
 		if err == nil && current.Commit == selected.Commit {
 			return errors.New("selected commit is already active")
 		}
-		task := &Task{ID: fmt.Sprintf("%d", time.Now().UnixNano()), Status: "running", Phase: "accepted", Commit: selected.Commit, Version: selected.Version, Previous: previous, StartedAt: now()}
+		task := &Task{ID: fmt.Sprintf("%d", time.Now().UnixNano()), Status: "running", Phase: "accepted", Commit: selected.Commit, Version: selected.Version, BuildNumber: selected.BuildNumber, Previous: previous, StartedAt: now()}
 		m.state.Task = task
 		m.state.LastError = ""
 		m.logLocked("Accepted " + action.Action + " " + selected.Commit)

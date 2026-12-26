@@ -2913,6 +2913,7 @@ export interface components {
             url: string;
         };
         PlatformUpdateTask: {
+            buildNumber?: string;
             version?: string;
             id: string;
             /** @enum {string} */
@@ -2958,6 +2959,7 @@ export interface components {
             updating: boolean;
             tokenSet: boolean;
             managerVersion?: string;
+            managerBuildNumber?: string;
             managerCommit: string;
             current: components["schemas"]["PlatformUpdateVersion"];
             previous: components["schemas"]["PlatformUpdateVersion"] | null;
@@ -2980,6 +2982,7 @@ export interface components {
              * @description `update`/`rollback` switch the service with its console;
              *     `update-frontend`/`rollback-frontend` re-point the console assets
              *     alone (no restart) and need the console pointer of the installation.
+             *     For `update-frontend`, send runId and commit together to guard the confirmed build.
              *     `check-caddy` reads the enrolled executable and the official stable release.
              *     `update-caddy` requires the checked currentVersion and target version.
              *     `check-decorations` checks the trusted FuyaoDecorations browser release.
