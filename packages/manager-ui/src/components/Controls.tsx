@@ -25,3 +25,4 @@ export function PressTarget({ type = "button", ...props }: ComponentPropsWithRef
 export function NativeField(props: ComponentPropsWithRef<"input"> & { type: "date" | "file" }) {
   return <input {...props} data-native-field="" />;
 }
+export { SkinPicker } from "./SkinPicker";

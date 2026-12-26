@@ -1,16 +1,16 @@
 /* Scoped tokens: only the media overlay uses a dark palette on light pages. */
 .ui-immersive, .ui-overlay {
-  --ui-canvas: #090f16;
-  --ui-surface: rgb(9 15 22 / 88%);
-  --ui-heading: #1a3045;
-  --ui-line: #354c5d;
-  --ui-ink: #eaf5fc;
-  --ui-secondary: #afc2d0;
-  --ui-reading: #8fe2ff;
-  --ui-caution: #ffd197;
-  --ui-danger: #ff9ca4;
+  --ui-canvas: var(--media-bg, #090f16);
+  --ui-surface: var(--media-surface, rgb(9 15 22 / 88%));
+  --ui-heading: var(--media-heading, #1a3045);
+  --ui-line: var(--media-line, #354c5d);
+  --ui-ink: var(--media-ink, #eaf5fc);
+  --ui-secondary: var(--media-muted, #afc2d0);
+  --ui-reading: var(--media-reading, #8fe2ff);
+  --ui-caution: var(--media-caution, #ffd197);
+  --ui-danger: var(--media-danger, #ff9ca4);
   --ui-emergency: #ffb6ad;
-  --ui-chassis: #101b25;
+  --ui-chassis: var(--media-chassis, #101b25);
   --ui-text-shadow: 0 1px 2px rgb(9 15 22 / 68%), 0 0 4px rgb(9 15 22 / 28%);
 }
 .ui-overlay, .ui-overlay-tools {

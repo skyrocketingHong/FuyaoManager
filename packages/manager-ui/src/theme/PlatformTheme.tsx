@@ -1,5 +1,5 @@
 import { observeEntrances } from "../motion/entrances";
-import { useEffect, useLayoutEffect, useMemo, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import { ConfigProvider, type ConfigProviderProps } from "antd";
 import { useSelectHints } from "../components/selectHints";
 import { observeOverflowText } from "../components/textOverflow";
@@ -24,11 +24,16 @@ export function PlatformTheme({ mode, variables, cssVar = false, scrollOverflowT
   useEffect(() => observeOverflowText(document.body, !scrollOverflowText), [scrollOverflowText]);
   const config = useMemo(() => { const base = controlTheme(mode, variables, cssVar); return reducedMotion ? { ...base, token: { ...base.token, motion: false } } : base; }, [mode, variables, cssVar, reducedMotion]);
   useLayoutEffect(observeEntrances, []);
+  const owned = useRef(new Set<string>());
   useLayoutEffect(() => {
     const root = document.documentElement;
     root.classList.toggle("dark", mode === "dark");
     root.style.colorScheme = mode;
-    for (const [name, value] of Object.entries({ ...variables, ...extraVariables })) {
+    root.dataset.uiSkin = variables["--ui-skin"] === "navy-tech" && mode === "dark" ? "navy-tech" : "standard";
+    const next = { ...variables, ...extraVariables };
+    for (const name of owned.current) if (!Object.hasOwn(next, name)) root.style.removeProperty(name);
+    owned.current = new Set(Object.keys(next));
+    for (const [name, value] of Object.entries(next)) {
       if (root.style.getPropertyValue(name) !== value) root.style.setProperty(name, value);
     }
   }, [mode, variables, extraVariables]);

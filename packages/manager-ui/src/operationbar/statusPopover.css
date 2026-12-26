@@ -599,3 +599,14 @@
   font-variant-numeric: tabular-nums;
   text-align: end;
 }
+
+[data-ui-skin="navy-tech"] .status-trigger-effects {
+  --capsule-beam-vivid: var(--capsule-effect-color, var(--good));
+  --capsule-beam-head: color-mix(in srgb, var(--capsule-beam-vivid) 50%, white);
+  --capsule-beam-halo-alpha: 30%;
+  --capsule-progress-halo-alpha: 32%;
+}
+[data-ui-skin="navy-tech"] .status-trigger-effects[data-progress-tone="info"] {
+  --capsule-progress-vivid: var(--status-info);
+  --capsule-progress-head: var(--media-reading);
+}

@@ -12,3 +12,4 @@ export type { CalendarI18n } from "../components/calendarI18n";
 export { UiDefaultsProvider, useUiDefaults, setUiDefaultsFallback } from "../components/hostDefaults";
 export type { UiDefaults, UiReorderLabels } from "../components/hostDefaults";
 export { NativeField } from "../components/Controls";
+export { SkinPicker } from "../components/SkinPicker";

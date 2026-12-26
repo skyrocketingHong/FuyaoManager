@@ -70,3 +70,15 @@
   font: inherit;
   max-inline-size: 100%;
 }
+
+.skin-option {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding-block: 6px;
+  line-height: 1.5;
+}
+.skin-option svg { inline-size: clamp(72px, 24vw, 110px); block-size: auto; }
+@media (forced-colors: active) {
+  .skin-option svg { display: none; }
+}

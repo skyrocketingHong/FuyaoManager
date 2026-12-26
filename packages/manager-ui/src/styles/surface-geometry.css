@@ -128,3 +128,27 @@
   border-end-start-radius: var(--surface-inner-radius);
   border-end-end-radius: var(--surface-inner-radius);
 }
+
+/* Skin-specific materials. The document and scoped catalog previews use the same roles. */
+[data-ui-skin="navy-tech"] {
+  --panel-highlight: color-mix(in srgb, var(--primary) 18%, transparent);
+  --panel-shadow: inset 0 1px var(--panel-highlight), 0 5px 16px rgb(0 9 29 / 18%);
+  --navigation-indicator: inset 3px 0 var(--primary);
+  --media-bg: var(--stage-bg);
+  --media-ink: var(--foreground);
+  --media-muted: var(--muted-foreground);
+  --media-reading: #74ddff;
+  --media-line: #406486;
+  --media-heading: var(--surface-high);
+  --media-chassis: var(--sidebar-bg);
+  --media-surface: color-mix(in srgb, var(--sidebar-bg) 91%, transparent);
+  --media-caution: var(--warning);
+  --media-danger: var(--danger);
+  --instrument-track: #527ba3;
+  --instrument-hover: #709bcc;
+  --instrument-disabled: #7598b8;
+  --instrument-handle: #a6bad2;
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  [data-ui-skin="navy-tech"] { --media-surface: var(--sidebar-bg); --panel-shadow: none; }
+}

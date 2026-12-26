@@ -6,7 +6,8 @@ export {
 	contrastRatio,
 	readableColor,
 	DEFAULT_PLATFORM_ACCENT,
-	platformThemeVariableNames
+	platformThemeVariableNames,
+	platformSkins
 } from "../theme/appearance";
-export type { PlatformThemeMode, PlatformThemeVariables } from "../theme/appearance";
+export type { PlatformThemeMode, PlatformThemeVariables, PlatformSkin } from "../theme/appearance";
 export { controlTheme } from "../theme/controlTheme";

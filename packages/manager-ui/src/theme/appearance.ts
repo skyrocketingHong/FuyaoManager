@@ -1,3 +1,5 @@
+import { navy, palettes, type PlatformSkin } from "./skins";
+export { platformSkins, type PlatformSkin } from "./skins";
 import { motionNames } from "../motion/motionTokens";
 
 export type PlatformThemeMode = "dark" | "light";
@@ -47,72 +49,37 @@ export function readableColor(color: string, background: string, minimum = 4.5):
   return target;
 }
 
-const palettes = {
-  dark: {
-    background: "#10151d",
-    foreground: "#e7edf5",
-    card: "#181f2a",
-    elevated: "#202938",
-    muted: "#253143",
-    secondary: "#a9b8cc",
-    border: "#344155",
-    controlBorder: "#71849e",
-    sidebar: "#141b25",
-    canvas: "#141c27",
-    grid: "#29374a",
-    surface: "#202938",
-    stage: "#0b1017",
-    good: "#7bd4a7",
-    warning: "#e9bd73",
-    danger: "#ff9ca4",
-    info: "#80b3ff",
-  },
-  light: {
-    background: "#f2f5fa",
-    foreground: "#1e293b",
-    card: "#ffffff",
-    elevated: "#ffffff",
-    muted: "#e9eef5",
-    secondary: "#526176",
-    border: "#d8e1ee",
-    controlBorder: "#7b8a9e",
-    sidebar: "#f9fbff",
-    canvas: "#edf2f8",
-    grid: "#d8e2ee",
-    surface: "#f6f8fc",
-    stage: "#e2e8f0",
-    good: "#237b4b",
-    warning: "#946200",
-    danger: "#c63742",
-    /* 信息状态色需在 6% 混合底上保持 ≥4.5:1 对比度，比强调色更深一档 */
-    info: "#1668dc",
-  },
-};
+const hexColor = (value: unknown): value is string => typeof value === "string" && /^#[\da-f]{6}$/i.test(value);
 
-export function platformThemeVariables(mode: PlatformThemeMode, accent = DEFAULT_PLATFORM_ACCENT) {
-  const p = palettes[mode];
-  const selected = mixColor(p.card, accent, mode === "dark" ? 0.16 : 0.1);
-  const primaryText = [selected, p.card, p.surface, p.muted, p.sidebar].reduce(
-    (color, background) => readableColor(color, background),
-    accent,
-  );
-  const primary = readableColor(accent, "#ffffff");
-  const primaryHover = readableColor(mixColor(primary, "#ffffff", 0.12), "#ffffff");
+export function platformThemeVariables(mode: PlatformThemeMode, accent?: string, skin: PlatformSkin = "standard", tint?: string | null) {
+  const tech = mode === "dark" && skin === "navy-tech";
+  const p = tech ? navy : palettes[mode];
+  const recommended = tech && (!hexColor(accent) || accent.toLowerCase() === navy.accent);
+  const color = hexColor(accent) ? accent : tech ? navy.accent : DEFAULT_PLATFORM_ACCENT;
+  const selected = recommended ? navy.selected : mixColor(p.card, color, mode === "dark" ? 0.16 : 0.1);
+  const content = hexColor(tint) ? mixColor(p.background, tint, 0.1) : p.background;
+  const surfaces = [selected, p.card, p.surface, p.elevated, p.muted, p.sidebar, p.background, content];
+  const readable = (ink: string, minimum = 4.5) =>
+    surfaces.reduce((result, bg) => readableColor(result, bg, minimum), ink);
+  const primaryText = readable(color);
+  const primary = recommended ? navy.fill : readableColor(color, "#ffffff");
+  const primaryHover = recommended ? navy.hover : readableColor(mixColor(primary, "#ffffff", 0.12), "#ffffff");
   return {
+    "--ui-skin": tech ? "navy-tech" : "standard",
     "--background": p.background,
     "--foreground": p.foreground,
     "--card": p.card,
     "--primary": primaryText,
-    "--primary-foreground": mode === "dark" ? "#10151d" : "#ffffff",
+    "--primary-foreground": mode === "dark" ? p.background : "#ffffff",
     "--primary-fill": primary,
     "--primary-fill-hover": primaryHover,
-    "--primary-border": readableColor(accent, p.card, 3),
+    "--primary-border": recommended ? navy.outline : readable(color, 3),
     "--primary-fill-foreground": "#ffffff",
     "--muted": p.muted,
     "--muted-foreground": p.secondary,
     "--accent": selected,
     "--border": p.border,
-    "--control-border": p.controlBorder,
+    "--control-border": readable(p.controlBorder, 3),
     "--sidebar-bg": p.sidebar,
     "--canvas": p.canvas,
     "--grid": p.grid,
@@ -132,7 +99,8 @@ export function platformThemeVariables(mode: PlatformThemeMode, accent = DEFAULT
   };
 }
 
-export type PlatformThemeVariables = ReturnType<typeof platformThemeVariables>;
+type ResolvedTheme = ReturnType<typeof platformThemeVariables>;
+export type PlatformThemeVariables = Omit<ResolvedTheme, "--ui-skin"> & { "--ui-skin"?: string };
 const defaultPalettes = {
   dark: platformThemeVariables("dark"),
   light: platformThemeVariables("light"),
@@ -140,11 +108,14 @@ const defaultPalettes = {
 export const platformThemeVariableNames = Object.keys(defaultPalettes.light) as (keyof PlatformThemeVariables)[];
 
 export function moduleThemeVariables(mode: PlatformThemeMode, supplied?: Record<string, string>, primary?: string): PlatformThemeVariables {
-  const hexColor = (value: string | undefined) => typeof value === "string" && /^#[\da-f]{6}$/i.test(value);
-  const values = { ...(hexColor(primary) ? platformThemeVariables(mode, primary) : defaultPalettes[mode]) };
+  // ASVS 2.2.1: the only non-color skin value allowed across the theme bridge is a built-in ID.
+  const tech = mode === "dark" && supplied?.["--ui-skin"] === "navy-tech";
+  const values = { ...(tech ? platformThemeVariables(mode, undefined, "navy-tech")
+    : hexColor(primary) ? platformThemeVariables(mode, primary) : defaultPalettes[mode]) };
   for (const key of platformThemeVariableNames) {
+    if (key === "--ui-skin") continue;
     const value = supplied?.[key];
-    if (value && hexColor(value)) values[key] = value;
+    if (hexColor(value)) values[key] = value;
   }
   for (const key of motionNames) {
     const raw = supplied?.[key];

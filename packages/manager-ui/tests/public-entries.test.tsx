@@ -39,3 +39,23 @@ describe('public theme, motion and operationbar entries', () => {
 		unmount();
 	});
 });
+
+it('preserves navy roles across isolated documents and clears overrides on a live change', () => {
+	const navy = platformThemeVariables('dark', undefined, 'navy-tech');
+	expect(theme.moduleThemeVariables('dark', navy, navy['--primary-fill'])).toEqual(navy);
+	expect(theme.moduleThemeVariables('dark', { '--ui-skin': 'invalid' })['--ui-skin']).toBe('standard');
+	expect(platformThemeVariables('light', undefined, 'navy-tech')).toEqual(platformThemeVariables('light'));
+	for (const cssVar of [true, false]) {
+		const token = root.theme.getDesignToken(theme.controlTheme('dark', navy, cssVar));
+		expect(token.colorPrimary).toBe(navy['--primary-fill']);
+		expect(token.colorLink).toBe(navy['--primary']);
+		expect(token).toHaveProperty('managerSkin', 'navy-tech');
+		expect(theme.contrastRatio(token.colorLink, token.colorPrimaryBg)).toBeGreaterThanOrEqual(4.5);
+	}
+	const view = render(<PlatformTheme mode="dark" variables={navy} extraVariables={{ '--temporary': '1' }}>A</PlatformTheme>);
+	expect(document.documentElement.dataset.uiSkin).toBe('navy-tech');
+	view.rerender(<PlatformTheme mode="light" variables={platformThemeVariables('light')}>B</PlatformTheme>);
+	expect(document.documentElement.dataset.uiSkin).toBe('standard');
+	expect(document.documentElement.style.getPropertyValue('--temporary')).toBe('');
+	view.unmount();
+});

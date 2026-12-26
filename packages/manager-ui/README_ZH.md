@@ -6,6 +6,10 @@
 
 包本身不需要平台会话、设备桥或账号上下文。宿主提供主题变量、Ant Design `ConfigProvider` / `App` 和本地化文案。源码在本目录维护。外部项目使用 [GitHub Releases](https://github.com/skyrocketingHong/FuyaoManager/releases) 分发的 npm 归档。
 
+## 管理界面皮肤
+
+通过 `manager-ui/forms` 的 `SkinPicker` 选择深色皮肤。将 `platformThemeVariables(mode, accent, skin, contentTint)` 的结果传给 `PlatformTheme`。可选皮肤为标准深色 `standard` 和科技深蓝 `navy-tech`。浅色模式保留标准配色。省略强调色即可使用深蓝推荐色，无需删除已保存的自定义颜色。控件主题 `controlTheme` 和局部预览使用同一组变量。主题组件设置根节点的 `.dark` 类、明暗模式及 `data-ui-skin`。隔离文档用 `moduleThemeVariables` 校验完整快照，在本地应用解析后的皮肤。主题通道仅接收内置标识、六位十六进制颜色和受限动效参数。偏好及权限由宿主管理。
+
 ## 统一控件
 
 业务页面从包根或 `manager-ui/components/Controls` 按名称导入基础控件。表单、选择、页签、弹窗等保留 Ant Design 的类型、静态成员和焦点行为，主题由 `PlatformTheme` 或隔离文档使用的 `controlTheme` 配置。操作按钮 `Button` 使用 `ActionButton`；`PressTarget` 用于拖动把手、日历单元格等需要原生按钮语义的交互，`NativeField` 仅用于文件或日期输入。
@@ -28,7 +32,7 @@ shasum -a 256 -c SHA256SUMS && npm install ./manager-ui-Y.M.P.tgz
 
 ## 用法
 
-组件会自动引入自身样式（`../styles/*.css`），按组件或子路径导入即可带上对应 CSS；也可引入聚合样式 `manager-ui/styles.css`（其中令牌默认值使用低优先级 `:where(:root)`，宿主主题变量始终优先）。暗色模式给根节点设 `data-theme="dark"`（或按宿主主题类名）并配合 Ant Design `theme.darkAlgorithm`。
+组件会自动引入自身样式（`../styles/*.css`），按组件或子路径导入即可带上对应 CSS；也可引入聚合样式 `manager-ui/styles.css`（其中令牌默认值使用低优先级 `:where(:root)`，宿主主题变量始终优先）。暗色模式给根节点设 `.dark`（或按宿主主题类名）并配合 Ant Design `theme.darkAlgorithm`。
 
 ```tsx
 import { ActionButton, Panel, StatusTag } from "manager-ui";

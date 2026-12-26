@@ -6,6 +6,10 @@ Standalone React 19 and Ant Design 6 UI package maintained in FuyaoManager (`pac
 
 The package needs no platform session, device bridge or account context. Hosts supply theme variables, Ant Design `ConfigProvider` / `App` and their own i18n strings. Source lives here. External projects use the npm archive distributed through [GitHub Releases](https://github.com/skyrocketingHong/FuyaoManager/releases).
 
+## Console skins
+
+Choose the dark skin with `SkinPicker` from `manager-ui/forms`. Pass `platformThemeVariables(mode, accent, skin, contentTint)` to `PlatformTheme`. The optional skin is `standard` or `navy-tech`. Light mode retains the standard palette. Omit the accent to use the recommended dark colors without deleting a saved custom color. Use the same variables in `controlTheme` and scoped previews. The provider sets the root `.dark` class, color scheme and `data-ui-skin`. Isolated documents must validate the complete snapshot with `moduleThemeVariables` and apply the resolved skin locally. Only built-in IDs, six-digit colors and bounded motion settings cross the theme channel. Product preferences and permissions stay with the host.
+
 ## Shared controls
 
 Import named controls from the package root or `manager-ui/components/Controls`. Forms, pickers, tabs and dialogs retain Ant Design types, static members and focus behavior under `PlatformTheme` or the isolated document’s `controlTheme`. `Button` uses `ActionButton`. Use `PressTarget` for native drag handles or calendar cells and `NativeField` only for file or date inputs.
@@ -41,7 +45,7 @@ export function Example() {
 }
 ```
 
-Components import their own styles (`../styles/*.css`) automatically, so importing a component or subpath also brings its CSS. Set `className="dark"` or `data-theme="dark"` on your root and use Ant Design `theme.darkAlgorithm` as in your host theme provider; token defaults in `manager-ui/styles.css` use low-specificity `:where(:root)` so host variables win. Pass translated strings via label props (for example `LoadingState` `label`, `LoadMore` `labels`, `ReorderHandle` `labels`, `VersionBadge` `tableTitle` / `popoverLabel`).
+Components import their own styles (`../styles/*.css`) automatically, so importing a component or subpath also brings its CSS. Set `className="dark"` or `.dark` on your root and use Ant Design `theme.darkAlgorithm` as in your host theme provider; token defaults in `manager-ui/styles.css` use low-specificity `:where(:root)` so host variables win. Pass translated strings via label props (for example `LoadingState` `label`, `LoadMore` `labels`, `ReorderHandle` `labels`, `VersionBadge` `tableTitle` / `popoverLabel`).
 
 ### Entries
 

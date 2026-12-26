@@ -2,6 +2,7 @@ import { memo, useEffect, useMemo, useRef } from "react";
 import { Area, Column, Line } from "@ant-design/plots";
 import { theme } from "antd";
 import { Temporal } from "../core/time/temporal";
+import { navy } from "../theme/skins";
 import "./chart.css";
 
 /** 时间轴接受带时区时间或 Unix 毫秒。点按展示顺序传入，null 和 segmentStart 可标记缺测。 */
@@ -79,8 +80,9 @@ export function chartRows(series: readonly ChartSeries[], axis: PlatformChartPro
 
 export function useChartColors() {
   const { token } = theme.useToken();
-  return useMemo(() => [token.colorPrimary, token.colorSuccess, token.colorWarning, token.purple, token.colorError, token.cyan],
-    [token.colorPrimary, token.colorSuccess, token.colorWarning, token.purple, token.colorError, token.cyan]);
+  const tech = (token as typeof token & { managerSkin?: string }).managerSkin === "navy-tech";
+  return useMemo(() => tech ? navy.series : [token.colorPrimary, token.colorSuccess, token.colorWarning, token.purple, token.colorError, token.cyan],
+    [tech, token.colorPrimary, token.colorSuccess, token.colorWarning, token.purple, token.colorError, token.cyan]);
 }
 
 /** 按光标在横轴上的比例缩放，范围、步长和边界由调用方提供。 */
@@ -109,6 +111,15 @@ export const PlatformChart = memo(function PlatformChart({
 }: PlatformChartProps) {
   const { token } = theme.useToken();
   const colors = useChartColors();
+  const chartTheme = useMemo(() => colors === navy.series ? {
+    type: "dark", viewFill: "transparent", plotFill: "transparent",
+    tooltip: { css: {
+      ".g2-tooltip": { background: navy.elevated, border: "1px solid " + navy.border },
+      ".g2-tooltip-title": { color: navy.foreground },
+      ".g2-tooltip-list-item-name-label": { color: navy.secondary },
+      ".g2-tooltip-list-item-value": { color: navy.foreground },
+    } },
+  } : undefined, [colors]);
   const container = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const node = container.current;
@@ -152,7 +163,7 @@ export const PlatformChart = memo(function PlatformChart({
       else return;
       event.preventDefault();
     }}>
-    {data.length ? <Chart autoFit clip containerStyle={{ height: "100%", minWidth: 0 }}
+    {data.length ? <Chart theme={chartTheme} autoFit clip containerStyle={{ height: "100%", minWidth: 0 }}
       data={data} xField="time" yField="level" colorField="curve"
       {...(type === "column" ? { group: series.length > 1 } : { seriesField: "segment" })}
       scale={{ color: { domain: series.map(line => line.id), range: series.map((line, i) => line.color ?? colors[i % colors.length]) },
@@ -165,7 +176,7 @@ export const PlatformChart = memo(function PlatformChart({
       axis={{ x: { ...(xAxis === "time" && { labelFormatter: (v: number) => axisTime.format(Number(v)) }),
           labelFill: token.colorTextSecondary, labelAutoHide: true },
         y: { title: compact ? false : scaleLabel, titleFill: token.colorTextSecondary, labelFill: token.colorTextSecondary,
-          gridStroke: token.colorBorderSecondary, gridLineDash: [3, 4] } }}
+          gridStroke: chartTheme ? navy.grid : token.colorBorderSecondary, gridLineDash: [3, 4] } }}
       annotations={gaps.length ? [{ type: "line", data: gaps, encode: { x: "time", y: "level", series: "gap" },
         style: { stroke: token.colorTextSecondary, lineDash: [5, 4], lineWidth: 1.5 }, tooltip: false, animate: false }] : []}
       legend={false} animate={motion ? transition : false}

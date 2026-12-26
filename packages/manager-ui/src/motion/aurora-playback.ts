@@ -26,6 +26,14 @@ export function mountAurora(canvas: HTMLCanvasElement) {
 
 	// The blur hides fine detail, so the canvas needs at most 720px on its
 	// long side (and never more than 0.75 of its size on screen).
+	const root = canvas.ownerDocument.documentElement;
+	const isNavy = () => root.dataset.uiSkin === 'navy-tech';
+	const skinObserver = new MutationObserver(() => {
+		if (!paint) return;
+		paint = createAuroraPainter(context!, isNavy());
+		paint(elapsed / auroraCycleMs);
+	});
+	skinObserver.observe(root, { attributes: true, attributeFilter: ['data-ui-skin'] });
 	const observer = new ResizeObserver(([{ contentRect: { width, height } }]) => {
 		if (width === 0 || height === 0) {
 			paint = undefined;
@@ -39,7 +47,7 @@ export function mountAurora(canvas: HTMLCanvasElement) {
 		if (!firstPaint && canvas.width === pixelWidth && canvas.height === pixelHeight) return;
 		canvas.width = pixelWidth;
 		canvas.height = pixelHeight;
-		paint = createAuroraPainter(context);
+		paint = createAuroraPainter(context, isNavy());
 		paint(elapsed / auroraCycleMs);
 		if (firstPaint) syncPlayback();
 	});
@@ -55,6 +63,7 @@ export function mountAurora(canvas: HTMLCanvasElement) {
 		dispose() {
 			cancelAnimationFrame(frame);
 			observer.disconnect();
+			skinObserver.disconnect();
 			document.removeEventListener('visibilitychange', syncPlayback);
 		}
 	};
