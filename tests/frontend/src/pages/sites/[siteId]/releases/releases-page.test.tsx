@@ -204,7 +204,7 @@ it('publishes the exact prepared artifact and rolls back to a historical release
 	await screen.findByText('older-re');
 	expect(row(old.id).getByText(en['releases.status.live'])).toBeTruthy();
 	expect(row(prepared.id).getByRole('button', { name: en['builds.preview'] })).toBeTruthy();
-	fireEvent.click(getVisibleButton(recordRow(prepared.id), en['releases.publish']));
+	await openPublish(prepared.id);
 	expect(createRelease).not.toHaveBeenCalled();
 	const publishDialog = await confirm(en['releases.publish']);
 	expect(await screen.findByText('new-live')).toBeTruthy();
@@ -312,7 +312,7 @@ it('ignores completion of a publish from the previous site', async () => {
 	let finish!: (release: Release) => void;
 	vi.mocked(createRelease).mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
 	const { router } = mount();
-	fireEvent.click(await screen.findByRole('button', { name: en['releases.publish'] }));
+	await openPublish(build.id);
 	await confirm(en['releases.publish']);
 	await waitFor(() => expect(createRelease).toHaveBeenCalled());
 	await act(async () => router.navigate(`/sites/${OTHER_SITE}/releases`));
@@ -337,7 +337,7 @@ it('uploads and publishes a static ZIP from its own row without selecting a them
 	await screen.findByText('uploaded');
 	expect(row(candidate.id).getByRole('button', { name: en['builds.preview'] })).toBeTruthy();
 	expect(uploadStaticPackage).toHaveBeenCalledExactlyOnceWith(SITE, file, false);
-	fireEvent.click(row(candidate.id).getByRole('button', { name: en['releases.publish'] }));
+	await openPublish(candidate.id);
 	await confirm(en['releases.publish']);
 	expect(createRelease).toHaveBeenCalledExactlyOnceWith(SITE, { buildId: candidate.id, reasons: ['manual'] });
 	expect(new URLSearchParams(router.state.location.search).get('buildId')).toBe(candidate.id);
