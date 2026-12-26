@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { expect, it, vi } from 'vitest';
+import { createLoginTransition } from 'manager-ui/motion/loginTransition';
 import * as waves from 'distortion-waves';
 import {
 	computeLoginWaveViewport, createLoginWaveEngine, resolveLoginWaveOrigin, zeroBorderStyleOverrides
@@ -60,11 +61,12 @@ it('keeps the activation handler synchronous and uses a late login frame only on
 	const snapshot = vi.fn(() => frame);
 	const setScreen = vi.fn();
 	const dispose = vi.fn();
-	vi.doMock('distortion-waves', () => ({
+	const engine = createLoginWaveEngine({
 		...waves,
 		snapshot,
 		WaveRenderer: class {
 			ok = true;
+			lost = false;
 			maxTextureSize = 4096;
 			setSize() {}
 			setBlur() {}
@@ -72,7 +74,7 @@ it('keeps the activation handler synchronous and uses a late login frame only on
 			dispose = dispose;
 			render() {}
 		}
-	}));
+	});
 	vi.stubGlobal('WebGL2RenderingContext', class {});
 	const root = document.createElement('main');
 	root.className = 'auth-layout';
@@ -81,7 +83,7 @@ it('keeps the activation handler synchronous and uses a late login frame only on
 	root.append(button);
 	document.body.append(root);
 	try {
-		const { prepareLoginWave } = await import('../../../../../frontend/src/components/auth/loginWave');
+		const { prepareLoginWave } = createLoginTransition(engine, '.auth-layout', '#root');
 		root.setAttribute('data-motion-paused', '');
 		expect(prepareLoginWave(button)).toBeUndefined();
 		root.removeAttribute('data-motion-paused');
@@ -90,7 +92,7 @@ it('keeps the activation handler synchronous and uses a late login frame only on
 		expect(snapshot).not.toHaveBeenCalled();
 		await Promise.resolve();
 		expect(snapshot).toHaveBeenCalledWith(root, expect.anything());
-		expect(document.querySelector('.auth-login-wave')).toBeNull();
+		expect(document.querySelector('[data-login-wave-overlay]')).toBeNull();
 		root.remove();
 		play?.();
 		expect(setScreen).not.toHaveBeenCalled();
@@ -102,11 +104,10 @@ it('keeps the activation handler synchronous and uses a late login frame only on
 		expect(snapshot).toHaveBeenCalledTimes(1);
 		window.dispatchEvent(new Event('pagehide'));
 		expect(dispose).toHaveBeenCalledTimes(1);
-		expect(document.querySelector('.auth-login-wave')).toBeNull();
+		expect(document.querySelector('[data-login-wave-overlay]')).toBeNull();
 	} finally {
 		window.dispatchEvent(new Event('pagehide'));
 		root.remove();
-		vi.doUnmock('distortion-waves');
 		vi.unstubAllGlobals();
 	}
 });

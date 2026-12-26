@@ -309,10 +309,10 @@ code,
    secondary text of the page is mixed toward the text color so it stays
    readable over the sky. */
 .auth-layout {
-	--auth-aurora-gain: 3.1;
-	--auth-aurora-sky: #a7c8f0;
-	--auth-aurora-mist: #9bd5d8;
-	--auth-aurora-horizon: #dfcddd;
+	--login-aurora-gain: 3.1;
+	--login-aurora-sky: #a7c8f0;
+	--login-aurora-mist: #9bd5d8;
+	--login-aurora-horizon: #dfcddd;
 	flex-direction: column;
 	gap: var(--space-4);
 	position: relative;
@@ -320,38 +320,10 @@ code,
 	overflow: clip;
 }
 .dark .auth-layout {
-	--auth-aurora-gain: 3.4;
-	--auth-aurora-sky: #12366b;
-	--auth-aurora-mist: #124a61;
-	--auth-aurora-horizon: #342842;
-}
-.auth-atmosphere,
-.auth-aurora {
-	position: absolute;
-	inset: 0;
-	overflow: hidden;
-	pointer-events: none;
-}
-.auth-atmosphere {
-	z-index: 0;
-}
-.auth-aurora {
-	background: linear-gradient(
-		166deg,
-		var(--auth-aurora-sky) 0%,
-		var(--auth-aurora-mist) 52%,
-		var(--auth-aurora-horizon) 100%
-	);
-	opacity: calc(13% * var(--auth-aurora-gain));
-}
-.auth-aurora > canvas {
-	position: absolute;
-	inset: 0;
-	inline-size: 100%;
-	block-size: 100%;
-	filter: blur(clamp(5px, 1.1vmin, 12px));
-	-webkit-mask-image: linear-gradient(black 25%, rgb(0 0 0 / 55%) 54%, transparent 82%);
-	mask-image: linear-gradient(black 25%, rgb(0 0 0 / 55%) 54%, transparent 82%);
+	--login-aurora-gain: 3.4;
+	--login-aurora-sky: #12366b;
+	--login-aurora-mist: #124a61;
+	--login-aurora-horizon: #342842;
 }
 /* The motion control sits under the content where a finger or a narrow
    screen needs the room, and in the bottom corner on wide pointers. */
@@ -474,13 +446,4 @@ code,
 		grid-template-columns: minmax(0, 480px);
 		justify-content: center;
 	}
-}
-
-.auth-login-wave {
-	position: fixed;
-	inset: 0;
-	z-index: 100;
-	inline-size: 100%;
-	block-size: 100%;
-	pointer-events: none;
 }

@@ -35,10 +35,10 @@
 		"@ramka/react": "^0.1.0",
 		"antd": "^6.7.2",
 		"dayjs": "^1.11.23",
-		"distortion-waves": "^0.1.0",
+		"distortion-waves": "0.1.0",
 		"fuyao-decorations": "file:vendor/fuyao-decorations-27.4.1.tgz",
 		"github-slugger": "^2.0.0",
-		"manager-ui": "file:../packages/manager-ui/dist/manager-ui-27.0.12.tgz",
+		"manager-ui": "file:../packages/manager-ui/dist/manager-ui-27.0.13.tgz",
 		"mdast-util-to-string": "^4.0.0",
 		"react": "^19.2.8",
 		"react-dom": "^19.2.8",
@@ -50,5 +50,5 @@
 		"tyme4ts": "~1.5.6",
 		"unified": "^11.0.5"
 	},
-	"buildNumber": "1A99"
+	"buildNumber": "1A910"
 }

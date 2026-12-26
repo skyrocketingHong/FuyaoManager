@@ -1,10 +1,12 @@
 // Full-screen login transition from robot-platform 4d6ee93d1. Each host supplies
 // its existing distortion-waves implementation and owns authentication, the
 // allowed source surface, and whether a destination may be captured at all.
+import { liveLoginLens, type LensFront, type LensStyle } from "./loginLens";
+
 type Point = { x: number; y: number };
 type Rect = Point & { w: number; h: number };
-type WaveStyle = { anticipation: number; blur: number; cornerRadius: number; rimPulse: number; hairlineWidth: number; particleSize: number };
-type Front = { time: number; moved: number; hasCleared: boolean };
+type WaveStyle = LensStyle & { anticipation: number; blur: number; cornerRadius: number; rimPulse: number; hairlineWidth: number; particleSize: number };
+type Front = LensFront & { glow: number; rim: number; moved: number; hasCleared: boolean };
 type Particle = { size: number };
 type Spot = Point & { a: number };
 type Frame = { floor: number; gain: number; round: boolean; same: boolean };
@@ -50,7 +52,9 @@ export type LoginWave = {
 
 export type LoginWaveDestination = {
   root: HTMLElement;
-  isSettled(root: HTMLElement): boolean;
+  /** Use the browser compositor for isolated pages and authenticated surfaces. */
+  live?: boolean;
+  isSettled?(root: HTMLElement): boolean;
   isEntrance(animation: Animation): boolean;
 };
 
@@ -366,6 +370,8 @@ export function createLoginWaveEngine<S extends WaveStyle, F extends Front, P ex
     let observer: MutationObserver | undefined;
     let renderer: Renderer<S, F> | undefined;
     let destinationDirty = false;
+    let lens: ReturnType<typeof liveLoginLens>;
+    let handedOff = false;
     const canvas = createOverlayCanvas();
     let fallback: HTMLCanvasElement | undefined;
     const preference = window.matchMedia?.("(prefers-reduced-motion: reduce), (forced-colors: active)");
@@ -383,6 +389,7 @@ export function createLoginWaveEngine<S extends WaveStyle, F extends Front, P ex
       document.removeEventListener("visibilitychange", finish);
       preference?.removeEventListener("change", finish);
       canvas.removeEventListener("webglcontextlost", finish);
+      lens?.dispose();
       canvas.remove();
       fallback?.remove();
       if (renderer) {
@@ -445,18 +452,23 @@ export function createLoginWaveEngine<S extends WaveStyle, F extends Front, P ex
 
     // An isolated document cannot be rasterized from its parent. Never cover
     // the live module with an empty rectangle from a snapshot of its shell.
-    const canCapture = () => destination && !destination.root.querySelector("iframe");
+    const canCapture = () => destination && !destination.live && !destination.root.querySelector("iframe");
+    const colourOnly = { floor: 0, gain: 0, round: true, same: true };
+    const noDots = { data: new Float32Array(0), count: 0 };
+    function finishEntrances(target: LoginWaveDestination) {
+      for (const animation of target.root.getAnimations?.({ subtree: true }) ?? []) {
+        if (animation.playState === "running" && animation.playbackRate > 0 && target.isEntrance(animation)) {
+          animation.finish();
+        }
+      }
+    }
     const captureDestination = async () => {
       if (closed || !destination || !renderer || revealedBusy || !canCapture()) return;
       revealedBusy = true;
       destinationCapturedOnce = true;
       destinationDirty = false;
       try {
-        for (const animation of destination.root.getAnimations?.({ subtree: true }) ?? []) {
-          if (animation.playState === "running" && animation.playbackRate > 0 && destination.isEntrance(animation)) {
-            animation.finish();
-          }
-        }
+        finishEntrances(destination);
         const captured = await captureViewportSnapshot(destination.root, {
           maxTextureSize: renderer.maxTextureSize, into: revealedScratch, timeoutMs: 360,
         });
@@ -492,18 +504,17 @@ export function createLoginWaveEngine<S extends WaveStyle, F extends Front, P ex
           start = now - progress * durationMs;
         }
         waveFront(progress, sourcePt, geom.vw, geom.vh, style, focusPt, front);
-        if (progress > milestones.launchAt) {
-          mode ??= revealedReady && canCapture() ? "lens" : "live";
+        if (progress > milestones.launchAt && mode === null) {
+          // Choose once per transition, before the first expanding frame.
+          mode = revealedReady && canCapture() ? "lens" : "live";
           frame.same = mode === "live";
-          if (mode === "lens") {
-            frame.floor = 1 - smooth(milestones.clearAt, milestones.clearAt + handoffDurationSec / milestones.total, progress);
-          } else {
-            // Keep the lens, colour band and particles even without a second
-            // texture. Unaffected pixels progressively expose the live page.
-            frame.floor = hasContent && !front.hasCleared ? 1 - smooth(0.08, 0.7, front.moved) : 0;
-            frame.gain = hasContent && !front.hasCleared ? 1 : 0;
+          if (mode === "live" && hasContent) {
+            lens = liveLoginLens(host, canvas, destination?.root);
+            if (!lens) return finish();
           }
         }
+        const strength = 1 - smooth(milestones.clearAt, milestones.clearAt + handoffDurationSec / milestones.total, progress);
+        if (mode === "lens") frame.floor = strength;
         dots.count = 0;
         if (front.time > 0) {
           for (const particle of particles) {
@@ -515,7 +526,23 @@ export function createLoginWaveEngine<S extends WaveStyle, F extends Front, P ex
             dots.data[index + 2] = Math.floor(particle.size * 10) + Math.min(spot.a, 0.999);
           }
         }
-        renderer.render(front, style, rimLumps(progress * milestones.total, geom.vw, geom.vh, style.cornerRadius, style.rimPulse), dots, frame);
+        const lumps = rimLumps(front.time, geom.vw, geom.vh, style.cornerRadius, style.rimPulse);
+        if (mode === "live" && lens) {
+          if (strength > 0) {
+            // Split the unmodified renderer into a lensed source and a transparent
+            // colour pass. Only the source is masked. Trails and particles cross
+            // the front and continue over the destination after handoff.
+            if (!front.hasCleared) renderer.render({ ...front, glow: 0, rim: 0 }, style, lumps, noDots, frame);
+            lens.update(front, style, geom.vw, geom.vh, geom.scale, strength, front.hasCleared);
+          } else {
+            lens.dispose();
+            lens = undefined;
+            handedOff = true;
+          }
+          renderer.render(front, style, lumps, dots, colourOnly);
+        } else {
+          renderer.render(front, style, lumps, dots, handedOff ? colourOnly : frame);
+        }
         if (mode === "lens" && progress < milestones.clearAt && destinationDirty && !revealedBusy &&
             refreshCount < maxDestinationRefreshes && now - lastRevealedAt >= destinationRefreshIntervalMs) {
           refreshCount++;
@@ -532,7 +559,9 @@ export function createLoginWaveEngine<S extends WaveStyle, F extends Front, P ex
         finish();
         return dispose;
       }
-      if (!wave.reducedMotion && !preference?.matches) renderer = new WaveRenderer(canvas, { alpha: true });
+      if (!wave.reducedMotion && !preference?.matches) {
+        try { renderer = new WaveRenderer(canvas, { alpha: true }); } catch { /* Use the 2D fade below. */ }
+      }
       if (!renderer?.ok) {
         if (!wave.contentCanvas) {
           finish();
@@ -561,15 +590,15 @@ export function createLoginWaveEngine<S extends WaveStyle, F extends Front, P ex
       if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: "instant" });
       canvas.addEventListener("webglcontextlost", finish);
       window.addEventListener("resize", resize, { passive: true });
+      if (hasContent && destination?.live) finishEntrances(destination);
       if (hasContent && destination && canCapture()) {
         const settle = () => {
           if (!canCapture()) {
-            mode = "live";
             window.clearTimeout(deadlineTimer);
             observer?.disconnect();
           } else if (destinationCapturedOnce) {
             destinationDirty = true;
-          } else if (destination.isSettled(destination.root)) {
+          } else if (destination.isSettled?.(destination.root) ?? true) {
             cancelAnimationFrame(settleRaf);
             settleRaf = requestAnimationFrame(captureWhenSettled);
           }

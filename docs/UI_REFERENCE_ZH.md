@@ -44,7 +44,7 @@ API 参考页使用折叠列表，展开的接口可通过 URL 分享。详情�
 
 并列属性用 `InlineMeta`，说明和状态用 `MetaStack`，确认框的动作与对象用 `DialogTitle`，下拉项和选中值分别用 `OptionItem` 与 `OptionLabel`。整页状态放页头，单卡状态放卡头，同一状态只显示一次。
 
-登录与绑定页使用 `manager-ui/motion` 的 7.2 秒极光、逐行显现的标题和逐词渐显的说明。仅在用户主动认证成功后播放全屏波纹。点击位置决定波源，键盘操作使用按钮中心。波纹按需加载，排除输入、账号和已认证工作区。暂停、减少动态、强制配色或后台时跳过。WebGL 2 不可用时跳过或短暂淡出。随包保留 [distortion-waves 的 MIT 许可](../frontend/public/licenses/distortion-waves.txt)。
+登录与绑定页调用 `manager-ui` 的 7.2 秒极光、整段标题和宣传语入场。认证成功后，从点击位置或键盘选中的按钮中心展开全屏波纹。只采集排除输入、身份和告警后的登录画面。工作区按同一波前实时合成，不采集页面和隔离帧。暂停、减少动态、强制配色或后台时跳过。WebGL 2 不可用时跳过或短暂淡出。随包保留 [distortion-waves 的 MIT 许可](../frontend/public/licenses/distortion-waves.txt)。
 
 按钮组使用 `--control-gap`（8px），只读标签组使用 `--tag-gap`（4px），紧凑面板标题区换行时行距为 4px。相册和装饰排班的排序手柄固定在起始列。行内动作只在当前记录的状态下可用时渲染；可用但被阻断的按钮经 `ActionButton` 的 `disabledReason` 说明原因。
 

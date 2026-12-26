@@ -252,11 +252,11 @@ describe('AuthLayout', () => {
 			</AuthLayout>
 		);
 		const page = document.querySelector('main')!;
-		const atmosphere = document.querySelector('.auth-atmosphere');
+		const atmosphere = document.querySelector('.login-aurora');
 		// The aurora is decorative: the layer is hidden from assistive
 		// technology and the content sits above it.
 		expect(atmosphere?.getAttribute('aria-hidden')).toBe('true');
-		expect(atmosphere?.querySelector('.auth-aurora canvas')).not.toBeNull();
+		expect(atmosphere?.querySelector('canvas')).not.toBeNull();
 		expect(page.contains(atmosphere)).toBe(true);
 		expect(page.querySelector('.auth-layout-inner')?.contains(screen.getByText('content'))).toBe(true);
 		expect(page.hasAttribute('data-motion-paused')).toBe(false);
@@ -299,38 +299,15 @@ describe('AuthLayout', () => {
 	});
 });
 
-it('reveals each wrapped heading line once and cancels all text effects when motion stops', async () => {
-	const { LoginHeading, LoginCaption } = await import('manager-ui/motion/LoginText');
-	const prototype = HTMLElement.prototype;
-	const original = Object.getOwnPropertyDescriptor(prototype, 'animate');
-	const cancel = vi.fn();
-	const animate = vi.fn(() => ({ cancel, finished: new Promise(() => {}) }));
-	Object.defineProperty(prototype, 'animate', { configurable: true, value: animate });
-	vi.spyOn(prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 300, 80));
-	const nativeStyle = window.getComputedStyle;
-	vi.spyOn(window, 'getComputedStyle').mockImplementation((element) => {
-		const style = nativeStyle(element);
-		style.lineHeight = '40px';
-		return style;
-	});
-	const content = (moving: boolean) => (
-		<>
-			<h1><LoginHeading value="Console" moving={moving} /></h1>
-			<p><LoginCaption value="Manage sites" moving={moving} /></p>
-		</>
-	);
-	try {
-		const view = render(content(true));
-		const copies = view.container.querySelector('[aria-hidden="true"]');
-		expect(copies?.childElementCount).toBe(2);
-		expect(view.container.querySelector('p')?.textContent).toBe('Manage sites');
-		expect(animate).toHaveBeenCalledTimes(5);
-		view.rerender(content(false));
-		expect(cancel).toHaveBeenCalledTimes(5);
-		expect(copies?.childElementCount).toBe(0);
-		expect(view.container.querySelector('h1')?.textContent).toBe('Console');
-	} finally {
-		if (original) Object.defineProperty(prototype, 'animate', original);
-		else Reflect.deleteProperty(prototype, 'animate');
-	}
+it('renders one whole heading and caption in the shared motion surface', () => {
+	const view = render(<AuthLayout>form</AuthLayout>);
+	const heading = view.container.querySelector('.login-heading h1');
+	const caption = view.container.querySelector('.login-slogan-current');
+	expect(heading?.textContent).toBe('FuyaoManager');
+	expect(caption?.textContent).toBe(zh['auth.workspace']);
+	expect(heading?.querySelectorAll('[data-login-text]')).toHaveLength(1);
+	expect(caption?.querySelectorAll('[data-login-text]')).toHaveLength(1);
+	expect(heading?.querySelector('[aria-hidden]')).toBeNull();
+	fireEvent.click(screen.getByRole('button', { name: zh['auth.pauseMotion'] }));
+	expect(caption?.closest('main')?.hasAttribute('data-motion-paused')).toBe(true);
 });

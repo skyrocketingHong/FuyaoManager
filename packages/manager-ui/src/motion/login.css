@@ -1,0 +1,64 @@
+[data-login-motion] .login-slogan-current { display: block; }
+@keyframes login-enter {
+  from {
+    opacity: 0;
+    transform: translateY(var(--motion-page-offset, 8px)) scale(.99);
+  }
+  66% { opacity: 1; }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-login-motion]:not([data-motion-paused]) .login-heading {
+    animation: login-enter var(--motion-page-in, 240ms) cubic-bezier(.22,1,.36,1) both;
+  }
+  :is([data-login-motion],.login-simple):not([data-motion-paused]) .login-form-panel,
+  [data-login-motion][data-presentation]:not([data-motion-paused]) .login-slogan-current:not([data-motion-paused]) {
+    animation: login-enter var(--motion-page-in, 240ms) 25ms cubic-bezier(.22,1,.36,1) both;
+  }
+}
+[data-login-motion] .login-aurora {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: linear-gradient(166deg,
+    var(--login-aurora-sky) 0%,
+    var(--login-aurora-mist) 52%,
+    var(--login-aurora-horizon) 100%
+  );
+  opacity: calc(var(--login-aurora-strength, 13%) * var(--login-aurora-gain));
+}
+[data-login-motion] .login-aurora > canvas {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  filter: blur(clamp(5px, 1.1vmin, 12px));
+  mask-image: linear-gradient(black 25%, rgb(0 0 0 / 55%) 54%, transparent 82%);
+}
+@media (forced-colors: active) {
+  [data-login-motion] .login-aurora { display: none; }
+}
+@keyframes login-dot-bounce {
+  0%, 80%, 100% { translate: 0 0; }
+  40% { translate: 0 -10px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .login-page .login-loading-dot { animation: login-dot-bounce 1000ms ease-in-out infinite; }
+  .login-page .login-loading-dot:nth-child(3) { animation-delay: 160ms; }
+  .login-page .login-loading-dot:nth-child(4) { animation-delay: 320ms; }
+  .login-page[data-motion-paused] .login-loading-dot {
+    animation-play-state: paused;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .login-page:not([data-motion-paused]) .login-carousel .slick-slide.slick-active .login-product-image {
+    animation: login-image-enter var(--motion-page-in) var(--motion-out);
+  }
+  @keyframes login-image-enter { from { translate: var(--motion-page-offset) 0; scale: .99; } }
+}

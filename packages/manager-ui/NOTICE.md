@@ -14,3 +14,5 @@ Runtime and peer dependencies retain their own licenses. License texts are in `l
 - [fuyao-decorations](https://github.com/skyrocketingHong/FuyaoDecorations) — optional peer dependency providing calendar helpers for `CalendarIntervalEditor`
 
 License names in the list above are metadata summaries; the verbatim files in `licenses/` are authoritative for the copied license texts. Hosts are responsible for their own icon sets, fonts and brand assets; this package does not bundle Kubai or Simple Icons data.
+
+The login wave uses the host's distortion-waves 0.1.0 renderer and adapts its vertical wave field for compositing live documents. Copyright (c) 2026 Jakub Antalik, [MIT](licenses/distortion-waves.txt).
