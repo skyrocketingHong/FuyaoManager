@@ -101,7 +101,7 @@ export default function AccountSettingsPage() {
 			{!headerActive ? (
 				<div style={{ display: 'flex', justifyContent: 'flex-end' }}>{headerActions}</div>
 			) : null}
-			<Panel title={t('account.title')}>
+			<Panel flush={false} title={t('account.title')}>
 				<Form id={formId} layout="vertical" onFinish={() => void handleSave()} disabled={saving}>
 					{error && <Alert id={errorId} type="error" showIcon title={t(error)} />}
 					<Form.Item label={t('account.usernameLabel')} htmlFor={usernameId}>

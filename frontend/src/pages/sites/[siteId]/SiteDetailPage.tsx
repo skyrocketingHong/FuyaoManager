@@ -205,7 +205,7 @@ export default function SiteDetailPage() {
 
 	return (
 		<div className="page-stack">
-			<Panel title={t('overview.stateTitle')}>
+			<Panel flush={false} title={t('overview.stateTitle')}>
 				<dl className="fact-grid">
 					<div>
 						<dt>{t('site.slug')}</dt>
@@ -283,7 +283,7 @@ export default function SiteDetailPage() {
 				</dl>
 			</Panel>
 
-			<Panel title={t('edge.title')}>
+			<Panel flush={false} title={t('edge.title')}>
 				{edge.kind === 'error' ? (
 					<Alert
 						type="error"
@@ -349,7 +349,7 @@ export default function SiteDetailPage() {
 				)}
 			</Panel>
 
-			<Panel title={t('overview.currentRelease')}>
+			<Panel flush={false} title={t('overview.currentRelease')}>
 				{release.kind === 'loading' ? (
 					<PageLoading spec="section" />
 				) : release.kind === 'none' ? (

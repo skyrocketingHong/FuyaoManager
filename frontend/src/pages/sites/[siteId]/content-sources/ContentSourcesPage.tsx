@@ -149,7 +149,7 @@ function ContentSourcesEditor({ siteId }: { siteId: string }) {
 					}
 				/>
 			)}
-			<Panel title={t('nav.contentSources')} loading={!values && query.loading}>
+			<Panel flush={false} title={t('nav.contentSources')} loading={!values && query.loading}>
 				{values && (
 					<Form layout="vertical" aria-label={t('nav.contentSources')}>
 						<div className="form-grid">

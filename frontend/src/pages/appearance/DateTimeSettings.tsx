@@ -49,7 +49,7 @@ export default function DateTimeSettings() {
 		commit();
 	}
 	return (
-		<Panel title={t('datetime.title')}>
+		<Panel flush={false} title={t('datetime.title')}>
 			<Form layout="vertical" className="form-narrow" aria-label={t('datetime.title')}>
 				<div className="form-grid">
 					<Form.Item label={t('datetime.timezone')} htmlFor={`${formId}-timezone`}>

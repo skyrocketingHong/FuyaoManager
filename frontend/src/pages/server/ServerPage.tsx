@@ -80,7 +80,7 @@ function Metrics({ data }: { data: Snapshot }) {
 	return (
 		<>
 			<div className="server-grid">
-				<Panel title={t('host.cpu')}>
+				<Panel flush={false} title={t('host.cpu')}>
 					<Usage label={t('host.cpu')} value={data.cpuPercent} />
 					<Facts
 						entries={[
@@ -90,10 +90,10 @@ function Metrics({ data }: { data: Snapshot }) {
 						]}
 					/>
 				</Panel>
-				<Panel title={t('host.memory')}>
+				<Panel flush={false} title={t('host.memory')}>
 					<Memory total={data.memoryTotal} free={data.memoryAvailable} label={t('host.memory')} />
 				</Panel>
-				<Panel title={t('host.swap')}>
+				<Panel flush={false} title={t('host.swap')}>
 					<Memory total={data.swapTotal} free={data.swapFree} label={t('host.swap')} />
 				</Panel>
 			</div>
@@ -147,7 +147,7 @@ function Metrics({ data }: { data: Snapshot }) {
 				/>
 			</TablePanel>
 			<div className="server-grid">
-				<Panel title={t('host.system')}>
+				<Panel flush={false} title={t('host.system')}>
 					<Facts
 						entries={[
 							[t('host.os'), data.os ?? data.platform],
@@ -157,7 +157,7 @@ function Metrics({ data }: { data: Snapshot }) {
 						]}
 					/>
 				</Panel>
-				<Panel title={t('host.process')}>
+				<Panel flush={false} title={t('host.process')}>
 					<Facts
 						entries={[
 							[t('host.uptime'), elapsed(data.processUptime)],
@@ -169,7 +169,7 @@ function Metrics({ data }: { data: Snapshot }) {
 						]}
 					/>
 				</Panel>
-				<Panel title="cgroup v2">
+				<Panel flush={false} title="cgroup v2">
 					<Facts
 						entries={[
 							[t('host.groupMemory'), bytes(data.groupMemory)],

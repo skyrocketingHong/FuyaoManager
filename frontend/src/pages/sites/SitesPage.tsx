@@ -319,7 +319,7 @@ export default function SitesPage() {
 
 	return (
 		<div className="page-stack">
-			<Panel title={t('content.platform')}>
+			<Panel flush={false} title={t('content.platform')}>
 				{library.error && library.data && (
 					<Alert
 						type="warning"

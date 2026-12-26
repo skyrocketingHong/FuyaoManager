@@ -436,7 +436,7 @@ export default function SiteConfigPage() {
 			)}
 			{tab === 'general' && (
 				<div className="workspace-grid">
-					<Panel title={t('config.originSection')}>
+					<Panel flush={false} title={t('config.originSection')}>
 						<div className="form-grid">
 							{field(t('config.siteUrl'), 'siteUrl', 'https://…')}
 							{field(t('config.startDate'), 'startDate', 'YYYY-MM-DD')}
@@ -460,7 +460,7 @@ export default function SiteConfigPage() {
 							<Typography.Text type="secondary">{t('config.originPending')}</Typography.Text>
 						)}
 					</Panel>
-					<Panel className="workspace-half" title={t('config.profileSection')}>
+					<Panel flush={false} className="workspace-half" title={t('config.profileSection')}>
 						<div className="form-grid">
 							{field(t('config.profileName'), 'profileName')}
 							{field(t('config.avatar'), 'avatarUrl', 'https://…')}
@@ -475,7 +475,7 @@ export default function SiteConfigPage() {
 							{field(`${t('config.quote')} (en)`, 'quoteEn')}
 						</div>
 					</Panel>
-					<Panel className="workspace-half" title={t('config.seoSection')}>
+					<Panel flush={false} className="workspace-half" title={t('config.seoSection')}>
 						<div className="form-grid">
 							{field(t('config.seoAuthor'), 'seoAuthor')}
 							{field(t('config.repoName'), 'repoName')}
@@ -489,7 +489,7 @@ export default function SiteConfigPage() {
 				</div>
 			)}
 			{tab === 'services' && (
-				<Panel title={t('config.servicesSection')}>
+				<Panel flush={false} title={t('config.servicesSection')}>
 					{field(t('config.wallpaper'), 'wallpaperUrl', 'https://…')}
 					<div className="form-grid">
 						{field(t('config.wallpaperApiUrl'), 'wallpaperApiUrl')}
@@ -520,7 +520,7 @@ export default function SiteConfigPage() {
 				</Panel>
 			)}
 			{tab === 'links' && (
-				<Panel
+				<Panel flush={false}
 					title={t('config.socialSection')}
 					actions={
 						editable ? (

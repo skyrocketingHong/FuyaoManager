@@ -148,7 +148,7 @@ export default function ThemePage() {
 					<Button onClick={() => void store.syncAfterConflict(siteId).then(preview.clearError)}>{t('settings.conflictAction')}</Button>
 				) : undefined}
 			/>}
-			<Panel>
+			<Panel flush={false}>
 				{phase.kind === 'loading' ? (
 					<PageLoading spec="section" label={t('common.loading')} />
 				) : state.site === null && phase.kind === 'error' ? (

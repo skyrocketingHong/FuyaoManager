@@ -58,7 +58,7 @@ export default function SettingsPage() {
 
 	return (
 		<div className="page-stack">
-			<Panel title={<Trans text={t('settings.title')} />} actions={!inHeader ? saveAction : undefined}>
+			<Panel flush={false} title={<Trans text={t('settings.title')} />} actions={!inHeader ? saveAction : undefined}>
 				{phase.kind === 'loading' ? (
 					<PageLoading spec="section" label={t('common.loading')} />
 				) : state.site === null ? (

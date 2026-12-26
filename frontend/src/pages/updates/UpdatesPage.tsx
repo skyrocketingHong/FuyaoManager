@@ -230,7 +230,7 @@ export default function UpdatesPage() {
 			{data && !data.enabled && <Empty description={t('updates.unavailable')} />}
 			{data?.enabled && tab === 'versions' && (
 				<>
-					<Panel
+					<Panel flush={false}
 						title={t('updates.console')}
 						actions={
 							consoleState && (
@@ -294,7 +294,7 @@ export default function UpdatesPage() {
 							<p className="subtle">{t('updates.consoleFollows')}</p>
 						)}
 					</Panel>
-					<Panel title={t('updates.application')}>
+					<Panel flush={false} title={t('updates.application')}>
 						<Descriptions
 							column={{ xs: 1, sm: 2, xl: 3 }}
 							items={[
@@ -333,7 +333,7 @@ export default function UpdatesPage() {
 					</Panel>
 					<CaddyUpdatePanel manager={manager} disabled={disabled} />
 					<DecorationUpdatePanel manager={manager} disabled={disabled} onError={setConfirmationError} />
-					<Panel title={t('updates.policy')}>
+					<Panel flush={false} title={t('updates.policy')}>
 						<div className="maintenance-controls">
 							<label>
 								<span>{t('updates.channel')}</span>
@@ -377,7 +377,7 @@ export default function UpdatesPage() {
 						</div>
 					</Panel>
 					{data.task && (
-						<Panel
+						<Panel flush={false}
 							title={t('updates.task')}
 							tags={
 								<>
@@ -471,7 +471,7 @@ export default function UpdatesPage() {
 			)}
 			{data?.enabled && tab === 'activity' && (
 				<>
-					<Panel title={t('updates.task')}>
+					<Panel flush={false} title={t('updates.task')}>
 						{data.task ? (
 							<Descriptions
 								column={{ xs: 1, md: 2 }}
@@ -518,7 +518,7 @@ export default function UpdatesPage() {
 							<Empty description={t('updates.noTask')} />
 						)}
 					</Panel>
-					<Panel title={t('updates.logs')}>
+					<Panel flush={false} title={t('updates.logs')}>
 						{data.logs.length > 0 ? (
 							<ol className="updates-logs" tabIndex={0} aria-label={t('updates.logs')}>
 								{data.logs.map((line, index) => <li key={`${index}-${line}`}>{line}</li>)}
@@ -528,7 +528,7 @@ export default function UpdatesPage() {
 				</>
 			)}
 			{data?.enabled && tab === 'credentials' && (
-				<Panel title={t('updates.credentials')}>
+				<Panel flush={false} title={t('updates.credentials')}>
 					<form
 						className="updates-token"
 						onSubmit={(event) => {

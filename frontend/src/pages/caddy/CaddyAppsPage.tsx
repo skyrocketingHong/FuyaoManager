@@ -143,7 +143,7 @@ function Editor() {
 				<Alert type="error" showIcon title={t(mutation.error)} description={t('apps.recheck')} />
 			)}
 			<div className="caddy-app-columns">
-				<Panel
+				<Panel flush={false}
 					title={<code>apps/{section.name}</code>}
 					tags={
 						dirty && (
@@ -208,7 +208,7 @@ function Editor() {
 						</details>
 					</div>
 				</Panel>
-				<Panel
+				<Panel flush={false}
 					title={t('apps.live')}
 					tags={data.appliedAt && <span className="subtle">{timeText(data.appliedAt)}</span>}
 				>

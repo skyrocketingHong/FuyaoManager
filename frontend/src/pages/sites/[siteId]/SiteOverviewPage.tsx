@@ -30,7 +30,7 @@ function TrafficStatistics({
 	if (analytics.configured !== true) return null;
 	const latest = analytics.available === true ? analytics.latest : null;
 	return (
-		<Panel
+		<Panel flush={false}
 			title={t('overview.traffic')}
 			tags={
 				latest && (
@@ -90,7 +90,7 @@ function CaddyCurrentRelease({ siteId }: { siteId: string }) {
 		}
 	}
 	return (
-		<Panel title={t('overview.currentRelease')}>
+		<Panel flush={false} title={t('overview.currentRelease')}>
 			<div className="page-stack">
 				{query.error && (
 					<Alert
@@ -141,7 +141,7 @@ export default function SiteOverviewPage() {
 	const overview = query.data;
 	if (site?.kind === 'public_page') {
 		return (
-			<Panel title={site.name}>
+			<Panel flush={false} title={site.name}>
 				{site.description && <Typography.Paragraph>{site.description}</Typography.Paragraph>}
 				<div className="control-group">
 					{allowSitePage(site, 'site.public-page') && (
@@ -165,12 +165,12 @@ export default function SiteOverviewPage() {
 				/>
 			)}
 			{(overview || query.loading) && <div className="workspace-grid">
-				<Panel title={t('overview.content')} className={overview ? 'workspace-main' : undefined}
+				<Panel flush={false} title={t('overview.content')} className={overview ? 'workspace-main' : undefined}
 					loading={!overview && query.loading}>
 					{overview && <ContentStatistics items={contentCountItems(overview.counts)} />}
 				</Panel>
 				{overview && (
-					<Panel title={t('overview.themePanel')} className="workspace-side">
+					<Panel flush={false} title={t('overview.themePanel')} className="workspace-side">
 						<div className="control-group">
 							{overview.theme.selected && overview.theme.theme ? (
 								<code>

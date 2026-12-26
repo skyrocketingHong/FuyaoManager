@@ -358,7 +358,7 @@ function CaddySiteEditor({ siteId }: { siteId: string }) {
 					)}
 					{tab === 'configuration' && (
 						<div className="workspace-grid">
-							<Panel
+							<Panel flush={false}
 								title={
 									<span className="control-group">
 										<CaddyIcon />
@@ -475,7 +475,7 @@ function CaddySiteEditor({ siteId }: { siteId: string }) {
 								/>
 							</Panel>
 							{managed && draft && (
-								<Panel className="workspace-side" title={t('caddy.safeSettings')} tags={status}>
+								<Panel flush={false} className="workspace-side" title={t('caddy.safeSettings')} tags={status}>
 									<Form layout="vertical">
 										{config.entranceOptions && (
 											<EntranceFields

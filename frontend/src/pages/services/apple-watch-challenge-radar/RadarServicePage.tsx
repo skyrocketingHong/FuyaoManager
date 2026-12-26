@@ -59,7 +59,7 @@ function RadarLogs({ source, changeSource }: { source: RadarLogSource; changeSou
 	const { data, error, loading, reload } = useAdminQuery(load, { retainOnError: true });
 	const title = t(`radar.logs.${source}`);
 	return (
-		<Panel
+		<Panel flush={false}
 			title={t('radar.logs')}
 			actions={(
 				<>
@@ -233,7 +233,7 @@ export default function RadarServicePage() {
 			)}
 			{data && !data.configured && <Empty description={t('radar.notConfigured')} />}
 			{data?.configured && section === 'overview' && (
-				<Panel title={t('radar.status')}>
+				<Panel flush={false} title={t('radar.status')}>
 					<Descriptions column={{ xs: 1, sm: 2 }} items={[
 						{ key: 'state', label: t('radar.container'), children: (
 							<StatusTag kind={stateTone[data.state]}>{t(`radar.state.${data.state}`)}</StatusTag>

@@ -125,7 +125,7 @@ export default function ModelSettings() {
 
 	const missing = errorKey === 'error.notFound';
 	return (
-		<Panel
+		<Panel flush={false}
 			title={t('settings.ai.title')}
 			actions={
 				current ? (

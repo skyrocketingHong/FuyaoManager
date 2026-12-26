@@ -103,7 +103,7 @@ export default function AMapSettings() {
 
 	const missing = errorKey === 'error.notFound';
 	return (
-		<Panel
+		<Panel flush={false}
 			title={t('settings.amap.title')}
 			actions={
 				current ? (

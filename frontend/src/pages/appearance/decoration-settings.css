@@ -40,14 +40,14 @@
 	min-inline-size: 0;
 }
 
-.decoration-schedule-panel > .table-panel-content > .panel-heading,
+.decoration-schedule-panel > .table-panel-content > .standard-card-heading,
 .decoration-schedule-panel .decoration-rules .ant-table-thead > tr > th {
 	position: relative;
 	top: auto;
 	z-index: auto;
 }
 
-.decoration-schedule-panel > .table-panel-content > .panel-heading:has(+ [hidden]) {
+.decoration-schedule-panel > .table-panel-content > .standard-card-heading:has(+ [hidden]) {
 	border-block-end: 0;
 }
 

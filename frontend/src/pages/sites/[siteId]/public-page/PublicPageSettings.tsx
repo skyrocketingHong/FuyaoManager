@@ -106,7 +106,7 @@ function PublicPageEditor({ siteId }: { siteId: string }) {
 	);
 	const header = usePageHeader({ actions: action }, !!values);
 	return (
-		<Panel
+		<Panel flush={false}
 			title={t('settings.publicPage.title')}
 			loading={!values && !query.error}
 			actions={header ? undefined : action}

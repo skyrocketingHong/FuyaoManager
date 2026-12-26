@@ -24,7 +24,7 @@ export default function DecorationUpdatePanel({ manager, disabled, onError }: {
 	const pack = data?.decorations;
 	const title = t('updates.decorations');
 	if (!data || !pack) {
-		return <Panel title={title}><p className="subtle">{t('updates.decorationsUnmanaged')}</p></Panel>;
+		return <Panel flush={false} title={title}><p className="subtle">{t('updates.decorationsUnmanaged')}</p></Panel>;
 	}
 
 	const recovery = data.task?.component === 'decorations' && data.task.status === 'recovery_required';
@@ -65,7 +65,7 @@ export default function DecorationUpdatePanel({ manager, disabled, onError }: {
 	}
 
 	return (
-		<Panel title={title} actions={
+		<Panel flush={false} title={title} actions={
 			<div className="control-group">
 				<Button disabled={checkDisabled} onClick={() => {
 					onError('');

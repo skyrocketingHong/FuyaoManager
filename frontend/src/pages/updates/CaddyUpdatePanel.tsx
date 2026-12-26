@@ -22,7 +22,7 @@ export default function CaddyUpdatePanel({
 	const checkDisabled = manager.busy || !manager.fresh || manager.data?.updating || manager.data?.checking || (disabled && !repairing);
 
 	return (
-		<Panel title="Caddy" actions={caddy && (
+		<Panel flush={false} title="Caddy" actions={caddy && (
 			<div className="control-group">
 				<Button disabled={checkDisabled} onClick={() => void manager.run({ action: 'check-caddy' })}>
 					{t('updates.checkCaddy')}

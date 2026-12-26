@@ -137,7 +137,7 @@ export default function UserDrawer({
 				{query.loading && !data && <PageLoading label={t('common.loading')} />}
 				{data && user && (
 					<>
-						<Panel
+						<Panel flush={false}
 							title={t('admin.profile')}
 							tags={
 								<StatusTag kind={active ? 'success' : 'neutral'}>
@@ -204,7 +204,7 @@ export default function UserDrawer({
 								</Button>
 							</form>
 						</Panel>
-						<Panel title={t('admin.platformRole')}>
+						<Panel flush={false} title={t('admin.platformRole')}>
 							<div className="control-group">
 								<Select
 									aria-label={t('admin.platformRole')}

@@ -105,7 +105,7 @@ export default function AppearancePage() {
 	return (
 		<div className="page-stack appearance-page">
 			{!inHeader && <div className="table-panel-header">{reset}</div>}
-			<Panel title={t('appearance.interface')}>
+			<Panel flush={false} title={t('appearance.interface')}>
 				<div className="appearance-settings">
 					<div className="appearance-setting">
 						<span id={modeLabel} className="appearance-setting-label">
