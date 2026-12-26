@@ -10,12 +10,18 @@ import Trans from '../../../../components/i18n/Trans';
 import { SettingsEditor } from '../../../../lib/sites/settings-editor';
 import { useUnsavedGuard } from '../../../../lib/editing/useUnsavedGuard';
 import { t } from '../../../../lib/i18n/index';
+import SiteSettingsTabs from './SiteSettingsTabs';
+import { currentAuthGeneration } from '../../../../lib/api/client';
+import { upsertSite } from '../../../../lib/sites/site-list';
+import { useRefreshCurrentSite } from '../../../../components/layout/SiteBoundary';
 import { useFeedback } from '../../../../lib/ui/feedback';
 
 export default function SettingsPage() {
 	const { siteId } = useParams<{ siteId: string }>();
 	const navigate = useNavigate();
 	const feedback = useFeedback();
+	const generation = currentAuthGeneration();
+	const refreshSite = useRefreshCurrentSite();
 	// A fresh editor per siteId keeps baseline, ETag, and edits from leaking
 	// across sites.
 	const editor = useMemo(
@@ -40,10 +46,12 @@ export default function SettingsPage() {
 	const saving = phase.kind === 'saving';
 	useUnsavedGuard(editable && (dirty.length > 0 || saving));
 	useEffect(() => {
-		if (phase.kind === 'saved') {
+		if (phase.kind === 'saved' && state.site) {
+			upsertSite(state.site, generation);
+			refreshSite?.();
 			feedback.open({ id: 'site-settings', type: 'success', content: t('settings.savedAt', { revision: phase.revision }) });
 		}
-	}, [feedback, phase]);
+	}, [feedback, phase, generation, refreshSite, state.site]);
 	const saveAction = state.site && (
 		<ActionButton
 			type="primary"
@@ -54,11 +62,13 @@ export default function SettingsPage() {
 			<Trans text={t('common.save')} />
 		</ActionButton>
 	);
-	const inHeader = usePageHeader({ actions: saveAction });
+	const tabs = <SiteSettingsTabs value="basic" disabled={saving} />;
+	const inHeader = usePageHeader({ leading: tabs, actions: saveAction });
 
 	return (
 		<div className="page-stack">
-			<Panel flush={false} title={<Trans text={t('settings.title')} />} actions={!inHeader ? saveAction : undefined}>
+			{!inHeader && <div className="table-panel-header">{tabs}{saveAction}</div>}
+			<Panel flush={false}>
 				{phase.kind === 'loading' ? (
 					<PageLoading spec="section" label={t('common.loading')} />
 				) : state.site === null ? (

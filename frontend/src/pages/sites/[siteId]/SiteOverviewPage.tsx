@@ -13,7 +13,8 @@ import { allowSitePage, siteWorkspace } from '../../../lib/navigation/workspace'
 import { t } from '../../../lib/i18n/index';
 import SiteDetailPage from './SiteDetailPage';
 import { ContentStatistics } from 'manager-ui/indicators';
-import CaddySitePage from './caddy/CaddySitePage';
+import EntranceSummary from './caddy/EntranceSummary';
+import { getCaddyConfig } from '../../../lib/api/caddy';
 import { getCurrentRelease } from '../../../lib/api/management';
 import { ApiError } from '../../../lib/api/client';
 
@@ -107,7 +108,9 @@ function CaddyCurrentRelease({ siteId }: { siteId: string }) {
 					<div className="control-group">
 						<StatusTag kind="success">{t('overview.platformPublished')}</StatusTag>
 						<code>
-							{artifactLabel(current.release)}
+							<Link to={`/sites/${siteId}/releases?releaseId=${encodeURIComponent(current.release.id)}`}>
+								{artifactLabel(current.release)}
+							</Link>
 						</code>
 						{current.originUrl &&
 							(safeOrigin ? (
@@ -123,6 +126,24 @@ function CaddyCurrentRelease({ siteId }: { siteId: string }) {
 				) : null}
 				<Link to={`/sites/${siteId}/caddy`}>{t('nav.caddy')}</Link>
 			</div>
+		</Panel>
+	);
+}
+
+function EntranceOverview({ siteId }: { siteId: string }) {
+	const load = useCallback(async (signal: AbortSignal) => {
+		const result = await getCaddyConfig(siteId, signal);
+		if (result.data.siteId !== siteId) throw new Error('Unexpected Caddy site response');
+		return result.data;
+	}, [siteId]);
+	const { data, error, loading, reload } = useAdminQuery(load);
+	return (
+		<Panel flush={false} title={t('overview.stateTitle')}
+			actions={<Link to={`/sites/${encodeURIComponent(siteId)}/caddy`}>{t('nav.caddy')}</Link>}>
+			{error && <Alert showIcon type="error" title={t(error)} action={<RetryButton onClick={reload} />} />}
+			{loading && <PageLoading spec="section" />}
+			{data && (data.present ? <EntranceSummary config={data} /> :
+				<Alert type="warning" showIcon title={t('caddy.missing')} />)}
 		</Panel>
 	);
 }
@@ -152,7 +173,13 @@ export default function SiteOverviewPage() {
 			</Panel>
 		);
 	}
-	if (!hasContent) return <CaddySitePage />;
+	if (!hasContent) return (
+		<div className="page-stack">
+			{allowSitePage(site, 'site.caddy') && <EntranceOverview siteId={siteId} />}
+			{allowSitePage(site, 'site.releases') && <Link to={`/sites/${siteId}/releases`}>{t('nav.releases')}</Link>}
+			{!allowSitePage(site, 'site.caddy') && <Typography.Text>{site?.description || site?.name}</Typography.Text>}
+		</div>
+	);
 	return (
 		<div className="page-stack">
 			{query.error && (
@@ -179,6 +206,8 @@ export default function SiteOverviewPage() {
 							) : (
 								t('themes.unselected')
 							)}
+							{allowSitePage(site, 'site.settings') &&
+								<Link to={`/sites/${siteId}/settings`}>{t('nav.settings')}</Link>}
 							{allowSitePage(site, 'site.sources') && (
 								<Link to={`/sites/${siteId}/content-sources`}>{t('nav.contentSources')}</Link>
 							)}

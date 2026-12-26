@@ -13,7 +13,8 @@ import Icon from '../../../../components/icons/Icon';
 import Trans from '../../../../components/i18n/Trans';
 import { ActionButton, RetryButton } from 'manager-ui/buttons';
 import { Panel } from 'manager-ui/cards';
-import { PageTabs, usePageHeader } from 'manager-ui/forms';
+import SiteSettingsTabs from '../settings/SiteSettingsTabs';
+import { usePageHeader } from 'manager-ui/forms';
 import { PageLoading } from 'manager-ui/indicators';
 import { useUnsavedGuard } from '../../../../lib/editing/useUnsavedGuard';
 import {
@@ -345,25 +346,13 @@ export default function SiteConfigPage() {
 		}
 	}
 
-	const [params, setParams] = usePageQuery();
+	const [params] = usePageQuery();
 	const tab = queryChoice(params, 'tab', ['general', 'services', 'links'], 'general');
 	function editLink(id: number, patch: Partial<SocialLink>) {
 		setLinks((current) => current.map((item) => item.id === id ? { id, link: { ...item.link, ...patch } } : item));
 		setLinksDirty(true);
 	}
-	const tabs = (
-		<PageTabs
-			value={tab}
-			ariaLabel={t('nav.config')}
-			disabled={saving}
-			options={[
-				{ value: 'general', label: t('config.generalTab') },
-				{ value: 'services', label: t('config.servicesTab') },
-				{ value: 'links', label: t('config.linksTab') }
-			]}
-			onChange={(value) => setParams({ tab: value === 'general' ? null : value })}
-		/>
-	);
+	const tabs = <SiteSettingsTabs value={tab} disabled={saving} />;
 	const editable = site !== null && (site.role === 'owner' || site.role === 'editor');
 	useUnsavedGuard(
 		editable && (dirty || linksDirty || securityInput !== '' || saving),
@@ -390,11 +379,12 @@ export default function SiteConfigPage() {
 			</ActionButton>
 		</div>
 	);
-	const headerActive = usePageHeader({ content: tabs, actions: headerActions }, form !== null);
+	const headerActive = usePageHeader({ leading: tabs, actions: form ? headerActions : undefined });
 
 	if (form === null) {
 		return (
 			<div className="page-stack">
+				{!headerActive && tabs}
 				{errorKey ? (
 					<Alert
 						type="error"

@@ -46,6 +46,9 @@ export default function PostWorkspaceTabs({ current, onSectionInput, onNavigate 
 	const { siteId } = useParams<{ siteId: string }>();
 	const navigate = useNavigate();
 	const base = postWorkspacePath(siteId);
+	const [params] = useSearchParams();
+	const origin = params.get('fromSite');
+	const search = !siteId && origin ? '?fromSite=' + encodeURIComponent(origin) : '';
 	return (
 		<PageTabs
 			value={current}
@@ -60,7 +63,7 @@ export default function PostWorkspaceTabs({ current, onSectionInput, onNavigate 
 			onChange={(value) => {
 				const section = postWorkspaceSections.find((candidate) => candidate === value);
 				if (!section) return;
-				const to = section === 'posts' ? base : tabDestination(base, '', section);
+				const to = section === 'posts' ? base + search : tabDestination(base, search, section);
 				const update: NavigatePostSection = (synchronous) =>
 					navigate(to, synchronous ? { flushSync: true, viewTransition: false } : undefined);
 				if (onNavigate) onNavigate(section, update);

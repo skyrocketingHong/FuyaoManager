@@ -122,6 +122,7 @@ describe('navigation metadata', () => {
 	});
 
 	it('derives the selected menu path from the same source', () => {
+		expect(selectedPath('/sites/abc/config')).toBe('/sites/abc/settings');
 		expect(selectedPath('/sites/abc/albums')).toBe('/sites/abc/albums');
 		expect(selectedPath('/sites/abc')).toBe('/sites/abc');
 		expect(selectedPath('/themes')).toBe('/themes');

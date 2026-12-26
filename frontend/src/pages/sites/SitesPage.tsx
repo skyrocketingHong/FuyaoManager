@@ -77,11 +77,12 @@ function provisionKind(site: Site): StatusKind {
 	return 'info';
 }
 
-function siteManagementPath(site: Site): string {
-	const overview = `/sites/${site.siteId}`;
-	if (allowSitePage(site, 'site.public-page')) return `${overview}/public-page`;
-	if (site.kind && site.kind !== 'theme' && site.kind !== 'public_page') return `${overview}/caddy`;
-	return overview;
+function SiteShortcut({ site }: { site: Site }) {
+	const base = '/sites/' + encodeURIComponent(site.siteId);
+	if (allowSitePage(site, 'site.public-page')) return <Link to={base + '/public-page'}>{t('sites.editPublicPage')}</Link>;
+	if (allowSitePage(site, 'site.releases')) return <Link to={base + '/releases'}>{t('nav.releases')}</Link>;
+	if (allowSitePage(site, 'site.caddy')) return <Link to={base + '/caddy'}>{t('nav.caddy')}</Link>;
+	return null;
 }
 
 function SiteName({ siteId, name }: { siteId: string; name: string }) {
@@ -253,7 +254,10 @@ export default function SitesPage() {
 				setAttachKind(values.entrance);
 				if (!(await attach(site, values.entrance)) && ownGeneration === currentAuthGeneration())
 					feedback.info(t('caddy.entranceAttachFailed'));
-			} else if (site.provisionState === 'ready') feedback.success(t('common.saved'));
+			} else if (site.provisionState === 'ready') {
+				feedback.success(t('common.saved'));
+				void navigate('/sites/' + encodeURIComponent(site.siteId));
+			}
 		} catch (err) {
 			if (ownGeneration !== currentAuthGeneration()) return;
 			const key = apiErrorKey(err);
@@ -443,7 +447,7 @@ export default function SitesPage() {
 										title: t('admin.actions'),
 										render: (_, site) => (
 											<span className="control-group">
-												<Link to={siteManagementPath(site)}>{t('admin.manage')}</Link>
+												<SiteShortcut site={site} />
 												{site.kind === 'theme' &&
 													site.role === 'owner' &&
 													session.user?.platformRole === 'admin' &&

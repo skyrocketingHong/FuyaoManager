@@ -19,6 +19,7 @@ vi.mock('../../../../../../../frontend/src/lib/session/index', () => ({
 	loadSession: vi.fn()
 }));
 vi.mock('../../../../../../../frontend/src/components/layout/SiteBoundary', () => ({
+	useRefreshCurrentSite: () => undefined,
 	useCurrentSite: () => ({ siteId: 'site', name: 'Managed website', role: runtime.role })
 }));
 vi.mock('../../../../../../../frontend/src/lib/sites/site-list', () => ({

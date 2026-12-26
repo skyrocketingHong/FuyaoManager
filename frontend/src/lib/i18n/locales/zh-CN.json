@@ -1552,5 +1552,9 @@
 	"updates.pendingToken": "请先保存或取消令牌修改，再切换更新通道。",
 	"nav.integrations": "服务接入",
 	"appearance.decorations": "装饰效果",
-	"updates.updatePackLink": "管理装饰包版本"
+	"updates.updatePackLink": "管理装饰包版本",
+	"settings.basicTab": "基本信息",
+	"sites.editPublicPage": "编辑公网页面",
+	"overview.appliedRevision": "已应用修订",
+	"nav.backToSite": "返回{name}"
 }

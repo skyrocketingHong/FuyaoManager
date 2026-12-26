@@ -1,6 +1,6 @@
 import { queryChoice, usePageQuery } from '../../../../lib/navigation/query';
 import { useCallback, useEffect, useId, useState, useSyncExternalStore } from 'react';
-import { Alert, Descriptions, Form, Select, Space, Typography } from 'antd';
+import { Alert, Form, Select, Space, Typography } from 'antd';
 import { discardDraftOptions, useConfirmDialog } from '../../../../lib/ui/confirmation';
 import { useFeedback } from '../../../../lib/ui/feedback';
 import { useParams } from 'react-router-dom';
@@ -9,9 +9,9 @@ import { Panel, TablePanel } from 'manager-ui/cards';
 import { PageTabs, usePageHeader } from 'manager-ui/forms';
 import { CaddyIcon, PageLoading, StatusTag } from 'manager-ui/indicators';
 import { DataTable } from 'manager-ui/tables';
-import { useCurrentSite } from '../../../../components/layout/SiteBoundary';
+import { useCurrentSite, useRefreshCurrentSite } from '../../../../components/layout/SiteBoundary';
 import { useAdminMutation, useAdminQuery } from '../../../../lib/admin/requests';
-import { siteKindText, timeText } from '../../../../lib/admin/presentation';
+import { timeText } from '../../../../lib/admin/presentation';
 import { useUnsavedGuard } from '../../../../lib/editing/useUnsavedGuard';
 import { currentAuthGeneration } from '../../../../lib/api/client';
 import {
@@ -28,7 +28,7 @@ import { sessionSnapshot, subscribeSession } from '../../../../lib/session/index
 import { t, type MessageKey } from '../../../../lib/i18n/index';
 
 import EntranceFields from './EntranceFields';
-import EntranceVerification from './EntranceVerification';
+import EntranceSummary from './EntranceSummary';
 
 const equal = (first: CaddySettings, second: CaddySettings) =>
 	first.compression === second.compression &&
@@ -49,6 +49,7 @@ export default function CaddySitePage() {
 
 function CaddySiteEditor({ siteId }: { siteId: string }) {
 	const site = useCurrentSite();
+	const refreshSite = useRefreshCurrentSite();
 	const session = useSyncExternalStore(subscribeSession, sessionSnapshot);
 	const scope = `${currentAuthGeneration()}:${siteId}`;
 	const confirmDialog = useConfirmDialog(scope);
@@ -62,6 +63,10 @@ function CaddySiteEditor({ siteId }: { siteId: string }) {
 	useEffect(() => {
 		const response = query.data;
 		if (!response || response.data.siteId !== siteId) return;
+		if (response.data.takeoverState === 'complete' && site?.managementMode !== response.data.managementMode) {
+			refreshSite?.();
+			void loadSiteList(true);
+		}
 		setView({ scope, response });
 		setEditor((previous) =>
 			previous?.scope === scope && !equal(previous.settings, previous.baseline)
@@ -73,7 +78,7 @@ function CaddySiteEditor({ siteId }: { siteId: string }) {
 						etag: response.etag
 					}
 		);
-	}, [query.data, scope, siteId]);
+	}, [query.data, scope, siteId, refreshSite, site?.managementMode]);
 	const response =
 		view?.scope === scope && (!query.error || query.temporaryError) ? view.response : null;
 	const config = response?.data;
@@ -115,6 +120,7 @@ function CaddySiteEditor({ siteId }: { siteId: string }) {
 		setView({ scope, response: saved });
 		const settings = { ...(saved.data.management?.settings ?? preservedCaddySettings) };
 		setEditor({ scope, settings, baseline: settings, etag: saved.etag });
+		refreshSite?.();
 		void loadSiteList(true);
 	}
 	async function perform(
@@ -279,11 +285,7 @@ function CaddySiteEditor({ siteId }: { siteId: string }) {
 		</StatusTag>
 	);
 	const header = usePageHeader({ leading: tabs, actions });
-	const definition = config?.definition;
 	const ownEntrance = config?.sourceKey?.startsWith('managed-');
-	const activeEntrance = config?.appliedEntrance;
-	const target = ownEntrance ? activeEntrance?.redirectUrl : definition?.redirect?.location;
-	const targetBase = target?.split('{')[0];
 	const options: {
 		field: Exclude<keyof CaddySettings, 'entrance'>;
 		label: MessageKey;
@@ -371,108 +373,7 @@ function CaddySiteEditor({ siteId }: { siteId: string }) {
 								}
 								className={managed && draft ? 'workspace-main' : undefined}
 							>
-								<Descriptions
-									column={1}
-									items={[
-										...(config.originUrl
-											? [
-													{
-														key: 'origin',
-														label: t('caddy.entrance'),
-														children:
-															ownEntrance && config.capabilities.edit ? (
-																<EntranceVerification
-																	key={`${config.originUrl}:${config.management?.appliedRevision}`}
-																	siteId={siteId}
-																	originUrl={config.originUrl}
-																/>
-															) : (
-																<a href={config.originUrl} target="_blank" rel="noreferrer">
-																	{config.originUrl}
-																</a>
-															)
-													}
-												]
-											: []),
-										{
-											key: 'kind',
-											label: t('caddy.kind'),
-											children: siteKindText(config.kind)
-										},
-										{
-											key: 'hosts',
-											label: t('caddy.hosts'),
-											children: (
-												<Space orientation="vertical">
-													{(ownEntrance ? activeEntrance?.hosts : definition?.hosts)?.map(
-														(host) => (
-															<Typography.Text key={host} copyable>
-																{host}
-															</Typography.Text>
-														)
-													)}
-												</Space>
-											)
-										},
-										{
-											key: 'listen',
-											label: t('caddy.listen'),
-											children: (
-												<code>
-													{ownEntrance ? activeEntrance?.listener : definition?.listen?.join(', ')}
-												</code>
-											)
-										},
-										...(ownEntrance
-											? [
-													{
-														key: 'entranceStatus',
-														label: t('caddy.entrance'),
-														children: t(
-															activeEntrance?.enabled
-																? 'caddy.entranceActive'
-																: 'caddy.entranceInactive'
-														)
-													}
-												]
-											: []),
-										...(definition?.root
-											? [
-													{
-														key: 'root',
-														label: t('caddy.root'),
-														children: <Typography.Text copyable>{definition.root}</Typography.Text>
-													}
-												]
-											: []),
-										...(target
-											? [
-													{
-														key: 'redirect',
-														label: t('caddy.target'),
-														children: (
-															<Space orientation="vertical">
-																<code>{target}</code>
-																{targetBase && /^https?:\/\//.test(targetBase) && (
-																	<a href={targetBase} target="_blank" rel="noreferrer">
-																		{t('caddy.openTarget')}
-																	</a>
-																)}
-															</Space>
-														)
-													},
-													{
-														key: 'status',
-														label: 'HTTP',
-														children: ownEntrance
-															? activeEntrance?.redirectStatus
-															: definition?.redirect?.statusCode
-													}
-												]
-											: []),
-										{ key: 'sync', label: t('caddy.synced'), children: timeText(config.syncedAt) }
-									]}
-								/>
+								<EntranceSummary config={config} />
 							</Panel>
 							{managed && draft && (
 								<Panel flush={false} className="workspace-side" title={t('caddy.safeSettings')} tags={status}>

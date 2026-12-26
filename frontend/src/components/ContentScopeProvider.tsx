@@ -60,12 +60,12 @@ export function ContentScopeProvider({
 						action={<RetryButton onClick={query.reload} />}
 					/>
 				)}
-				{shared && (
+				{shared && site && (
 					<Alert
 						type="info"
 						showIcon
 						title={t('content.shared')}
-						action={<Link to={`/content/${resource}`}>{t('content.openPlatform')}</Link>}
+						action={<Link to={`/content/${resource}?fromSite=${encodeURIComponent(site.siteId)}`}>{t('content.openPlatform')}</Link>}
 					/>
 				)}
 				{!query.data && query.loading && <PageLoading />}

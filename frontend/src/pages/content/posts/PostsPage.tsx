@@ -1,5 +1,5 @@
 import ContentImpactAction from '../ContentImpactAction';
-import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Alert, Button, Input, Typography, type TableRef } from 'antd';
 import { useFeedback } from '../../../lib/ui/feedback';
@@ -14,6 +14,7 @@ import { useContentScope } from '../../../components/ContentScopeProvider';
 import { useAdminBatches, useAdminQuery } from '../../../lib/admin/requests';
 import { currentAuthGeneration } from '../../../lib/api/client';
 import { isVisiblePageTransitionTarget, usePageTransitionOrigin, useSharedPageTitle } from '../../../lib/navigation/pageTransition';
+import { queryChoice, queryValue, usePageQuery } from '../../../lib/navigation/query';
 import { usePostWorkspaceHeader } from './PostWorkspaceTabs';
 import PostSearchEmpty from './PostSearchEmpty';
 import {
@@ -58,9 +59,15 @@ function PostListWorkspace({ scope }: { scope: ReturnType<typeof useContentScope
 	const returnButton = useRef<HTMLButtonElement | HTMLAnchorElement>(null);
 	// Rows arrive in fixed batches of 20 and keep loading as the list is scrolled.
 	const pageSize = 20;
-	const [ordering, setOrdering] = useState<PostListSort>();
-	const [query, setQuery] = useState('');
-	const [search, setSearch] = useState('');
+	const [params, setParams] = usePageQuery();
+	const query = queryValue(params, 'q') ?? '';
+	const field = queryChoice(params, 'sort', ['title', 'status', 'date', 'tags', ''], '');
+	const direction = queryChoice(params, 'order', ['asc', 'desc', ''], '');
+	const ordering = useMemo<PostListSort | undefined>(() =>
+		field && direction ? { field, direction } : undefined, [field, direction]);
+	const [search, setSearch] = useState(query);
+	useLayoutEffect(() => setSearch(query), [query]);
+	const listSearch = params.size ? '?' + params : '';
 	const feedback = useFeedback();
 	const confirmDialog = useConfirmDialog(scope.key);
 	const tableRef = useRef<TableRef>(null);
@@ -141,7 +148,7 @@ function PostListWorkspace({ scope }: { scope: ReturnType<typeof useContentScope
 	function searchPosts(value: string, event?: { nativeEvent: Event }) {
 		captureRows(listIdentity(value, ordering), event?.nativeEvent);
 		setSearch(value);
-		setQuery(value);
+		void setParams({ q: value || null }, true);
 		if (value === query) results.reload();
 	}
 
@@ -183,7 +190,7 @@ function PostListWorkspace({ scope }: { scope: ReturnType<typeof useContentScope
 	const actions = (
 		<div className="control-group">
 			<ContentImpactAction target={target} resource="posts" />
-			<Button type="primary" disabled={!editable} onClick={() => navigate(`${basePath}/new`)}>
+			<Button type="primary" disabled={!editable} onClick={() => navigate(`${basePath}/new` + listSearch)}>
 				<Trans text={t('posts.new')} />
 			</Button>
 		</div>
@@ -230,7 +237,7 @@ function PostListWorkspace({ scope }: { scope: ReturnType<typeof useContentScope
 						if (extra.action !== 'sort') return;
 						const next = selectedTableSort(sorter) as PostListSort | undefined;
 						captureRows(listIdentity(query, next));
-						setOrdering(next);
+						void setParams({ sort: next?.field, order: next?.direction }, true);
 					}}
 					columns={[
 						{
@@ -296,7 +303,7 @@ function PostListWorkspace({ scope }: { scope: ReturnType<typeof useContentScope
 											onClick={() => {
 												const editPath = `${basePath}/${encodeURIComponent(postRouteKey(post))}/edit`;
 												const viewTransition = preparePostTitleTransition(editPath, post.title);
-												void navigate(editPath, viewTransition ? { viewTransition } : undefined);
+												void navigate(editPath + listSearch, viewTransition ? { viewTransition } : undefined);
 											}}
 									>
 										{t('posts.edit')}

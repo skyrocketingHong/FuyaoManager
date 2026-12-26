@@ -8,6 +8,7 @@ import SiteOverviewPage from '../../../../../../frontend/src/pages/sites/[siteId
 import { PageHeaderProvider } from 'manager-ui/forms';
 import { ApiError } from '../../../../../../frontend/src/lib/api/client';
 import * as service from '../../../../../../frontend/src/lib/api/management';
+import { getCaddyConfig } from '../../../../../../frontend/src/lib/api/caddy';
 import * as overviewService from '../../../../../../frontend/src/lib/api/content';
 import { setLocale } from '../../../../../../frontend/src/lib/i18n/index';
 import en from '../../../../../../frontend/src/lib/i18n/locales/en-US.json';
@@ -32,6 +33,8 @@ vi.mock('../../../../../../frontend/src/lib/api/content', async (original) => ({
 	...(await original<typeof overviewService>()),
 	getSiteOverview: vi.fn()
 }));
+
+vi.mock('../../../../../../frontend/src/lib/api/caddy', () => ({ getCaddyConfig: vi.fn() }));
 
 const SITE = '11111111-1111-1111-1111-111111111111';
 const OTHER = '22222222-2222-2222-2222-222222222222';
@@ -313,4 +316,22 @@ it('omits traffic entirely for an unconfigured site even if a stale payload incl
 	expect(screen.queryByText('Cloudflare traffic')).toBeNull();
 	expect(screen.queryByText('123')).toBeNull();
 	expect(screen.queryByText('Cached snapshot')).toBeNull();
+});
+
+it('summarizes an entrance-only site without mounting a second configuration editor', async () => {
+	const redirect = site(SITE, true, 'redirect');
+	redirect.workspace = {
+		hasCaddy: true, themeEnabled: false, themeSelectable: false, buildable: false, deployable: false
+	};
+	vi.mocked(service.getSite).mockResolvedValue(redirect);
+	vi.mocked(getCaddyConfig).mockResolvedValue({ etag: null, data: {
+		siteId: SITE, sourceKey: 'redirect', kind: 'redirect', present: true, managementMode: 'caddy',
+		syncedAt: '2026-01-01T00:00:00Z', definition: { hosts: ['redirect.example'], listen: [':443'] },
+		capabilities: { convert: true, edit: false, validate: false, deploy: false }
+	} });
+	mount();
+	await screen.findByText('redirect.example');
+	expect(screen.getByRole('link', { name: en['nav.caddy'] }).getAttribute('href')).toBe(`/sites/${SITE}/caddy`);
+	expect(screen.queryByText(en['caddy.convert'])).toBeNull();
+	expect(overviewService.getSiteOverview).not.toHaveBeenCalled();
 });

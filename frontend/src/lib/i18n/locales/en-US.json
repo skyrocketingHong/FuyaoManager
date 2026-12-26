@@ -1552,5 +1552,9 @@
 	"updates.pendingToken": "Save or cancel the token change before switching channels.",
 	"nav.integrations": "Integrations",
 	"appearance.decorations": "Decorations",
-	"updates.updatePackLink": "Manage decoration versions"
+	"updates.updatePackLink": "Manage decoration versions",
+	"settings.basicTab": "Basic information",
+	"sites.editPublicPage": "Edit public page",
+	"overview.appliedRevision": "Applied revision",
+	"nav.backToSite": "Back to {name}"
 }

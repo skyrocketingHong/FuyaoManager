@@ -58,7 +58,7 @@ function pending<T>() {
 
 function HeaderSlot() {
 	const header = usePageHeaderContent();
-	return <div data-testid="topbar">{header?.content}{header?.actions}</div>;
+	return <div data-testid="topbar">{header?.leading}{header?.content}{header?.actions}</div>;
 }
 
 function Shell() {
@@ -270,7 +270,7 @@ it('edits the canonical site URL and coding language service without losing othe
 		)
 	);
 	expect(screen.queryByRole('textbox', { name: 'Site name' })).toBeNull();
-	fireEvent.click(screen.getByRole('radio', { name: 'General' }));
+	fireEvent.click(screen.getByRole('radio', { name: 'Site profile' }));
 	expect(((await screen.findByRole('textbox', { name: 'Site URL' })) as HTMLInputElement).value).toBe(
 		'https://new.example/blog'
 	);

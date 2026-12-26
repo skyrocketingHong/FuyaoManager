@@ -412,6 +412,12 @@ describe('deep links and menu selection', () => {
 			).disabled
 		).toBe(true);
 		expect(getPost).toHaveBeenLastCalledWith('abc', 'tech/hello.md');
+		fireEvent.click(screen.getByRole('link', { name: zh['content.openPlatform'] }));
+		await screen.findByText('page-posts');
+		const back = await screen.findByRole('link', { name: /ABC Site/ });
+		expect(back.getAttribute('href')).toBe('/sites/abc/posts');
+		fireEvent.click(back);
+		await screen.findByText(zh['content.shared']);
 	});
 
 	it('renders the themes catalog from the menu-reachable route', async () => {
@@ -428,7 +434,7 @@ describe('deep links and menu selection', () => {
 		['/sites/abc/albums', 'page-albums', 'nav.albums'],
 		['/sites/abc/footprints', 'page-footprints', 'nav.footprints'],
 		['/sites/abc/settings', 'page-settings', 'nav.settings'],
-		['/sites/abc/config', 'page-config', 'nav.config'],
+		['/sites/abc/config', 'page-config', 'nav.settings'],
 		['/sites/abc/releases', 'page-releases', 'nav.releases']
 	])('deep link %s renders its page with menu selection', async (path, marker, titleKey) => {
 		renderAt(path);

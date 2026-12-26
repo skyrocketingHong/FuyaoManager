@@ -36,6 +36,7 @@ import { ProgressiveBlur } from 'manager-ui/cards';
 import { usePlatformDecoration } from '../decoration/PlatformDecoration';
 import Sidebar from './Sidebar';
 import { useDesktopSidebarMode, useNarrowSidebar } from './sidebarMode';
+import { queryValue } from '../../lib/navigation/query';
 import { allowSitePage } from '../../lib/navigation/workspace';
 
 const navIcons: Partial<Record<string, IconName>> = {
@@ -74,7 +75,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
 	const siteList = useSyncExternalStore(subscribeSiteList, siteListSnapshot);
 	const { sidebarHoverExpand } = useSyncExternalStore(subscribeTheme, themeSnapshot);
 	useSyncExternalStore(subscribeI18n, i18nSnapshot);
-	const { pathname, key } = useLocation();
+	const { pathname, search, key } = useLocation();
 	// React Router uses POP for both Back and Forward. Compare the browser
 	// entry indices at commit time, after any draft blocker has resolved.
 	const previousIndex = useRef(0);
@@ -186,6 +187,21 @@ export default function AppShell({ children }: { children: ReactNode }) {
 			active: match?.item.id === 'site.overview',
 			to: `/sites/${siteId}`
 		});
+	// An origin is a navigation hint only. Resolve it against the signed-in user's site list.
+	if (match?.item.id.startsWith('content.')) {
+		const origin = queryValue(new URLSearchParams(search), 'fromSite');
+		const source = siteList.sites.find((item) => item.siteId === origin);
+		const page = (match.item.parentId ?? match.item.id).replace(/^content\./, 'site.');
+		const destination = navItems.find((item) => item.id === page);
+		if (source && destination && allowSitePage(source, page)) {
+			actions.push({
+				key: 'source-site',
+				label: t('nav.backToSite', { name: source.name }),
+				icon: <Icon name="arrowLeft" size={20} />,
+				to: itemPath(destination, source.siteId)
+			});
+		}
+	}
 	const selected = selectedPath(pathname);
 	const location = currentSite?.name ?? (siteId ? t('nav.overview') : undefined);
 

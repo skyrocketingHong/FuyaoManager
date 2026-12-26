@@ -271,7 +271,9 @@ export const navItems: readonly NavItem[] = [
 		path: '/sites/:siteId/config',
 		scope: 'site',
 		group: 'settings',
-		titleKey: 'nav.config'
+		titleKey: 'nav.config',
+		menu: false,
+		parentId: 'site.settings'
 	},
 	{
 		id: 'site.sources',

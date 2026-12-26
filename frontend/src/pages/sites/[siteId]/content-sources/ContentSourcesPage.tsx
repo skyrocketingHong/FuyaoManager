@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useSyncExternalStore } from 'react';
 import { Alert, Button, Form, Select } from 'antd';
 import { discardDraftOptions, useConfirmDialog } from '../../../../lib/ui/confirmation';
-import { useParams } from 'react-router-dom';
+import { allowSitePage } from '../../../../lib/navigation/workspace';
+import { Link, useParams } from 'react-router-dom';
 import { useCurrentSite } from '../../../../components/layout/SiteBoundary';
 import { ActionButton, RefreshButton, RetryButton } from 'manager-ui/buttons';
 import { Panel } from 'manager-ui/cards';
@@ -175,7 +176,11 @@ function ContentSourcesEditor({ siteId }: { siteId: string }) {
 			</Panel>
 			{/* Saving only switches the source mapping; publishing stays a
 				separate release action. Stated once, without alert weight. */}
-			<p className="subtle">{t('content.sourcesSavedSeparately')}</p>
+			<div className="control-group">
+				<span className="subtle">{t('content.sourcesSavedSeparately')}</span>
+				{!dirty && !state.saving && !query.error && allowSitePage(site, 'site.releases') &&
+					<Link to={`/sites/${encodeURIComponent(siteId)}/releases`}>{t('nav.releases')}</Link>}
+			</div>
 		</div>
 	);
 }

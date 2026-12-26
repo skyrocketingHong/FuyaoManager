@@ -5,7 +5,7 @@ import { artifactLabel } from '../../../lib/api/delivery';
  * configuration, and builds. No invented metrics.
  */
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { useSyncExternalStore } from 'react';
 import { Alert, Switch, Typography } from 'antd';
 import { useFeedback } from '../../../lib/ui/feedback';
@@ -365,7 +365,9 @@ export default function SiteDetailPage() {
 					<div className="control-group">
 						<StatusTag kind="success">{t('overview.live')}</StatusTag>
 						<span className="version-text">
-							{artifactLabel(release.release)}
+							<Link to={`/sites/${siteId}/releases?releaseId=${encodeURIComponent(release.release.id)}`}>
+								{artifactLabel(release.release)}
+							</Link>
 						</span>
 						{isolated ? (
 							<Typography.Text className="version-text">{release.originUrl}</Typography.Text>

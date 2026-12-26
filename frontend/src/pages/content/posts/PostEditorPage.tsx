@@ -134,7 +134,7 @@ export default function PostEditorPage({ mode }: { mode: 'new' | 'edit' }) {
 	const target = scope.target;
 	const navigate = useNavigate();
 	const basePath = siteId ? `/sites/${encodeURIComponent(siteId)}/posts` : '/content/posts';
-	const editorPath = useLocation().pathname;
+	const { pathname: editorPath, search: listSearch } = useLocation();
 	const authGeneration = currentAuthGeneration();
 	const [transitionOrigin] = useState(() => ({
 		path: editorPath,
@@ -355,9 +355,9 @@ export default function PostEditorPage({ mode }: { mode: 'new' | 'edit' }) {
 		if (!dirty && !saving && canonicalPath.current && canonicalPath.current !== postPath) {
 			const path = canonicalPath.current;
 			canonicalPath.current = null;
-			navigate(`${basePath}/${encodeURIComponent(path)}/edit`, { replace: true });
+			navigate(`${basePath}/${encodeURIComponent(path)}/edit` + listSearch, { replace: true });
 		}
-	}, [dirty, saving, postPath, basePath, navigate, editing]);
+	}, [dirty, saving, postPath, basePath, listSearch, navigate, editing]);
 
 	async function save(values: PostForm) {
 		if (!target || !editable || saving || (restoredRevision && (!taxonomy || taxonomyLoading || taxonomyError))) return;
@@ -445,7 +445,7 @@ export default function PostEditorPage({ mode }: { mode: 'new' | 'edit' }) {
 			<Button
 				type="text"
 				icon={<Icon name="arrowLeft" size={16} />}
-				onClick={() => navigate(basePath, mode === 'edit' && pageTransitionSupported(true) ? { viewTransition: true } : undefined)}
+				onClick={() => navigate(basePath + listSearch, mode === 'edit' && pageTransitionSupported(true) ? { viewTransition: true } : undefined)}
 			>
 				{t('posts.back')}
 			</Button>
