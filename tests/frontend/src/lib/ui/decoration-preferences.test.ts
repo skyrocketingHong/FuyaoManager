@@ -87,7 +87,7 @@ it('observes the current schedule key across tabs and preserves current edits on
 	} finally { stop(); }
 });
 
-it('resets custom rules, order, disabled flags and hidden defaults back to the default schedule', () => {
+it('restores missing presets once without replacing custom rules, ordering or disabled flags', () => {
 	const stop = initDecorationPreferences();
 	try {
 		const custom = { id: 'custom-night', effect: 'snowfall', enabled: true, schedule: { mode: 'always' as const } };
@@ -95,18 +95,18 @@ it('resets custom rules, order, disabled flags and hidden defaults back to the d
 			custom,
 			...holidayRules.slice(1).map((rule, index) => index === 0 ? { ...rule, enabled: false } : rule).reverse()
 		]);
-		expect(decorationSnapshot().some(rule => rule.id === 'custom-night')).toBe(true);
-		expect(readDecorationRules(localStorage).some(rule => rule.id === 'custom-night')).toBe(true);
+		const existing = decorationSnapshot();
+		const restored = [...existing, ...allPresetRules.filter(preset => !existing.some(rule => rule.id === preset.id))];
 
 		let notified = 0;
 		const unsubscribe = subscribeDecoration(() => { notified++; });
 		try {
 			resetDecorationRules();
+			resetDecorationRules();
 		} finally { unsubscribe(); }
 		expect(notified).toBe(1);
-		expect(decorationSnapshot()).toEqual(holidayRules);
-		expect(readDecorationRules(localStorage)).toEqual(holidayRules);
-		expect(JSON.parse(localStorage.getItem(decorationStorageKey)!)).toEqual({ rules: [], order: [], hidden: [], disabled: [] });
+		expect(decorationSnapshot()).toEqual(restored);
+		expect(readDecorationRules(localStorage)).toEqual(restored);
 	} finally { stop(); }
 });
 
@@ -159,11 +159,12 @@ it('stores independent schedule/manual switches and a priority-ordered manual li
 		updateDecorationDisplay({ manualItems: [decorationState().manualItems[1], decorationState().manualItems[0]] });
 		expect(decorationState().manualItems.map(item => item.effect)).toEqual(['summer-pond', 'snowfall']);
 
+		const custom = decorationSnapshot()[0];
 		resetDecorationRules();
-		expect(decorationState().scheduleEnabled).toBe(true);
+		expect(decorationState().scheduleEnabled).toBe(false);
 		expect(decorationState().manualEnabled).toBe(true);
 		expect(decorationState().manualItems.map(item => item.effect)).toEqual(['summer-pond', 'snowfall']);
-		expect(decorationSnapshot()).toEqual(holidayRules);
+		expect(decorationSnapshot()).toEqual([custom, ...allPresetRules]);
 	} finally { stop(); }
 });
 

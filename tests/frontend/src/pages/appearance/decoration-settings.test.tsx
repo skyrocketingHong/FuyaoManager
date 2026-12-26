@@ -38,24 +38,18 @@ async function choose(dialog: HTMLElement, label: string, option: string) {
 	fireEvent.click(await screen.findByRole('option', { name: option }));
 }
 
-it('resets custom and hidden defaults to the default schedule only after confirmation', async () => {
-	const custom = { id: 'custom-only', effect: 'snowfall', enabled: true, schedule: { mode: 'always' } } as const;
-	updateDecorationRules(() => [custom, ...holidayRules.slice(2).reverse()]);
-	mount();
+it('restores all presets from the available catalog without changing the display switches or manual list', () => {
+	const manualItems = [{ id: 'manual', effect: 'summer-pond', enabled: true }];
+	updateDecorationDisplay({ scheduleEnabled: false, manualEnabled: true, manualItems });
+	mount(decorationEffects.filter(effect => effect.id === 'snowfall'));
 
-	fireEvent.click(screen.getByRole('button', { name: 'Reset schedule' }));
-	const cancelDialog = await screen.findByRole('dialog', { name: 'Reset to default decoration schedule?' });
-	fireEvent.click(within(cancelDialog).getByRole('button', { name: 'Cancel' }));
-	await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-	expect(decorationSnapshot()[0]).toMatchObject({ id: 'custom-only' });
-	expect(readDecorationRules(localStorage)[0]).toMatchObject({ id: 'custom-only' });
-
-	fireEvent.click(screen.getByRole('button', { name: 'Reset schedule' }));
-	const confirmDialog = await screen.findByRole('dialog', { name: 'Reset to default decoration schedule?' });
-	fireEvent.click(within(confirmDialog).getByRole('button', { name: 'Reset schedule' }));
-	await waitFor(() => expect(decorationSnapshot()).toEqual(holidayRules));
-	await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-	expect(readDecorationRules(localStorage)).toEqual(holidayRules);
+	expect(screen.queryByRole('button', { name: 'Import all presets' })).toBeNull();
+	fireEvent.click(screen.getByRole('button', { name: 'Restore default schedule' }));
+	expect(screen.queryByRole('dialog')).toBeNull();
+	const restored = allPresetRules.filter(rule => rule.effect === 'snowfall');
+	expect(restored).toContainEqual(expect.objectContaining({ id: 'preset:snowfall:winter' }));
+	expect(decorationState()).toMatchObject({ rules: restored, scheduleEnabled: false, manualEnabled: true, manualItems });
+	expect(readDecorationRules(localStorage)).toEqual(restored);
 });
 
 it('hides the whole scheduling panel when there are no available effects', () => {
@@ -206,7 +200,7 @@ it('imports every missing preset once and keeps edited, disabled and reordered e
 	const limited = { ...holidayRules[3], id: 'custom-limited', dateRange: { start: '2025-01-01', end: '2025-12-31' } };
 	updateDecorationRules(() => [customWinter, limited, edited, holidayRules[0]]);
 	mount();
-	const button = screen.getByRole('button', { name: 'Import all presets' });
+	const button = screen.getByRole('button', { name: 'Restore default schedule' });
 	fireEvent.click(button);
 	expect(decorationSnapshot()).toEqual([customWinter, limited, edited, holidayRules[0],
 		...allPresetRules.filter(rule => ![winter.id, edited.id, holidayRules[0].id].includes(rule.id))]);

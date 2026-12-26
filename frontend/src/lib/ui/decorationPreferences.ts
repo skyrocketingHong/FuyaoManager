@@ -228,9 +228,14 @@ export function updateDecorationDisplay(fields: Partial<Pick<SavedSchedule, 'sch
 	emit();
 }
 
-export function resetDecorationRules(): void {
-	saved = { ...initial, manualEnabled: saved.manualEnabled, manualItems: saved.manualItems };
-	snapshot = { ...snapshot, rules: resolve(saved), ...displayFields(saved) };
-	persist(saved);
-	emit();
+export function missingDecorationPresets(current: readonly DecorationRule[], available: readonly DecorationRule[]) {
+	return available.filter(preset => !current.some(rule => rule.id === preset.id ||
+		(!rule.dateRange && rule.effect === preset.effect && sameDecorationSchedule(rule.schedule, preset.schedule))));
+}
+
+export function resetDecorationRules(available = allPresets): void {
+	updateDecorationRules(current => {
+		const missing = missingDecorationPresets(current, available);
+		return missing.length ? [...current, ...missing] : current;
+	});
 }
