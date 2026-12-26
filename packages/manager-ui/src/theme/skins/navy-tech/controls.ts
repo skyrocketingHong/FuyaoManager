@@ -1,0 +1,19 @@
+import { theme, type ThemeConfig } from "antd";
+import type { PlatformThemeVariables } from "../../appearance";
+
+export function techControls(v: PlatformThemeVariables): ThemeConfig {
+  const field = { hoverBorderColor: v["--primary-border"], activeBorderColor: v["--primary"] };
+  return {
+    // Preserve explicit foregrounds after Ant's seed-to-dark palette transform.
+    algorithm: [theme.darkAlgorithm, (seed, mapped) => ({
+      ...(mapped ?? theme.darkAlgorithm(seed)), managerSkin: "navy-tech",
+      colorPrimary: v["--primary-fill"], colorLink: v["--primary"], colorInfo: v["--status-info"],
+      colorSuccess: v["--good"], colorError: v["--danger"], colorWarning: v["--warning"],
+    })],
+    components: {
+      Input: field, InputNumber: field, Select: field, DatePicker: field,
+      Table: { rowHoverBg: v["--surface-high"], rowSelectedBg: v["--accent"], rowSelectedHoverBg: v["--muted"] },
+      Button: { primaryShadow: "inset 0 0 0 1px " + v["--primary-border"] },
+    },
+  };
+}

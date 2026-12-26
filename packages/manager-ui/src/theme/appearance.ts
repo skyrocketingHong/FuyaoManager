@@ -1,5 +1,5 @@
-import { navy, palettes, type PlatformSkin } from "./skins";
-export { platformSkins, type PlatformSkin } from "./skins";
+import { navy, techPalette, palettes, type PlatformSkin } from "./skins";
+export { platformSkins, techAccents, type PlatformSkin } from "./skins";
 import { motionNames } from "../motion/motionTokens";
 
 export type PlatformThemeMode = "dark" | "light";
@@ -53,12 +53,13 @@ const hexColor = (value: unknown): value is string => typeof value === "string" 
 
 export function platformThemeVariables(mode: PlatformThemeMode, accent?: string, skin: PlatformSkin = "standard", tint?: string | null) {
   const tech = mode === "dark" && skin === "navy-tech";
-  const p = tech ? navy : palettes[mode];
   const recommended = tech && (!hexColor(accent) || accent.toLowerCase() === navy.accent);
   const color = hexColor(accent) ? accent : tech ? navy.accent : DEFAULT_PLATFORM_ACCENT;
+  const p = tech ? techPalette(color.toLowerCase()) : palettes[mode];
   const selected = recommended ? navy.selected : mixColor(p.card, color, mode === "dark" ? 0.16 : 0.1);
   const content = hexColor(tint) ? mixColor(p.background, tint, 0.1) : p.background;
   const surfaces = [selected, p.card, p.surface, p.elevated, p.muted, p.sidebar, p.background, content];
+  if (tech) surfaces.push(mixColor(p.card, "#ffffff", 0.14));
   const readable = (ink: string, minimum = 4.5) =>
     surfaces.reduce((result, bg) => readableColor(result, bg, minimum), ink);
   const primaryText = readable(color);

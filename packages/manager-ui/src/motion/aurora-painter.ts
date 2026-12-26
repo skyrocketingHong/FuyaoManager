@@ -88,18 +88,18 @@ function traceRibbon(context: CanvasRenderingContext2D, phase: number, offsetX: 
 
 /** Returns a function that draws the aurora at a phase from 0 to 1.
  */
-export function createAuroraPainter(context: CanvasRenderingContext2D, navy = false) {
+export function createAuroraPainter(context: CanvasRenderingContext2D, colors?: readonly [string, string, string]) {
 	const { width, height } = context.canvas;
 	const scale = Math.min(width, height);
 	const glow = context.createLinearGradient(0, 0, width * 0.25, height * 0.75);
-	glow.addColorStop(0, navy ? '#194bc5' : '#178db6');
-	glow.addColorStop(0.48, navy ? '#146ee0' : '#24b8b7');
-	glow.addColorStop(1, navy ? '#27c4ff' : '#65c4ad');
+	glow.addColorStop(0, colors?.[0] ?? '#178db6');
+	glow.addColorStop(0.48, colors?.[1] ?? '#24b8b7');
+	glow.addColorStop(1, colors?.[2] ?? '#65c4ad');
 	const edge = context.createLinearGradient(0, 0, 0, height * 0.8);
-	edge.addColorStop(0, navy ? '#245cf4' : '#299fc7');
-	edge.addColorStop(0.42, navy ? '#33acff' : '#54d0c0');
-	edge.addColorStop(0.75, navy ? '#71e1ff' : '#a2d89e');
-	edge.addColorStop(1, navy ? '#3779e8' : '#79b6c7');
+	edge.addColorStop(0, colors?.[0] ?? '#299fc7');
+	edge.addColorStop(0.42, colors?.[1] ?? '#54d0c0');
+	edge.addColorStop(0.75, colors?.[2] ?? '#a2d89e');
+	edge.addColorStop(1, colors?.[1] ?? '#79b6c7');
 	context.lineCap = 'round';
 
 	function strokeRibbon(phase: number, offsetX: number, offsetY: number, size: number, strength: number) {

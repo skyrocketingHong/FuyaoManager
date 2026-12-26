@@ -26,3 +26,4 @@ export function NativeField(props: ComponentPropsWithRef<"input"> & { type: "dat
   return <input {...props} data-native-field="" />;
 }
 export { SkinPicker } from "./SkinPicker";
+export { ThemeRail } from "../theme/skins/navy-tech/ThemeRail";

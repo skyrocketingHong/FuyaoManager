@@ -30,6 +30,8 @@
 
 API 参考页使用折叠列表，展开的接口可通过 URL 分享。详情按容器宽度布局，窄屏一列，720px 起两列，1200px 起三列。友链树表的分组行跨过其余数据列，子行拖柄在固定首列居中。
 
+个人偏好中的深色皮肤使用 [Manager UI](../packages/manager-ui/README_ZH.md) 的共享选择器。界面皮肤不改变站点主题。标准配色和科技配色分别保存在当前浏览器，顶栏响应系统的减少动态设置。
+
 ## 工作区与间距
 
 网站管理固定在侧栏上方。平台侧栏依次展示内容资源、运行维护、平台管理。进入站点后保留返回网站管理和站点总览，菜单按内容管理、站点管理分组。菜单和路由按平台角色及站点能力共同过滤。无可见项的分组隐藏。
@@ -96,7 +98,7 @@ API 参考页使用折叠列表，展开的接口可通过 URL 分享。详情�
 | --- | --- |
 | `libraries/ui/` 全量组件、布局、动效、操作栏、主题与样式（来源基线 `7249b7bf`），加 FuyaoManager 本地通用组件 | 权威源码已迁入 [packages/manager-ui](../packages/manager-ui/)；`manager-ui` 导出 `Panel`/`TablePanel`、`DataTable`、`ProgressBar`、`AiAction`、`ContentStatistics`、`CalendarIntervalEditor`、`UiDefaultsProvider`、`ActionButton`（`blockMode`/`onTrigger`）、`StatusTag`、`TableText`、`InlineMeta`、`MetaStack`、`DialogTitle`、`OptionItem`、`OptionLabel`、`NumericReadout`、`PageLoading`/`LoadingState`、`VersionText`、`LoadMore`、`VersionBadge`/`VersionPopover`、`PageHeader` 插槽与 `PageTabs`、`ReorderHandle`、`AnchoredDrawer`、`AnchoredMenu` 等，全部由页面直接导入 |
 | 共享表格与列配置 | [DataTable](../packages/manager-ui/src/components/DataTable.tsx) · [TableText](../packages/manager-ui/src/components/TableText.tsx) · [tableSort](../packages/manager-ui/src/components/tableSort.ts) |
-| `libraries/ui/PlatformTheme.tsx`, `overflowText.ts` | [select](../frontend/src/lib/theme/select.ts) · [textOverflow](../packages/manager-ui/src/components/textOverflow.ts) |
+| `libraries/ui/PlatformTheme.tsx`, `overflowText.ts` | [select](../packages/manager-ui/src/theme/controlTheme.ts) · [textOverflow](../packages/manager-ui/src/components/textOverflow.ts) |
 | [manager-ui/motion](../packages/manager-ui/src/entries/motion.ts) | [loginWave](../frontend/src/components/auth/loginWave.ts) · [useLoginWave](../frontend/src/components/auth/useLoginWave.ts) |
 | `docs/架构规范/前端页面布局规范.md`（`b1db1edd`）与 `libraries/ui/styles/panel.css` | `styles/pages.css` 的响应式 12 列网格、常规面板与独立列表 |
 | `frontend/components/platform/sidebar/SideMenu.tsx` 与 `frontend/styles/sidebar/sidebar.css`（`68c35993`） | `Sidebar`、`sidebarMode.ts` 与 `styles/sidebar/sidebar.css` 的侧栏双态、固定图标轴和选中指示器 |

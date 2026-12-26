@@ -30,6 +30,8 @@ Snowflakes use the robot platform’s randomized six-arm SVG branches. Small, di
 
 The API reference uses a collapsible list with a shareable URL for the open operation. Details use a single column on narrow panels, two columns from 720px and three from 1200px. In the Friends tree table each group heading spans the remaining columns, and a child row centers its drag handle in the fixed leading column.
 
+Personal preferences use the [Manager UI](../packages/manager-ui/README.md) dark skin picker. Site themes are independent. The browser stores standard and technology colors separately. The header respects reduced motion.
+
 ## Workspaces and spacing
 
 Website management stays above the Content & themes, Operations and Platform administration groups. A site keeps Back to websites and Site overview above Content and Site management. Both routes and menus use platform roles and site capabilities. Empty groups stay hidden.
@@ -96,7 +98,7 @@ Click, Enter or Space toggles details, and Escape closes and restores focus to t
 | --- | --- |
 | Full `libraries/ui/` components, layout, motion, operation bar, theme and styles (source baseline `7249b7bf`), plus FuyaoManager local generic components | Canonical source in [packages/manager-ui](../packages/manager-ui/): `Panel`/`TablePanel`, `DataTable`, `ProgressBar`, `AiAction`, `ContentStatistics`, `CalendarIntervalEditor`, `UiDefaultsProvider`, `ActionButton` (`blockMode`/`onTrigger`), `StatusTag`, `TableText`, `InlineMeta`, `MetaStack`, `DialogTitle`, `OptionItem`, `OptionLabel`, `NumericReadout`, `PageLoading`/`LoadingState`, `VersionText`, `LoadMore`, `VersionBadge`/`VersionPopover`, `PageHeader` slots and `PageTabs`, `ReorderHandle`, `AnchoredDrawer`, `AnchoredMenu`, all imported directly |
 | Shared tables and column settings | [DataTable](../packages/manager-ui/src/components/DataTable.tsx) · [TableText](../packages/manager-ui/src/components/TableText.tsx) · [tableSort](../packages/manager-ui/src/components/tableSort.ts) |
-| `libraries/ui/PlatformTheme.tsx`, `overflowText.ts` | [select](../frontend/src/lib/theme/select.ts) · [textOverflow](../packages/manager-ui/src/components/textOverflow.ts) |
+| `libraries/ui/PlatformTheme.tsx`, `overflowText.ts` | [select](../packages/manager-ui/src/theme/controlTheme.ts) · [textOverflow](../packages/manager-ui/src/components/textOverflow.ts) |
 | [manager-ui/motion](../packages/manager-ui/src/entries/motion.ts) | [loginWave](../frontend/src/components/auth/loginWave.ts) · [useLoginWave](../frontend/src/components/auth/useLoginWave.ts) |
 | `docs/架构规范/前端页面布局规范.md` (`b1db1edd`) and `libraries/ui/styles/panel.css` | Responsive 12-column grid, ordinary panels and standalone lists in `styles/pages.css` |
 | `frontend/components/platform/sidebar/SideMenu.tsx` and `frontend/styles/sidebar/sidebar.css` (`68c35993`) | `Sidebar`, `sidebarMode.ts` and `styles/sidebar/sidebar.css`: two sidebar modes, fixed icon axis and the active indicator |

@@ -7,7 +7,8 @@ export {
 	readableColor,
 	DEFAULT_PLATFORM_ACCENT,
 	platformThemeVariableNames,
-	platformSkins
+	platformSkins,
+	techAccents
 } from "../theme/appearance";
 export type { PlatformThemeMode, PlatformThemeVariables, PlatformSkin } from "../theme/appearance";
 export { controlTheme } from "../theme/controlTheme";

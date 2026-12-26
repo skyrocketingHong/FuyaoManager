@@ -7,3 +7,4 @@ export { OperationBarItems } from "../operationbar/OperationBarItems";
 export type { OperationBarItem } from "../operationbar/OperationBarItems";
 export { useToolbarScroll } from "../operationbar/useToolbarScroll";
 export { useStatusCapsuleDensity, compactStatusCapsules } from "../operationbar/useStatusCapsuleDensity";
+export { ThemeRail } from "../theme/skins/navy-tech/ThemeRail";

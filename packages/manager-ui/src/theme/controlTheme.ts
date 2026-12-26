@@ -1,3 +1,4 @@
+import { techControls } from "./skins/navy-tech/controls";
 import { theme, type ConfigProviderProps, type ThemeConfig } from "antd";
 import { mixColor, type PlatformThemeMode, type PlatformThemeVariables } from "./appearance";
 
@@ -50,14 +51,9 @@ export const selectConfig: ConfigProviderProps["select"] = {
 export function controlTheme(mode: PlatformThemeMode, v: PlatformThemeVariables, cssVar: boolean): ThemeConfig {
   const primary = v["--primary-fill"], selected = v["--accent"], text = v["--primary"];
   const tech = mode === "dark" && v["--ui-skin"] === "navy-tech";
-  const field = { hoverBorderColor: v["--primary-border"], activeBorderColor: text };
+  const skin = tech ? techControls(v) : undefined;
   return {
-    // Ant derives seed colors again in dark mode. Pin only the vetted navy roles after that step.
-    algorithm: tech ? [theme.darkAlgorithm, (seed, mapped) => ({
-      ...(mapped ?? theme.darkAlgorithm(seed)), managerSkin: "navy-tech",
-      colorPrimary: primary, colorLink: text, colorInfo: v["--status-info"],
-      colorSuccess: v["--good"], colorError: v["--danger"], colorWarning: v["--warning"],
-    })] : mode === "dark" ? theme.darkAlgorithm : theme.defaultAlgorithm,
+    algorithm: skin?.algorithm ?? (mode === "dark" ? theme.darkAlgorithm : theme.defaultAlgorithm),
     cssVar: cssVar ? {} : undefined,
     token: {
       colorPrimary: primary,
@@ -104,11 +100,11 @@ export function controlTheme(mode: PlatformThemeMode, v: PlatformThemeVariables,
     components: {
       Layout: { bodyBg: v["--background"], headerBg: v["--card"], siderBg: v["--sidebar-bg"], lightSiderBg: v["--sidebar-bg"] },
       Menu: { itemBg: v["--sidebar-bg"], subMenuItemBg: v["--sidebar-bg"], itemSelectedBg: selected, itemSelectedColor: text, itemHoverBg: v["--muted"] },
-      ...(tech && { Input: field, InputNumber: field, Select: field, DatePicker: field }),
+      ...skin?.components,
       Card: { headerBg: v["--card"] },
       Segmented: { trackBg: v["--muted"], itemSelectedBg: selected, itemSelectedColor: text },
-      Table: { headerBg: v["--surface-high"], borderColor: v["--border"], ...(tech && { rowHoverBg: v["--surface-high"], rowSelectedBg: selected, rowSelectedHoverBg: v["--muted"] }) },
-      Button: { primaryColor: v["--primary-fill-foreground"], primaryShadow: tech ? "inset 0 0 0 1px " + v["--primary-border"] : "none" },
+      Table: { headerBg: v["--surface-high"], borderColor: v["--border"], ...skin?.components?.Table },
+      Button: { primaryColor: v["--primary-fill-foreground"], primaryShadow: "none", ...skin?.components?.Button },
     },
   };
 }

@@ -1,0 +1,113 @@
+@import "./motion.css";
+
+/* Instrument rails and cut-corner highlights stay outside each control's hit area. */
+:is(:root, [data-ui-skin])[data-ui-skin="navy-tech"] {
+  --radius-sm: var(--surface-radius-sm);
+  --radius: var(--surface-radius-md);
+  --radius-lg: var(--surface-radius-lg);
+  --surface-radius-lg: 10px;
+  --surface-radius-md: 8px;
+  --surface-radius-sm: 4px;
+  --tech-hairline: color-mix(in srgb, var(--primary) 30%, transparent);
+  --tech-glint: color-mix(in srgb, var(--primary) 72%, transparent);
+  --tech-grid: color-mix(in srgb, var(--grid) 22%, transparent);
+  --workbench-guide: linear-gradient(to right, var(--tech-hairline) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--tech-hairline) 1px, transparent 1px);
+  --tech-field:
+    radial-gradient(ellipse at 50% -8%, color-mix(in srgb, var(--primary) 11%, transparent), transparent 55%),
+    radial-gradient(circle, var(--tech-hairline) 0.8px, transparent 1px),
+    radial-gradient(circle, var(--tech-glint) 0.65px, transparent 1.1px),
+    linear-gradient(to right, var(--tech-grid) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--tech-grid) 1px, transparent 1px);
+}
+@media screen and (forced-colors: none) {
+  [data-ui-skin="navy-tech"] :is(.app-shell:not([data-background]), .shell-main > .workspace-surface > .shell-content) {
+    background-image: var(--tech-field);
+    background-position: center top, 0 0, 83px 51px, 24px 24px, 24px 24px;
+    background-size: auto, 48px 48px, 223px 173px, 48px 48px, 48px 48px;
+  }
+  [data-ui-skin="navy-tech"] :is(.sidebar-selection, .sidebar-link[aria-current="page"]) {
+    box-shadow: var(--navigation-indicator);
+  }
+  [data-ui-skin="navy-tech"] .sidebar-link[aria-current="page"] {
+    background-image: linear-gradient(104deg, var(--tech-hairline), transparent 74%);
+  }
+  [data-ui-skin="navy-tech"] .topbar {
+    background-image: linear-gradient(90deg, transparent, var(--tech-hairline) 25%, transparent 45% 55%, var(--tech-hairline) 75%, transparent);
+    background-size: 100% 1px;
+    background-repeat: no-repeat;
+    background-position: bottom;
+  }
+  [data-ui-skin="navy-tech"] :is(.panel:not(.table-panel), .table-panel-content, .standard-card, .ui-overlay) {
+    background-image:
+      linear-gradient(120deg, transparent 0 4px, var(--tech-glint) 4px 24px, transparent 24px),
+      linear-gradient(-60deg, transparent 0 4px, var(--tech-glint) 4px 24px, transparent 24px),
+      linear-gradient(115deg, var(--panel-highlight), transparent 18%);
+    background-size: 52px 2px, 52px 2px, 100% 76px;
+    background-position: 8px top, right 8px bottom, left top;
+    background-repeat: no-repeat;
+    background-clip: padding-box;
+  }
+  [data-ui-skin="navy-tech"] :is(.standard-card-heading, .ui-overlay-heading) {
+    background-image:
+      repeating-linear-gradient(115deg, var(--tech-glint) 0 3px, transparent 3px 6px),
+      linear-gradient(90deg, var(--tech-hairline), transparent 72%);
+    background-size: 27px 3px, 100% 1px;
+    background-repeat: no-repeat;
+    background-position: right 10px bottom, bottom;
+  }
+  [data-ui-skin="navy-tech"] :is(.standard-card-heading, .ui-overlay-heading) > strong {
+    text-shadow: 0 0 12px var(--tech-hairline);
+  }
+  [data-ui-skin="navy-tech"] .standard-card-glass::before {
+    z-index: 1;
+  }
+  [data-ui-skin="navy-tech"] .numeric-readout-value { text-shadow: 0 0 9px var(--tech-hairline); }
+  [data-ui-skin="navy-tech"] .standard-card-heading {
+    box-shadow: inset 3px 0 var(--tech-glint);
+  }
+}
+/* Skin-specific materials. The document and scoped catalog previews use the same roles. */
+[data-ui-skin="navy-tech"] {
+  --panel-highlight: color-mix(in srgb, var(--primary) 18%, transparent);
+  --panel-shadow: inset 0 1px var(--panel-highlight), 0 5px 16px rgb(0 9 29 / 18%);
+  --navigation-indicator: inset 3px 0 var(--primary);
+  --media-bg: var(--stage-bg);
+  --media-ink: var(--foreground);
+  --media-muted: var(--muted-foreground);
+  --media-reading: var(--primary);
+  --media-line: color-mix(in srgb, var(--primary) 28%, var(--card));
+  --media-heading: var(--surface-high);
+  --media-chassis: var(--sidebar-bg);
+  --media-surface: color-mix(in srgb, var(--sidebar-bg) 91%, transparent);
+  --media-caution: var(--warning);
+  --media-danger: var(--danger);
+  --instrument-track: color-mix(in srgb, var(--control-border) 60%, var(--card));
+  --instrument-hover: var(--control-border);
+  --instrument-disabled: var(--control-border);
+  --instrument-handle: var(--muted-foreground);
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  [data-ui-skin="navy-tech"] { --media-surface: var(--sidebar-bg); --panel-shadow: none; }
+}
+
+[data-ui-skin="navy-tech"] :is(.panel:not(.table-panel, .panel--media, .panel--map, .panel--control), .table-panel-content, .standard-card:not(.panel)) {
+  box-shadow: var(--panel-shadow);
+}
+
+[data-ui-skin="navy-tech"] .status-trigger-effects {
+  --capsule-beam-vivid: var(--capsule-effect-color, var(--good));
+  --capsule-beam-head: color-mix(in srgb, var(--capsule-beam-vivid) 50%, white);
+  --capsule-beam-halo-alpha: 30%;
+  --capsule-progress-halo-alpha: 32%;
+}
+[data-ui-skin="navy-tech"] .status-trigger-effects[data-progress-tone="info"] {
+  --capsule-progress-vivid: var(--status-info);
+  --capsule-progress-head: var(--media-reading);
+}
+
+[data-ui-skin="navy-tech"] [data-login-motion] .login-aurora {
+  --login-aurora-sky: var(--accent);
+  --login-aurora-mist: color-mix(in srgb, var(--primary) 28%, var(--sidebar-bg));
+  --login-aurora-horizon: var(--background);
+}

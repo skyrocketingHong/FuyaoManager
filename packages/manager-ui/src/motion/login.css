@@ -33,11 +33,6 @@
   );
   opacity: calc(var(--login-aurora-strength, 13%) * var(--login-aurora-gain));
 }
-[data-ui-skin="navy-tech"] [data-login-motion] .login-aurora {
-  --login-aurora-sky: #123f85;
-  --login-aurora-mist: #0b4d78;
-  --login-aurora-horizon: #102653;
-}
 [data-login-motion] .login-aurora > canvas {
   position: absolute;
   inset: 0;

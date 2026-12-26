@@ -2,7 +2,7 @@ import { memo, useEffect, useMemo, useRef } from "react";
 import { Area, Column, Line } from "@ant-design/plots";
 import { theme } from "antd";
 import { Temporal } from "../core/time/temporal";
-import { navy } from "../theme/skins";
+import { techSeries, techChart, techChartEnter } from "../theme/skins/navy-tech/chart";
 import "./chart.css";
 
 /** 时间轴接受带时区时间或 Unix 毫秒。点按展示顺序传入，null 和 segmentStart 可标记缺测。 */
@@ -78,11 +78,15 @@ export function chartRows(series: readonly ChartSeries[], axis: PlatformChartPro
   });
 }
 
+export function chartSeriesColor(colors: readonly string[], index: number) {
+  return colors[index] ?? `hsl(${Math.round(index * 137.508) % 360}, 68%, 55%)`;
+}
+
 export function useChartColors() {
   const { token } = theme.useToken();
   const tech = (token as typeof token & { managerSkin?: string }).managerSkin === "navy-tech";
-  return useMemo(() => tech ? navy.series : [token.colorPrimary, token.colorSuccess, token.colorWarning, token.purple, token.colorError, token.cyan],
-    [tech, token.colorPrimary, token.colorSuccess, token.colorWarning, token.purple, token.colorError, token.cyan]);
+  return useMemo(() => tech ? techSeries(token.colorPrimaryText) : [token.colorPrimary, token.colorSuccess, token.colorWarning, token.purple, token.colorError, token.cyan],
+    [tech, token.colorPrimaryText, token.colorPrimary, token.colorSuccess, token.colorWarning, token.purple, token.colorError, token.cyan]);
 }
 
 /** 按光标在横轴上的比例缩放，范围、步长和边界由调用方提供。 */
@@ -111,15 +115,7 @@ export const PlatformChart = memo(function PlatformChart({
 }: PlatformChartProps) {
   const { token } = theme.useToken();
   const colors = useChartColors();
-  const chartTheme = useMemo(() => colors === navy.series ? {
-    type: "dark", viewFill: "transparent", plotFill: "transparent",
-    tooltip: { css: {
-      ".g2-tooltip": { background: navy.elevated, border: "1px solid " + navy.border },
-      ".g2-tooltip-title": { color: navy.foreground },
-      ".g2-tooltip-list-item-name-label": { color: navy.secondary },
-      ".g2-tooltip-list-item-value": { color: navy.foreground },
-    } },
-  } : undefined, [colors]);
+  const chartTheme = useMemo(() => techChart(token), [token]);
   const container = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const node = container.current;
@@ -153,6 +149,7 @@ export const PlatformChart = memo(function PlatformChart({
   }), [longRange]);
   const Chart = charts[type];
   const motion = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: no-preference)").matches;
+  const animation = chartTheme ? { ...transition, enter: techChartEnter[type] } : transition;
   const scaleLabel = relative ? "相对位置（%）" : series[0]?.unit;
   const categories = xAxis === "category";
   return <div className="platform-chart" role="group" aria-label={label} tabIndex={onZoom ? 0 : undefined}
@@ -166,7 +163,7 @@ export const PlatformChart = memo(function PlatformChart({
     {data.length ? <Chart theme={chartTheme} autoFit clip containerStyle={{ height: "100%", minWidth: 0 }}
       data={data} xField="time" yField="level" colorField="curve"
       {...(type === "column" ? { group: series.length > 1 } : { seriesField: "segment" })}
-      scale={{ color: { domain: series.map(line => line.id), range: series.map((line, i) => line.color ?? colors[i % colors.length]) },
+      scale={{ color: { domain: series.map(line => line.id), range: series.map((line, i) => line.color ?? chartSeriesColor(colors, i)) },
         x: categories ? { type: "band" } : { type: "linear", tickCount: compact ? 3 : 6, ...(range && { domain: [range.from, range.until], nice: false }) },
         y: relative ? { domain: [0, 100], nice: false } : { nice: true, zero: type !== "line", tickCount: compact ? 3 : 6 } }}
       {...(type === "line" && {
@@ -176,10 +173,10 @@ export const PlatformChart = memo(function PlatformChart({
       axis={{ x: { ...(xAxis === "time" && { labelFormatter: (v: number) => axisTime.format(Number(v)) }),
           labelFill: token.colorTextSecondary, labelAutoHide: true },
         y: { title: compact ? false : scaleLabel, titleFill: token.colorTextSecondary, labelFill: token.colorTextSecondary,
-          gridStroke: chartTheme ? navy.grid : token.colorBorderSecondary, gridLineDash: [3, 4] } }}
+          gridStroke: token.colorBorderSecondary, gridLineDash: [3, 4] } }}
       annotations={gaps.length ? [{ type: "line", data: gaps, encode: { x: "time", y: "level", series: "gap" },
         style: { stroke: token.colorTextSecondary, lineDash: [5, 4], lineWidth: 1.5 }, tooltip: false, animate: false }] : []}
-      legend={false} animate={motion ? transition : false}
+      legend={false} animate={motion ? animation : false}
       tooltip={{ title: (d: typeof data[number]) => xAxis === "time" ? formatTimestamp.format(Number(d.time)) : text(String(d.time)),
         items: [(d: typeof data[number]) => ({ name: d.title, value: text(d.raw ?? formatValue(d.value)) + " " + d.unit })] }} /> :
       <p className="subtle" role="status">暂无有效数据。</p>}

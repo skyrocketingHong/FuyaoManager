@@ -74,7 +74,7 @@ export default function AppearancePage() {
 	const sidebarHoverId = `${id}-sidebar-hover`;
 	const tint = appearance.contentBackground;
 	const isDefault =
-		!appearance.skin && appearance.mode === defaultAppearance.mode &&
+		!appearance.skin && !appearance.skinAccent && appearance.mode === defaultAppearance.mode &&
 		appearance.accent === defaultAppearance.accent &&
 		tint === defaultAppearance.contentBackground &&
 		appearance.opacity === defaultAppearance.opacity &&
@@ -149,24 +149,22 @@ export default function AppearancePage() {
 					</div>
 					<div className="appearance-setting">
 						<span className="appearance-setting-label">{t('appearance.skin')}</span>
-						<SkinPicker label={t('appearance.skin')} value={appearance.skin}
-							labels={{ standard: t('appearance.standard'), 'navy-tech': t('appearance.navy') }}
-							onChange={(skin) => setAppearance({ skin })} />
-					</div>
-					<div className="appearance-setting">
-						<span id={accentLabel} className="appearance-setting-label">
-							{t('appearance.accent')}
-						</span>
 						<div className="appearance-setting-controls">
-							{navyActive && <Segmented
-								aria-label={t('appearance.accentSource')}
-								value={appearance.customSkinAccent ? 'custom' : 'recommended'}
-								options={[
-									{ value: 'recommended', label: t('appearance.recommended') },
-									{ value: 'custom', label: t('appearance.custom') }
-								]}
-								onChange={(value) => setAppearance({ customSkinAccent: value === 'custom' })} />}
-							{(!navyActive || appearance.customSkinAccent) && <><Select
+							<SkinPicker label={t('appearance.skin')} value={appearance.skin}
+								labels={{ standard: t('appearance.standard'), 'navy-tech': t('appearance.navy') }}
+								accent={appearance.skinAccent} onAccentChange={(skinAccent) => setAppearance({ skinAccent })}
+								colorLabels={{ label: t('appearance.techColors'), blue: t('appearance.ice'),
+									teal: t('appearance.teal'), gold: t('appearance.amber'), violet: t('appearance.violet'),
+									silver: t('appearance.silver'), custom: t('appearance.custom') }}
+								onChange={(skin) => setAppearance({ skin })} />
+							{!appearance.dark && appearance.skin === 'navy-tech' &&
+								<ActionButton onClick={() => setAppearance({ mode: 'dark' })}>{t('appearance.useDark')}</ActionButton>}
+						</div>
+					</div>
+					{!navyActive && <div className="appearance-setting">
+						<span id={accentLabel} className="appearance-setting-label">{t('appearance.accent')}</span>
+						<div className="appearance-setting-controls">
+							<Select
 								aria-labelledby={accentLabel}
 								className="appearance-accent-select"
 								value={currentPreset?.color ?? 'custom'}
@@ -191,9 +189,9 @@ export default function AppearancePage() {
 								label={t('appearance.custom')}
 								color={appearance.accent}
 								onChange={(accent) => setAppearance({ accent })}
-							/></>}
+							/>
 						</div>
-					</div>
+					</div>}
 					<div className="appearance-setting">
 						<span id={backgroundLabel} className="appearance-setting-label">
 							{t('appearance.background')}

@@ -27,13 +27,22 @@ export function mountAurora(canvas: HTMLCanvasElement) {
 	// The blur hides fine detail, so the canvas needs at most 720px on its
 	// long side (and never more than 0.75 of its size on screen).
 	const root = canvas.ownerDocument.documentElement;
-	const isNavy = () => root.dataset.uiSkin === 'navy-tech';
+	const colors = () => {
+		if (root.dataset.uiSkin !== 'navy-tech') return;
+		const style = getComputedStyle(root);
+		return ['--primary-fill', '--primary-border', '--primary'].map(key => style.getPropertyValue(key).trim()) as [string, string, string];
+	};
+	let previousColors = '';
 	const skinObserver = new MutationObserver(() => {
 		if (!paint) return;
-		paint = createAuroraPainter(context!, isNavy());
+		const next = colors();
+		const key = next?.join() ?? '';
+		if (key === previousColors) return;
+		previousColors = key;
+		paint = createAuroraPainter(context!, next);
 		paint(elapsed / auroraCycleMs);
 	});
-	skinObserver.observe(root, { attributes: true, attributeFilter: ['data-ui-skin'] });
+	skinObserver.observe(root, { attributes: true, attributeFilter: ['data-ui-skin', 'style'] });
 	const observer = new ResizeObserver(([{ contentRect: { width, height } }]) => {
 		if (width === 0 || height === 0) {
 			paint = undefined;
@@ -47,7 +56,9 @@ export function mountAurora(canvas: HTMLCanvasElement) {
 		if (!firstPaint && canvas.width === pixelWidth && canvas.height === pixelHeight) return;
 		canvas.width = pixelWidth;
 		canvas.height = pixelHeight;
-		paint = createAuroraPainter(context, isNavy());
+		const next = colors();
+		previousColors = next?.join() ?? '';
+		paint = createAuroraPainter(context, next);
 		paint(elapsed / auroraCycleMs);
 		if (firstPaint) syncPlayback();
 	});

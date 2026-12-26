@@ -59,3 +59,28 @@ it('preserves navy roles across isolated documents and clears overrides on a liv
 	expect(document.documentElement.style.getPropertyValue('--temporary')).toBe('');
 	view.unmount();
 });
+
+it('changes surfaces and chart accents while preserving status and text contrast', () => {
+	const colors = Object.values(theme.techAccents);
+	const backgrounds = new Set<string>();
+	for (const color of [...colors, '#ffffff', '#000000', '#ff0000']) {
+		const v = platformThemeVariables('dark', color, 'navy-tech');
+		backgrounds.add(v['--background']);
+		expect(v['--danger']).toBe('#ff9ca4');
+		for (const bg of [v['--card'], v['--muted'], v['--accent'], theme.mixColor(v['--card'], '#ffffff', .14)]) {
+			for (const text of [v['--primary'], v['--foreground'], v['--muted-foreground']])
+				expect(theme.contrastRatio(text, bg), color + ' on ' + bg).toBeGreaterThanOrEqual(4.5);
+			expect(theme.contrastRatio(v['--control-border'], bg)).toBeGreaterThanOrEqual(3);
+		}
+		expect(theme.contrastRatio('#ffffff', v['--primary-fill'])).toBeGreaterThanOrEqual(4.5);
+	}
+	expect(backgrounds.size).toBeGreaterThanOrEqual(colors.length);
+});
+
+it('renders the licensed signal rail only under the technology skin', () => {
+	const v = platformThemeVariables('dark', theme.techAccents.gold, 'navy-tech');
+	const view = render(<PlatformTheme mode="dark" cssVar variables={v}><root.ThemeRail /></PlatformTheme>);
+	expect(view.container.querySelector('.theme-rail metadata')?.textContent).toContain('DataV-Team');
+	view.rerender(<PlatformTheme mode="dark" variables={platformThemeVariables('dark')}><root.ThemeRail /></PlatformTheme>);
+	expect(view.container.querySelector('.theme-rail')).toBeNull();
+});

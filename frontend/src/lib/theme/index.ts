@@ -3,7 +3,7 @@ export type ThemeMode = 'light' | 'dark' | 'system';
 export interface AppearancePreferences {
 	mode: ThemeMode;
 	skin?: PlatformSkin;
-	customSkinAccent?: boolean;
+	skinAccent?: string;
 	accent: string;
 	/** Personal tint mixed into the content surface; null follows the theme. */
 	contentBackground: string | null;
@@ -49,7 +49,8 @@ export function normalizeAppearance(value: unknown): AppearancePreferences {
 	// The former setting stored the complement of opacity, up to 70%.
 	const legacyTransparency = normalizePercentage(input.transparency);
 	return {
-		...(input.skin === 'navy-tech' && { skin: input.skin, ...(input.customSkinAccent === true && { customSkinAccent: true }) }),
+		...(input.skin === 'navy-tech' && { skin: input.skin }),
+		...(typeof input.skinAccent === 'string' && /^#[\da-f]{6}$/i.test(input.skinAccent) && { skinAccent: input.skinAccent.toLowerCase() }),
 		mode:
 			input.mode === 'light' || input.mode === 'dark' || input.mode === 'system'
 				? input.mode
@@ -139,7 +140,7 @@ export function setAppearance(patch: Partial<AppearancePreferences>): void {
 			JSON.stringify({
 				mode: state.mode,
 				skin: state.skin,
-				customSkinAccent: state.customSkinAccent,
+				skinAccent: state.skinAccent,
 				accent: state.accent,
 				contentBackground: state.contentBackground,
 				opacity: state.opacity,
@@ -152,7 +153,7 @@ export function setAppearance(patch: Partial<AppearancePreferences>): void {
 	emit();
 }
 export function resetAppearance(): void {
-	setAppearance({ ...defaultAppearance, skin: undefined, customSkinAccent: undefined });
+	setAppearance({ ...defaultAppearance, skin: undefined, skinAccent: undefined });
 }
 export function toggleTheme(): void {
 	setAppearance({ mode: state.dark ? 'light' : 'dark' });

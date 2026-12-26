@@ -271,6 +271,11 @@ it('applies the real mode and palette controls to both antd and CSS and resets t
 	await waitFor(() => expect(document.documentElement.dataset.uiSkin).toBe('navy-tech'));
 	expect(JSON.parse(localStorage.getItem(appearanceStorageKey)!).skin).toBe('navy-tech');
 	expect(document.documentElement.style.getPropertyValue('--card')).toBe('#0e2848');
+	fireEvent.mouseDown(controls.getByRole('combobox', { name: 'Tech colors' }));
+	fireEvent.click(await screen.findByText('Amber'));
+	await waitFor(() => expect(themeSnapshot().skinAccent).toBe('#ffd175'));
+	expect(document.documentElement.style.getPropertyValue('--card')).not.toBe('#0e2848');
+	expect(themeSnapshot().accent).toBe(defaultAppearance.accent);
 	fireEvent.click(controls.getByRole('radio', { name: 'Standard' }));
 	await waitFor(() => expect(document.documentElement.dataset.uiSkin).toBe('standard'));
 	fireEvent.mouseDown(controls.getByRole('combobox', { name: 'Accent color' }));

@@ -103,7 +103,3 @@
 .panel--info .kv, .panel--telemetry .kv { margin: 0; }
 .panel .ant-table-cell { overflow-wrap: anywhere; }
 .stack { display: flex; flex-direction: column; gap: var(--grid-gap); min-width: 0; }
-
-[data-ui-skin="navy-tech"] :is(.panel:not(.table-panel, .panel--media, .panel--map, .panel--control), .table-panel-content, .standard-card:not(.panel)) {
-  box-shadow: var(--panel-shadow);
-}

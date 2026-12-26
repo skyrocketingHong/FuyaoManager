@@ -1,6 +1,7 @@
 // Adapted from robot-platform/frontend/components/platform/operationbar/TopBar.tsx.
 import type { ReactNode } from 'react';
 import { ConfigProvider } from 'antd';
+import { ThemeRail } from 'manager-ui/operationbar';
 import { ProgressiveBlur } from 'manager-ui/cards';
 import { usePageHeaderContent } from 'manager-ui/forms';
 import { t } from '../../lib/i18n/index';
@@ -21,6 +22,7 @@ export default function TopBar({ navigationSlot, scopeSlot, compactNavigation, d
 	return (
 		<ConfigProvider componentSize="middle">
 			<header className="topbar shell-header">
+				<ThemeRail />
 				<ProgressiveBlur className="scroll-edge-blur" edge="top" />
 				{dismissOverlay && <div className="sidebar-backdrop" aria-hidden="true"
 					onPointerDown={event => event.preventDefault()} onClick={dismissOverlay} />}

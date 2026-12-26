@@ -1,0 +1,40 @@
+.theme-rail { display: none; }
+@media screen and (forced-colors: none) {
+  [data-ui-skin="navy-tech"] .theme-rail {
+    display: block;
+    position: absolute;
+    z-index: 1;
+    inset: auto 0 -6px;
+    width: 100%;
+    height: 10px;
+    color: var(--primary);
+    pointer-events: none;
+    overflow: hidden;
+  }
+}
+@keyframes manager-tech-signal {
+  from { stroke-dashoffset: 6; }
+  to { stroke-dashoffset: -94; }
+}
+@keyframes manager-tech-trace {
+  from { transform: scaleX(0); opacity: 0; }
+  to { transform: scaleX(1); opacity: 1; }
+}
+@media screen and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  /* Only the 10px header strip runs continuously. Card traces play once. */
+  .app-shell:not([data-signals-paused]):not(:has([data-decoration-stage][data-available][data-effects-paused])) .theme-rail-signal {
+    animation: manager-tech-signal 4.8s linear infinite;
+  }
+  [data-ui-skin="navy-tech"] .standard-card-glass::before {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    height: 1px;
+    transform-origin: left;
+    background: linear-gradient(90deg, var(--primary), transparent 80%);
+    animation: manager-tech-trace 450ms ease-out both;
+    pointer-events: none;
+  }
+}
+:root[data-ui-reduced-motion] .app-shell .theme-rail-signal,
+:root[data-ui-reduced-motion] .standard-card-glass::before { animation: none; }

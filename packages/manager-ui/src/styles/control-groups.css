@@ -82,3 +82,9 @@
 @media (forced-colors: active) {
   .skin-option svg { display: none; }
 }
+
+.skin-picker { display: grid; justify-items: start; gap: 10px; min-width: 0; }
+.skin-colors, .skin-swatch { display: inline-flex; align-items: center; gap: 8px; }
+.skin-colors { flex-wrap: wrap; }
+.skin-colors > .ant-select { width: 9rem; }
+.skin-swatch > span { width: 14px; height: 14px; border-radius: 50%; border: 1px solid var(--control-border); }

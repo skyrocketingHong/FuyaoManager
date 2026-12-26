@@ -10,6 +10,8 @@ The package needs no platform session, device bridge or account context. Hosts s
 
 Choose the dark skin with `SkinPicker` from `manager-ui/forms`. Pass `platformThemeVariables(mode, accent, skin, contentTint)` to `PlatformTheme`. The optional skin is `standard` or `navy-tech`. Light mode retains the standard palette. Omit the accent to use the recommended dark colors without deleting a saved custom color. Use the same variables in `controlTheme` and scoped previews. The provider sets the root `.dark` class, color scheme and `data-ui-skin`. Isolated documents must validate the complete snapshot with `moduleThemeVariables` and apply the resolved skin locally. Only built-in IDs, six-digit colors and bounded motion settings cross the theme channel. Product preferences and permissions stay with the host.
 
+The optional `accent` and `onAccentChange` props on `SkinPicker` enable Ice Blue, Teal, Violet, Amber, Silver and a custom color. Store it separately from the standard accent. `ThemeRail` from `manager-ui/operationbar` draws the responsive circuit under the top bar. Set `data-signals-paused` on the shell during control. Reduced motion leaves a static line. Standard colors live in `src/theme/skins/standard/`. Navy Tech colors, controls, charts, rail, surfaces and animation live in `src/theme/skins/navy-tech/`. See [third-party notices](NOTICE.md).
+
 ## Shared controls
 
 Import named controls from the package root or `manager-ui/components/Controls`. Forms, pickers, tabs and dialogs retain Ant Design types, static members and focus behavior under `PlatformTheme` or the isolated document’s `controlTheme`. `Button` uses `ActionButton`. Use `PressTarget` for native drag handles or calendar cells and `NativeField` only for file or date inputs.

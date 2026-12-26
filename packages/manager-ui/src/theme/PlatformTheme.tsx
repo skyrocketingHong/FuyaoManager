@@ -29,13 +29,15 @@ export function PlatformTheme({ mode, variables, cssVar = false, scrollOverflowT
     const root = document.documentElement;
     root.classList.toggle("dark", mode === "dark");
     root.style.colorScheme = mode;
-    root.dataset.uiSkin = variables["--ui-skin"] === "navy-tech" && mode === "dark" ? "navy-tech" : "standard";
+    const skin = variables["--ui-skin"] === "navy-tech" && mode === "dark" ? "navy-tech" : "standard";
+    if (root.dataset.uiSkin !== skin) root.dataset.uiSkin = skin;
+    root.toggleAttribute("data-ui-reduced-motion", reducedMotion);
     const next = { ...variables, ...extraVariables };
     for (const name of owned.current) if (!Object.hasOwn(next, name)) root.style.removeProperty(name);
     owned.current = new Set(Object.keys(next));
     for (const [name, value] of Object.entries(next)) {
       if (root.style.getPropertyValue(name) !== value) root.style.setProperty(name, value);
     }
-  }, [mode, variables, extraVariables]);
+  }, [mode, variables, extraVariables, reducedMotion]);
   return <ConfigProvider select={selectConfig} locale={locale} theme={config} modal={modal}>{children}{useSelectHints()}</ConfigProvider>;
 }
