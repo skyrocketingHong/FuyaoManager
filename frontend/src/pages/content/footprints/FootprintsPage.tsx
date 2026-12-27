@@ -118,6 +118,7 @@ export default function FootprintsPage() {
 	const [edit, setEdit] = useState<Edit | null>(null);
 	const [editOpen, setEditOpen] = useState(false);
 	const [exchange, setExchange] = useState(false);
+	const [tripDirty,setTripDirty]=useState(false);
 	const [editDirty, setEditDirty] = useState(false);
 	const epoch = useRef(0);
 	const tableRef = useRef<TableRef>(null);
@@ -146,7 +147,7 @@ export default function FootprintsPage() {
 			}) };
 		});
 	});
-	useUnsavedGuard(dirty || editDirty || state.saving);
+	useUnsavedGuard(dirty || editDirty || tripDirty || state.saving);
 
 	const load = useCallback(async () => {
 		if (!target || editor.getSnapshot().saving) return;
@@ -467,12 +468,12 @@ export default function FootprintsPage() {
 		<div className="control-group">
 			{!!cities.length && <Input allowClear aria-label={t('footprints.search')} placeholder={t('footprints.search')}
 				value={search} onChange={(event) => setSearch(event.target.value)} />}
-			<ContentImpactAction target={target} resource="footprints" pendingChanges={dirty || editDirty || state.saving || state.conflict} />
+			<ContentImpactAction target={target} resource="footprints" pendingChanges={dirty || editDirty || tripDirty || state.saving || state.conflict} />
 			{editable && document && (
 				<>
 					<Button disabled={editBlocked} onClick={() => setExchange(true)}>{t('footprints.io')}</Button>
 					{target && <TravelEditor key={scope.key} target={target} cities={cities}
-						trips={document.trips ?? []} disabled={editBlocked}
+						trips={document.trips ?? []} disabled={editBlocked} onDirty={setTripDirty}
 						onChange={(trips) => editor.mutate((current) => ({...current, trips}))} />}
 					<Button type={dirty ? 'default' : 'primary'} disabled={editBlocked} onClick={addCity}
 						icon={<Icon name="plus" size={16} />}>{t('footprints.addCity')}</Button>

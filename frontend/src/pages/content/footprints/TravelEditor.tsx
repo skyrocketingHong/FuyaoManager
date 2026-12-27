@@ -1,3 +1,4 @@
+import { newRequestId } from '../../../lib/api/delivery';
 import { useEffect, useState } from 'react';
 import { Alert, Button, Checkbox, DatePicker, Empty, Form, Input, Modal, Select, Space } from 'antd';
 import dayjs from 'dayjs';
@@ -19,6 +20,7 @@ type Props = {
 	trips: TravelRecord[];
 	disabled: boolean;
 	onChange: (trips: TravelRecord[]) => void;
+	onDirty: (dirty: boolean) => void;
 };
 
 function orderedChoices(selected: string[], options: Choice[]) {
@@ -29,7 +31,7 @@ function orderedChoices(selected: string[], options: Choice[]) {
 	];
 }
 
-export default function TravelEditor({ target, cities, trips, disabled, onChange }: Props) {
+export default function TravelEditor({ target, cities, trips, disabled, onChange, onDirty }: Props) {
 	const [open, setOpen] = useState(false);
 	const [item, setItem] = useState<TravelRecord>();
 	const [photos, setPhotos] = useState<Choice[]>([]);
@@ -86,7 +88,7 @@ export default function TravelEditor({ target, cities, trips, disabled, onChange
 		setInRange(false);
 		setItem(
 			record ?? {
-				id: crypto.randomUUID(),
+				id: newRequestId(),
 				title: { zh: '', en: '' },
 				start: today,
 				end: today,
@@ -97,13 +99,14 @@ export default function TravelEditor({ target, cities, trips, disabled, onChange
 			}
 		);
 	}
+	const dirty =
+		!!item && JSON.stringify(item) !== JSON.stringify(trips.find((trip) => trip.id === item.id));
+	useEffect(() => {
+		onDirty(dirty);
+		return () => onDirty(false);
+	}, [dirty, onDirty]);
 	async function close() {
-		if (
-			item &&
-			JSON.stringify(item) !== JSON.stringify(trips.find((trip) => trip.id === item.id)) &&
-			!(await confirm(discardDraftOptions()))
-		)
-			return;
+		if (dirty && !(await confirm(discardDraftOptions()))) return;
 		setItem(undefined);
 		setOpen(false);
 	}
@@ -176,7 +179,7 @@ export default function TravelEditor({ target, cities, trips, disabled, onChange
 						<Space>
 							<Button
 								onClick={async () => {
-									if (await confirm(discardDraftOptions())) setItem(undefined);
+									if (!dirty || (await confirm(discardDraftOptions()))) setItem(undefined);
 								}}
 							>
 								{t('common.cancel')}
