@@ -316,3 +316,18 @@ it('keeps Technology dark across a reload and restores the Business system prefe
 	setAppearance({ skin: 'standard' });
 	expect(themeSnapshot().mode).toBe('system');
 });
+
+it('restores each skin independently after glass, dark-only technology and reload', () => {
+  setAppearance({ mode: 'light', accent: '#112233' });
+  setAppearance({ skin: 'liquid-glass' });
+  setAppearance({ mode: 'dark', glassAccent: '#835ab3', glassEffects: 'light' });
+  setAppearance({ skin: 'navy-tech', skinAccent: '#ffd175', effects: 'enhanced' });
+  setAppearance({ skin: 'standard' });
+  expect(themeSnapshot()).toMatchObject({ mode: 'light', accent: '#112233' });
+  setAppearance({ skin: 'liquid-glass' });
+  const dispose = initTheme();
+  expect(themeSnapshot()).toMatchObject({ skin: 'liquid-glass', mode: 'dark', glassEffects: 'light', glassAccent: '#835ab3' });
+  setAppearance({ skin: 'navy-tech' });
+  expect(themeSnapshot()).toMatchObject({ effects: 'enhanced', skinAccent: '#ffd175' });
+  dispose();
+});

@@ -1,6 +1,6 @@
-import { skinDefinition, effectLevel, type EffectLevel, type PlatformSkin } from 'manager-ui/theme';
+import { glassPreferences, type GlassPreferences, skinDefinition, effectLevel, type EffectLevel, type PlatformSkin } from 'manager-ui/theme';
 export type ThemeMode = 'light' | 'dark' | 'system';
-export interface AppearancePreferences {
+export interface AppearancePreferences extends GlassPreferences {
 	mode: ThemeMode;
 	skin?: PlatformSkin;
 	businessMode?: ThemeMode;
@@ -55,12 +55,14 @@ export function normalizeAppearance(value: unknown): AppearancePreferences {
 	// The former setting stored the complement of opacity, up to 70%.
 	const legacyTransparency = normalizePercentage(input.transparency);
 	const businessMode = validMode(input.businessMode) ?? validMode(input.mode) ?? defaultAppearance.mode;
-	const { fixedMode } = skinDefinition(input.skin);
+	const { fixedMode, glass } = skinDefinition(input.skin);
+	const optical = glassPreferences(input);
 	return {
 		...(input.effects !== undefined && { effects: effectLevel(input.effects) }),
-		...(fixedMode && { skin: input.skin, businessMode }),
+		...optical,
+		...((fixedMode || glass) && { skin: input.skin, businessMode }),
 		...(typeof input.skinAccent === 'string' && /^#[\da-f]{6}$/i.test(input.skinAccent) && { skinAccent: input.skinAccent.toLowerCase() }),
-		mode: fixedMode ?? businessMode,
+		mode: fixedMode ?? (glass ? optical.glassMode ?? businessMode : businessMode),
 		accent:
 			typeof input.accent === 'string' && /^#[\da-f]{6}$/i.test(input.accent)
 				? input.accent.toLowerCase()
@@ -139,29 +141,23 @@ export function initTheme(): () => void {
 	return stop;
 }
 export function setAppearance(patch: Partial<AppearancePreferences>): void {
-	state = resolved(normalizeAppearance({ ...state, ...patch }));
+	const editingGlass = skinDefinition(patch.skin ?? state.skin).glass;
+	const next = normalizeAppearance({
+		...state, ...patch,
+		...(editingGlass && !Object.hasOwn(patch, "glassMode") && patch.mode && { glassMode: patch.mode })
+	});
 	try {
-		localStorage.setItem(
-			appearanceStorageKey,
-			JSON.stringify({
-				mode: state.mode,
-				skin: state.skin,
-				businessMode: state.businessMode,
-				skinAccent: state.skinAccent,
-				effects: state.effects,
-				accent: state.accent,
-				contentBackground: state.contentBackground,
-				opacity: state.opacity,
-				sidebarHoverExpand: state.sidebarHoverExpand
-			})
-		);
-	} catch {
-		/* Keep the in-memory preference. */
+		localStorage.setItem(appearanceStorageKey, JSON.stringify(next));
+	} catch (error) {
+		// A failed explicit save stays in the editor. Ordinary quick changes
+		// can still take effect in memory when storage is unavailable.
+		if (patch.glass) throw error;
 	}
+	state = resolved(next);
 	emit();
 }
 export function resetAppearance(): void {
-	setAppearance({ ...defaultAppearance, skin: undefined, skinAccent: undefined, effects: undefined, businessMode: undefined });
+	setAppearance({ ...defaultAppearance, glass: undefined, glassAccent: undefined, glassEffects: undefined, glassMode: undefined, skin: undefined, skinAccent: undefined, effects: undefined, businessMode: undefined });
 }
 export function toggleTheme(): void {
 	if (!skinDefinition(state.skin).fixedMode) setAppearance({ mode: state.dark ? 'light' : 'dark' });

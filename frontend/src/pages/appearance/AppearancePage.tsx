@@ -4,7 +4,7 @@ import { Button, ColorPicker, Segmented, Select, Slider, Switch } from 'antd';
 import { skinDefinition, effectLevels, type EffectLevel } from 'manager-ui/theme';
 import { ActionButton } from 'manager-ui/buttons';
 import { Panel } from 'manager-ui/cards';
-import { SkinPicker, PageTabs, ViewSwitchLabel, usePageHeader } from 'manager-ui/forms';
+import { GlassSettings, SkinPicker, PageTabs, ViewSwitchLabel, usePageHeader } from 'manager-ui/forms';
 import Icon from '../../components/icons/Icon';
 import { useNarrowSidebar } from '../../components/layout/sidebarMode';
 import DateTimeSettings from './DateTimeSettings';
@@ -74,7 +74,7 @@ export default function AppearancePage() {
 	const transparencyLabel = `${id}-transparency`;
 	const sidebarHoverId = `${id}-sidebar-hover`;
 	const tint = appearance.contentBackground;
-	const isDefault =
+	const isDefault = !appearance.glass && !appearance.glassAccent && !appearance.glassEffects && !appearance.glassMode &&
 		!appearance.skin && !appearance.skinAccent && !appearance.effects && appearance.mode === defaultAppearance.mode &&
 		appearance.accent === defaultAppearance.accent &&
 		tint === defaultAppearance.contentBackground &&
@@ -127,9 +127,11 @@ export default function AppearancePage() {
 						<span className="appearance-setting-label">{t('appearance.skin')}</span>
 						<div className="appearance-setting-controls">
 							<SkinPicker label={t('appearance.skin')} value={appearance.skin}
-								labels={{ standard: t('appearance.standard'), 'navy-tech': t('appearance.navy') }}
-								accent={appearance.skinAccent} onAccentChange={(skinAccent) => setAppearance({ skinAccent })}
-								colorLabels={{ label: t('appearance.techColors'), blue: t('appearance.ice'),
+								labels={{ 'liquid-glass': t('appearance.glass.glass'), standard: t('appearance.standard'), 'navy-tech': t('appearance.navy') }}
+								accent={skinOptions.glass ? appearance.glassAccent : appearance.skinAccent}
+								onAccentChange={(skinAccent) => setAppearance(skinOptions.glass ? { glassAccent: skinAccent } : { skinAccent })}
+								colorLabels={{ label: skinOptions.glass ? t('appearance.glass.glassColors') : t('appearance.techColors'),
+									blue: skinOptions.glass ? t('appearance.glass.crystal') : t('appearance.ice'), rose: t('appearance.glass.rose'),
 									teal: t('appearance.teal'), gold: t('appearance.amber'), violet: t('appearance.violet'),
 									ocean: t('appearance.ocean'), cyan: t('appearance.cyan'), jade: t('appearance.jade'),
 									silver: t('appearance.silver'), custom: t('appearance.custom') }}
@@ -139,9 +141,9 @@ export default function AppearancePage() {
 					{skinOptions.effects && <div className="appearance-setting">
 						<span className="appearance-setting-label">{t('appearance.effects')}</span>
 						<div className="appearance-setting-controls">
-							<Segmented<EffectLevel> aria-label={t('appearance.effects')} value={appearance.effects ?? 'standard'}
+							<Segmented<EffectLevel> aria-label={t('appearance.effects')} value={(skinOptions.glass ? appearance.glassEffects : appearance.effects) ?? 'standard'}
 								options={effectLevels.map(value => ({ value, label: t(`appearance.effects.${value}`) }))}
-								onChange={effects => setAppearance({ effects })} />
+								onChange={effects => setAppearance(skinOptions.glass ? { glassEffects: effects } : { effects })} />
 						</div>
 					</div>}
 					<div className="appearance-setting">
@@ -204,6 +206,9 @@ export default function AppearancePage() {
 							/>
 						</div>
 					</div>}
+					{skinOptions.glass && <GlassSettings mode={appearance.dark ? 'dark' : 'light'}
+						value={appearance.glass} accent={appearance.glassAccent} effects={appearance.glassEffects}
+						label={key => t(`appearance.glass.${key}`)} onApply={glass => setAppearance({ glass })} />}
 					<div className="appearance-setting">
 						<span id={backgroundLabel} className="appearance-setting-label">
 							{t('appearance.background')}

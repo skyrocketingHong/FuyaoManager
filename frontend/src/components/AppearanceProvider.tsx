@@ -21,13 +21,15 @@ import { useReducedMotion } from '../lib/ui/useReducedMotion';
 
 export default function AppearanceProvider({ children }: { children: ReactNode }) {
 	const { locale } = useSyncExternalStore(subscribeI18n, i18nSnapshot);
-	const { dark, accent, contentBackground, opacity, skin, skinAccent, effects } = useSyncExternalStore(subscribeTheme, themeSnapshot);
+	const { dark, accent, contentBackground, opacity, skin, skinAccent, effects, glass, glassAccent, glassEffects } = useSyncExternalStore(subscribeTheme, themeSnapshot);
 	const mode = dark ? 'dark' : 'light';
 	const reducedMotion = useReducedMotion();
-	const effectiveAccent = skinDefinition(skin).accents ? skinAccent : accent;
+	const definition = skinDefinition(skin);
+	const effectiveAccent = definition.glass ? glassAccent : definition.accents ? skinAccent : accent;
+	const level = definition.glass ? glassEffects : effects;
 	const variables = useMemo(
-		() => appearanceTheme(mode, effectiveAccent, contentBackground, skin, effects).variables,
-		[mode, effectiveAccent, contentBackground, skin, effects]
+		() => appearanceTheme(mode, effectiveAccent, contentBackground, skin, level, glass).variables,
+		[mode, effectiveAccent, contentBackground, skin, level, glass]
 	);
 	const uiDefaults: UiDefaults = useMemo(() => ({
 		...createManagerUiDefaults(),
