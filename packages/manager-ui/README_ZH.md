@@ -6,6 +6,12 @@
 
 包本身不需要平台会话、设备桥或账号上下文。宿主提供主题变量、Ant Design `ConfigProvider` / `App` 和本地化文案。源码在本目录维护。外部项目使用 [GitHub Releases](https://github.com/skyrocketingHong/FuyaoManager/releases) 分发的 npm 归档。
 
+## 悬浮滚动条
+
+在调用 `observeScrollFade(root)` 前引入 `manager-ui/styles/scroll-fade.css`，在根元素上声明 `--ui-scrollbars: overlay`。原生容器继续负责滚动。悬浮条按浏览器实测结果常显或自动淡出。用 `data-scroll-native` 排除已有专用控件的区域。列表末端给交互留出 16px 空间，避免滑块覆盖按钮。
+
+给分组起点设置 `data-scroll-group`，拖动时显示分组名。用 `data-scroll-landmark` 和 `data-scroll-preview` 声明刻度标题与首行。可选的 `data-scroll-section` 只标记同名章节的首次出现。标记只接受可公开展示的文本。卸载时调用观察函数返回的清理函数。
+
 ## 管理界面皮肤
 
 通过 `manager-ui/forms` 的 `SkinPicker` 选择商务或科技。将 `platformThemeVariables(mode, accent, skin, contentTint, effects)` 的结果传给 `PlatformTheme`。商务（`standard`）支持浅色和深色。科技（`navy-tech`）固定深色，宿主锁定深浅模式并单独记住商务偏好。控件主题 `controlTheme` 和局部预览使用同一组变量。主题组件设置根节点的 `.dark` 类、明暗模式及 `data-ui-skin`。隔离文档用 `moduleThemeVariables` 校验完整快照，在本地应用解析后的皮肤。主题通道仅接收内置标识、六位十六进制颜色和受限动效参数。偏好及权限由宿主管理。

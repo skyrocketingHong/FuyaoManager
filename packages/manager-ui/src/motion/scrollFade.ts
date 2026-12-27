@@ -1,3 +1,4 @@
+import { createScrollBars } from "./scrollBars";
 import { scrollHorizontallyOnWheel } from "./scrollWheel";
 
 export function scrollFadeEdges(scrollTop: number, clientHeight: number, scrollHeight: number) {
@@ -13,12 +14,13 @@ export function scrollFadeEdges(scrollTop: number, clientHeight: number, scrollH
 }
 
 const excluded =
-  "input,textarea,select,option,script,style,svg,canvas,.ant-notification,.ant-message,[contenteditable]:not([contenteditable='false']),.monaco-editor,.cm-editor,.ace_editor,[data-scroll-fade-skip],[data-overflow-overlay],[data-edge-controls]";
+  "input,textarea,select,option,script,style,svg,canvas,.ant-notification,.ant-message,[contenteditable]:not([contenteditable='false']),.monaco-editor,.cm-editor,.ace_editor,[data-scroll-fade-skip],[data-overflow-overlay],[data-edge-controls],[data-scroll-overlay],[data-scroll-probe],[data-scroll-preview-card]";
 
 interface ScrollRegion {
   element: HTMLElement;
   children: Set<Element>;
   rtl: boolean;
+  bars?: { x: boolean; y: boolean };
   horizontal: boolean;
   vertical: boolean;
   controls?: HTMLElement;
@@ -37,6 +39,8 @@ export function observeScrollFade(root: HTMLElement) {
   const previousStyles = new Map<HTMLElement, string | null>();
   let frame = 0;
   let destroyed = false;
+  const bars = typeof getComputedStyle === "function" && getComputedStyle(root).getPropertyValue("--ui-scrollbars").trim() === "overlay"
+    ? createScrollBars(root, schedule, () => discover(root)) : undefined;
 
   function retainSize(element: Element) {
     const count = resizeReferences.get(element) ?? 0;
@@ -90,7 +94,7 @@ export function observeScrollFade(root: HTMLElement) {
     const horizontal = scrollFadeEdges(rtl ? -element.scrollLeft : element.scrollLeft, element.clientWidth, element.scrollWidth);
     const left = region.horizontal && (rtl ? horizontal.bottom : horizontal.top);
     const right = region.horizontal && (rtl ? horizontal.top : horizontal.bottom);
-    return { region, edges, left, right };
+    return { region, edges, left, right, wide: horizontal.top || horizontal.bottom };
   }
   function updateEdges({ region, edges, left, right }: ReturnType<typeof readEdges>) {
     const { element } = region;
@@ -126,8 +130,10 @@ export function observeScrollFade(root: HTMLElement) {
     const element = event.target;
     const region = element instanceof HTMLElement && regions.get(element);
     if (region) updateEdges(readEdges(region));
+    if (bars) schedule();
   }
   function release(region: ScrollRegion) {
+    bars?.release(region.element);
     clearEdges(region.element);
     region.controls?.remove();
     if (region.addedTabIndex) region.element.removeAttribute("tabindex");
@@ -224,13 +230,19 @@ export function observeScrollFade(root: HTMLElement) {
       const customMask = [style.maskImage, style.getPropertyValue("-webkit-mask-image")].some(
         (mask) => mask && mask !== "none",
       );
-      const horizontal = ["auto", "scroll"].includes(style.overflowX) &&
+      const x = ["auto", "scroll"].includes(style.overflowX);
+      const horizontal = x &&
         element.matches(".ant-table-content,.ant-table-body,.driver-table,.topbar-main,.ant-tabs-nav-list,[data-scroll-row],[data-scroll-buttons]");
       const vertical = element.matches(".ant-select-dropdown :is(.rc-virtual-list-holder,.ant-select-list-holder),.ant-dropdown-menu,[data-scroll-list]");
-      return { element, horizontal, vertical, rtl: style.direction === "rtl",
-        eligible: (horizontal || vertical || ["auto", "scroll"].includes(style.overflowY)) && !customMask };
+      const y = ["auto", "scroll"].includes(style.overflowY);
+      const overlay = bars && (x || y) && style.getPropertyValue("--ui-scrollbars").trim() === "overlay" &&
+        (element.hasAttribute("data-scroll-area") || style.scrollbarWidth !== "none") &&
+        !element.closest(".ant-tabs-nav,.ant-table-header,.ant-table-sticky-scroll,.monaco-editor,[data-scroll-native]") &&
+        !element.parentElement?.querySelector(":scope > :is(.rc-virtual-list-scrollbar,.ant-select-list-scrollbar)");
+      return { element, horizontal, vertical, rtl: style.direction === "rtl", bars: overlay ? { x, y } : undefined,
+        eligible: (horizontal || vertical || y || overlay) && !customMask };
     });
-    for (const { element, eligible, horizontal, vertical, rtl } of readings) {
+    for (const { element, eligible, horizontal, vertical, rtl, bars: axes } of readings) {
       let region = regions.get(element);
       if (!eligible) {
         if (region) release(region);
@@ -247,6 +259,7 @@ export function observeScrollFade(root: HTMLElement) {
         regions.set(element, region);
         retainSize(element);
       }
+      region.bars = axes;
       region.horizontal = !!horizontal;
       region.vertical = !!vertical;
       region.rtl = !!rtl;
@@ -261,7 +274,13 @@ export function observeScrollFade(root: HTMLElement) {
       if (region) edges.push(readEdges(region));
     }
     geometry.clear();
-    for (const reading of edges) updateEdges(reading);
+    for (const reading of edges) {
+      updateEdges(reading);
+      const { element, bars: axes, rtl } = reading.region;
+      if (axes) bars?.update(element, axes.x && reading.wide, axes.y && (reading.edges.top || reading.edges.bottom), rtl);
+      else bars?.release(element);
+    }
+    bars?.draw();
     const bounds = [];
     for (const { region: { element, controls } } of edges) {
       if (controls) bounds.push({ controls, left: element.offsetLeft, top: element.offsetTop,
@@ -307,7 +326,7 @@ export function observeScrollFade(root: HTMLElement) {
     characterData: true,
     attributes: true,
     attributeOldValue: true,
-    attributeFilter: ["class", "style"],
+    attributeFilter: ["class", "style", "data-scroll-landmark", "data-scroll-group", "data-scroll-preview", "data-scroll-native"],
   });
   const refresh = () => discover(root);
   let resizeTimer: ReturnType<typeof setTimeout> | undefined;
@@ -336,6 +355,7 @@ export function observeScrollFade(root: HTMLElement) {
     theme.disconnect();
     resize.disconnect();
     for (const region of regions.values()) release(region);
+    bars?.destroy();
     regions.clear();
     childOwners.clear();
     resizeReferences.clear();

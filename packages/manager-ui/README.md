@@ -6,6 +6,12 @@ Standalone React 19 and Ant Design 6 UI package maintained in FuyaoManager (`pac
 
 The package needs no platform session, device bridge or account context. Hosts supply theme variables, Ant Design `ConfigProvider` / `App` and their own i18n strings. Source lives here. External projects use the npm archive distributed through [GitHub Releases](https://github.com/skyrocketingHong/FuyaoManager/releases).
 
+## Overlay scrollbars
+
+Import `manager-ui/styles/scroll-fade.css` and set `--ui-scrollbars: overlay` on the root before calling `observeScrollFade(root)`. Scrolling stays native. The overlay follows measured browser behavior. Exclude custom regions with `data-scroll-native`. Leave 16px at the trailing edge of interactive lists to keep buttons clear.
+
+Use `data-scroll-group` for group names shown during drag. Set `data-scroll-landmark` and `data-scroll-preview` to a heading and its first line. Optional `data-scroll-section` marks only the first occurrence of each section name. Supply only displayable text. Call the returned cleanup function on unmount.
+
 ## Console skins
 
 Choose Business or Technology with `SkinPicker` from `manager-ui/forms`. Pass `platformThemeVariables(mode, accent, skin, contentTint, effects)` to `PlatformTheme`. Business (`standard`) supports light and dark. Technology (`navy-tech`) always uses dark mode. The host locks the mode and remembers the Business preference. Use the same variables in `controlTheme` and scoped previews. The provider sets the root `.dark` class, color scheme and `data-ui-skin`. Isolated documents must validate the complete snapshot with `moduleThemeVariables` and apply the resolved skin locally. Only built-in IDs, six-digit colors and bounded motion settings cross the theme channel. Product preferences and permissions stay with the host.

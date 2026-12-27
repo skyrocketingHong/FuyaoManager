@@ -1,4 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest";
+import { thumbLength } from "../src/motion/scrollBars";
 import { observeScrollFade } from "../src/motion/scrollFade";
 
 let stop: (() => void) | undefined;
@@ -89,4 +90,40 @@ test("横向滚动保留焦点与方向，移出观察范围回收按钮和键�
   expect(root.querySelector("button")).toBeNull();
   expect(row.hasAttribute("tabindex")).toBe(false);
   expect(row.hasAttribute("data-scroll-inline")).toBe(false);
+});
+
+test("滑块按可见比例取长，短轨道不溢出，常规轨道保留最小拖动长度", () => {
+  expect(thumbLength(200, 99, 100)).toBe(80);
+  expect(thumbLength(200, 25, 100)).toBe(50);
+  expect(thumbLength(200, 1, 100)).toBe(32);
+  expect(thumbLength(20, 1, 100)).toBe(20);
+});
+
+test("只接管启用且溢出的区域，保留原生输入和禁用区，释放时移除浮层", async () => {
+  vi.useFakeTimers({ toFake: ["requestAnimationFrame", "cancelAnimationFrame"] });
+  vi.spyOn(window, "matchMedia").mockImplementation(query => ({
+    matches: query.includes("pointer: fine"), addEventListener() {}, removeEventListener() {},
+  }) as MediaQueryList);
+  const root = document.createElement("section");
+  document.body.append(root);
+  root.style.setProperty("--ui-scrollbars", "overlay");
+  const list = document.createElement("div");
+  const skip = document.createElement("div");
+  skip.dataset.scrollNative = "";
+  const input = document.createElement("textarea");
+  for (const field of [list, skip, input]) {
+    field.style.setProperty("--ui-scrollbars", "overlay");
+    field.style.overflowY = "auto";
+    Object.defineProperties(field, { clientHeight: { value: 100 }, scrollHeight: { value: 500 } });
+    root.append(field);
+  }
+  stop = observeScrollFade(root);
+  await flush();
+  expect(list.dataset.scrollArea).toBe("y");
+  expect(root.querySelectorAll("[data-scroll-area]")).toHaveLength(1);
+  expect(root.querySelector("[data-scroll-overlay]")?.ariaHidden).toBe("true");
+  expect(root.querySelector("[data-scroll-thumb]")).not.toBeNull();
+  stop();
+  stop = undefined;
+  expect(root.querySelector("[data-scroll-overlay], [data-scroll-area], [data-scroll-probe], [data-scroll-preview-card]")).toBeNull();
 });
