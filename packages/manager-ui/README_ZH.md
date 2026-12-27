@@ -16,6 +16,8 @@
 
 在操作栏上方单独放置 `manager-ui/operationbar` 的 `<PlatformMasthead title={name} />`。展示屏使用 `variant="display"`。标题以所在容器为基准居中，侧翼优先缩短。可用 `--platform-title-height` 设置最小行高，宿主将实测的标题和操作栏总高度写入 `--topbar-region-height`，为正文和胶囊详情留出空间。
 
+操作栏的 `StatusCapsule` 和 `StatusPopover` 共享圆端轮廓和面板接缝。组合胶囊内联按钮、选择器、滑条及活动文字分别使用 `ui-capsule-action`、`ui-capsule-choice`、`ui-capsule-range` 和 `ui-capsule-live`。静态保留进度弧线，轻量保留短反馈，标准增加追光和扫光，增强增加端部呼吸。右上角暂停只控制季节、节日和节气装饰。
+
 ## 统一控件
 
 业务页面从包根或 `manager-ui/components/Controls` 按名称导入基础控件。表单、选择、页签、弹窗等保留 Ant Design 的类型、静态成员和焦点行为，主题由 `PlatformTheme` 或隔离文档使用的 `controlTheme` 配置。操作按钮 `Button` 使用 `ActionButton`；`PressTarget` 用于拖动把手、日历单元格等需要原生按钮语义的交互，`NativeField` 仅用于文件或日期输入。

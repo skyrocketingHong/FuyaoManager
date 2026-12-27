@@ -1,3 +1,5 @@
+@import "./capsuleSkin.css";
+
 .status-trigger {
   position: relative;
   white-space: nowrap;
@@ -598,4 +600,28 @@
   min-inline-size: calc(3ch + 1em);
   font-variant-numeric: tabular-nums;
   text-align: end;
+}
+
+/* A still skin retains the measured arc and a solid charging ring.
+   Subtle keeps button transitions but drops the continuous chase. */
+@media screen and (forced-colors: none) {
+  :is(:root[data-tech-idle] *, [data-signals-paused] *,
+      :root:is([data-ui-reduced-motion], [data-ui-effects="light"]) :not(.catalog-demo *),
+      .catalog-demo[data-ui-skin="navy-tech"]:is([data-ui-effects="static"], [data-ui-effects="light"]) *) {
+    &.status-trigger-beam { box-shadow: inset 0 0 0 1.75px var(--capsule-beam-vivid); }
+    &:is(.status-trigger-beam-ring, .status-trigger-beam-head, .status-trigger-progress-chase),
+    &.status-trigger .battery-gauge[data-charging] .battery-gauge-fill::after,
+    &.status-trigger-pulse::after { display: none; }
+    &.status-trigger-pulse::before { inset: -2px; animation: none; }
+  }
+}
+:is(:root[data-tech-idle] *, [data-signals-paused] *,
+    :root[data-ui-reduced-motion] :not(.catalog-demo *),
+    .catalog-demo[data-ui-skin="navy-tech"][data-ui-effects="static"] *) {
+  &.status-trigger-wave > i { animation: none; }
+  &.status-capsule .ant-btn.ui-capsule-action:not(:disabled, [aria-disabled="true"]):active { transform: none; }
+  &:is(.status-trigger-effects, .status-trigger-progress rect, .status-trigger-anchor > .status-trigger,
+        .status-capsule, .status-capsule-extension, .status-trigger .battery-gauge-fill),
+  &.sidebar-version .version-capsule::before,
+  &.status-capsule::after { transition: none !important; }
 }

@@ -120,7 +120,12 @@
   [data-ui-skin="navy-tech"][data-ui-effects="enhanced"] {
     --masthead-return: masthead-transmit 7.2s linear infinite;
   }
-  :root:not([data-tech-idle], [data-ui-reduced-motion]) {
+  :root[data-ui-reduced-motion] {
+    --masthead-glow: none;
+    --masthead-signal: none;
+    --masthead-return: none;
+  }
+  :root:not([data-tech-idle]) {
     & .platform-masthead-title::after { animation: var(--masthead-glow, none); }
     &:not([data-tech-economy]) .masthead-signal { animation: var(--masthead-signal, none); }
     &:not([data-tech-economy]) .masthead-return { animation: var(--masthead-return, none); }

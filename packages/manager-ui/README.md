@@ -16,6 +16,8 @@ Mount `TechnologyBackdrop` from `manager-ui/theme` once in the shell. `LoginSurf
 
 Place `<PlatformMasthead title={name} />` from `manager-ui/operationbar` in a separate row above the toolbar. Use `variant="display"` on presentation screens. The title stays centered as its decorative wings narrow first. Set the minimum row height with `--platform-title-height` and supply the measured height of both rows through `--topbar-region-height` for workspace and popover clearance.
 
+Toolbar `StatusCapsule` and `StatusPopover` share rounded ends and continuous panel joints. Use `ui-capsule-action`, `ui-capsule-choice`, `ui-capsule-range` and `ui-capsule-live` for inline buttons, selectors, ranges and activity text. Static retains the measured progress arc. Subtle adds short feedback, Standard adds progress tracing and hover light, and Enhanced adds a slow end-cap glow. The top-right pause control affects seasonal and holiday decorations only.
+
 ## Shared controls
 
 Import named controls from the package root or `manager-ui/components/Controls`. Forms, pickers, tabs and dialogs retain Ant Design types, static members and focus behavior under `PlatformTheme` or the isolated document’s `controlTheme`. `Button` uses `ActionButton`. Use `PressTarget` for native drag handles or calendar cells and `NativeField` only for file or date inputs.

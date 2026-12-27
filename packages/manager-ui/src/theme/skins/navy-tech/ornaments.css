@@ -83,13 +83,13 @@
     background: currentColor;
     mask: url("./svg/contact.svg") center / contain no-repeat;
   }
-  [data-ui-skin="navy-tech"] .ant-btn[data-action-button]:is(.ant-btn-variant-outlined, .ant-btn-variant-solid):not(.ant-btn-dangerous, .safety-action, .ant-btn-icon-only, .ant-btn-circle, .ant-btn-round, .ant-btn-compact-item, .status-trigger) {
+  [data-ui-skin="navy-tech"] .ant-btn[data-action-button]:is(.ant-btn-variant-outlined, .ant-btn-variant-solid):not(.ant-btn-dangerous, .safety-action, .ant-btn-icon-only, .ant-btn-circle, .ant-btn-round, .ant-btn-compact-item, .ui-capsule-action, .status-trigger) {
     --key-light: var(--tech-glint);
     border-radius: 8px 3px;
     corner-shape: bevel;
   }
   [data-ui-skin="navy-tech"] .ant-btn[data-action-button].ant-btn-variant-solid { --key-light: rgb(255 255 255 / 76%); }
-  [data-ui-skin="navy-tech"] .ant-btn[data-action-button]:is(.ant-btn-variant-outlined, .ant-btn-variant-solid):not(.ant-btn-dangerous, .safety-action, .ant-btn-icon-only, .ant-btn-circle, .ant-btn-round, .ant-btn-compact-item, .status-trigger, .ant-btn-loading, :disabled, [aria-disabled="true"])::after {
+  [data-ui-skin="navy-tech"] .ant-btn[data-action-button]:is(.ant-btn-variant-outlined, .ant-btn-variant-solid):not(.ant-btn-dangerous, .safety-action, .ant-btn-icon-only, .ant-btn-circle, .ant-btn-round, .ant-btn-compact-item, .ui-capsule-action, .status-trigger, .ant-btn-loading, :disabled, [aria-disabled="true"])::after {
     content: "";
     position: absolute;
     pointer-events: none;

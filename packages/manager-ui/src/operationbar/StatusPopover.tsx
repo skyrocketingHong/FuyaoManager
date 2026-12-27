@@ -36,6 +36,14 @@ const flowPopoverPlacements = {
   bottomRight: { points: ["tr", "br"], offset: [0, 8], overflow: { adjustX: true, shiftX: true } },
 };
 
+// A scoped catalog preview may choose a different level from the surrounding shell.
+function motionSuppressed(button: HTMLElement | null) {
+  const root = button?.ownerDocument.documentElement;
+  const skin = button?.closest<HTMLElement>("[data-ui-skin]");
+  return root?.hasAttribute("data-tech-idle") || skin?.hasAttribute("data-ui-reduced-motion") ||
+    skin?.dataset.uiSkin === "navy-tech" && skin.dataset.uiEffects === "static";
+}
+
 function reducedMotion() {
   return typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
@@ -129,15 +137,24 @@ export function StatusPopover({ open, onOpenChange, onRequestClose, onTriggerClo
     active?.surface.removeAttribute("data-status-popover-motion");
   }, []);
   useEffect(() => {
+    if (!presenting) return;
     const preference = typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : undefined;
     const onPreference = () => {
-      if (!preference?.matches) return;
+      if (!preference?.matches && !motionSuppressed(trigger.current)) return;
       if (motion.current?.closing) setVisible(false);
       cancel();
     };
     preference?.addEventListener?.("change", onPreference);
-    return () => { cancel(); preference?.removeEventListener?.("change", onPreference); };
-  }, [cancel]);
+    const button = trigger.current;
+    const observer = typeof MutationObserver === "function" && button ? new MutationObserver(onPreference) : undefined;
+    if (button && observer) {
+      const root = button.ownerDocument.documentElement;
+      observer.observe(root, { attributes: true, attributeFilter: ["data-tech-idle", "data-ui-reduced-motion", "data-ui-effects"] });
+      const preview = button.closest(".catalog-demo");
+      if (preview) observer.observe(preview, { attributes: true, attributeFilter: ["data-ui-effects", "data-ui-skin"] });
+    }
+    return () => { cancel(); observer?.disconnect(); preference?.removeEventListener?.("change", onPreference); };
+  }, [cancel, presenting, trigger]);
   useLayoutEffect(() => {
     if (open) setVisible(true);
     else if (!visible) setAligned(false);
@@ -255,7 +272,7 @@ export function StatusPopover({ open, onOpenChange, onRequestClose, onTriggerClo
         : versionTiming ?? pillMotionDuration(view?.matchMedia("(pointer: coarse)").matches ?? false, keyboardMotion.current, closing);
       keyboardMotion.current = false;
       cancel();
-      if (!collapsed || !target || !from) {
+      if (motionSuppressed(button) || !collapsed || !target || !from) {
         if (closing) setVisible(false);
         return;
       }
