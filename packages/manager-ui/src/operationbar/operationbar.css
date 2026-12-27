@@ -188,7 +188,7 @@
 .status-device-controls--module {
   display: flex;
   flex-direction: column;
-  max-block-size: calc(100dvh - var(--topbar-height, 44px) - 48px - env(safe-area-inset-bottom, 0px));
+  max-block-size: calc(100dvh - var(--topbar-region-height, var(--topbar-height, 44px)) - 48px - env(safe-area-inset-bottom, 0px));
   overflow: auto;
 }
 .status-device-controls--expanded:has(> .status-device-document) {

@@ -128,6 +128,8 @@ Subtract the actual inset from the track radius to derive the inner radius of a 
 
 ### Top bar item order
 
+Center the platform name on its own row within the available workspace. Business uses fading dividers. Technology uses circuit traces and a beveled plate. Narrow the decorative wings before reducing the type size and keep the full name available if truncated. Measure the toolbar separately. Use the combined height for content, sticky headers, instruments and popovers.
+
 The top bar keeps navigation, filters, and page actions on the left. It keeps status and shortcuts to details used across tasks on the right. Omit entries that do not apply and preserve the relative order of the remaining entries.
 
 | Region | Left-to-right order | Usage |

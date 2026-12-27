@@ -1,0 +1,128 @@
+/* Put appearance values on each skin scope so embedded previews can differ from the host. */
+[data-ui-skin] {
+  --masthead-height: 44px;
+  --masthead-type: clamp(1.25rem, 1rem + .62cqi, 1.625rem);
+  --masthead-space: .035em;
+  --masthead-wing-length: 12rem;
+  --masthead-rule: block;
+  --masthead-circuit: none;
+  --masthead-plate: transparent;
+  --masthead-foot: none;
+  --masthead-shadow: none;
+  --masthead-glow: none;
+  --masthead-signal: none;
+  --masthead-return: none;
+}
+@media screen and (forced-colors: none) {
+  [data-ui-skin="navy-tech"] {
+    --masthead-height: 52px;
+    --masthead-type: clamp(1.375rem, 1rem + .95cqi, 2rem);
+    --masthead-space: .085em;
+    --masthead-wing-length: 42rem;
+    --masthead-rule: none;
+    --masthead-circuit: inline;
+    --masthead-plate: linear-gradient(to top, var(--tech-halo), var(--tech-wash) 42%, transparent);
+    --masthead-foot: linear-gradient(90deg, transparent, var(--primary) 20%, var(--tech-hairline) 32% 68%, var(--primary) 80%, transparent);
+    --masthead-shadow: 0 0 14px var(--tech-glint), 0 2px 2px var(--stage-bg);
+  }
+}
+.platform-masthead {
+  container: masthead / inline-size;
+  flex: none;
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+.platform-masthead-content {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-block-size: var(--platform-title-height, var(--masthead-height, 44px));
+  padding-inline: clamp(8px, 1.2cqi, 24px);
+}
+.platform-masthead[data-variant="display"] .platform-masthead-content {
+  --masthead-height: 76px;
+  --masthead-type: clamp(1.75rem, 1.3rem + 1.42cqi, 3rem);
+  --masthead-wing-length: 56rem;
+}
+.platform-masthead-title {
+  position: relative;
+  isolation: isolate;
+  display: block;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  box-sizing: border-box;
+  padding: .2em clamp(8px, 2.4cqi, 42px);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-align: center;
+  font-family: var(--font-heading, inherit);
+  font-size: var(--masthead-type, 1.5rem);
+  font-weight: 650;
+  line-height: 1.18;
+  letter-spacing: var(--masthead-space, .035em);
+  color: var(--foreground);
+  text-shadow: var(--masthead-shadow, none);
+}
+.platform-masthead-title::before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  inset: 0;
+  z-index: -1;
+  background: var(--masthead-plate);
+  clip-path: polygon(0 0, 100% 0, 100% 52%, calc(100% - .75em) 100%, .75em 100%, 0 52%);
+}
+.platform-masthead-title::after {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: auto .7em 0;
+  block-size: 2px;
+  background: var(--masthead-foot);
+}
+.platform-masthead-wing {
+  flex: 1 1 0;
+  min-inline-size: 0;
+  max-inline-size: var(--masthead-wing-length, 12rem);
+  block-size: calc(var(--platform-title-height, var(--masthead-height, 44px)) * .85);
+  color: var(--primary);
+  pointer-events: none;
+  mask-image: linear-gradient(90deg, transparent, black 47%);
+}
+.platform-masthead-wing:last-child { transform: scaleX(-1); }
+.platform-masthead-wing path { vector-effect: non-scaling-stroke; }
+.masthead-rule { opacity: .44; display: var(--masthead-rule, block); }
+.masthead-circuit { display: var(--masthead-circuit, none); }
+.masthead-signal, .masthead-return { filter: drop-shadow(0 0 3px currentColor); }
+@container masthead (max-width: 760px) {
+  .platform-masthead .platform-masthead-content { --masthead-height: 36px; --masthead-type: 1.125rem; --masthead-space: .02em; }
+  .platform-masthead[data-variant="display"] .platform-masthead-content { --masthead-height: 52px; --masthead-type: 1.5rem; }
+}
+@media (max-height: 640px) {
+  .platform-masthead .platform-masthead-content { --masthead-height: 36px; --masthead-type: 1.125rem; --masthead-space: .02em; }
+  .platform-masthead[data-variant="display"] .platform-masthead-content { --masthead-height: 52px; --masthead-type: 1.5rem; }
+}
+@media (forced-colors: active) {
+  .platform-masthead-wing { display: none; }
+}
+@keyframes masthead-transmit { to { stroke-dashoffset: -100; } }
+@keyframes masthead-breathe { 50% { opacity: .46; } }
+@media screen and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  [data-ui-skin="navy-tech"]:is([data-ui-effects="light"], [data-ui-effects="standard"], [data-ui-effects="enhanced"]) {
+    --masthead-glow: masthead-breathe 5.7s ease-in-out infinite;
+  }
+  [data-ui-skin="navy-tech"]:is([data-ui-effects="standard"], [data-ui-effects="enhanced"]) {
+    --masthead-signal: masthead-transmit 5.6s linear infinite reverse;
+  }
+  [data-ui-skin="navy-tech"][data-ui-effects="enhanced"] {
+    --masthead-return: masthead-transmit 7.2s linear infinite;
+  }
+  :root:not([data-tech-idle], [data-ui-reduced-motion]) {
+    & .platform-masthead-title::after { animation: var(--masthead-glow, none); }
+    &:not([data-tech-economy]) .masthead-signal { animation: var(--masthead-signal, none); }
+    &:not([data-tech-economy]) .masthead-return { animation: var(--masthead-return, none); }
+  }
+}

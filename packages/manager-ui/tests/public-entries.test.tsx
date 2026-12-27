@@ -135,3 +135,16 @@ it('keeps the ambient field live when a decoration pauses and honors shell suspe
 	expect(view.container.querySelector('.tech-backdrop')).toBe(field);
 	view.unmount();
 });
+
+it("preserves the complete accessible platform name for normal and display mastheads", () => {
+	const title = "多模态融合智能巡检管理系统";
+	const view = render(<root.PlatformMasthead title={title} />);
+	expect(root.PlatformMasthead).toBe(operationbar.PlatformMasthead);
+	expect(view.getByText(title).title).toBe(title);
+	expect(view.container.querySelectorAll('svg[focusable="false"][aria-hidden="true"]')).toHaveLength(2);
+	const longTitle = title.repeat(2);
+	view.rerender(<root.PlatformMasthead variant="display" title={longTitle} />);
+	expect(view.getByText(longTitle).title).toBe(longTitle);
+	expect(view.container.querySelector('[data-variant="display"]')).not.toBeNull();
+	view.unmount();
+});
