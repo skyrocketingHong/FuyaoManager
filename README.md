@@ -39,6 +39,14 @@ Themes are external projects connected through versioned contracts. The first th
 - **Companion service management**: Deploy operator-staged Docker images, start or stop services, inspect recent logs, and preview published calendar files for integrated companion services such as Apple Watch Challenge Radar.
 - **Web console**: Built with React 19 and Ant Design 6, supporting English and Simplified Chinese, light and dark themes, a collapsible grouped sidebar, and browser-saved display, time zone, and date-format preferences.
 
+### Site liquid glass
+
+Under Sites → Deployments → Theme, choose a Fuyao Homepage version with glass support. Adjust light and dark tint, blur, highlights and shadows independently, and configure refraction, adaptation and card corners. Presets preserve tint color, strength, adaptation and shape. Drag the sample card or move it with the arrow keys. Press Home to reset its position. Local images and videos stay in the browser.
+
+Visual controls and JSON share a draft. Changes update the local sample immediately. Choose Original to compare against saved settings, then Save and build preview to check the full site. Publishing remains a separate action. Older themes keep their existing forms or JSON.
+
+The reviewed renderer ships in `frontend/src/lib/themes/glass/`. Maintainers can run `node scripts/sync-glass.mjs ../FuyaoHomepage/site` at the repository root to sync a reviewed checkout and `node scripts/sync-glass.mjs --check` to verify local hashes. Regular builds require no theme checkout. The renderer adapts [Glasswork](https://github.com/kubai087/glasswork) by Kubai087 under the [MIT license](frontend/public/licenses/glasswork.txt).
+
 ## Tech Stack
 
 | Layer | Choice |

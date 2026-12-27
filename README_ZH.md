@@ -39,6 +39,14 @@ FuyaoManager 是一套自托管的多站点内容管理与发布平台。你可�
 - **伴生服务管理**：支持在管理台管理已配置的伴生服务（如 Apple Watch 挑战雷达），包括部署运维暂存的 Docker 镜像、控制服务启停、查看近期日志及预览已发布的日历文件。
 - **现代管理台**：基于 React 19 和 Ant Design 6 构建，提供中英文切换、浅色和深色主题、可折叠的分组侧栏，以及保存在浏览器中的个人外观、时区和日期格式设置。
 
+### 站点液态玻璃
+
+在「站点 → 部署 → 主题」选择支持液态玻璃的 Fuyao Homepage 版本，可为浅色和深色分别调整染色、模糊、高光、阴影，并设置折射、背景适配和内容圆角。切换预设保留颜色、浓度、适配和形状。拖动预览卡片或用方向键移动，按 Home 归位。预览背景可选本机图片或视频，文件留在当前浏览器。
+
+可视化编辑和 JSON 共用同一份草稿。调整时只更新本地示例，切换到「原始效果」可对照已保存的设置。使用「保存并构建预览」检查整站，发布仍需单独操作。旧主题继续使用原有表单或 JSON。
+
+管理台随包提供经过审核的渲染源码，位于 `frontend/src/lib/themes/glass/`。维护者可在仓库根运行 `node scripts/sync-glass.mjs ../FuyaoHomepage/site` 同步经核对的版本，用 `node scripts/sync-glass.mjs --check` 检查副本摘要。常规构建无需主题检出。渲染代码改编自 Kubai087 的 [Glasswork](https://github.com/kubai087/glasswork)，保留 [MIT 许可证](frontend/public/licenses/glasswork.txt)。
+
 ## 技术栈
 
 | 层级 | 选型 |

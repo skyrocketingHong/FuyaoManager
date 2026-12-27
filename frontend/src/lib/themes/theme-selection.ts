@@ -11,6 +11,7 @@
  * never silently reset. The "current saved theme" is always the saved
  * baseline, never the unsaved radio value.
  */
+import { glassSchemaId, isRecord, resolveGlass } from './glass/glassConfig';
 import { ApiError } from '../api/client';
 import {
 	getSite,
@@ -65,6 +66,22 @@ function viewOf(
 	};
 }
 
+export function supportsGlass(theme?: Theme) {
+	const props = theme?.configSchema?.properties;
+	return (
+		theme?.themeId === 'fuyao-homepage' &&
+		isRecord(props) &&
+		isRecord(props.glass) &&
+		props.glass.$id === glassSchemaId
+	);
+}
+
+function parseConfig(text: string) {
+	const doc: unknown = JSON.parse(text || '{}');
+	if (!isRecord(doc)) throw new Error('themeConfig');
+	return doc;
+}
+
 export class ThemeSelection {
 	private state: ThemeSelectionState = {
 		site: null,
@@ -109,6 +126,18 @@ export class ThemeSelection {
 	}
 
 	private baselineConfig = '{}';
+	private drafts = new Map<string, string>();
+	savedConfig() {
+		return this.state.selected === this.state.savedSelected ? this.baselineConfig : '{}';
+	}
+	private compatible(from: string | null, to: string | null, themes = this.state.themes) {
+		const match = (key: string | null) => themes.find((t) => t.themeId + '@' + t.version === key);
+		return (
+			from === to ||
+			(from?.split('@')[0] === to?.split('@')[0] &&
+				supportsGlass(match(from)) === supportsGlass(match(to)))
+		);
+	}
 
 	async load(siteId: string, candidate?: { id: string; version: string }): Promise<void> {
 		const token = ++this.loadToken;
@@ -126,18 +155,24 @@ export class ThemeSelection {
 				selection.selection.theme,
 				selection.selection.themeConfig
 			);
-			const suggested = candidate && site.workspace?.themeSelectable && (site.role === 'editor' || site.role === 'owner')
-				? themes.find((theme) => theme.id === candidate.id && theme.version === candidate.version)
-				: undefined;
+			const suggested =
+				candidate &&
+				site.workspace?.themeSelectable &&
+				(site.role === 'editor' || site.role === 'owner')
+					? themes.find((theme) => theme.id === candidate.id && theme.version === candidate.version)
+					: undefined;
 			this.baselineConfig = view.configText;
+			this.drafts.clear();
+			if (view.themeKey) this.drafts.set(view.themeKey, view.configText);
+			const selected = suggested ? suggested.themeId + '@' + suggested.version : view.themeKey;
 			this.set({
 				site,
 				themes,
 				hasSelection: view.selected,
 				revision: selection.selection.revision,
 				savedSelected: view.themeKey,
-				selected: suggested ? `${suggested.themeId}@${suggested.version}` : view.themeKey,
-				configText: view.configText,
+				selected,
+				configText: this.compatible(view.themeKey, selected, themes) ? view.configText : '{}',
 				phase: { kind: 'ready' }
 			});
 		} catch (err) {
@@ -152,20 +187,35 @@ export class ThemeSelection {
 	}
 
 	select(key: string | null): void {
-		this.set({ selected: key });
+		const { selected, configText } = this.state;
+		if (selected) this.drafts.set(selected, configText);
+		this.set({
+			selected: key,
+			configText:
+				(key && this.drafts.get(key)) ?? (this.compatible(selected, key) ? configText : '{}')
+		});
 	}
 
 	setConfig(text: string): void {
-		this.set({ configText: text });
+		this.set({
+			configText: text,
+			...(this.state.phase.kind === 'saved' ? { phase: { kind: 'ready' as const } } : {})
+		});
 	}
 
 	async save(): Promise<void> {
 		if (!this.editable() || this.state.phase.kind === 'saving') return;
 		const submittedConfig = this.state.configText;
 		const submittedSelected = this.state.selected;
-		let config: unknown;
+		let config: Record<string, unknown>;
 		try {
-			config = JSON.parse(submittedConfig || '{}');
+			config = parseConfig(submittedConfig);
+			if (
+				supportsGlass(
+					this.state.themes.find((th) => th.themeId + '@' + th.version === submittedSelected)
+				)
+			)
+				resolveGlass(config.glass);
 		} catch {
 			// The form stays editable with its text; only the phase flags the
 			// problem so the user can correct the JSON.
@@ -181,7 +231,7 @@ export class ThemeSelection {
 		try {
 			const { selection, etag } = await putSiteTheme(
 				this.state.site!.siteId,
-				{ themeId, version, themeConfig: config as Record<string, never> },
+				{ themeId, version, themeConfig: config },
 				this.etag
 			);
 			this.etag = etag;
@@ -194,7 +244,7 @@ export class ThemeSelection {
 			if (this.state.selected === submittedSelected) {
 				next.selected = view.themeKey;
 			}
-			if (this.state.configText === submittedConfig) {
+			if (this.state.selected === submittedSelected && this.state.configText === submittedConfig) {
 				next.configText = view.configText;
 			}
 			next.hasSelection = view.selected;
@@ -226,10 +276,8 @@ export class ThemeSelection {
 			const next: Partial<ThemeSelectionState> = {
 				phase: { kind: 'conflict', synced: true }
 			};
-			if (this.state.selected === this.state.savedSelected) {
+			if (!this.dirty()) {
 				next.selected = view.themeKey;
-			}
-			if (this.state.configText === this.baselineConfig) {
 				next.configText = view.configText;
 			}
 			this.baselineConfig = view.configText;

@@ -1,5 +1,5 @@
 import DeployThemeButton from '../delivery/DeployThemeButton';
-import { useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
 	Alert,
@@ -23,11 +23,13 @@ import { useAdminMutation } from '../../../../lib/admin/requests';
 import { parseContentTarget } from '../../../../lib/api/content-workflow';
 import { createBuild } from '../../../../lib/api/management';
 import { loadSiteList } from '../../../../lib/sites/site-list';
-import { ThemeSelection } from '../../../../lib/themes/theme-selection';
+import { ThemeSelection, supportsGlass } from '../../../../lib/themes/theme-selection';
 import { useUnsavedGuard } from '../../../../lib/editing/useUnsavedGuard';
 import { configTextFromFields, fieldsFromSchema } from '../../../../lib/themes/schemaForm';
 import { usePageQuery } from '../../../../lib/navigation/query';
 import { t } from '../../../../lib/i18n/index';
+
+const GlassEditor = lazy(() => import('./GlassEditor'));
 
 export default function ThemePage() {
 	const { siteId } = useParams<{ siteId: string }>();
@@ -66,6 +68,7 @@ export default function ThemePage() {
 	// Visual fields for the selected theme's declared config schema. The
 	// JSON view and the form edit the same store state (configText).
 	const selectedTheme = state.themes.find((th) => `${th.themeId}@${th.version}` === state.selected);
+	const glass = supportsGlass(selectedTheme);
 	const schemaFields = fieldsFromSchema(selectedTheme?.configSchema);
 	const configValues = (() => {
 		try {
@@ -232,6 +235,17 @@ export default function ThemePage() {
 							) : <Typography.Text type="secondary">{t('themes.emptyCatalog')}</Typography.Text>}
 							{selectedTheme && (
 								<>
+									{glass && (
+										<Suspense fallback={<PageLoading spec="section" label={t('common.loading')} />}>
+											<GlassEditor
+												key={state.selected}
+												text={state.configText}
+												baseline={store.savedConfig()}
+												disabled={!editable}
+												onChange={(value) => store.setConfig(value)}
+											/>
+										</Suspense>
+									)}
 									{schemaFields.length > 0 ? (
 										schemaFields.map((field) => (
 											<Form.Item
@@ -277,7 +291,7 @@ export default function ThemePage() {
 											</Form.Item>
 										))
 									) : (
-										<Typography.Text type="secondary">{t('themes.noSchemaFields')}</Typography.Text>
+										!glass && <Typography.Text type="secondary">{t('themes.noSchemaFields')}</Typography.Text>
 									)}
 									<Form.Item label={t('themes.configJson')} htmlFor="theme-config">
 										<Input.TextArea
@@ -285,7 +299,7 @@ export default function ThemePage() {
 											value={state.configText}
 											onChange={(e) => store.setConfig(e.target.value)}
 											disabled={!editable}
-											rows={6}
+											rows={glass ? 4 : 6}
 											spellCheck={false}
 											classNames={{ textarea: 'auto-grow-field version-text' }}
 										/>

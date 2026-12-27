@@ -11,6 +11,7 @@ import { ApiError } from '../../../../../../../frontend/src/lib/api/client';
 import { deployTheme } from '../../../../../../../frontend/src/lib/api/delivery';
 import * as service from '../../../../../../../frontend/src/lib/api/management';
 import { loadSiteList } from '../../../../../../../frontend/src/lib/sites/site-list';
+import {glassSchema} from '../../../../../../../frontend/src/lib/themes/glass/glassConfig';
 import en from '../../../../../../../frontend/src/lib/i18n/locales/en-US.json';
 
 vi.mock('../../../../../../../frontend/src/lib/api/management', async (original) => ({
@@ -325,3 +326,63 @@ it('does not return to the theme tab after a pending save completes on another t
 	expect(screen.getByText(en['delivery.emptyActivity'])).toBeTruthy();
 	expect(loadSiteList).not.toHaveBeenCalled();
 });
+
+it(
+	'edits glass in one local draft, isolates old versions, validates raw JSON and sends only on save',
+	{ timeout: 15000 },
+	async () => {
+		const glassTheme = {
+			...theme,
+			themeId: 'fuyao-homepage',
+			version: '27.3.4',
+			name: 'Current glass',
+			configSchema: { type: 'object', properties: { glass: glassSchema() } }
+		};
+		const older = {
+			...glassTheme,
+			id: 'older',
+			name: 'Old theme',
+			version: '27.3.3',
+			configSchema: { type: 'object' }
+		};
+		vi.mocked(service.listThemes).mockResolvedValue([glassTheme, older]);
+		const current = {
+			...selection(true),
+			theme: { themeId: glassTheme.themeId, version: glassTheme.version, manifestDigest: 'digest' }
+		};
+		vi.mocked(service.getSiteTheme).mockResolvedValue({ selection: current, etag: '"s1"' });
+		vi.mocked(service.putSiteTheme).mockImplementation(async (_id, body) => ({
+			selection: { ...current, themeConfig: body.themeConfig ?? {} },
+			etag: '"s2"'
+		}));
+		mount();
+		const tint = await screen.findByLabelText(en['glass.tint'],{},{timeout:5000});
+		fireEvent.change(tint, { target: { value: '#dfecff' } });
+		const json = screen.getByRole('textbox', {
+			name: en['themes.configJson']
+		}) as HTMLTextAreaElement;
+		const text = json.value;
+		expect(JSON.parse(text).glass.light.tint).toBe('#dfecff');
+		expect(service.putSiteTheme).not.toHaveBeenCalled();
+		expect(service.createBuild).not.toHaveBeenCalled();
+		fireEvent.click(screen.getByRole('radio', { name: /Old theme/ }));
+		expect(screen.queryByLabelText(en['glass.tint'])).toBeNull();
+		expect(json.value).toBe('{}');
+		fireEvent.click(screen.getByRole('radio', { name: /Current glass/ }));
+		expect(json.value).toBe(text);
+		fireEvent.change(json, { target: { value: '{"glass":{"dark":{"blur":999}}}' } });
+		expect(screen.getByText(en['glass.invalid'])).toBeDefined();
+		fireEvent.click(screen.getByRole('button', { name: en['themes.save'] }));
+		expect(service.putSiteTheme).not.toHaveBeenCalled();
+		fireEvent.change(json, { target: { value: text } });
+		fireEvent.click(screen.getByRole('button', { name: en['themes.save'] }));
+		await waitFor(() =>
+			expect(service.putSiteTheme).toHaveBeenCalledWith(
+				'site',
+				{ themeId: glassTheme.themeId, version: glassTheme.version, themeConfig: JSON.parse(text) },
+				'"s1"'
+			)
+		);
+		expect(service.createBuild).not.toHaveBeenCalled();
+	}
+);

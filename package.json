@@ -3,7 +3,7 @@
 	"private": true,
 	"version": "27.2.2",
 	"buildTrain": "1C",
-	"build": 6,
+	"build": 7,
 	"type": "module",
 	"description": "Convenience scripts for the FuyaoManager repository; frontend dependencies are managed independently.",
 	"scripts": {

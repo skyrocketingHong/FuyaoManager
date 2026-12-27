@@ -1,0 +1,219 @@
+.glass-editor {
+	container-type: inline-size;
+	margin-block: 16px 24px;
+	min-width: 0;
+}
+.glass-editor-heading,
+.glass-switch,
+.glass-preview-toolbar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	flex-wrap: wrap;
+}
+.glass-editor-heading {
+	margin-bottom: 16px;
+	font-size: 16px;
+}
+.glass-switch,
+.glass-preview-toolbar {
+	margin-block: 10px;
+}
+.glass-preview-toolbar {
+	justify-content: flex-start;
+}
+.glass-editor .ant-select {
+	min-width: 128px;
+}
+.glass-columns {
+	display: grid;
+	grid-template-columns: minmax(0, 1.25fr) minmax(345px, 1fr);
+	gap: 24px;
+	align-items: start;
+}
+.glass-sample {
+	position: sticky;
+	top: calc(var(--topbar-height, 44px) + 12px);
+	min-width: 0;
+	z-index: 1;
+	background: var(--ant-color-bg-container, Canvas);
+}
+.glass-controls {
+	min-width: 0;
+}
+.glass-setting {
+	display: grid;
+	align-items: center;
+	grid-template-columns: minmax(80px, 1fr) minmax(62px, 1fr) 72px auto;
+	gap: 6px;
+	min-height: 42px;
+}
+.glass-setting .ant-input-number {
+	width: 100%;
+}
+.glass-switch input[type='color'] {
+	vertical-align: middle;
+	cursor: pointer;
+	width: 64px;
+	height: 32px;
+	border: 0;
+	padding: 0;
+	background: none;
+}
+.glass-stage {
+	position: relative;
+	isolation: isolate;
+	overflow: hidden;
+	block-size: clamp(350px, 52vh, 550px);
+	border-radius: 16px;
+	max-width: 100%;
+	margin-inline: auto;
+	background: #b6cede;
+	color: #172131;
+}
+.glass-stage[data-mobile='true'] {
+	width: 305px;
+}
+.glass-stage canvas {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	pointer-events: none;
+}
+.glass-stage [data-sample] {
+	position: absolute;
+	padding: 12px 16px;
+	box-sizing: border-box;
+	border-radius: 18px;
+	overflow: hidden;
+	line-height: 1.5;
+}
+.glass-stage [data-glass-secondary] {
+	display: block;
+	color: var(--glass-secondary);
+	font-size: 13px;
+	margin-block-start: 4px;
+}
+.glass-stage strong {
+	font-size: 18px;
+	display: block;
+}
+.glass-stage .glass-top {
+	top: 5%;
+	left: 5%;
+	width: 90%;
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+}
+.glass-stage .glass-menu {
+	top: 24%;
+	left: 5%;
+	width: 27%;
+	height: 68%;
+	line-height: 2.8;
+}
+.glass-stage .glass-move,
+.glass-stage .glass-story {
+	top: 24%;
+	left: 36%;
+	width: 59%;
+	text-align: start;
+}
+.glass-stage .glass-move {
+	touch-action: none;
+	cursor: grab;
+	user-select: none;
+	border: 0;
+	font: inherit;
+	z-index: 1;
+}
+.glass-stage .glass-move:active {
+	cursor: grabbing;
+}
+.glass-stage .glass-story {
+	top: 54%;
+}
+.glass-stage .glass-bottom {
+	border-radius: 999px;
+	bottom: 4%;
+	right: 5%;
+	text-align: center;
+	font-size: 13px;
+}
+.glass-stage[data-mobile='true'] :is(.glass-move, .glass-story) {
+	left: 7%;
+	width: 86%;
+}
+@container (max-width:780px) {
+	.glass-columns {
+		grid-template-columns: 100%;
+		gap: 10px;
+	}
+	.glass-stage {
+		block-size: clamp(260px, 36vh, 340px);
+	}
+	.glass-stage [data-sample] {
+		padding: 8px 12px;
+	}
+	.glass-stage .glass-menu {
+		line-height: 2;
+		padding-inline: 8px;
+	}
+	.glass-stage strong {
+		font-size: 15px;
+	}
+	.glass-stage [data-glass-secondary] {
+		font-size: 12px;
+	}
+	.glass-sample {
+		position: static;
+	}
+	.glass-setting {
+		grid-template-columns: minmax(54px, 1fr) minmax(40px, 1fr) 65px auto;
+		gap: 2px;
+	}
+}
+@container (max-width:410px) {
+	.glass-setting {
+		grid-template-columns: 1fr 72px auto;
+	}
+	.glass-setting .ant-slider {
+		grid-column: 1/-1;
+		grid-row: 2;
+	}
+}
+
+.glass-stage .glass-top span {
+	background: var(--glass-hover);
+	border-radius: 999px;
+	min-width: 44%;
+	padding: 3px 12px;
+	font-size: 13px;
+}
+.glass-stage [data-sample] > :is(b, strong, span) {
+	mix-blend-mode: var(--glass-blend);
+}
+.glass-stage .glass-move:focus-visible {
+	outline: 2px solid currentColor;
+	outline-offset: 2px;
+}
+@container (max-width:410px) {
+	.glass-stage .glass-move,
+	.glass-stage .glass-story {
+		padding: 6px 10px;
+	}
+	.glass-stage .glass-menu {
+		font-size: 12px;
+	}
+	.glass-stage .glass-bottom {
+		font-size: 12px;
+		bottom: 2%;
+		padding: 6px 10px;
+	}
+	.glass-stage {
+		block-size: clamp(315px, 42vh, 365px);
+	}
+}

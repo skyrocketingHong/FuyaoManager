@@ -3335,7 +3335,9 @@ export interface components {
             requestedBy: string;
             theme: components["schemas"]["ArtifactTheme"] | null;
             /** @description The frozen theme configuration captured at creation. */
-            themeConfig: Record<string, never>;
+            themeConfig: {
+                [key: string]: unknown;
+            };
             /** @description The frozen public site settings snapshot captured at creation. */
             siteSettings: {
                 site: {
@@ -3532,7 +3534,9 @@ export interface components {
             themeId?: string;
             themeVersion?: string;
             /** @description Optional theme configuration validated against the theme's config schema. */
-            themeConfig?: Record<string, never>;
+            themeConfig?: {
+                [key: string]: unknown;
+            };
         };
         /** @description A database-backed post with Markdown body and fields exported to a frozen theme snapshot. `draft` is the public-output gate. */
         Post: {
@@ -4096,7 +4100,9 @@ export interface components {
                 requiredArtifacts: string[];
             };
             /** @description The theme's own JSON Schema (draft 2020-12) document the per-site themeConfig must satisfy; null when the theme declares none (only `{}` is valid). */
-            configSchema: Record<string, never> | null;
+            configSchema: {
+                [key: string]: unknown;
+            } | null;
             /** @description Hex SHA-256 digest of the exact theme.json bytes registered. */
             manifestDigest: string;
             /** Format: date-time */
@@ -4147,7 +4153,9 @@ export interface components {
                 manifestDigest: string;
             } | null;
             /** @description The saved configuration, already validated against the theme's schema; null when no selection exists yet. */
-            themeConfig: Record<string, never> | null;
+            themeConfig: {
+                [key: string]: unknown;
+            } | null;
             /** Format: int64 */
             revision: number;
             /** Format: date-time */
@@ -4162,7 +4170,9 @@ export interface components {
             themeId: string;
             /** @description SemVer 2.0.0 string. */
             version: string;
-            themeConfig?: Record<string, never>;
+            themeConfig?: {
+                [key: string]: unknown;
+            };
         };
         /** @description Creation options response; the `publicKey` member is the PublicKeyCredentialCreationOptions consumed by `navigator.credentials.create()`. */
         CreationOptionsEnvelope: {

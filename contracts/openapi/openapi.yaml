@@ -7413,6 +7413,7 @@ components:
             - type: 'null'
         themeConfig:
           type: object
+          additionalProperties: true
           description: The frozen theme configuration captured at creation.
         siteSettings:
           type: object
@@ -7799,6 +7800,7 @@ components:
           pattern: '^\d+\.\d+\.\d+$'
         themeConfig:
           type: object
+          additionalProperties: true
           description: Optional theme configuration validated against the theme's config schema.
       additionalProperties: false
 
@@ -8720,6 +8722,7 @@ components:
                 type: string
         configSchema:
           type: [object, 'null']
+          additionalProperties: true
           description: The theme's own JSON Schema (draft 2020-12) document the per-site themeConfig must satisfy; null when the theme declares none (only `{}` is valid).
         manifestDigest:
           type: string
@@ -8801,6 +8804,7 @@ components:
               pattern: '^[0-9a-f]{64}$'
         themeConfig:
           type: [object, 'null']
+          additionalProperties: true
           description: The saved configuration, already validated against the theme's schema; null when no selection exists yet.
         revision:
           type: integer
@@ -8826,6 +8830,7 @@ components:
           description: SemVer 2.0.0 string.
         themeConfig:
           type: object
+          additionalProperties: true
       additionalProperties: false
 
     CreationOptionsEnvelope:

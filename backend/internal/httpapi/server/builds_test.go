@@ -269,8 +269,17 @@ func TestBuildPreviewClosedLoop(t *testing.T) {
 
 	// Select the theme (revision t0), then create the build.
 	themeID := themeIDAt(t, themeRoot)
+	// Older external checkouts still accept only the empty object.
+	config := ""
+	schema, err := os.ReadFile(filepath.Join(themeRoot, "theme.config.schema.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(schema), "urn:fuyao:homepage:glass:v1") {
+		config = `{"glass":{"preset":"vivid","light":{"tint":"#cae8f3","opacity":0.73}}}`
+	}
 	if status, _, raw := ownerClient.do("PUT", "/api/v1/sites/"+site.Site.ID.String()+"/theme",
-		themePutBody(themeID, themeVersionAt(t, themeRoot), ""), map[string]string{"If-Match": fmt.Sprintf(`"%s-t0"`, site.Site.ID)}); status != http.StatusOK {
+		themePutBody(themeID, themeVersionAt(t, themeRoot), config), map[string]string{"If-Match": fmt.Sprintf(`"%s-t0"`, site.Site.ID)}); status != http.StatusOK {
 		t.Fatalf("select theme: status %d body %s", status, raw)
 	}
 	status, _, raw := ownerClient.do("POST", "/api/v1/sites/"+site.Site.ID.String()+"/builds", nil, nil)
@@ -320,13 +329,17 @@ func TestBuildPreviewClosedLoop(t *testing.T) {
 		t.Fatalf("read input.json: %v", err)
 	}
 	var inputDoc struct {
-		Inputs json.RawMessage `json:"inputs"`
+		ThemeConfig json.RawMessage `json:"themeConfig"`
+		Inputs      json.RawMessage `json:"inputs"`
 	}
 	if err := json.Unmarshal(inputJSON, &inputDoc); err != nil {
 		t.Fatalf("decode input.json: %v", err)
 	}
 	if !jsonEqualValueTest(inputDoc.Inputs, final.InputDigests) {
 		t.Fatalf("digest mismatch: snapshot %s vs task %s", inputDoc.Inputs, final.InputDigests)
+	}
+	if config != "" && (!jsonEqualValueTest(inputDoc.ThemeConfig, []byte(config)) || !treeContainsFileContent(t, filepath.Join(buildsRoot, created.ID, "artifacts", "_app"), "#cae8f3")) {
+		t.Fatal("site glass selection missing from the frozen input or public client bundle")
 	}
 	// Artifacts exist and are frozen read-only.
 	info, err := os.Stat(filepath.Join(buildsRoot, created.ID, "artifacts"))

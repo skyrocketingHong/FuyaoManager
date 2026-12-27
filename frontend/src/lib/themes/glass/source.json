@@ -1,0 +1,13 @@
+{
+	"source": "skyrocketingHong/FuyaoHomepage/site",
+	"upstream": "kubai087/glasswork@4f0b6744b898b3a9b98fbd913ab24fdb83c53162",
+	"sha256": {
+		"src/lib/utils/effect/glassConfig.ts": "ad72c1f1268bcdc78d53ade8dd5efc950f587ac0ded9f6bf01630c68c11768b8",
+		"src/lib/utils/effect/glassMaterial.ts": "be19bba0d1f0d96b9e69eafaa6f1cceae9d14d6cb78f4fbc9183e13ed20a7d0e",
+		"src/lib/utils/effect/liquidGlass.ts": "bf974054abb682ca4e3985cb09cbdeacd87c02795c21087393446f9299de0cec",
+		"src/lib/utils/effect/glassRenderer.ts": "78938d6dac5410aed36a35fc8b568f4d2f693ca9c7db15bd249972f60a43ccbf",
+		"src/lib/utils/effect/glassCompositor.ts": "f21e1690286baa89071cde593963ef715b86126a72becea45ac349b10482ee50",
+		"src/lib/styles/glass.css": "cf20e4d3f8df1960fb1fa2a349c1f4a0c2230e0048cbb41d974767827c104afb",
+		"static/licenses/glasswork.txt": "b38c1defe9e46be8baa663da135c74b3edb0d2ae8c930e9b41d9405f6013e512"
+	}
+}

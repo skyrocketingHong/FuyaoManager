@@ -31,7 +31,7 @@ func TestAMapPermissionsAreLimitedToTheSandboxedDocument(t *testing.T) {
 	console := httptest.NewRecorder()
 	handler.ServeHTTP(console, httptest.NewRequest(http.MethodGet, "/content/footprints", nil))
 	consoleCSP := console.Header().Get("Content-Security-Policy")
-	if console.Code != http.StatusOK || strings.Contains(consoleCSP, "unsafe-eval") ||
+	if console.Code != http.StatusOK || !strings.Contains(consoleCSP, "media-src 'self' blob:;") || strings.Contains(consoleCSP, "unsafe-eval") ||
 		strings.Contains(consoleCSP, "amap.com") || !strings.Contains(consoleCSP, "connect-src 'self';") {
 		t.Fatalf("unexpected console response: %d %q", console.Code, consoleCSP)
 	}
