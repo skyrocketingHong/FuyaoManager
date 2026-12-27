@@ -75,6 +75,8 @@ jobs:
           cache-dependency-path: backend/album-indexer/package-lock.json
       - name: Install album processor
         run: npm --prefix backend/album-indexer ci --ignore-scripts
+      - name: Verify public photo copies
+        run: node --test tests/backend/album-indexer/public-copy.test.mjs
       - name: gofmt
         working-directory: backend
         run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
@@ -270,6 +272,8 @@ jobs:
         run: npm ci
       - name: Install album processor
         run: npm --prefix backend/album-indexer ci --ignore-scripts
+      - name: Verify public photo copies
+        run: node --test tests/backend/album-indexer/public-copy.test.mjs
       - name: go test (real theme builds included)
         working-directory: backend
         run: go test ./... -v -count=1

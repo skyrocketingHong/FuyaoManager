@@ -309,6 +309,7 @@ func runServe(ctx context.Context) error {
 			return caddymanage.Execute(ctx, controlCommand, request)
 		}
 	}
+	albumIndexer := filepath.Join(repoRoot, "backend", "album-indexer", "index.mjs")
 	runner := buildrunner.NewRunner(buildrunner.Config{
 		BuildStore:   st.Builds,
 		ThemeStore:   st.Themes,
@@ -371,6 +372,9 @@ func runServe(ctx context.Context) error {
 				if digest != selected.Digest || sources.Source(selected.Resource) != selected.Scope {
 					return "", "", "", model.ErrContentTargetChanged
 				}
+			}
+			if err := mediatask.PreparePublicAlbum(ctx, albumIndexer, contentRoot); err != nil {
+				return "", "", "", fmt.Errorf("prepare public photos: %w", err)
 			}
 			if err := st.RecordBuildContentInputs(ctx, build.ID, inputs); err != nil {
 				return "", "", "", err
@@ -439,7 +443,7 @@ func runServe(ctx context.Context) error {
 	// Album indexing uses the processor packaged with the manager release.
 	mediaRunner := mediatask.NewRunner(mediatask.Config{
 		Tasks:       st.MediaTasks,
-		IndexerPath: filepath.Join(repoRoot, "backend", "album-indexer", "index.mjs"),
+		IndexerPath: albumIndexer,
 		ContentRoots: func(siteID uuid.UUID) (string, string, string, error) {
 			contentRoot := scopeContent(siteID).ContentRoot(siteID)
 			return filepath.Join(contentRoot, "albums", "photos"),

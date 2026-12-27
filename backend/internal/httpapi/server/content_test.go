@@ -3,6 +3,7 @@ package server
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -16,6 +17,7 @@ import (
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/content"
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/contentbind"
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/db"
+	"github.com/skyrocketingHong/FuyaoManager/backend/internal/mediatask"
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/model"
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/siteprovision"
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/store"
@@ -346,6 +348,7 @@ func TestContentAuthorityProductionBuildSlow(t *testing.T) {
 			cfg.BuildEnqueuer = enq
 			cfg.Previews = prev
 			cfg.Content = contentStore
+			cfg.MediaTasks = store.New(e.pool).MediaTasks
 		}
 		// Production runner: per-site content roots override the fixtures.
 		prodSt := store.New(e.pool)
@@ -362,7 +365,11 @@ func TestContentAuthorityProductionBuildSlow(t *testing.T) {
 				return contentStore.ContentRoot(siteID), contentStore.ConfigRoot(siteID), contentStore.FaviconRoot(siteID), nil
 			},
 			MaterializeContent: func(ctx context.Context, build model.Build, target string) (string, string, string, error) {
-				return contentbind.MaterializeWithMedia(ctx, contentStore, nil, prodSt.PostMedia, build.SiteID, store.IndependentSources(), target)
+				root, config, icon, err := contentbind.MaterializeWithMedia(ctx, contentStore, nil, prodSt.PostMedia, build.SiteID, store.IndependentSources(), target)
+				if err == nil {
+					err = mediatask.PreparePublicAlbum(ctx, filepath.Join(repoRoot(t), "backend", "album-indexer", "index.mjs"), root)
+				}
+				return root, config, icon, err
 			},
 			Requirements: buildrunner.SiteRequirements{Capabilities: []string{"blog"}, URLConventions: []string{"posts", "blog-rss", "sitemap"}},
 		})
@@ -430,6 +437,61 @@ func TestContentAuthorityProductionBuildSlow(t *testing.T) {
 		t.Fatalf("put friends: %d %s", status, raw)
 	}
 
+	// Exercise the real site library, upload receipt, queue, database post
+	// export and private projection in one production build.
+	startTestAlbumRunner(t, env.store.MediaTasks, databaseContent)
+	albumEndpoint := "/api/v1/sites/" + siteID + "/albums/"
+	uploadStatus, _, upload := uploadPhotoAt(c, albumEndpoint+"photos", uuid.NewString())
+	if uploadStatus != http.StatusAccepted {
+		t.Fatalf("upload: %d %s", uploadStatus, upload)
+	}
+	var receipt content.UploadReceipt
+	decodeJSONBody(t, upload, &receipt)
+	waitForAlbumTasks(t, c, albumEndpoint+"tasks", receipt.TaskID)
+	index, _, err := databaseContent.GetAlbumIndex(site.Site.ID)
+	if err != nil || len(index.Years) != 1 {
+		t.Fatalf("index: %v", err)
+	}
+	photos, _, err := databaseContent.GetAlbumYear(site.Site.ID, fmt.Sprint(index.Years[0]))
+	if err != nil || len(photos.Photos) != 1 {
+		t.Fatalf("photos: %v", err)
+	}
+	photo := photos.Photos[0]
+	if photo.Path != receipt.Path || photo.Publication != "clean" {
+		t.Fatal("unexpected publication policy")
+	}
+	posts, _, err := databaseContent.ListPosts(site.Site.ID, "", 1, 20)
+	if err != nil || len(posts) != 2 {
+		t.Fatalf("posts: %v", err)
+	}
+	_, previous, err := databaseContent.GetFootprints(site.Site.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	footprints, previous, err := databaseContent.SaveFootprints(site.Site.ID, footprintsDoc(), previous)
+	if err != nil {
+		t.Fatal(err)
+	}
+	trip := content.TravelRecord{ID: "winter", Title: content.FootprintName{Zh: "初雪", En: "First snow"}, Start: "2026-12-10", End: "2026-12-12", Published: true, Places: []string{footprints.Cities[0].UUID}, Photos: []string{photo.UUID}, Cover: photo.UUID, Posts: []string{posts[0].ID, posts[1].ID}}
+	private := trip
+	private.ID = "secret-trip"
+	private.Published = false
+	footprints.Trips = []content.TravelRecord{trip, private}
+	if _, _, err = databaseContent.SaveFootprints(site.Site.ID, footprints, previous); err != nil {
+		t.Fatal(err)
+	}
+	_, payETag, err := databaseContent.GetPayments(site.Site.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	disabled := false
+	if _, _, err = databaseContent.SavePayments(site.Site.ID, []content.Payment{
+		{Name: "Gift", Icon: "wechat", Color: "#336699", URL: "wxp://test-pay"},
+		{Name: "Hidden", Icon: "wechat", Color: "#336699", URL: "wxp://test-secret", Enabled: &disabled},
+	}, payETag); err != nil {
+		t.Fatal(err)
+	}
+
 	// Build and wait for success.
 	status, _, raw := c.do("POST", "/api/v1/sites/"+siteID+"/builds", map[string]string{}, nil)
 	if status != http.StatusAccepted {
@@ -463,6 +525,26 @@ func TestContentAuthorityProductionBuildSlow(t *testing.T) {
 	// The frozen snapshot carries the API-written content; the draft is
 	// excluded from the public index.
 	snapshotPublic := filepath.Join(buildsRoot, build.ID, "snapshot", "public")
+	for _, root := range []string{snapshotPublic, filepath.Join(buildsRoot, build.ID, "artifacts")} {
+		travel, err := os.ReadFile(filepath.Join(root, "data", "footprints.yaml"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, want := range []string{"First snow", "tech/published-one", photo.Filename} {
+			if !bytes.Contains(travel, []byte(want)) {
+				t.Errorf("missing public trip field %s", want)
+			}
+		}
+		for _, key := range []string{"_fuyao", "secret-trip", "hidden-draft", trip.Places[0], photo.UUID, posts[0].ID, posts[1].ID} {
+			if bytes.Contains(travel, []byte(key)) {
+				t.Error("private trip data exposed")
+			}
+		}
+		pay, err := os.ReadFile(filepath.Join(root, "data", "payments.yaml"))
+		if err != nil || !bytes.Contains(pay, []byte("test-pay")) || bytes.Contains(pay, []byte("test-secret")) {
+			t.Fatal("invalid contribution export", err)
+		}
+	}
 	allJSON, err := os.ReadFile(filepath.Join(snapshotPublic, "posts", "all.json"))
 	if err != nil {
 		t.Fatalf("snapshot all.json missing: %v", err)

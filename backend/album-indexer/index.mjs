@@ -205,6 +205,7 @@ async function indexAlbums(photosRoot, thumbsRoot, metadataRoot) {
 		}).catch(() => undefined) ?? {};
 		const date = photoDate(exif, previous?.date, publicPath, info.mtimeMs);
 		const photo = { ...previous };
+		if (!photo.publication && path.basename(relative).startsWith('fy_')) photo.publication = 'clean';
 		for (const field of derivedFields) delete photo[field];
 		Object.assign(photo, captureFields(exif, image), {
 			filename: path.basename(relative, path.extname(relative)),
@@ -213,7 +214,7 @@ async function indexAlbums(photosRoot, thumbsRoot, metadataRoot) {
 			variants: await thumbnails(thumbsRoot, relative, input, image, info.mtimeMs)
 		});
 		const description = exif.ImageDescription ?? exif.UserComment;
-		if (typeof description === 'string' && description && photo.description === undefined) {
+		if (!photo.publication && typeof description === 'string' && description && photo.description === undefined) {
 			photo.description = description;
 		}
 		const year = date.toZonedDateTimeISO('UTC').year;
@@ -263,8 +264,154 @@ try {
 	if (roots.some((root) => !root || !path.isAbsolute(root))) {
 		throw new Error('Album processing requires three absolute content roots');
 	}
-	await indexAlbums(...await Promise.all(roots.map((root) => directory(root))));
+	if (
+		process.argv[2] === '--public-copy' &&
+		(!process.env.FUYAO_PRIVATE_BUILD_COPY ||
+			roots.some(
+				(root, i) =>
+					root !==
+					path.join(
+						process.env.FUYAO_PRIVATE_BUILD_COPY,
+						'albums',
+						['photos', 'thumbnails', 'metadata'][i]
+					)
+			))
+	) {
+		throw new Error('A private build copy is required');
+	}
+	const directories = await Promise.all(roots.map((root) => directory(root)));
+	if (process.argv[2] === '--public-copy') await publicCopy(...directories);
+	else await indexAlbums(...directories);
 } catch (error) {
 	console.error(error instanceof Error ? error.message : String(error));
 	process.exitCode = 1;
+}
+
+// Only the frozen build tree reaches this path. A metadata-only change must
+// also apply to direct media URLs, not just the JSON read by the gallery.
+async function publicCopy(photosRoot, thumbsRoot, metadataRoot) {
+	const indexed = new Map();
+	const years = [];
+	const devices = new Map();
+	const documents = [];
+	let changed = false;
+	for (const name of await readdir(metadataRoot)) {
+		if (!yearFile.test(name)) continue;
+		const doc = await jsonFile(path.join(metadataRoot, name));
+		const entries = [];
+		for (const row of doc.photos) {
+			const policy =
+				row.publication ?? (path.basename(row.path).startsWith('fy_') ? 'clean' : undefined);
+			if (indexed.has(row.path)) throw new Error('Duplicate album path');
+			indexed.set(row.path, policy);
+			if (!policy) {
+				entries.push(row);
+				continue;
+			}
+			changed = true;
+			if (policy === 'hidden') continue;
+			if (!['clean', 'location', 'precise'].includes(policy))
+				throw new Error('Invalid photo visibility');
+			const allowed = [
+				'filename',
+				'path',
+				'date',
+				'width',
+				'height',
+				'variants',
+				'title',
+				'description',
+				'alt',
+				'make',
+				'model',
+				'lensModel',
+				'focalLength',
+				'focalLengthIn35mm',
+				'aperture',
+				'iso',
+				'exposureTime',
+				'exposureCompensation',
+				'exposureProgram',
+				'meteringMode',
+				'whiteBalance',
+				'flash',
+				'colorSpace',
+				'colorProfile'
+			];
+			if (policy !== 'clean') allowed.push('location');
+			if (policy === 'precise') allowed.push('gps', 'coordType', 'altitude', 'gpsDirection');
+			const photo = Object.fromEntries(
+				allowed.filter((key) => Object.hasOwn(row, key)).map((key) => [key, row[key]])
+			);
+			// The theme restores only the approved camera fields, never metadata
+			// from another photo with the same basename.
+			photo.publicCopy = true;
+			entries.push(photo);
+		}
+		documents.push([name, doc, entries]);
+	}
+	const variants = new Set();
+	let total = 0;
+	for (const [name, doc, entries] of documents) {
+		for (const photo of entries) {
+			for (const variant of photo.variants ?? []) variants.add(variant.path);
+			if (photo.make) {
+				if (!devices.has(photo.make)) devices.set(photo.make, new Set());
+				if (photo.model) devices.get(photo.make).add(photo.model);
+			}
+			total++;
+		}
+		if (!changed) continue;
+		if (!entries.length) {
+			await rm(path.join(metadataRoot, name));
+			continue;
+		}
+		years.push(Number(name.slice(0, 4)));
+		const output = { ...doc, photos: entries };
+		if (!entries.some((x) => x.filename === doc.cover)) delete output.cover;
+		await writeJSON(path.join(metadataRoot, name), output);
+	}
+	// Walk the actual copy, never write to a path supplied by metadata.
+	for (const relative of await photosIn(photosRoot)) {
+		const input = path.join(photosRoot, relative);
+		const key = relative.split(path.sep).join('/');
+		const policy = indexed.get(key);
+		if (policy === 'hidden' || (!indexed.has(key) && path.basename(relative).startsWith('fy_'))) {
+			await rm(input);
+			continue;
+		}
+		if (!policy) continue;
+		const image = sharp(input, { failOn: 'error' });
+		const info = await image.metadata();
+		if (
+			!['jpeg', 'webp', 'png'].includes(info.format) ||
+			info.pages > 1 ||
+			info.depth !== 'uchar' ||
+			info.gainMap
+		)
+			throw new Error('Convert this photo to a standard still image before publishing');
+		// Do not infer absence of location metadata from sharp.metadata().
+		// Decoders need not report all APP segments, PNG text or trailing data.
+		const render = image.autoOrient().keepIccProfile();
+		if (info.format === 'jpeg') render.jpeg({ quality: 98, chromaSubsampling: '4:4:4' });
+		if (info.format === 'png') render.png();
+		if (info.format === 'webp') render.webp({ lossless: true });
+		await atomicWrite(input, async (temp) => {
+			await render.toFile(temp);
+			const check = await sharp(temp).metadata();
+			if (check.exif || check.xmp || check.iptc) throw new Error('Unexpected metadata in public copy');
+		});
+	}
+	if (!changed) return;
+	for (const relative of await photosIn(thumbsRoot)) {
+		if (!variants.has(relative.split(path.sep).join('/'))) await rm(path.join(thumbsRoot, relative));
+	}
+	const indexPath = path.join(metadataRoot, 'index.json');
+	const index = await jsonFile(indexPath);
+	await writeJSON(indexPath, {
+		...index,
+		years: years.sort((a, b) => b - a),
+		totalPhotos: total,
+		devices: [...devices].map(([make, models]) => ({ make, models: [...models].sort() }))
+	});
 }

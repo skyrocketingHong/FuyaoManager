@@ -17,6 +17,7 @@ type TripArticle struct {
 }
 
 type tripPhoto struct {
+	IsCover   bool   `yaml:"isCover,omitempty"`
 	Filename  string `yaml:"filename"`
 	Date      string `yaml:"date"`
 	Title     string `yaml:"title,omitempty"`
@@ -107,6 +108,7 @@ func (s *Store) ProjectTrips(placeScope, albumScope uuid.UUID, raw []byte, root 
 		}
 		for _, id := range record.Photos {
 			if v, ok := photos[id]; ok {
+				v.IsCover = id == record.Cover
 				trip.Photos = append(trip.Photos, v)
 				if id == record.Cover {
 					trip.Cover = v.Filename

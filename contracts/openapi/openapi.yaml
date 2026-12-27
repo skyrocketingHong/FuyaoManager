@@ -8300,7 +8300,7 @@ components:
         filename: { type: string }
         publication: { type: string, enum: [hidden, clean, location, precise] }
         location: { type: string, maxLength: 160 }
-        colorSpace: { type: string }
+        colorSpace: { type: [string, number] }
         colorProfile: { type: string }
         path: { type: string }
         date: { type: string }

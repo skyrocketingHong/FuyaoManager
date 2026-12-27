@@ -3835,7 +3835,7 @@ export interface components {
             /** @enum {string} */
             publication?: "hidden" | "clean" | "location" | "precise";
             location?: string;
-            colorSpace?: string;
+            colorSpace?: string | number;
             colorProfile?: string;
             path: string;
             date?: string;

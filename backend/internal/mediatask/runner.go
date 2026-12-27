@@ -141,8 +141,30 @@ func (r *Runner) runAlbumIndex(ctx context.Context, task store.MediaTask) error 
 }
 
 func (r *Runner) indexerCommand(ctx context.Context, flags, env []string) *exec.Cmd {
-	cmd := exec.CommandContext(ctx, "node", append([]string{r.cfg.IndexerPath}, flags...)...)
-	cmd.Dir = filepath.Dir(r.cfg.IndexerPath)
+	return indexerCommand(ctx, r.cfg.IndexerPath, flags, env)
+}
+
+// PreparePublicAlbum is only called on the already copied, task-private tree.
+// Derivatives and filtered documents must never be written to the source.
+func PreparePublicAlbum(ctx context.Context, indexer, contentRoot string) error {
+	root := filepath.Join(contentRoot, "albums")
+	if _, err := os.Stat(root); err != nil {
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return err
+	}
+	return runCommand(indexerCommand(ctx, indexer, []string{"--public-copy"}, []string{
+		"FUYAO_PRIVATE_BUILD_COPY=" + contentRoot,
+		"FUYAO_ALBUM_PHOTOS_DIR=" + filepath.Join(root, "photos"),
+		"FUYAO_ALBUM_THUMBNAILS_DIR=" + filepath.Join(root, "thumbnails"),
+		"FUYAO_ALBUM_METADATA_DIR=" + filepath.Join(root, "metadata"),
+	}))
+}
+
+func indexerCommand(ctx context.Context, indexer string, flags, env []string) *exec.Cmd {
+	cmd := exec.CommandContext(ctx, "node", append([]string{indexer}, flags...)...)
+	cmd.Dir = filepath.Dir(indexer)
 	cmd.Env = append([]string{}, env...)
 	for _, name := range []string{"PATH", "HOME", "TMPDIR", "LANG", "NODE_OPTIONS"} {
 		if v, ok := os.LookupEnv(name); ok {
