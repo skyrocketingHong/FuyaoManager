@@ -202,11 +202,16 @@ func setupBuildsWith(t *testing.T, buildsRoot string, extra func(*Config, *testE
 	if err := runner.Start(context.Background()); err != nil {
 		t.Fatalf("start runner: %v", err)
 	}
+	// Frozen snapshot/artifact trees are read-only by design; let TempDir
+	// cleanup remove them by restoring write bits first. Register this first
+	// so the worker is finished removing its workspace before we walk it.
+	t.Cleanup(func() {
+		if err := buildrunner.MakeTreeWritable(buildsRoot); err != nil {
+			t.Errorf("prepare build cleanup: %v", err)
+		}
+	})
 	t.Cleanup(runner.Stop)
 	t.Cleanup(previews.Close)
-	// Frozen snapshot/artifact trees are read-only by design; let TempDir
-	// cleanup remove them by restoring write bits first.
-	t.Cleanup(func() { _ = buildrunner.MakeTreeWritable(buildsRoot) })
 	return env, runner, previews, buildsRoot
 }
 

@@ -397,6 +397,11 @@ func MakeTreeWritable(root string) error {
 			}
 			return err
 		}
+		// Dependency links point outside the temporary tree. Unlinking a
+		// symlink only requires write access to its parent, never its target.
+		if info.Mode()&os.ModeSymlink != 0 {
+			return nil
+		}
 		if info.IsDir() {
 			return os.Chmod(path, info.Mode().Perm()|0o700)
 		}
