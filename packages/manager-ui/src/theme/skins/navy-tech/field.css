@@ -1,7 +1,9 @@
+.tech-backdrop { display: none; }
+@scope ([data-ui-skin="navy-tech"]) to ([data-ui-skin]) {
 /* Ambient field, registration marks and a cropped instrument dial. All layers
    stay behind the workspace, with no input or per-frame canvas callbacks. */
 @media screen and (forced-colors: none) {
-  [data-ui-skin="navy-tech"] {
+  :scope {
     --tech-field:
       radial-gradient(ellipse 62% 48% at 50% -8%, var(--tech-halo), transparent),
       radial-gradient(ellipse 45% 60% at 98% 88%, var(--tech-wash), transparent),
@@ -10,16 +12,16 @@
       linear-gradient(to right, var(--tech-grid) 1px, transparent 1px),
       linear-gradient(to bottom, var(--tech-grid) 1px, transparent 1px);
   }
-  [data-ui-skin="navy-tech"] .app-shell { isolation: isolate; }
-  [data-ui-skin="navy-tech"] :is(.app-shell:not([data-background]), .auth-screen, .login-page) {
+  :scope .app-shell { isolation: isolate; }
+  :scope :is(.app-shell:not([data-background]), .auth-screen, .login-page) {
     background-image: var(--tech-field);
     background-position: center top, center, 0 0, 83px 51px, 24px 24px, 24px 24px;
     background-size: auto, auto, 48px 48px, 223px 173px, 48px 48px, 48px 48px;
   }
-  [data-ui-skin="navy-tech"] .shell-main > .workspace-surface > .shell-content {
+  :scope .shell-main > .workspace-surface > .shell-content {
     background-color: color-mix(in srgb, var(--content-surface) 70%, transparent);
   }
-  [data-ui-skin="navy-tech"] :is(.app-shell:not([data-background], [data-signals-paused]), .auth-screen, .login-page)::before {
+  :scope :is(.app-shell:not([data-background], [data-signals-paused]), .auth-screen, .login-page)::before {
     content: "";
     position: fixed;
     z-index: -1;
@@ -30,7 +32,7 @@
       radial-gradient(circle at 16% 96%, transparent 0 164px, var(--tech-hairline) 165px, transparent 166px 184px, var(--tech-grid) 185px, transparent 186px);
     opacity: .58;
   }
-  [data-ui-skin="navy-tech"] .app-shell:not([data-background], [data-signals-paused])::after {
+  :scope .app-shell:not([data-background], [data-signals-paused])::after {
     content: "";
     position: fixed;
     z-index: -1;
@@ -44,14 +46,14 @@
       repeating-conic-gradient(var(--tech-hairline) 0deg .55deg, transparent .6deg 4deg);
     mask-image: radial-gradient(closest-side, transparent 90%, black 91% 97%, transparent 98%);
   }
-  [data-ui-skin="navy-tech"] .sidebar-panel {
+  :scope .sidebar-panel {
     background-image: linear-gradient(180deg, var(--tech-wash), transparent 24% 74%, var(--tech-wash)),
       linear-gradient(180deg, transparent, var(--tech-hairline) 23% 78%, transparent);
     background-size: 100% 100%, 1px 100%;
     background-position: top, right;
     background-repeat: no-repeat;
   }
-  [data-ui-skin="navy-tech"] :is(.sidebar-selection, .sidebar-actions .sidebar-row[aria-current], .sidebar-navigation:not([data-selection-indicator]) .sidebar-link[aria-current="page"]) {
+  :scope :is(.sidebar-selection, .sidebar-actions .sidebar-row[aria-current], .sidebar-navigation:not([data-selection-indicator]) .sidebar-link[aria-current="page"]) {
     box-shadow: var(--navigation-indicator);
     background-image: linear-gradient(102deg, var(--tech-hairline), transparent 76%),
       repeating-linear-gradient(115deg, transparent 0 4px, var(--tech-hairline) 4px 6px);
@@ -59,11 +61,11 @@
     background-size: 100% 100%, 12px 12px;
     background-repeat: no-repeat;
   }
-  [data-ui-skin="navy-tech"] :is(.sidebar-link, .sidebar-row)[aria-current] {
+  :scope :is(.sidebar-link, .sidebar-row)[aria-current] {
     color: var(--primary);
     text-shadow: var(--tech-luminous);
   }
-  [data-ui-skin="navy-tech"] .topbar {
+  :scope .topbar {
     background-image: linear-gradient(90deg, transparent, var(--tech-hairline) 25%, transparent 45% 55%, var(--tech-hairline) 75%, transparent);
     background-size: 100% 1px;
     background-repeat: no-repeat;
@@ -71,14 +73,14 @@
   }
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  [data-ui-skin="navy-tech"] .shell-main > .workspace-surface > .shell-content { background-color: var(--content-surface); }
-  [data-ui-skin="navy-tech"] .app-shell::before, [data-ui-skin="navy-tech"] .app-shell::after { display: none; }
+  :scope .shell-main > .workspace-surface > .shell-content { background-color: var(--content-surface); }
+  :scope .app-shell::before, :scope .app-shell::after { display: none; }
 }
 
 /* A single, non-interactive field between the page ground and the content. */
-.tech-backdrop { display: none; }
+
 @media screen and (forced-colors: none) and (prefers-contrast: no-preference) {
-  [data-ui-skin="navy-tech"] :is(.app-shell:not([data-background]), [data-login-motion]) > .tech-backdrop {
+  :scope :is(.app-shell:not([data-background]), [data-login-motion]) > .tech-backdrop {
     display: block;
     position: fixed;
     inset: 0;
@@ -90,7 +92,7 @@
     user-select: none;
     contain: strict;
   }
-  [data-ui-skin="navy-tech"] [data-login-motion] > .tech-backdrop { z-index: 0; }
+  :scope [data-login-motion] > .tech-backdrop { z-index: 0; }
   .tech-backdrop > svg { width: 100%; height: 100%; }
   .tech-dots { opacity: .54; }
   .tech-orbit {
@@ -108,8 +110,8 @@
   [data-login-motion] .tech-orbit { left: 31%; top: 54%; }
   [data-login-motion]:has([data-form-side="left"]) .tech-orbit { left: 69%; }
   .tech-horizon, .tech-drift { display: none; }
-  :root[data-ui-effects="enhanced"]:not([data-tech-economy]) .tech-drift { display: inline; }
-  :root[data-ui-effects="enhanced"]:not([data-tech-economy]) .tech-horizon {
+  :scope[data-ui-effects="enhanced"]:not([data-tech-economy]) .tech-drift { display: inline; }
+  :scope[data-ui-effects="enhanced"]:not([data-tech-economy]) .tech-horizon {
     display: block;
     position: absolute;
     left: 0;
@@ -123,8 +125,9 @@
   }
 }
 @media (prefers-reduced-transparency: reduce) {
-  :root[data-ui-skin="navy-tech"] .tech-backdrop { visibility: hidden; }
+  :scope[data-ui-skin] .tech-backdrop { visibility: hidden; }
 }
 @media (max-width: 760px) {
   [data-login-motion] .tech-backdrop .tech-orbit { left: 50%; top: 22%; }
+}
 }

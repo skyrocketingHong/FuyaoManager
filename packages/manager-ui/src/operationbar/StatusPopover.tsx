@@ -41,7 +41,7 @@ function motionSuppressed(button: HTMLElement | null) {
   const root = button?.ownerDocument.documentElement;
   const skin = button?.closest<HTMLElement>("[data-ui-skin]");
   return root?.hasAttribute("data-tech-idle") || skin?.hasAttribute("data-ui-reduced-motion") ||
-    skin?.dataset.uiSkin === "navy-tech" && skin.dataset.uiEffects === "static";
+    skin?.hasAttribute("data-tech-idle") || skin?.dataset.uiEffects === "static";
 }
 
 function reducedMotion() {
@@ -150,8 +150,8 @@ export function StatusPopover({ open, onOpenChange, onRequestClose, onTriggerClo
     if (button && observer) {
       const root = button.ownerDocument.documentElement;
       observer.observe(root, { attributes: true, attributeFilter: ["data-tech-idle", "data-ui-reduced-motion", "data-ui-effects"] });
-      const preview = button.closest(".catalog-demo");
-      if (preview) observer.observe(preview, { attributes: true, attributeFilter: ["data-ui-effects", "data-ui-skin"] });
+      const preview = button.closest("[data-ui-skin]");
+      if (preview) observer.observe(preview, { attributes: true, attributeFilter: ["data-ui-effects", "data-ui-skin", "data-ui-reduced-motion", "data-tech-idle"] });
     }
     return () => { cancel(); observer?.disconnect(); preference?.removeEventListener?.("change", onPreference); };
   }, [cancel, presenting, trigger]);
@@ -348,7 +348,8 @@ export function StatusPopover({ open, onOpenChange, onRequestClose, onTriggerClo
     else changeOpen(next);
   }
   // 在跨域帧上方接住完整点击。按下时不转移焦点，也不让 Popover 提前在 mousedown 收起。
-  const region = trigger.current?.closest(".app-topbar-region");
+  const topbar = trigger.current?.closest(".app-topbar-region");
+  const region = topbar?.closest("[data-ui-skin]") === trigger.current?.closest("[data-ui-skin]") ? topbar : null;
   return <>
     {presenting && region && createPortal(<div className="status-popover-backdrop" aria-hidden="true"
       onPointerDown={(event) => { event.preventDefault(); event.stopPropagation(); }}

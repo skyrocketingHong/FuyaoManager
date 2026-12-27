@@ -1,5 +1,5 @@
-@import "../theme/skins/navy-tech/surfaces.css";
-:root {
+@import "../theme/skins.css";
+:where(:root, .ui-skin-scope) {
   --surface-corner-shape: superellipse(2);
   --surface-radius-sm: 6px;
   --surface-radius-md: 12px;

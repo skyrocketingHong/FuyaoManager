@@ -97,3 +97,9 @@ npm run pack    # clean build and versioned dist/manager-ui-<version>.tgz
 ## Provenance and license
 
 See [NOTICE.md](./NOTICE.md) and [licenses/](./licenses/) for upstream sources and third-party licenses. Package metadata uses `"license": "UNLICENSED"` and `"private": true` to prevent accidental npm registry publication. Icons shipped by hosts (Kubai, Simple Icons) and device-specific host layout shells are not part of this package.
+
+## Local skins and control ownership
+
+Import `PlatformTheme`, `SkinScope`, `platformThemeVariables` and `skinDefinition` from `manager-ui/theme`. Use one PlatformTheme per document. For comparisons or independent displays use `<SkinScope mode="light" variables={platformThemeVariables("light", accent, skin, null, effects)}>…</SkinScope>`. Popups belong to the trigger scope. Local previews never write user preferences. Use fixedMode, accents and effects from the edited skin to show settings.
+
+Controls own keyboard, focus and interaction semantics. The closest skin supplies materials and motion. Register visual exports in `theme/families.ts` and add catalog examples. Run `npm run ui:test` for exports and nesting. Review overlays, narrow layouts, contrast, reduced motion and forced colors visually.

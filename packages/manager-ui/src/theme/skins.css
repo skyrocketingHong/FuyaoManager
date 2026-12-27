@@ -1,0 +1,35 @@
+@import "./skins/navy-tech/surfaces.css";
+
+.ui-skin-scope {
+  position: relative;
+  min-inline-size: 0;
+  color: var(--foreground);
+  background-color: var(--background);
+  accent-color: var(--primary-fill);
+}
+.ui-skin-scope[data-ui-skin="standard"] {
+  --media-bg: initial;
+  --media-ink: initial;
+  --media-muted: initial;
+  --media-reading: initial;
+  --media-line: initial;
+  --media-heading: initial;
+  --media-chassis: initial;
+  --media-surface: initial;
+  --media-caution: initial;
+  --media-danger: initial;
+  --instrument-track: initial;
+  --instrument-hover: initial;
+  --instrument-disabled: initial;
+  --instrument-handle: initial;
+  --reading-flash: initial;
+  --panel-shadow: none;
+  --panel-highlight: transparent;
+  --navigation-indicator: none;
+  --presentation-grid: none;
+  --presentation-glow: none;
+  --workbench-guide: none;
+  --radius: 8px;
+  --radius-sm: 4px;
+  --radius-lg: 12px;
+}

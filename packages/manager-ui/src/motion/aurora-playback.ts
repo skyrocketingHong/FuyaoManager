@@ -26,9 +26,9 @@ export function mountAurora(canvas: HTMLCanvasElement) {
 
 	// The blur hides fine detail, so the canvas needs at most 720px on its
 	// long side (and never more than 0.75 of its size on screen).
-	const root = canvas.ownerDocument.documentElement;
+	const root = canvas.closest<HTMLElement>("[data-ui-skin]") ?? canvas.ownerDocument.documentElement;
 	const colors = () => {
-		if (root.dataset.uiSkin !== 'navy-tech') return;
+		if (!root.hasAttribute("data-ui-effects")) return;
 		const style = getComputedStyle(root);
 		return ['--primary-fill', '--primary-border', '--primary'].map(key => style.getPropertyValue(key).trim()) as [string, string, string];
 	};
@@ -42,7 +42,7 @@ export function mountAurora(canvas: HTMLCanvasElement) {
 		paint = createAuroraPainter(context!, next);
 		paint(elapsed / auroraCycleMs);
 	});
-	skinObserver.observe(root, { attributes: true, attributeFilter: ['data-ui-skin', 'style'] });
+	skinObserver.observe(root, { attributes: true, attributeFilter: ['data-ui-skin', 'data-ui-effects', 'style'] });
 	const observer = new ResizeObserver(([{ contentRect: { width, height } }]) => {
 		if (width === 0 || height === 0) {
 			paint = undefined;

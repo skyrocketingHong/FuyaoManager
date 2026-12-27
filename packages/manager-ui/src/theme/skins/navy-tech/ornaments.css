@@ -1,10 +1,11 @@
+@scope ([data-ui-skin="navy-tech"]) to ([data-ui-skin]) {
 /* The same vector masters are used by the shell, isolated pages and driver HTML.
    Masks follow the local theme. The control itself retains its full focus and hit box. */
 @media screen and (forced-colors: none) {
-  :where([data-ui-skin="navy-tech"]) :where(.standard-card-header, .ui-overlay-heading, .panel-heading, .platform-chart, .sidebar-group-heading) {
+  :where(:scope) :where(.standard-card-header, .ui-overlay-heading, .panel-heading, .platform-chart, .sidebar-group-heading) {
     position: relative;
   }
-  [data-ui-skin="navy-tech"] :is(.standard-card-header, .ui-overlay-heading, .panel-heading)::after {
+  :scope :is(.standard-card-header, .ui-overlay-heading, .panel-heading)::after {
     content: "";
     pointer-events: none;
     position: absolute;
@@ -14,12 +15,12 @@
     background: var(--tech-glint);
     mask: url("./svg/index.svg") right bottom / contain no-repeat;
   }
-  [data-ui-skin="navy-tech"] :is(.standard-card-header, .ui-overlay-heading, .panel-heading):focus-within::after {
+  :scope :is(.standard-card-header, .ui-overlay-heading, .panel-heading):focus-within::after {
     background: var(--primary);
     filter: drop-shadow(0 0 3px var(--tech-halo));
   }
-  [data-ui-skin="navy-tech"] .platform-chart::before,
-  [data-ui-skin="navy-tech"] .platform-chart::after {
+  :scope .platform-chart::before,
+  :scope .platform-chart::after {
     content: "";
     position: absolute;
     inset: 0;
@@ -27,20 +28,20 @@
     background: var(--tech-glint);
     mask: url("./svg/north.svg") left top / 42px 15px no-repeat, url("./svg/south.svg") right bottom / 42px 15px no-repeat;
   }
-  [data-ui-skin="navy-tech"] .platform-chart::after {
+  :scope .platform-chart::after {
     mask: url("./svg/scale.svg") center top / 35% 4px no-repeat;
     opacity: .55;
   }
-  [data-ui-skin="navy-tech"] .loading-state > .ant-spin { display: none; }
-  [data-ui-skin="navy-tech"] .loading-state::before {
+  :scope .loading-state > .ant-spin { display: none; }
+  :scope .loading-state::before {
     content: "";
     width: 40px;
     height: 40px;
     background: conic-gradient(var(--primary), var(--tech-hairline), var(--primary));
     mask: url("./svg/rotor.svg") center / contain no-repeat;
   }
-  [data-ui-skin="navy-tech"] .loading-state--section::before { width: 28px; height: 28px; }
-  [data-ui-skin="navy-tech"] .sidebar-group-heading::after {
+  :scope .loading-state--section::before { width: 28px; height: 28px; }
+  :scope .sidebar-group-heading::after {
     content: "";
     position: absolute;
     pointer-events: none;
@@ -50,10 +51,10 @@
     background: var(--tech-hairline);
     mask: url("./svg/scale.svg") right bottom / cover no-repeat;
   }
-  [data-ui-skin="navy-tech"] .skin-option[data-preview="navy-tech"] > svg {
+  :scope .skin-option[data-preview="navy-tech"] > svg {
     filter: drop-shadow(0 0 4px var(--tech-halo));
   }
-  [data-ui-skin="navy-tech"] :is(.auth-identity, .login-heading)::before {
+  :scope :is(.auth-identity, .login-heading)::before {
     content: "";
     display: inline-block;
     width: 32px;
@@ -63,8 +64,8 @@
     pointer-events: none;
     vertical-align: middle;
   }
-  [data-ui-skin="navy-tech"] :is(.auth-screen, .login-page) { isolation: isolate; }
-  [data-ui-skin="navy-tech"] :is(.auth-screen, .login-page)::after {
+  :scope :is(.auth-screen, .login-page) { isolation: isolate; }
+  :scope :is(.auth-screen, .login-page)::after {
     content: "";
     position: fixed;
     z-index: -1;
@@ -75,7 +76,7 @@
     mask: url("./svg/network.svg") left bottom 8% / min(52%, 690px) auto no-repeat,
       url("./svg/network.svg") right top 8% / min(38%, 520px) auto no-repeat;
   }
-  [data-ui-skin="navy-tech"] .status-tag:not(:empty)::before {
+  :scope .status-tag:not(:empty)::before {
     content: "";
     width: 10px;
     height: 10px;
@@ -83,13 +84,13 @@
     background: currentColor;
     mask: url("./svg/contact.svg") center / contain no-repeat;
   }
-  [data-ui-skin="navy-tech"] .ant-btn[data-action-button]:is(.ant-btn-variant-outlined, .ant-btn-variant-solid):not(.ant-btn-dangerous, .safety-action, .ant-btn-icon-only, .ant-btn-circle, .ant-btn-round, .ant-btn-compact-item, .ui-capsule-action, .status-trigger) {
+  :scope .ant-btn[data-action-button]:is(.ant-btn-variant-outlined, .ant-btn-variant-solid):not(.ant-btn-dangerous, .safety-action, .ant-btn-icon-only, .ant-btn-circle, .ant-btn-round, .ant-btn-compact-item, .ui-capsule-action, .status-trigger) {
     --key-light: var(--tech-glint);
     border-radius: 8px 3px;
     corner-shape: bevel;
   }
-  [data-ui-skin="navy-tech"] .ant-btn[data-action-button].ant-btn-variant-solid { --key-light: rgb(255 255 255 / 76%); }
-  [data-ui-skin="navy-tech"] .ant-btn[data-action-button]:is(.ant-btn-variant-outlined, .ant-btn-variant-solid):not(.ant-btn-dangerous, .safety-action, .ant-btn-icon-only, .ant-btn-circle, .ant-btn-round, .ant-btn-compact-item, .ui-capsule-action, .status-trigger, .ant-btn-loading, :disabled, [aria-disabled="true"])::after {
+  :scope .ant-btn[data-action-button].ant-btn-variant-solid { --key-light: rgb(255 255 255 / 76%); }
+  :scope .ant-btn[data-action-button]:is(.ant-btn-variant-outlined, .ant-btn-variant-solid):not(.ant-btn-dangerous, .safety-action, .ant-btn-icon-only, .ant-btn-circle, .ant-btn-round, .ant-btn-compact-item, .ui-capsule-action, .status-trigger, .ant-btn-loading, :disabled, [aria-disabled="true"])::after {
     content: "";
     position: absolute;
     pointer-events: none;
@@ -97,7 +98,8 @@
     background: var(--key-light);
     mask: url("./svg/key-in.svg") left top / 15px 9px no-repeat, url("./svg/key-out.svg") right bottom / 18px 7px no-repeat;
   }
-  [data-ui-skin="navy-tech"] .login-page .login-submit.ant-btn[data-action-button]:not(:disabled, [aria-disabled="true"])::after {
+  :scope .login-page .login-submit.ant-btn[data-action-button]:not(:disabled, [aria-disabled="true"])::after {
     mask: url("./svg/chevrons.svg") right 12px center / 17px 12px no-repeat;
   }
+}
 }

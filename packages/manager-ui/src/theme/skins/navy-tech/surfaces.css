@@ -1,16 +1,21 @@
+@import "./presentation.css";
+@import "./controls.css";
 @import "./field.css";
 @import "./instruments.css";
 @import "./ornaments.css";
 @import "./motion.css";
 
 /* Instrument rails and cut-corner highlights stay outside each control's hit area. */
-:is(:root, .catalog-demo)[data-ui-skin="navy-tech"] {
+:is(:root, .ui-skin-scope)[data-ui-skin="navy-tech"] {
   --radius-sm: var(--surface-radius-sm);
   --radius: var(--surface-radius-md);
   --radius-lg: var(--surface-radius-lg);
   --surface-radius-lg: 10px;
   --surface-radius-md: 8px;
   --surface-radius-sm: 4px;
+  --reading-flash: var(--tech-halo);
+  --presentation-glow: var(--tech-luminous);
+  --presentation-grid: radial-gradient(circle at top, var(--tech-wash), transparent 70%), radial-gradient(var(--tech-grid) 1px, transparent 1.25px);
   --tech-hairline: color-mix(in srgb, var(--primary) 30%, transparent);
   --tech-glint: color-mix(in srgb, var(--primary) 72%, transparent);
   --tech-grid: color-mix(in srgb, var(--grid) 22%, transparent);
@@ -46,18 +51,19 @@
   [data-ui-skin="navy-tech"] { --media-surface: var(--sidebar-bg); --panel-shadow: none; }
 }
 
-:is(:root[data-ui-skin="navy-tech"] :not(.catalog-demo *), .catalog-demo[data-ui-skin="navy-tech"] *).status-trigger-effects {
+@scope ([data-ui-skin="navy-tech"]) to ([data-ui-skin]) {
+:scope .status-trigger-effects {
   --capsule-beam-vivid: var(--capsule-effect-color, var(--good));
   --capsule-beam-head: color-mix(in srgb, var(--capsule-beam-vivid) 50%, white);
   --capsule-beam-halo-alpha: 30%;
   --capsule-progress-halo-alpha: 32%;
 }
-:is(:root[data-ui-skin="navy-tech"] :not(.catalog-demo *), .catalog-demo[data-ui-skin="navy-tech"] *).status-trigger-effects[data-progress-tone="info"] {
+:scope .status-trigger-effects[data-progress-tone="info"] {
   --capsule-progress-vivid: var(--status-info);
   --capsule-progress-head: var(--media-reading);
 }
 
-[data-ui-skin="navy-tech"] [data-login-motion] .login-aurora {
+:scope [data-login-motion] .login-aurora {
   --login-aurora-sky: var(--accent);
   --login-aurora-mist: color-mix(in srgb, var(--primary) 28%, var(--sidebar-bg));
   --login-aurora-horizon: var(--background);
@@ -66,7 +72,7 @@
 /* Keep the corner marks on the background. Clipping the panel itself would cut off
    menus, outlines and sticky headings, especially in nested workbench cards. */
 @media screen and (forced-colors: none) {
-  [data-ui-skin="navy-tech"] :is(.panel:not(.table-panel, .panel--media, .panel--map, .panel--control), .table-panel-content, .standard-card:not(.panel), .ui-overlay, .auth-card, .login-form-panel) {
+  :scope :is(.panel:not(.table-panel, .panel--media, .panel--map, .panel--control), .table-panel-content, .standard-card:not(.panel), .ui-overlay, .auth-card, .login-form-panel) {
     --edge: linear-gradient(var(--tech-glint), var(--tech-glint));
     --corner: linear-gradient(135deg, transparent 44%, var(--tech-glint) 45% 55%, transparent 56%);
     border-color: color-mix(in srgb, var(--primary) 13%, var(--border));
@@ -88,7 +94,7 @@
     background-repeat: no-repeat;
     background-clip: padding-box;
   }
-  [data-ui-skin="navy-tech"] :is(.standard-card-header, .panel-heading, .ui-overlay-heading) {
+  :scope :is(.standard-card-header, .panel-heading, .ui-overlay-heading) {
     background-image: linear-gradient(90deg, var(--tech-wash), transparent 68%),
       linear-gradient(90deg, var(--tech-glint), var(--tech-hairline) 32%, transparent 91%),
       repeating-linear-gradient(115deg, var(--tech-hairline) 0 3px, transparent 3px 6px);
@@ -96,12 +102,12 @@
     background-repeat: no-repeat;
     background-position: left top, left bottom, right 12px bottom;
   }
-  [data-ui-skin="navy-tech"] :is(.standard-card-title, .panel-heading > h2, .ui-overlay-heading > strong) {
+  :scope :is(.standard-card-title, .panel-heading > h2, .ui-overlay-heading > strong) {
     color: var(--tech-ink);
     text-shadow: var(--tech-luminous);
     letter-spacing: .025em;
   }
-  [data-ui-skin="navy-tech"] .standard-card-header::before {
+  :scope .standard-card-header::before {
     content: "";
     position: absolute;
     inset: 27% auto 27% 0;
@@ -110,16 +116,17 @@
     box-shadow: 0 0 9px var(--tech-glint);
     pointer-events: none;
   }
-  [data-ui-skin="navy-tech"] .standard-card-glass::before { z-index: 1; }
-  [data-ui-skin="navy-tech"] .login-page .login-form-panel {
+  :scope .standard-card-glass::before { z-index: 1; }
+  :scope .login-page .login-form-panel {
     box-sizing: border-box;
     padding: clamp(16px, 2vw, 30px);
     border: 1px solid var(--tech-hairline);
     border-radius: var(--surface-radius-lg);
     background-color: var(--media-surface);
   }
-  [data-ui-skin="navy-tech"] :is(.auth-identity h1, .login-heading h1) {
+  :scope :is(.auth-identity h1, .login-heading h1) {
     color: var(--tech-ink);
     text-shadow: 0 0 24px var(--tech-hairline);
   }
+}
 }

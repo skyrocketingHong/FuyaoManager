@@ -389,3 +389,9 @@ Interface copy, prompts and reports that the backend returns to the front end, d
 Leave one half-width space between Chinese characters and English words or numbers, as in `共 12 项` and `4 MiB`. Add no space around full-width punctuation, and keep `%` and `°` next to the number.
 
 [Ant Design Table](https://ant.design/components/table-cn) · [Ant Design Listy](https://ant.design/components/listy-cn) · [Ant Design Modal](https://ant.design/components/modal-cn) · [WCAG 2.2 Contrast](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html) · [WCAG 2.2 Dragging Movements](https://www.w3.org/WAI/WCAG22/Understanding/dragging-movements.html)
+
+## Local skins and control ownership
+
+Import `PlatformTheme`, `SkinScope`, `platformThemeVariables` and `skinDefinition` from `manager-ui/theme`. Use one PlatformTheme per document. For comparisons or independent displays use `<SkinScope mode="light" variables={platformThemeVariables("light", accent, skin, null, effects)}>…</SkinScope>`. Popups belong to the trigger scope. Local previews never write user preferences. Use fixedMode, accents and effects from the edited skin to show settings.
+
+Controls own keyboard, focus and interaction semantics. The closest skin supplies materials and motion. Register visual exports in `theme/families.ts` and add catalog examples. Run `npm run ui:test` for exports and nesting. Review overlays, narrow layouts, contrast, reduced motion and forced colors visually.

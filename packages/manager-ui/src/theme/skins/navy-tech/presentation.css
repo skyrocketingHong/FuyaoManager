@@ -1,0 +1,58 @@
+@media screen and (forced-colors: none) {
+  :is(:root, .ui-skin-scope)[data-ui-skin="navy-tech"] {
+    --capsule-face:
+      linear-gradient(110deg, var(--tech-wash), transparent 42%),
+      linear-gradient(180deg, var(--tech-wash), transparent 52%, rgb(0 7 23 / 18%));
+    --capsule-rim: inset 0 1px var(--tech-hairline), inset 0 -1px var(--tech-grid),
+      inset 0 0 9px var(--tech-wash), 0 0 6px var(--tech-wash);
+    --capsule-line: color-mix(in oklab, var(--primary) 38%, var(--control-border));
+    --capsule-ink: var(--primary);
+    --capsule-marks: block;
+    --capsule-icon-light: drop-shadow(0 0 4px var(--tech-hairline));
+    --capsule-split: linear-gradient(transparent, var(--primary) 50%, transparent);
+    --capsule-action: color-mix(in oklab, var(--canvas) 70%, var(--card));
+    --capsule-detail-line: color-mix(in oklab, var(--primary) 54%, var(--border));
+    --capsule-detail-glow: drop-shadow(0 0 8px var(--tech-halo));
+    --capsule-detail-edge: var(--tech-halo);
+    --capsule-hover: color-mix(in oklab, var(--primary) 13%, var(--surface-high));
+    --capsule-metal: linear-gradient(105deg, transparent 20%, var(--tech-hairline), transparent 80%);
+  }
+}
+@media screen and (forced-colors: none) and (prefers-reduced-motion: no-preference) {
+  :is(:root, .ui-skin-scope)[data-ui-skin="navy-tech"]:not([data-ui-reduced-motion])[data-ui-effects="enhanced"] {
+    --capsule-glint: capsule-glint 4.2s ease-in-out infinite;
+  }
+}
+@media screen and (forced-colors: none) and (prefers-reduced-motion: no-preference) {
+  :is(:root, .ui-skin-scope)[data-ui-skin="navy-tech"]:not([data-ui-reduced-motion]):is([data-ui-effects="standard"], [data-ui-effects="enhanced"]) {
+    --capsule-scan: capsule-scan .5s ease-in-out;
+  }
+}
+@media screen and (forced-colors: none) {
+  :is(:root, .ui-skin-scope)[data-ui-skin="navy-tech"] {
+    --masthead-height: 52px;
+    --masthead-type: clamp(1.375rem, 1rem + .95cqi, 2rem);
+    --masthead-space: .085em;
+    --masthead-wing-length: 42rem;
+    --masthead-rule: none;
+    --masthead-circuit: inline;
+    --masthead-plate: linear-gradient(to top, var(--tech-halo), var(--tech-wash) 42%, transparent);
+    --masthead-foot: linear-gradient(90deg, transparent, var(--primary) 20%, var(--tech-hairline) 32% 68%, var(--primary) 80%, transparent);
+    --masthead-shadow: 0 0 14px var(--tech-glint), 0 2px 2px var(--stage-bg);
+  }
+}
+@media screen and (forced-colors: none) and (prefers-reduced-motion: no-preference) {
+  :is(:root, .ui-skin-scope)[data-ui-skin="navy-tech"]:not([data-ui-reduced-motion]):is([data-ui-effects="light"], [data-ui-effects="standard"], [data-ui-effects="enhanced"]) {
+    --masthead-glow: masthead-breathe 5.7s ease-in-out infinite;
+  }
+}
+@media screen and (forced-colors: none) and (prefers-reduced-motion: no-preference) {
+  :is(:root, .ui-skin-scope)[data-ui-skin="navy-tech"]:not([data-ui-reduced-motion]):is([data-ui-effects="standard"], [data-ui-effects="enhanced"]) {
+    --masthead-signal: masthead-transmit 5.6s linear infinite reverse;
+  }
+}
+@media screen and (forced-colors: none) and (prefers-reduced-motion: no-preference) {
+  :is(:root, .ui-skin-scope)[data-ui-skin="navy-tech"]:not([data-ui-reduced-motion])[data-ui-effects="enhanced"] {
+    --masthead-return: masthead-transmit 7.2s linear infinite;
+  }
+}

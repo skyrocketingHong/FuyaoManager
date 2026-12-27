@@ -40,9 +40,9 @@ export function NumericReadout({ label, value, unit, valueChars }: NumericReadou
     const changed = !Object.is(previous.current, value);
     previous.current = value;
     if (!changed || value == null || !node?.animate ||
-        !node.closest(':root[data-ui-skin="navy-tech"]:not([data-ui-reduced-motion],[data-tech-idle])') ||
+        !node.closest("[data-ui-skin]")?.matches("[data-ui-effects]:not([data-ui-reduced-motion],[data-tech-idle])") ||
         !window.matchMedia?.("(prefers-reduced-motion: no-preference) and (forced-colors: none)").matches) return;
-    const pulse = node.animate([{ backgroundColor: "var(--tech-halo)" }, { backgroundColor: "transparent" }], 300);
+    const pulse = node.animate([{ backgroundColor: "var(--reading-flash, transparent)" }, { backgroundColor: "transparent" }], 300);
     return () => pulse.cancel();
   }, [value]);
   const [level, setLevel] = useState(0);

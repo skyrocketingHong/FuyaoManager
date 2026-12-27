@@ -1,4 +1,4 @@
-export { PlatformTheme, selectConfig } from "../theme/PlatformTheme";
+export { PlatformTheme, SkinScope, selectConfig } from "../theme/PlatformTheme";
 export {
 	platformThemeVariables,
 	moduleThemeVariables,
@@ -7,9 +7,9 @@ export {
 	readableColor,
 	DEFAULT_PLATFORM_ACCENT,
 	platformThemeVariableNames,
-	platformSkins,
+	platformSkins, skinDefinition,
 	techAccents, effectLevel, effectLevels
 } from "../theme/appearance";
-export { TechnologyBackdrop } from "../theme/skins/navy-tech/TechnologyBackdrop";
+export { TechnologyBackdrop } from "../theme/presentation";
 export type { EffectLevel, PlatformThemeMode, PlatformThemeVariables, PlatformSkin } from "../theme/appearance";
 export { controlTheme } from "../theme/controlTheme";

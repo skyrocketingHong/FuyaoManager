@@ -389,3 +389,9 @@ textarea.auto-grow-field {
 汉字与英文、数字之间留一个半角空格，如 `共 12 项`、`4 MiB`。全角标点前后不加空格，`%` 和 `°` 紧贴数字。
 
 [Ant Design Table](https://ant.design/components/table-cn) · [Ant Design Listy](https://ant.design/components/listy-cn) · [Ant Design Modal](https://ant.design/components/modal-cn) · [WCAG 2.2 对比度](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html) · [WCAG 2.2 拖拽操作](https://www.w3.org/WAI/WCAG22/Understanding/dragging-movements.html)
+
+## 局部皮肤与控件边界
+
+从 `manager-ui/theme` 引入 `PlatformTheme`、`SkinScope`、`platformThemeVariables` 和 `skinDefinition`。每个文档由一个 PlatformTheme 管理。并排预览或独立展示使用 `<SkinScope mode="light" variables={platformThemeVariables("light", accent, skin, null, effects)}>…</SkinScope>`。局部弹层跟随触发器，作用域不写入个人偏好。设置页根据待编辑皮肤的 fixedMode、accents 和 effects 展示选项。
+
+控件保留原有交互、键盘、焦点与回执语义。颜色和动效由共享包按最近的皮肤作用域提供。新增控件同步登记到 `theme/families.ts` 并补充组件展示。运行 `npm run ui:test` 检查导出和嵌套。另行人工核对弹层、窄屏、对比度、减少动态和强制配色。

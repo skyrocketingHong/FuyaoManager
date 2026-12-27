@@ -2,7 +2,7 @@ import { memo, useEffect, useMemo, useRef } from "react";
 import { Area, Column, Line } from "@ant-design/plots";
 import { theme } from "antd";
 import { Temporal } from "../core/time/temporal";
-import { techSeries, techChart, techChartEnter, techFill } from "../theme/skins/navy-tech/chart";
+import { skinRenderer } from "../theme/renderers";
 import "./chart.css";
 
 /** 时间轴接受带时区时间或 Unix 毫秒。点按展示顺序传入，null 和 segmentStart 可标记缺测。 */
@@ -84,9 +84,9 @@ export function chartSeriesColor(colors: readonly string[], index: number) {
 
 export function useChartColors() {
   const { token } = theme.useToken();
-  const tech = (token as typeof token & { managerSkin?: string }).managerSkin === "navy-tech";
-  return useMemo(() => tech ? techSeries(token.colorPrimaryText) : [token.colorPrimary, token.colorSuccess, token.colorWarning, token.purple, token.colorError, token.cyan],
-    [tech, token.colorPrimaryText, token.colorPrimary, token.colorSuccess, token.colorWarning, token.purple, token.colorError, token.cyan]);
+  const chart = skinRenderer("managerSkin" in token ? token.managerSkin : undefined).chart;
+  return useMemo(() => chart ? chart.series(token.colorPrimaryText) : [token.colorPrimary, token.colorSuccess, token.colorWarning, token.purple, token.colorError, token.cyan],
+    [chart, token.colorPrimaryText, token.colorPrimary, token.colorSuccess, token.colorWarning, token.purple, token.colorError, token.cyan]);
 }
 
 /** 按光标在横轴上的比例缩放，范围、步长和边界由调用方提供。 */
@@ -115,11 +115,13 @@ export const PlatformChart = memo(function PlatformChart({
 }: PlatformChartProps) {
   const { token } = theme.useToken();
   const colors = useChartColors();
-  const chartTheme = useMemo(() => techChart(token), [token]);
+  const chart = skinRenderer("managerSkin" in token ? token.managerSkin : undefined).chart;
+  const marks = chart?.marks(token);
+  const chartTheme = useMemo(() => chart?.theme(token), [token, chart]);
   const seriesColors = useMemo(() => series.map((line, i) => line.color ?? chartSeriesColor(colors, i)), [series, colors]);
-  const fill = useMemo(() => chartTheme && type !== "line"
-    ? techFill(new Map(series.map((line, i) => [line.id, seriesColors[i]])), type, token.colorBgContainer)
-    : undefined, [chartTheme, series, seriesColors, type, token.colorBgContainer]);
+  const fill = useMemo(() => chart && type !== "line"
+    ? chart.fill(new Map(series.map((line, i) => [line.id, seriesColors[i]])), type, token.colorBgContainer)
+    : undefined, [chart, series, seriesColors, type, token.colorBgContainer]);
   const container = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const node = container.current;
@@ -154,7 +156,7 @@ export const PlatformChart = memo(function PlatformChart({
   const Chart = charts[type];
   const motion = token.motion !== false && (token.motionBase !== 0 || token.motionUnit !== 0) &&
     typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: no-preference)").matches;
-  const animation = chartTheme ? { ...transition, enter: techChartEnter[type] } : transition;
+  const animation = chart ? { ...transition, enter: chart.enter[type] } : transition;
   const scaleLabel = relative ? "相对位置（%）" : series[0]?.unit;
   const categories = xAxis === "category";
   return <div className="platform-chart" role="group" aria-label={label} tabIndex={onZoom ? 0 : undefined}
@@ -171,11 +173,11 @@ export const PlatformChart = memo(function PlatformChart({
       scale={{ color: { domain: series.map(line => line.id), range: seriesColors },
         x: categories ? { type: "band" } : { type: "linear", tickCount: compact ? 3 : 6, ...(range && { domain: [range.from, range.until], nice: false }) },
         y: relative ? { domain: [0, 100], nice: false } : { nice: true, zero: type !== "line", tickCount: compact ? 3 : 6 } }}
-      {...(chartTheme && type === "column" && { style: { fill, radiusTopLeft: 3, radiusTopRight: 3 } })}
-      {...(chartTheme && type === "area" && { style: { fill, fillOpacity: .45 }, line: { style: { lineWidth: 2, shadowColor: token.colorPrimaryText, shadowBlur: 5 } } })}
+      {...(marks && type === "column" && { style: { fill, ...marks.column } })}
+      {...(marks && type === "area" && { style: { fill, ...marks.area }, line: { style: { lineWidth: 2, ...marks.line } } })}
       {...(type === "line" && {
-        style: { lineWidth: compact ? 1.8 : 2.4, lineJoin: "round", ...(chartTheme && !compact && { shadowBlur: 5, shadowColor: token.colorPrimaryText }) },
-        point: { size: data.length < 48 ? 2.8 : 1.1, style: chartTheme && data.length < 48 ? { lineWidth: 1, stroke: token.colorBgContainer, shadowBlur: 4, shadowColor: token.colorPrimaryText } : { lineWidth: 0 } },
+        style: { lineWidth: compact ? 1.8 : 2.4, lineJoin: "round", ...(marks && !compact && marks.line) },
+        point: { size: data.length < 48 ? 2.8 : 1.1, style: marks && data.length < 48 ? marks.point : { lineWidth: 0 } },
       })}
       axis={{ x: { ...(xAxis === "time" && { labelFormatter: (v: number) => axisTime.format(Number(v)) }),
           labelFill: token.colorTextSecondary, labelAutoHide: true },

@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, type CSSProperties, type ReactNode } from "react";
-import { TechnologyBackdrop } from "../theme/skins/navy-tech/TechnologyBackdrop";
+import { TechnologyBackdrop } from "../theme/presentation";
 import { theme } from "antd";
 import { LoginAurora } from "./LoginAurora";
 import { useReducedMotion } from "./useReducedMotion";

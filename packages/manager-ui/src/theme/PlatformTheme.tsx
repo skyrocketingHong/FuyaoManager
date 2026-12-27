@@ -1,5 +1,5 @@
 import { observeEntrances } from "../motion/entrances";
-import { useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useCallback, type CSSProperties, type ReactNode, type HTMLAttributes } from "react";
 import { ConfigProvider, type ConfigProviderProps } from "antd";
 import { useSelectHints } from "../components/selectHints";
 import { observeOverflowText } from "../components/textOverflow";
@@ -10,7 +10,10 @@ import { type PlatformThemeMode, type PlatformThemeVariables } from "./appearanc
 import { controlTheme, selectConfig } from "./controlTheme";
 export { selectConfig } from "./controlTheme";
 
-export function PlatformTheme({ mode, variables, cssVar = false, scrollOverflowText = false, locale = zhCN, modal, reducedMotion = false, extraVariables, children }: {
+import { skinDefinition } from "./skins";
+import { skinRenderer } from "./renderers";
+
+type ThemeProps = {
   mode: PlatformThemeMode;
   variables: PlatformThemeVariables;
   cssVar?: boolean;
@@ -20,39 +23,47 @@ export function PlatformTheme({ mode, variables, cssVar = false, scrollOverflowT
   reducedMotion?: boolean;
   extraVariables?: Record<string, string>;
   children: ReactNode;
-}) {
-  const tech = variables["--ui-skin"] === "navy-tech";
-  const intensity = tech ? variables["--ui-effects"] ?? "standard" : undefined;
-  const reduce = reducedMotion || intensity === "static";
-  useEffect(() => observeOverflowText(document.body, !scrollOverflowText), [scrollOverflowText]);
-  const config = useMemo(() => controlTheme(mode, variables, cssVar, reduce), [mode, variables, cssVar, reduce]);
-  useLayoutEffect(observeEntrances, []);
+};
+
+function useSkin({ mode, variables, cssVar = false, reducedMotion }: Pick<ThemeProps, "mode" | "variables" | "cssVar" | "reducedMotion">, local = false) {
+  const ref = useRef<HTMLDivElement>(null);
+  const skin = skinDefinition(variables["--ui-skin"]);
+  const intensity = skin.effects ? variables["--ui-effects"] ?? "standard" : undefined;
+  const scheme = skin.fixedMode ?? mode;
+  const reduce = !!reducedMotion || intensity === "static";
+  const config = useMemo(() => ({
+    ...controlTheme(scheme, variables, cssVar, reduce),
+    inherit: !local,
+  }), [scheme, variables, cssVar, reduce, local]);
   useEffect(() => {
-    if (!tech || reduce || intensity === "light" || !window.matchMedia?.("(hover: hover)").matches) return;
-    let pending = 0;
-    function track(event: PointerEvent) {
-      if (pending || event.pointerType !== "mouse" || !(event.target instanceof Element)) return;
-      const card = event.target.closest<HTMLElement>(".standard-card,.panel,.table-panel-content");
-      if (!card || document.documentElement.hasAttribute("data-tech-idle")) return;
-      pending = requestAnimationFrame(() => {
-        pending = 0;
-        const rect = card.getBoundingClientRect();
-        if (!rect.width || !rect.height) return;
-        card.style.setProperty("--tech-edge-x", (4 - 8 * (event.clientX - rect.left) / rect.width).toFixed(1) + "px");
-        card.style.setProperty("--tech-edge-y", (4 - 8 * (event.clientY - rect.top) / rect.height).toFixed(1) + "px");
-      });
-    }
-    document.addEventListener("pointermove", track, { passive: true });
-    return () => {
-      document.removeEventListener("pointermove", track);
-      if (pending) cancelAnimationFrame(pending);
-    };
-  }, [tech, reduce, intensity]);
+    if (reduce || intensity === "light") return;
+    const root = local ? ref.current : document.documentElement;
+    if (root) return skinRenderer(skin.id).trackEdges?.(root);
+  }, [skin.id, reduce, intensity, local]);
+  return { ref, scheme, reduce, intensity, skin: skin.id, config };
+}
+
+/** A local palette never publishes preferences or mutates the document root. */
+export function SkinScope({ children, className, mode, variables, reducedMotion, cssVar, ...props }:
+  Pick<ThemeProps, "mode" | "variables" | "reducedMotion" | "cssVar" | "children"> & Omit<HTMLAttributes<HTMLDivElement>, "style">) {
+  const { ref, scheme, reduce, intensity, skin, config } = useSkin({ mode, variables, reducedMotion, cssVar }, true);
+  const container = useCallback((trigger?: HTMLElement) =>
+    trigger?.closest<HTMLElement>("[data-ui-skin]") ?? ref.current ?? document.body, []);
+  return <div {...props} ref={ref} className={["ui-skin-scope", scheme, className].filter(Boolean).join(" ")}
+    data-ui-skin={skin} data-ui-effects={intensity} data-ui-reduced-motion={reduce ? "" : undefined}
+    style={{ ...variables, colorScheme: scheme } as CSSProperties}>
+    <ConfigProvider theme={config} select={selectConfig} getPopupContainer={container}>{children}{useSelectHints(ref)}</ConfigProvider>
+  </div>;
+}
+
+export function PlatformTheme(props: ThemeProps) {
+  const { variables, scrollOverflowText, locale = zhCN, modal, extraVariables, children } = props;
+  const { scheme, reduce, intensity, skin, config } = useSkin(props);
+  useEffect(() => observeOverflowText(document.body, !scrollOverflowText), [scrollOverflowText]);
+  useLayoutEffect(observeEntrances, []);
   const owned = useRef(new Set<string>());
   useLayoutEffect(() => {
     const root = document.documentElement;
-    const skin = variables["--ui-skin"] === "navy-tech" ? "navy-tech" : "standard";
-    const scheme = skin === "navy-tech" ? "dark" : mode;
     root.classList.toggle("dark", scheme === "dark");
     root.style.colorScheme = scheme;
     if (root.dataset.uiSkin !== skin) root.dataset.uiSkin = skin;
@@ -65,6 +76,6 @@ export function PlatformTheme({ mode, variables, cssVar = false, scrollOverflowT
     for (const [name, value] of Object.entries(next)) {
       if (root.style.getPropertyValue(name) !== value) root.style.setProperty(name, value);
     }
-  }, [mode, variables, extraVariables, reduce, intensity]);
+  }, [scheme, skin, variables, extraVariables, reduce, intensity]);
   return <ConfigProvider select={selectConfig} locale={locale} theme={config} modal={modal}>{children}{useSelectHints()}</ConfigProvider>;
 }

@@ -17,24 +17,6 @@
   --capsule-metal: none;
 }
 @media screen and (forced-colors: none) {
-  [data-ui-skin="navy-tech"] {
-    --capsule-face:
-      linear-gradient(110deg, var(--tech-wash), transparent 42%),
-      linear-gradient(180deg, var(--tech-wash), transparent 52%, rgb(0 7 23 / 18%));
-    --capsule-rim: inset 0 1px var(--tech-hairline), inset 0 -1px var(--tech-grid),
-      inset 0 0 9px var(--tech-wash), 0 0 6px var(--tech-wash);
-    --capsule-line: color-mix(in oklab, var(--primary) 38%, var(--control-border));
-    --capsule-ink: var(--primary);
-    --capsule-marks: block;
-    --capsule-icon-light: drop-shadow(0 0 4px var(--tech-hairline));
-    --capsule-split: linear-gradient(transparent, var(--primary) 50%, transparent);
-    --capsule-action: color-mix(in oklab, var(--canvas) 70%, var(--card));
-    --capsule-detail-line: color-mix(in oklab, var(--primary) 54%, var(--border));
-    --capsule-detail-glow: drop-shadow(0 0 8px var(--tech-halo));
-    --capsule-detail-edge: var(--tech-halo);
-    --capsule-hover: color-mix(in oklab, var(--primary) 13%, var(--surface-high));
-    --capsule-metal: linear-gradient(105deg, transparent 20%, var(--tech-hairline), transparent 80%);
-  }
 
   /* One rim per object. The outer capsule carries grouped controls. */
   [data-ui-skin] .status-capsule:not([data-status-popover-attachment]),
@@ -138,11 +120,9 @@
 }
 @keyframes capsule-glint { 50% { opacity: 1; filter: drop-shadow(0 0 2px currentColor); } }
 @media screen and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  [data-ui-skin="navy-tech"][data-ui-effects="enhanced"] {
-    --capsule-glint: capsule-glint 4.2s ease-in-out infinite;
-  }
-  :root[data-ui-reduced-motion] { --capsule-glint: none; }
-  :root:not([data-tech-idle], [data-tech-economy]) {
+  [data-ui-skin][data-ui-reduced-motion] { --capsule-glint: none; }
+  @scope ([data-ui-skin]) to ([data-ui-skin]) {
+  :scope:not([data-tech-idle], [data-tech-economy]) {
     & .status-capsule:not([data-status-popover-attachment])::before,
     & .status-trigger-anchor > .status-trigger:not(:disabled, [aria-disabled="true"], [data-status-popover-attachment])::after {
       animation: var(--capsule-glint, none);
@@ -151,9 +131,7 @@
       animation: var(--capsule-scan, none);
     }
   }
-  [data-ui-skin] { --capsule-scan: none; }
-  [data-ui-skin="navy-tech"]:is([data-ui-effects="standard"], [data-ui-effects="enhanced"]) {
-    --capsule-scan: capsule-scan .5s ease-in-out;
   }
-  :root[data-ui-reduced-motion] { --capsule-scan: none; }
+  [data-ui-skin] { --capsule-scan: none; }
+  [data-ui-skin][data-ui-reduced-motion] { --capsule-scan: none; }
 }

@@ -19,7 +19,7 @@ export const TechnologyBackdrop = memo(function TechnologyBackdrop() {
   useEffect(() => {
     const node = field.current;
     if (!active || !node) return;
-    const root = document.documentElement;
+    const root = node.closest<HTMLElement>("[data-ui-skin]") ?? document.documentElement;
     const shell = node.parentElement!;
     const sync = () => {
       root.toggleAttribute("data-tech-idle", document.hidden || shell.hasAttribute("data-signals-paused")

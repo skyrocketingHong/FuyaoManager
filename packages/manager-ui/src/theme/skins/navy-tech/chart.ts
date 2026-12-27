@@ -11,7 +11,6 @@ export function techSeries(primary: string) {
 }
 
 export function techChart(token: GlobalToken & { managerSkin?: string }) {
-  if (token.managerSkin !== "navy-tech") return;
   return {
     type: "dark", viewFill: "transparent", plotFill: "transparent",
     tooltip: { crosshairsStroke: token.colorPrimaryText, crosshairsStrokeOpacity: .65, crosshairsLineWidth: 1,
@@ -45,4 +44,13 @@ export function techFill(colors: ReadonlyMap<string, string>, type: "column" | "
       : `linear-gradient(180deg, ${color} 0%, ${background} 100%)`);
   }
   return (datum: { curve: string }) => fills.get(datum.curve);
+}
+
+export function chartMarks(token: GlobalToken) {
+  return {
+    column: { radiusTopLeft: 3, radiusTopRight: 3 },
+    area: { fillOpacity: .45 },
+    line: { shadowColor: token.colorPrimaryText, shadowBlur: 5 },
+    point: { lineWidth: 1, stroke: token.colorBgContainer, shadowBlur: 4, shadowColor: token.colorPrimaryText },
+  };
 }

@@ -98,3 +98,9 @@ npm run pack    # 干净构建并生成 dist/manager-ui-<版本>.tgz
 ## 来源与许可证
 
 来源说明与第三方许可证见 [NOTICE.md](./NOTICE.md) 和 [licenses/](./licenses/)。包清单保留 `"license": "UNLICENSED"`、`"private": true`，防止误发到 npm registry。宿主图标集（Kubai、Simple Icons）与宿主专属外壳组件不包含在本包内。
+
+## 局部皮肤与控件边界
+
+从 `manager-ui/theme` 引入 `PlatformTheme`、`SkinScope`、`platformThemeVariables` 和 `skinDefinition`。每个文档由一个 PlatformTheme 管理。并排预览或独立展示使用 `<SkinScope mode="light" variables={platformThemeVariables("light", accent, skin, null, effects)}>…</SkinScope>`。局部弹层跟随触发器，作用域不写入个人偏好。设置页根据待编辑皮肤的 fixedMode、accents 和 effects 展示选项。
+
+控件保留原有交互、键盘、焦点与回执语义。颜色和动效由共享包按最近的皮肤作用域提供。新增控件同步登记到 `theme/families.ts` 并补充组件展示。运行 `npm run ui:test` 检查导出和嵌套。另行人工核对弹层、窄屏、对比度、减少动态和强制配色。

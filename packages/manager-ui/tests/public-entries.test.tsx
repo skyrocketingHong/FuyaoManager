@@ -171,3 +171,41 @@ it("preserves the live trigger, progress arc and focus when the skin and its mot
 	}
 	view.unmount();
 });
+
+it("isolates nested palettes, popups and live DOM state in both directions", async () => {
+  const { SkinScope } = theme;
+  const preview = (outer: theme.PlatformSkin, inner: theme.PlatformSkin, level: theme.EffectLevel) =>
+    <PlatformTheme mode="light" variables={platformThemeVariables("light", undefined, outer)}>
+      <SkinScope mode="light" variables={platformThemeVariables("light", undefined, inner, null, level)}>
+        <root.Input defaultValue="巡检点位" />
+        <div data-scroll=""><table><tbody><tr><td>72</td></tr></tbody></table></div>
+        <video /><canvas /><iframe title="isolated" />
+        <root.ThemeRail />
+        <root.Popover open content="局部浮层"><span>触发</span></root.Popover>
+      </SkinScope>
+    </PlatformTheme>;
+  const view = render(preview("navy-tech", "standard", "static"));
+  const field = view.getByRole("textbox") as HTMLInputElement;
+  const scope = field.closest<HTMLElement>("[data-ui-skin]")!;
+  expect(scope.dataset.uiSkin).toBe("standard");
+  expect(scope.style.colorScheme).toBe("light");
+  expect(scope.querySelector(".theme-rail")).toBeNull();
+  expect((await view.findByText("局部浮层")).closest("[data-ui-skin]")).toBe(scope);
+  const nodes = Array.from(scope.querySelectorAll("video, canvas, iframe, tr, [data-scroll]"));
+  const scroll = scope.querySelector("[data-scroll]")!;
+  scroll.scrollTop = 16;
+  field.focus();
+  field.setSelectionRange(1, 3);
+  for (const level of theme.effectLevels) {
+    view.rerender(preview("standard", "navy-tech", level));
+    expect(document.documentElement.dataset.uiSkin).toBe("standard");
+    expect(scope.dataset.uiEffects).toBe(level);
+    expect(scope.querySelector(".theme-rail")).not.toBeNull();
+    expect(scope.hasAttribute("data-ui-reduced-motion")).toBe(level === "static");
+    expect(document.activeElement).toBe(field);
+    expect([field.value, field.selectionStart, field.selectionEnd]).toEqual(["巡检点位", 1, 3]);
+    expect(scroll.scrollTop).toBe(16);
+    expect(nodes.every(node => scope.contains(node))).toBe(true);
+  }
+  view.unmount();
+});

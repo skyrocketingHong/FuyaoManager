@@ -255,10 +255,10 @@ function createOverlayCanvas(): HTMLCanvasElement {
 
 export function createLoginWaveEngine<S extends WaveStyle, F extends Front, P extends Particle>(kit: WaveKit<S, F, P>) {
   const { WaveRenderer, defaultStyle, duration, makeParticles, newFront, particleAt, rimLumps, smooth, snapshot, waveFront } = kit;
-  function createLoginWaveStyle(scale: number): S {
+  function createLoginWaveStyle(scale: number, scope?: HTMLElement | null): S {
     const style = defaultStyle("vertical");
-    const root = typeof document === "undefined" ? null : document.documentElement;
-    const color = root?.dataset.uiSkin === "navy-tech" ? getComputedStyle(root).getPropertyValue("--primary").trim() : "";
+    const root = typeof document === "undefined" ? null : scope ?? document.documentElement;
+    const color = root?.hasAttribute("data-ui-effects") ? getComputedStyle(root).getPropertyValue("--primary").trim() : "";
     const tint = /^#[a-f0-9]{6}$/i.test(color) ? parseInt(color.slice(1), 16) : undefined;
     const rootScale = Math.sqrt(Math.max(scale, 0.25));
     return {
@@ -460,7 +460,7 @@ export function createLoginWaveEngine<S extends WaveStyle, F extends Front, P ex
       geom = computeLoginWaveViewport(width, height, window.devicePixelRatio || 1, renderer.maxTextureSize);
       canvas.width = geom.canvasWidth;
       canvas.height = geom.canvasHeight;
-      style = createLoginWaveStyle(geom.scale);
+      style = createLoginWaveStyle(geom.scale, host.closest<HTMLElement>("[data-ui-skin]"));
       sourcePt = scaleRectToViewport(wave.source, wave.viewportWidth, wave.viewportHeight, geom.vw, geom.vh);
       focusPt = scalePointToViewport(wave.focus, wave.viewportWidth, wave.viewportHeight, geom.vw, geom.vh);
       milestones = computeWaveMilestones(sourcePt, geom.vw, geom.vh, style, focusPt);

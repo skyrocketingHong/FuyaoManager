@@ -1,12 +1,12 @@
 import { Tooltip } from "antd";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type RefObject } from "react";
 
 const choice = ".ant-select-item-option,.ant-select-single .ant-select-content,.ant-select-selection-item";
 const parts = ".option-label > span:first-child,.option-label-secondary,.option-item-primary,.option-item-secondary,.option-item-description,.ant-select-item-option-content,.ant-select-placeholder,.ant-select-selection-item-content";
 
 // Ant owns the option nodes (including recycled rows) and keeps keyboard focus on the input.
 // Anchor one hint to the active label. Never read the input value or change selection.
-export function useSelectHints() {
+export function useSelectHints(scope?: RefObject<HTMLElement | null>) {
   const [hint, setHint] = useState<{ row: HTMLElement; text: string; rect: DOMRect; font: string; rtl: boolean }>();
   useEffect(() => {
     if (!hint) return;
@@ -39,7 +39,7 @@ export function useSelectHints() {
     }
     function request(row: HTMLElement | undefined, mode: "touch" | "focus" | "hover") {
       close();
-      if (!row) return;
+      if (!row || row.closest(".ui-skin-scope") !== (scope?.current ?? null)) return;
       const full = row.querySelector<HTMLElement>("[data-choice-full]")?.dataset.choiceFull;
       const fields = [...row.querySelectorAll(".option-item-primary,.option-item-secondary,.option-item-status,.option-item-description")];
       const text = full ?? (fields.length ? fields.map(field => field.textContent).join(" ") : row.textContent?.trim());
@@ -105,7 +105,7 @@ export function useSelectHints() {
     document.addEventListener("scroll", close, options);
     window.addEventListener("resize", close, options);
     return () => { controller.abort(); clearTimeout(timer); cancelAnimationFrame(frame); };
-  }, []);
+  }, [scope]);
   if (!hint) return null;
   const { rect, text, font, rtl } = hint;
   return <Tooltip open fresh trigger={[]} placement={rtl ? "topRight" : "topLeft"} motion={{ motionName: "" }}

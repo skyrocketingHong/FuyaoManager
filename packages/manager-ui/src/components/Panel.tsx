@@ -92,7 +92,7 @@ function usePanelRows<T extends HTMLElement>(hasHeading: boolean, snapRows = tru
   useLayoutEffect(() => {
     const card = ref.current;
     if (!card || typeof ResizeObserver === "undefined") return;
-    const body = card.querySelector<HTMLElement>(":scope > .ant-card-body, :scope > .table-panel-content");
+    const body = card.querySelector<HTMLElement>(":scope > .panel-card-body, :scope > .table-panel-content");
     if (!body) return;
     if (!hasHeading) {
       body.style.removeProperty("--panel-heading-block");

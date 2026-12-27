@@ -45,6 +45,10 @@ type StandardCardProps = Omit<CardProps, "title" | "extra" | "actions" | "loadin
 export function StandardCard({ title, actions, tags, version, children, className, footerActions, flush, loading, loadingLabel, ref, ...props }: StandardCardProps) {
   const titleId = useId();
   return <Card {...props} ref={ref} className={["standard-card", loading && "standard-card--loading", className].filter(Boolean).join(" ")}
+    classNames={context => {
+      const slots = typeof props.classNames === "function" ? props.classNames(context) : props.classNames;
+      return { ...slots, body: ["panel-card-body", slots?.body].filter(Boolean).join(" ") };
+    }}
     actions={footerActions} aria-labelledby={props["aria-labelledby"] ?? (title && !props["aria-label"] ? titleId : undefined)}>
     <StandardCardHeader title={title} actions={actions} tags={tags} version={version} titleId={titleId} />
     {loading ? <CardLoading label={loadingLabel} /> :

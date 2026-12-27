@@ -1,4 +1,5 @@
-import { techControls } from "./skins/navy-tech/controls";
+import { skinRenderer } from "./renderers";
+import { skinDefinition } from "./skins";
 import { theme, type ConfigProviderProps, type ThemeConfig } from "antd";
 import { mixColor, type PlatformThemeMode, type PlatformThemeVariables } from "./appearance";
 
@@ -49,10 +50,9 @@ export const selectConfig: ConfigProviderProps["select"] = {
 };
 
 export function controlTheme(mode: PlatformThemeMode, v: PlatformThemeVariables, cssVar: boolean,
-  reducedMotion = v["--ui-skin"] === "navy-tech" && v["--ui-effects"] === "static"): ThemeConfig {
+  reducedMotion = skinDefinition(v["--ui-skin"]).effects && v["--ui-effects"] === "static"): ThemeConfig {
   const primary = v["--primary-fill"], selected = v["--accent"], text = v["--primary"];
-  const tech = v["--ui-skin"] === "navy-tech";
-  const skin = tech ? techControls(v) : undefined;
+  const skin = skinRenderer(v["--ui-skin"]).controls?.(v);
   return {
     algorithm: skin?.algorithm ?? (mode === "dark" ? theme.darkAlgorithm : theme.defaultAlgorithm),
     cssVar: cssVar ? {} : undefined,
@@ -102,6 +102,11 @@ export function controlTheme(mode: PlatformThemeMode, v: PlatformThemeVariables,
       fontFamily,
     },
     components: {
+      Slider: {
+        railBg: mode === "dark" ? "#465263" : "#d7dfe9", railHoverBg: mode === "dark" ? "#526074" : "#cad5e3",
+        trackBg: text, trackHoverBg: v["--primary-border"], handleColor: text, handleActiveColor: v["--primary-border"],
+        trackBgDisabled: mode === "dark" ? "#78869b" : "#8e9bae", handleColorDisabled: mode === "dark" ? "#a3afbf" : "#68788e",
+      },
       Layout: { bodyBg: v["--background"], headerBg: v["--card"], siderBg: v["--sidebar-bg"], lightSiderBg: v["--sidebar-bg"] },
       Menu: { itemBg: v["--sidebar-bg"], subMenuItemBg: v["--sidebar-bg"], itemSelectedBg: selected, itemSelectedColor: text, itemHoverBg: v["--muted"] },
       ...skin?.components,
