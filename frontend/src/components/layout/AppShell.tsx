@@ -27,6 +27,7 @@ import {
 	siteNavGroups,
 	platformNavGroups
 } from '../../lib/navigation/index';
+import { TechnologyBackdrop } from 'manager-ui/theme';
 import { PageHeaderProvider } from 'manager-ui/forms';
 import { CaddyIcon } from 'manager-ui/indicators';
 import type { SidebarNavGroup, SidebarNavItem } from './SidebarNav';
@@ -219,6 +220,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
 				{t('app.skipWorkspace')}
 			</a>
 			<Layout className="app-shell" data-sidebar={sidebarMode} data-sidebar-overlay={showingOverlay ? '' : undefined}>
+				<TechnologyBackdrop />
 				<Sidebar
 					id={sidebarId}
 					mode={sidebarMode}

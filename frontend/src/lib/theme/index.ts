@@ -1,10 +1,11 @@
-import type { PlatformSkin } from 'manager-ui/theme';
+import { effectLevel, type EffectLevel, type PlatformSkin } from 'manager-ui/theme';
 export type ThemeMode = 'light' | 'dark' | 'system';
 export interface AppearancePreferences {
 	mode: ThemeMode;
 	skin?: PlatformSkin;
 	businessMode?: ThemeMode;
 	skinAccent?: string;
+	effects?: EffectLevel;
 	accent: string;
 	/** Personal tint mixed into the content surface; null follows the theme. */
 	contentBackground: string | null;
@@ -56,6 +57,7 @@ export function normalizeAppearance(value: unknown): AppearancePreferences {
 	const businessMode = validMode(input.businessMode) ?? validMode(input.mode) ?? defaultAppearance.mode;
 	const tech = input.skin === 'navy-tech';
 	return {
+		...(input.effects !== undefined && { effects: effectLevel(input.effects) }),
 		...(tech && { skin: input.skin, businessMode }),
 		...(typeof input.skinAccent === 'string' && /^#[\da-f]{6}$/i.test(input.skinAccent) && { skinAccent: input.skinAccent.toLowerCase() }),
 		mode: tech ? 'dark' : businessMode,
@@ -146,6 +148,7 @@ export function setAppearance(patch: Partial<AppearancePreferences>): void {
 				skin: state.skin,
 				businessMode: state.businessMode,
 				skinAccent: state.skinAccent,
+				effects: state.effects,
 				accent: state.accent,
 				contentBackground: state.contentBackground,
 				opacity: state.opacity,
@@ -158,7 +161,7 @@ export function setAppearance(patch: Partial<AppearancePreferences>): void {
 	emit();
 }
 export function resetAppearance(): void {
-	setAppearance({ ...defaultAppearance, skin: undefined, skinAccent: undefined, businessMode: undefined });
+	setAppearance({ ...defaultAppearance, skin: undefined, skinAccent: undefined, effects: undefined, businessMode: undefined });
 }
 export function toggleTheme(): void {
 	if (state.skin !== 'navy-tech') setAppearance({ mode: state.dark ? 'light' : 'dark' });

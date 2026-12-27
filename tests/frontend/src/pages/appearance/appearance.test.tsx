@@ -274,6 +274,9 @@ it('applies the real mode and palette controls to both antd and CSS and resets t
 	expect(JSON.parse(localStorage.getItem(appearanceStorageKey)!)).toMatchObject({ skin: 'navy-tech', mode: 'dark', businessMode: 'light' });
 	expect((controls.getByRole('radio', { name: 'Dark' }) as HTMLInputElement).checked).toBe(true);
 	expect((controls.getByRole('radio', { name: 'Light' }) as HTMLInputElement).disabled).toBe(true);
+	fireEvent.click(controls.getByRole('radio', { name: 'Enhanced' }));
+	expect(themeSnapshot().effects).toBe('enhanced');
+	expect(document.documentElement.dataset.uiEffects).toBe('enhanced');
 	act(() => { toggleTheme(); setAppearance({ mode: 'system' }); });
 	expect(themeSnapshot().mode).toBe('dark');
 	expect(document.documentElement.style.getPropertyValue('--card')).toBe('#0b213e');

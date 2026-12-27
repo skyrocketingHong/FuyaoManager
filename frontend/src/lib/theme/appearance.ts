@@ -1,13 +1,13 @@
 import {
-	controlTheme, mixColor, platformThemeVariables, type PlatformSkin, type PlatformThemeMode
+	controlTheme, mixColor, platformThemeVariables, type EffectLevel, type PlatformSkin, type PlatformThemeMode
 } from 'manager-ui/theme';
 
 export { contrastRatio, mixColor, readableColor } from 'manager-ui/theme';
 
 export function appearanceTheme(
-	mode: PlatformThemeMode, accent?: string, contentBackground: string | null = null, skin?: PlatformSkin
+	mode: PlatformThemeMode, accent?: string, contentBackground: string | null = null, skin?: PlatformSkin, effects?: EffectLevel
 ) {
-	const palette = platformThemeVariables(mode, accent, skin, contentBackground);
+	const palette = platformThemeVariables(mode, accent, skin, contentBackground, effects);
 	const tint = contentBackground && /^#[\da-f]{6}$/i.test(contentBackground) ? contentBackground : null;
 	const variables: Record<string, string> & typeof palette = {
 		...palette,

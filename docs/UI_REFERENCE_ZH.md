@@ -48,7 +48,7 @@ API 参考页使用折叠列表，展开的接口可通过 URL 分享。详情�
 
 并列属性用 `InlineMeta`，说明和状态用 `MetaStack`，确认框的动作与对象用 `DialogTitle`，下拉项和选中值分别用 `OptionItem` 与 `OptionLabel`。整页状态放页头，单卡状态放卡头，同一状态只显示一次。
 
-登录与绑定页调用 `manager-ui` 的 7.2 秒极光、整段标题和宣传语入场。认证成功后，从点击位置或键盘选中的按钮中心展开全屏波纹。只采集排除输入、身份和告警后的登录画面。工作区按同一波前实时合成，不采集页面和隔离帧。暂停、减少动态、强制配色或后台时跳过。WebGL 2 不可用时跳过或短暂淡出。随包保留 [distortion-waves 的 MIT 许可](../frontend/public/licenses/distortion-waves.txt)。
+登录与绑定页调用 `manager-ui` 的 7.2 秒极光、整段标题和宣传语入场。认证成功后，从点击位置或键盘选中的按钮中心展开全屏波纹。只采集排除输入、身份和告警后的登录画面。浏览器按视口坐标对工作区和隔离帧实时折射，波峰经过后轻微回弹。登录快照缺失时仍可对工作区施加位移。暂停、减少动态、强制配色或后台时跳过。WebGL 2 不可用时跳过或短暂淡出。随包保留 [distortion-waves 的 MIT 许可](../frontend/public/licenses/distortion-waves.txt)。
 
 按钮组使用 `--control-gap`（8px），只读标签组使用 `--tag-gap`（4px），紧凑面板标题区换行时行距为 4px。相册和装饰排班的排序手柄固定在起始列。行内动作只在当前记录的状态下可用时渲染；可用但被阻断的按钮经 `ActionButton` 的 `disabledReason` 说明原因。
 
@@ -99,7 +99,7 @@ API 参考页使用折叠列表，展开的接口可通过 URL 分享。详情�
 | `libraries/ui/` 全量组件、布局、动效、操作栏、主题与样式（来源基线 `7249b7bf`），加 FuyaoManager 本地通用组件 | 权威源码已迁入 [packages/manager-ui](../packages/manager-ui/)；`manager-ui` 导出 `Panel`/`TablePanel`、`DataTable`、`ProgressBar`、`AiAction`、`ContentStatistics`、`CalendarIntervalEditor`、`UiDefaultsProvider`、`ActionButton`（`blockMode`/`onTrigger`）、`StatusTag`、`TableText`、`InlineMeta`、`MetaStack`、`DialogTitle`、`OptionItem`、`OptionLabel`、`NumericReadout`、`PageLoading`/`LoadingState`、`VersionText`、`LoadMore`、`VersionBadge`/`VersionPopover`、`PageHeader` 插槽与 `PageTabs`、`ReorderHandle`、`AnchoredDrawer`、`AnchoredMenu` 等，全部由页面直接导入 |
 | 共享表格与列配置 | [DataTable](../packages/manager-ui/src/components/DataTable.tsx) · [TableText](../packages/manager-ui/src/components/TableText.tsx) · [tableSort](../packages/manager-ui/src/components/tableSort.ts) |
 | `libraries/ui/PlatformTheme.tsx`, `overflowText.ts` | [select](../packages/manager-ui/src/theme/controlTheme.ts) · [textOverflow](../packages/manager-ui/src/components/textOverflow.ts) |
-| [manager-ui/motion](../packages/manager-ui/src/entries/motion.ts) | [loginWave](../frontend/src/components/auth/loginWave.ts) · [useLoginWave](../frontend/src/components/auth/useLoginWave.ts) |
+| [manager-ui/motion](../packages/manager-ui/src/entries/motion.ts) | [loginWave](../packages/manager-ui/src/motion/loginWave.ts) · [useLoginWave](../frontend/src/components/auth/useLoginWave.ts) |
 | `docs/架构规范/前端页面布局规范.md`（`b1db1edd`）与 `libraries/ui/styles/panel.css` | `styles/pages.css` 的响应式 12 列网格、常规面板与独立列表 |
 | `frontend/components/platform/sidebar/SideMenu.tsx` 与 `frontend/styles/sidebar/sidebar.css`（`68c35993`） | `Sidebar`、`sidebarMode.ts` 与 `styles/sidebar/sidebar.css` 的侧栏双态、固定图标轴和选中指示器 |
 | `frontend/lib/workspaceNavigation.ts`（`4d5a679e`） | `lib/navigation/query.ts`，由页面校验并更新查询参数 |

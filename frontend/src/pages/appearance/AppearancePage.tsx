@@ -1,6 +1,7 @@
 // Adapted from robot-platform's modules/frontend-appearance/ui/src/AppearancePage.tsx.
 import { useId, useSyncExternalStore } from 'react';
 import { Button, ColorPicker, Segmented, Select, Slider, Switch } from 'antd';
+import { effectLevels, type EffectLevel } from 'manager-ui/theme';
 import { ActionButton } from 'manager-ui/buttons';
 import { Panel } from 'manager-ui/cards';
 import { SkinPicker, PageTabs, ViewSwitchLabel, usePageHeader } from 'manager-ui/forms';
@@ -74,7 +75,7 @@ export default function AppearancePage() {
 	const sidebarHoverId = `${id}-sidebar-hover`;
 	const tint = appearance.contentBackground;
 	const isDefault =
-		!appearance.skin && !appearance.skinAccent && appearance.mode === defaultAppearance.mode &&
+		!appearance.skin && !appearance.skinAccent && !appearance.effects && appearance.mode === defaultAppearance.mode &&
 		appearance.accent === defaultAppearance.accent &&
 		tint === defaultAppearance.contentBackground &&
 		appearance.opacity === defaultAppearance.opacity &&
@@ -130,10 +131,19 @@ export default function AppearancePage() {
 								accent={appearance.skinAccent} onAccentChange={(skinAccent) => setAppearance({ skinAccent })}
 								colorLabels={{ label: t('appearance.techColors'), blue: t('appearance.ice'),
 									teal: t('appearance.teal'), gold: t('appearance.amber'), violet: t('appearance.violet'),
+									ocean: t('appearance.ocean'), cyan: t('appearance.cyan'), jade: t('appearance.jade'),
 									silver: t('appearance.silver'), custom: t('appearance.custom') }}
 								onChange={(skin) => setAppearance({ skin })} />
 						</div>
 					</div>
+					{navyActive && <div className="appearance-setting">
+						<span className="appearance-setting-label">{t('appearance.effects')}</span>
+						<div className="appearance-setting-controls">
+							<Segmented<EffectLevel> aria-label={t('appearance.effects')} value={appearance.effects ?? 'standard'}
+								options={effectLevels.map(value => ({ value, label: t(`appearance.effects.${value}`) }))}
+								onChange={effects => setAppearance({ effects })} />
+						</div>
+					</div>}
 					<div className="appearance-setting">
 						<span id={modeLabel} className="appearance-setting-label">
 							{t('appearance.mode')}
