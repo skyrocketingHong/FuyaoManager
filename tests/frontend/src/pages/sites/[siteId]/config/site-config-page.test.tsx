@@ -357,3 +357,17 @@ it('does not load channels or show payment tools for a non-owner direct link', a
 	expect(screen.queryByText('Contributions')).toBeNull();
 	expect(paymentDocument).not.toHaveBeenCalled();
 });
+
+it('clears private payment data if the owner loses access while editing', async () => {
+	vi.mocked(management.getSiteConfig).mockResolvedValue(config('Alice'));
+	const row = { name: 'Demo', icon: 'wechat', color: '#112233', url: 'wxp://synthetic', enabled: false };
+	vi.mocked(paymentDocument).mockResolvedValueOnce({ payments: [row], digest: '"e1"' })
+		.mockRejectedValueOnce(new ApiError(403, 'forbidden', '', null));
+	mount('?tab=payments');
+	const channel = await screen.findByDisplayValue('Demo');
+	fireEvent.change(channel, { target: { value: 'Updated' } });
+	fireEvent.click(within(screen.getByTestId('topbar')).getByRole('button', { name: 'Save' }));
+	await screen.findByText(/You do not have permission/i);
+	expect(screen.queryByDisplayValue(row.url)).toBeNull();
+	expect(paymentDocument).toHaveBeenCalledTimes(2);
+});

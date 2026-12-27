@@ -4,6 +4,7 @@ import { Panel } from 'manager-ui/cards';
 import { ActionButton, RetryButton } from 'manager-ui/buttons';
 import { PageLoading } from 'manager-ui/indicators';
 import { paymentDocument, type Payment } from '../../../../lib/api/payments';
+import { ApiError } from '../../../../lib/api/client';
 import { apiErrorKey } from '../../../../lib/i18n/errors';
 import { t, type MessageKey } from '../../../../lib/i18n';
 import { useFeedback } from '../../../../lib/ui/feedback';
@@ -34,7 +35,7 @@ export function usePaymentSettings(siteId: string | undefined, active: boolean) 
 	}, [siteId]);
 
 	useEffect(() => {
-		if (!active || !siteId || digest) return;
+		if (!active || !siteId || digest || error) return;
 		let live = true;
 		void paymentDocument(siteId).then(doc => {
 			if (!live) return;
@@ -45,7 +46,7 @@ export function usePaymentSettings(siteId: string | undefined, active: boolean) 
 			if (live) setError(apiErrorKey(err) ?? 'error.generic');
 		});
 		return () => { live = false; };
-	}, [siteId, active, digest, reload]);
+	}, [siteId, active, digest, reload, error]);
 
 	async function save() {
 		if (!siteId || !active || !digest || !dirty || saving) return;
@@ -60,7 +61,13 @@ export function usePaymentSettings(siteId: string | undefined, active: boolean) 
 			setError(null);
 			feedback.success(t('config.saved'));
 		} catch (err) {
-			if (epoch === generation.current) setError(apiErrorKey(err) ?? 'error.generic');
+			if (epoch !== generation.current) return;
+			if (err instanceof ApiError && [401, 403, 404].includes(err.status)) {
+				setDirty(false);
+				setRows([]);
+				setDigest('');
+			}
+			setError(apiErrorKey(err) ?? 'error.generic');
 		} finally {
 			if (epoch === generation.current) setSaving(false);
 		}
