@@ -48,7 +48,8 @@ export const selectConfig: ConfigProviderProps["select"] = {
   },
 };
 
-export function controlTheme(mode: PlatformThemeMode, v: PlatformThemeVariables, cssVar: boolean): ThemeConfig {
+export function controlTheme(mode: PlatformThemeMode, v: PlatformThemeVariables, cssVar: boolean,
+  reducedMotion = v["--ui-skin"] === "navy-tech" && v["--ui-effects"] === "static"): ThemeConfig {
   const primary = v["--primary-fill"], selected = v["--accent"], text = v["--primary"];
   const tech = v["--ui-skin"] === "navy-tech";
   const skin = tech ? techControls(v) : undefined;
@@ -56,6 +57,9 @@ export function controlTheme(mode: PlatformThemeMode, v: PlatformThemeVariables,
     algorithm: skin?.algorithm ?? (mode === "dark" ? theme.darkAlgorithm : theme.defaultAlgorithm),
     cssVar: cssVar ? {} : undefined,
     token: {
+      // Changing token.motion adds a provider inside Ant Design and remounts
+      // focused controls and embedded documents. Zero the timing seeds instead.
+      ...(reducedMotion && { motionBase: 0, motionUnit: 0 }),
       colorPrimary: primary,
       colorPrimaryHover: v["--primary-fill-hover"],
       colorPrimaryActive: mixColor(primary, "#000000", 0.18),

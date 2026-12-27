@@ -14,7 +14,7 @@ export function LoginSurface({ presentation = true, style, stylesheet, children,
   className?: string; presentation?: boolean; style?: CSSProperties; stylesheet?: ReactNode; children: ReactNode;
 }) {
   const { token } = theme.useToken();
-  const reduced = useReducedMotion() || token.motion === false;
+  const reduced = useReducedMotion() || token.motion === false || (token.motionBase === 0 && token.motionUnit === 0);
   const [paused, setPaused] = useState(false);
 
   return <LoginMotion.Provider value={{ presentation, reduced, paused, toggle: () => setPaused((value) => !value) }}>

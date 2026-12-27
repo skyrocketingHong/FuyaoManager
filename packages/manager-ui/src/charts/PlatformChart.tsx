@@ -152,7 +152,8 @@ export const PlatformChart = memo(function PlatformChart({
     hour: "2-digit", minute: "2-digit", hour12: false,
   }), [longRange]);
   const Chart = charts[type];
-  const motion = token.motion !== false && typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: no-preference)").matches;
+  const motion = token.motion !== false && (token.motionBase !== 0 || token.motionUnit !== 0) &&
+    typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: no-preference)").matches;
   const animation = chartTheme ? { ...transition, enter: techChartEnter[type] } : transition;
   const scaleLabel = relative ? "相对位置（%）" : series[0]?.unit;
   const categories = xAxis === "category";

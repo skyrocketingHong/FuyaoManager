@@ -25,7 +25,7 @@ export function PlatformTheme({ mode, variables, cssVar = false, scrollOverflowT
   const intensity = tech ? variables["--ui-effects"] ?? "standard" : undefined;
   const reduce = reducedMotion || intensity === "static";
   useEffect(() => observeOverflowText(document.body, !scrollOverflowText), [scrollOverflowText]);
-  const config = useMemo(() => { const base = controlTheme(mode, variables, cssVar); return reduce ? { ...base, token: { ...base.token, motion: false } } : base; }, [mode, variables, cssVar, reduce]);
+  const config = useMemo(() => controlTheme(mode, variables, cssVar, reduce), [mode, variables, cssVar, reduce]);
   useLayoutEffect(observeEntrances, []);
   useEffect(() => {
     if (!tech || reduce || intensity === "light" || !window.matchMedia?.("(hover: hover)").matches) return;

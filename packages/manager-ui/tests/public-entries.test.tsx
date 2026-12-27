@@ -148,3 +148,26 @@ it("preserves the complete accessible platform name for normal and display masth
 	expect(view.container.querySelector('[data-variant="display"]')).not.toBeNull();
 	view.unmount();
 });
+
+it("preserves the live trigger, progress arc and focus when the skin and its motion change", () => {
+	const preview = (skin: theme.PlatformSkin, effects: theme.EffectLevel) =>
+		<PlatformTheme mode="dark" variables={platformThemeVariables("dark", undefined, skin, null, effects)}>
+			<div className="topbar topbar-island">
+				<operationbar.StatusPopover open={false} onOpenChange={() => {}} label="巡检" content="任务"
+					activity={{ title: "线路", status: "进行中", progress: 37, tone: "info" }} morphActivity>
+					巡检
+				</operationbar.StatusPopover>
+			</div>
+		</PlatformTheme>;
+	const view = render(preview("standard", "standard"));
+	const button = view.getByRole("button", { name: "巡检，线路，进行中，37%" });
+	button.focus();
+	for (const level of theme.effectLevels) {
+		view.rerender(preview("navy-tech", level));
+		expect(document.activeElement).toBe(button);
+		expect(document.documentElement.dataset.uiEffects).toBe(level);
+		expect(button.getAttribute("data-capsule-stage")).toBe("active");
+		expect(view.container.querySelector(".status-trigger-progress-fill")?.getAttribute("stroke-dashoffset")).toBe("63");
+	}
+	view.unmount();
+});
