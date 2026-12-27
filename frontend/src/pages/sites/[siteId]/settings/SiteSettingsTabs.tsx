@@ -4,8 +4,9 @@ import { t } from '../../../../lib/i18n';
 import { usePageQuery } from '../../../../lib/navigation/query';
 
 // Basic settings and the site document have distinct revisions and draft lifetimes.
-export default function SiteSettingsTabs({ value, disabled }: {
-	value: 'basic' | 'general' | 'services' | 'links';
+export default function SiteSettingsTabs({ value, disabled, owner }: {
+	value: 'basic' | 'general' | 'services' | 'links' | 'payments';
+	owner: boolean;
 	disabled: boolean;
 }) {
 	const { siteId = '' } = useParams();
@@ -20,7 +21,8 @@ export default function SiteSettingsTabs({ value, disabled }: {
 			{ value: 'basic', label: t('settings.basicTab') },
 			{ value: 'general', label: t('nav.config') },
 			{ value: 'services', label: t('config.servicesTab') },
-			{ value: 'links', label: t('config.linksTab') }
+			{ value: 'links', label: t('config.linksTab') },
+			...(owner ? [{ value: 'payments', label: t('pay.tab') }] : [])
 		]}
 		onChange={(next) => {
 			if (next === 'basic') return navigate(base + '/settings');

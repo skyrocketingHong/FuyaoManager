@@ -31,6 +31,7 @@ import { apiErrorKey } from '../../../../lib/i18n/errors';
 import { isTemporaryReadFailure } from '../../../../lib/api/client';
 import { t, type MessageKey } from '../../../../lib/i18n/index';
 import { validCalendarDate } from '../../../../lib/time/index';
+import { usePaymentSettings } from './PaymentSettings';
 import './site-config.css';
 
 interface ConfigForm {
@@ -347,19 +348,22 @@ export default function SiteConfigPage() {
 	}
 
 	const [params] = usePageQuery();
-	const tab = queryChoice(params, 'tab', ['general', 'services', 'links'], 'general');
+	const owner = site?.siteId === siteId && site?.role === 'owner';
+	const tab = owner && params.get('tab') === 'payments' ? 'payments' :
+		queryChoice(params, 'tab', ['general', 'services', 'links'], 'general');
+	const payments = usePaymentSettings(owner ? siteId : undefined, tab === 'payments');
 	function editLink(id: number, patch: Partial<SocialLink>) {
 		setLinks((current) => current.map((item) => item.id === id ? { id, link: { ...item.link, ...patch } } : item));
 		setLinksDirty(true);
 	}
-	const tabs = <SiteSettingsTabs value={tab} disabled={saving} />;
+	const tabs = <SiteSettingsTabs value={tab} owner={owner} disabled={saving || payments.saving} />;
 	const editable = site !== null && (site.role === 'owner' || site.role === 'editor');
 	useUnsavedGuard(
-		editable && (dirty || linksDirty || securityInput !== '' || saving),
-		(current, next) => !saving && current.pathname === next.pathname
+		editable && (dirty || linksDirty || securityInput !== '' || saving || payments.dirty || payments.saving),
+		(current, next) => !saving && !payments.saving && current.pathname === next.pathname
 	);
 
-	const headerActions = (
+	const headerActions = tab === 'payments' ? payments.actions : (
 		<div className="control-group">
 			{conflict ? (
 				<Button disabled={saving} onClick={() => void load()}>
@@ -509,6 +513,7 @@ export default function SiteConfigPage() {
 					</div>
 				</Panel>
 			)}
+			{tab === 'payments' && payments.body}
 			{tab === 'links' && (
 				<Panel flush={false}
 					title={t('config.socialSection')}

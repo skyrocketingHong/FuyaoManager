@@ -17,6 +17,11 @@ vi.mock('../../../../../../../frontend/src/lib/api/management', async (original)
 	putSocialLinks: vi.fn()
 }));
 
+import { paymentDocument } from '../../../../../../../frontend/src/lib/api/payments';
+import { ApiError } from '../../../../../../../frontend/src/lib/api/client';
+
+vi.mock('../../../../../../../frontend/src/lib/api/payments', () => ({ paymentDocument: vi.fn() }));
+
 const site: management.Site = {
 	siteId: '11111111-1111-1111-1111-111111111111',
 	slug: 'blog',
@@ -319,4 +324,36 @@ it('clears optional date, year and service values while preserving required sett
 	expect(submitted.services.codingActivityProxyUrl).toBe(
 		initial.config.services.codingActivityProxyUrl
 	);
+});
+
+it('only loads the owner payment draft on demand and retains it on a stale save', async () => {
+	vi.mocked(management.getSiteConfig).mockResolvedValue(config('Alice'));
+	const row = { name: 'Demo', icon: 'wechat', color: '#112233', url: 'wxp://synthetic' };
+	vi.mocked(paymentDocument).mockResolvedValueOnce({ payments: [row], digest: '"e1"' })
+		.mockRejectedValueOnce(new ApiError(412, 'precondition_failed', '', null));
+	const router = mount();
+	await screen.findByDisplayValue('Alice');
+	expect(paymentDocument).not.toHaveBeenCalled();
+	await act(async () => { await router.navigate('?tab=payments'); });
+	const channel = await screen.findByDisplayValue('Demo');
+	fireEvent.change(channel, { target: { value: 'Updated' } });
+	fireEvent.click(within(screen.getByTestId('topbar')).getByRole('button', { name: 'Save' }));
+	await screen.findByText(/Your edits are still in the form/i);
+	expect(paymentDocument).toHaveBeenLastCalledWith(site.siteId, {
+		payments: [{ ...row, name: 'Updated' }], digest: '"e1"'
+	});
+	await act(async () => { await router.navigate('?tab=links'); });
+	await act(async () => { await router.navigate('?tab=payments'); });
+	expect(await screen.findByDisplayValue('Updated')).toBeDefined();
+	expect(management.putSiteConfig).not.toHaveBeenCalled();
+	expect(management.putSocialLinks).not.toHaveBeenCalled();
+});
+
+it('does not load channels or show payment tools for a non-owner direct link', async () => {
+	vi.mocked(management.getSite).mockResolvedValue({ ...site, role: 'editor' });
+	vi.mocked(management.getSiteConfig).mockResolvedValue(config('Alice'));
+	mount('?tab=payments');
+	await screen.findByDisplayValue('Alice');
+	expect(screen.queryByText('Contributions')).toBeNull();
+	expect(paymentDocument).not.toHaveBeenCalled();
 });

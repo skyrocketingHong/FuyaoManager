@@ -51,6 +51,25 @@ func (p Payment) valid() bool {
 	return u.Scheme == "https" || (p.Icon == "wechat" && u.Scheme == "wxp")
 }
 
+// The public wallet keys rows by the visible channel, name and destination.
+func validatePayments(rows []Payment) error {
+	seen := map[[3]string]bool{}
+	for i, row := range rows {
+		if !row.valid() {
+			return fieldError("payments", fmt.Sprintf("invalid payment entry %d", i+1))
+		}
+		if row.Enabled != nil && !*row.Enabled {
+			continue
+		}
+		key := [3]string{row.Name, row.Icon, row.URL}
+		if seen[key] {
+			return fieldError("payments", "duplicate public channel")
+		}
+		seen[key] = true
+	}
+	return nil
+}
+
 func paymentIDs(rows []Payment) []recordIdentity {
 	ids := make([]recordIdentity, len(rows))
 	seen := map[string]int{}
@@ -88,10 +107,8 @@ func (s *Store) SavePayments(siteID uuid.UUID, rows []Payment, expected string) 
 		return nil, "", fieldError("payments", "expected an array")
 	}
 	rows = slices.Clone(rows)
-	for i, row := range rows {
-		if !row.valid() {
-			return nil, "", fieldError("payments", fmt.Sprintf("invalid payment entry %d", i+1))
-		}
+	if err := validatePayments(rows); err != nil {
+		return nil, "", err
 	}
 	var digest string
 	err := s.withFileLock(siteID, "data", paymentFile, func() error {
@@ -132,11 +149,11 @@ func publicPayments(raw []byte) ([]byte, error) {
 		if row.Enabled != nil && !*row.Enabled {
 			continue
 		}
-		if !row.valid() {
-			return nil, fieldError("payments", "invalid public payment channel")
-		}
 		row.UUID, row.Extra, row.Enabled = "", nil, nil
 		published = append(published, row)
+	}
+	if err := validatePayments(published); err != nil {
+		return nil, err
 	}
 	return yaml.Marshal(published)
 }

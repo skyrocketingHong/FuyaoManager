@@ -56,3 +56,10 @@ func TestPaymentURLs(t *testing.T) {
 		}
 	}
 }
+
+func TestDuplicatePaymentIdentity(t *testing.T) {
+	row := Payment{Name: "One", URL: "https://example.org/pay", Color: "#112233", Icon: "qq"}
+	if validatePayments([]Payment{row, row}) == nil {
+		t.Fatal("duplicate channel accepted")
+	}
+}

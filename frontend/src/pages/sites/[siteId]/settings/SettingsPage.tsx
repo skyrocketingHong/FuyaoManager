@@ -62,7 +62,7 @@ export default function SettingsPage() {
 			<Trans text={t('common.save')} />
 		</ActionButton>
 	);
-	const tabs = <SiteSettingsTabs value="basic" disabled={saving} />;
+	const tabs = <SiteSettingsTabs owner={state.site?.role === 'owner'} value="basic" disabled={saving} />;
 	const inHeader = usePageHeader({ leading: tabs, actions: saveAction });
 
 	return (
