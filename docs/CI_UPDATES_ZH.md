@@ -17,6 +17,10 @@ GitHub Actions 使用 PostgreSQL 验证后端，构建前端并交叉编译 Linu
 
 ## 共享组件包
 
+共享包在 `manager-ui/package.json` 中单独记录正式构建号。次版本号决定字母（0 对应 A，25 对应 Z，26 对应 AA）。补丁版递增序号，新次版本从 1 开始，换年时再递增代数。首个带构建号的版本为 `27.2.6 (1C1)`，历史归档保持原样。
+
+补丁版使用 `npm run ui:sync -- --bump`，获准的目标版本使用 `npm run ui:sync -- --set Y.M.P`。运行 `npm run version:check` 和 `npm run ui:check` 校验清单、构建号、前端引用和归档。重试时只运行检查。发布前核对上一正式标签、归档摘要和构建序号。
+
 首次检出在仓库根运行 `npm run frontend:install`。它先安装共享包的依赖，再运行 `npm run ui:check`，从源码构建 `packages/manager-ui/dist/manager-ui-Y.M.P.tgz`，校验管理台的依赖版本和公网极光脚本，最后安装管理台依赖。修改包内容后运行 `npm run ui:sync -- --bump`，重新安装前端。Git 只保存源码与版本引用。
 
 CI 在独立任务中构建并测试共享包。管理台核对 SHA-256 后安装该归档。后端、管理台和本次选定的主题联调全部通过后，CI 构建 Linux 应用包。只有最后的发布任务有仓库写权限。

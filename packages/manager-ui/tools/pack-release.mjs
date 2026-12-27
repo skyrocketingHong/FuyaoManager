@@ -1,3 +1,4 @@
+import { checkManagerUI } from '../../../scripts/manager-ui-release.mjs';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
@@ -7,8 +8,9 @@ import { fileURLToPath } from 'node:url';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const dist = join(root, 'dist');
-const { name, version } = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'));
-const archiveName = `${name}-${version}.tgz`;
+const pkg = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'));
+const { name } = pkg;
+const { archive: archiveName } = checkManagerUI(pkg);
 
 await mkdir(dist, { recursive: true });
 const stage = await mkdtemp(join(tmpdir(), 'manager-ui-pack-'));

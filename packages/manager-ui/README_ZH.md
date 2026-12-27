@@ -91,6 +91,8 @@ npm run pack    # 干净构建并生成 dist/manager-ui-<版本>.tgz
 
 ## 宿主仓库消费方式
 
+共享包在 `manager-ui/package.json` 中单独记录正式构建号。次版本号决定字母（0 对应 A，25 对应 Z，26 对应 AA）。补丁版递增序号，新次版本从 1 开始，换年时再递增代数。首个带构建号的版本为 `27.2.6 (1C1)`，历史归档保持原样。
+
 1. 在 FuyaoManager 根目录运行 `npm run frontend:install`。管理台安装由当前检出构建的 `file:../packages/manager-ui/dist/manager-ui-<版本>.tgz`，无需等待远程发布。归档不提交到 Git。
 2. 修改共享组件后，运行 `npm run ui:sync -- --bump` 同步包版本、前端依赖和公网极光脚本，再运行 `npm run frontend:install`。CI 为新版本发布通过管理台验证的同一份归档及 SHA-256 清单。已发布版本不可覆盖。
 3. 机器人平台保留离线安装。待该版本发布后，单独运行 `npm run ui:sync -- --platform <检出>` 下载并校验 Release 资产，写入目标 `vendor/` 并更新前端依赖。在目标仓库重新安装依赖。保留 `libraries/ui` 转发层。

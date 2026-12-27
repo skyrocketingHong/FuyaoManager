@@ -2,7 +2,8 @@
 // execute code from either downloaded artifact in this job.
 import { execFileSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
-import { digest, managerUI, publishedUI } from './manager-ui-release.mjs';
+import { compareVersions } from '../frontend/src/lib/updates/version.mjs';
+import { checkManagerUI, checkUITransition, digest, publishedUI } from './manager-ui-release.mjs';
 
 const { GITHUB_REPOSITORY: repo, GITHUB_SHA: sha, GITHUB_REF: ref, GITHUB_EVENT_NAME: event,
 	GITHUB_RUN_ID: run, GITHUB_RUN_ATTEMPT: attempt, GH_TOKEN: token } = process.env;
@@ -44,15 +45,25 @@ function publish(tag, title, notes, files, flags = []) {
 
 const linux = 'fuyao-manager-linux-amd64.tar.gz';
 await verify(app, linux);
-const { version: uiVersion } = await readJson('packages/manager-ui/package.json');
-const { tag, archive } = managerUI(uiVersion);
+const pkg = await readJson('packages/manager-ui/package.json');
+const { version: uiVersion } = pkg;
+const { tag, archive } = checkManagerUI(pkg);
 const source = `[${sha.slice(0, 8)}](https://github.com/${repo}/commit/${sha})`;
 
 if (branch === 'main') {
 	const hash = await verify(ui, archive);
 	const existing = await publishedUI(uiVersion, repo, token);
 	if (!existing) {
+		const refs = JSON.parse(execFileSync('gh', ['api', `repos/${repo}/git/matching-refs/tags/manager-ui-v`], { encoding: 'utf8' }));
+		const [latest] = refs.map(({ ref }) => ref.slice('refs/tags/manager-ui-v'.length))
+			.filter((value) => /^\d+\.\d+\.\d+$/.test(value)).sort((a, b) => compareVersions(b, a));
+		if (!latest || !(await publishedUI(latest, repo, token))) throw new Error('Missing previous manager-ui release');
+		const prior = JSON.parse(execFileSync('gh', ['api', '-H', 'Accept: application/vnd.github.raw+json',
+			`repos/${repo}/contents/packages/manager-ui/package.json?ref=manager-ui-v${latest}`], { encoding: 'utf8' }));
+		if (prior.version !== latest) throw new Error('Previous manager-ui tag and manifest differ');
+		checkUITransition(prior, pkg);
 		publish(tag, `manager-ui ${uiVersion}`, [
+			`Build: ${pkg.buildNumber}`,
 			`React 19 + Ant Design 6 · ${source}`,
 			`Verify \`${archive}\` with \`SHA256SUMS\` before installing. Requires Node.js ≥22.13.`,
 			`安装前请用 \`SHA256SUMS\` 校验 \`${archive}\`。需要 Node.js 22.13 或更高版本。`

@@ -2,4 +2,4 @@
 package buildinfo
 
 var Version = "27.2.2"
-var BuildNumber = "1C93"
+var BuildNumber = "1C94"

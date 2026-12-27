@@ -90,6 +90,8 @@ npm run pack    # clean build and versioned dist/manager-ui-<version>.tgz
 
 ## Consuming from a host repository
 
+The package has its own stable Build Number in `manager-ui/package.json`. The minor field selects the train letter (0 = A, 25 = Z, 26 = AA). A patch advances the serial. A new minor starts at 1. A new year also advances the numeric generation. The first numbered release is `27.2.6 (1C1)`. Older archives keep their original contents.
+
 1. Run `npm run frontend:install` at the FuyaoManager root. The console installs `file:../packages/manager-ui/dist/manager-ui-<version>.tgz` built from this checkout. Keep generated archives out of Git.
 2. After editing shared components, run `npm run ui:sync -- --bump` to synchronize the package version, console dependency and public aurora scripts. Run `npm run frontend:install` again. CI publishes the archive tested by the console and a SHA-256 manifest for each new version. Existing releases are immutable.
 3. Robot platform retains offline installation. After publication, run `npm run ui:sync -- --platform <checkout>` separately to download and verify the release asset, store it in the target `vendor/` and update its frontend dependency. Reinstall dependencies in that checkout. Keep the `libraries/ui` forwarding layer.

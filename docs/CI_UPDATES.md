@@ -24,6 +24,10 @@ in their existing persistent locations.
 
 ## Shared UI package
 
+The package has its own stable Build Number in `manager-ui/package.json`. The minor field selects the train letter (0 = A, 25 = Z, 26 = AA). A patch advances the serial. A new minor starts at 1. A new year also advances the numeric generation. The first numbered release is `27.2.6 (1C1)`. Older archives keep their original contents.
+
+Use `npm run ui:sync -- --bump` for a patch or `npm run ui:sync -- --set Y.M.P` for an approved target. Run `npm run version:check` and `npm run ui:check` to validate the manifests, build number, frontend dependency and archive. Retries only repeat checks. Publication verifies the prior release tag, digest and serial.
+
 On a fresh checkout, run `npm run frontend:install` at the repository root. It installs the shared package dependencies and runs `npm run ui:check` to build `packages/manager-ui/dist/manager-ui-Y.M.P.tgz` from source and verify the console dependency and public aurora scripts. It then installs the console dependencies. After changing package contents, run `npm run ui:sync -- --bump` and reinstall the console. Keep generated archives out of Git.
 
 A dedicated job builds and tests the shared package. The console verifies its SHA-256 and installs that archive. Linux packaging waits for the backend, console and any requested theme integration tests. Only the publication job has write access to repository contents.

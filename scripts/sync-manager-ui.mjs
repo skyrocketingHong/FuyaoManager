@@ -3,7 +3,8 @@ import { execFileSync } from 'node:child_process';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { digest, managerUI, publishedUI } from './manager-ui-release.mjs';
+import { promote } from './build-number.mjs';
+import { checkManagerUI, digest, managerUI, publishedUI } from './manager-ui-release.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const pkgDir = join(root, 'packages/manager-ui');
@@ -25,7 +26,7 @@ async function syncPublicAurora(check) {
 		const target = join(root, 'deploy/fuyao-admin/static-page', file);
 		const contents = '// Generated from manager-ui by npm run ui:sync.\n' + source;
 		if (!check) await writeFile(target, contents);
-		else if (await readFile(target, 'utf8') !== contents) {
+		else if ((await readFile(target, 'utf8')) !== contents) {
 			throw new Error(`Public ${file} differs from manager-ui. Run npm run ui:sync.`);
 		}
 	}
@@ -66,21 +67,26 @@ async function main() {
 	const args = process.argv.slice(2);
 	const pkgPath = join(pkgDir, 'package.json');
 	const pkg = await readJson(pkgPath);
-	if (pkg.name !== 'manager-ui') throw new Error('Invalid manager-ui manifest');
+	checkManagerUI(pkg);
 	if (args.length === 2 && args[0] === '--platform' && args[1] && !args[1].startsWith('-')) {
 		return syncPlatform(resolve(args[1]), pkg.version);
 	}
-	if (args.length > 1 || (args.length && !['--check', '--bump'].includes(args[0]))) {
-		throw new Error('Use --check, --bump or --platform <checkout> after publishing');
+	const set = args.length === 2 && args[0] === '--set';
+	if (!set && (args.length > 1 || (args.length && !['--check', '--bump'].includes(args[0])))) {
+		throw new Error('Use --check, --bump, --set Y.M.P or --platform <checkout> after publishing');
 	}
 	const check = args[0] === '--check';
-	if (args[0] === '--bump') {
-		managerUI(pkg.version);
-		pkg.version = pkg.version.replace(/\d+$/, (patch) => String(BigInt(patch) + 1n));
+	if (set || args[0] === '--bump') {
+		const target = set
+			? args[1]
+			: pkg.version.replace(/\d+$/, (patch) => String(BigInt(patch) + 1n));
+		managerUI(target);
+		pkg.buildNumber = promote(pkg, target);
+		checkManagerUI(pkg);
 		await writeJson(pkgPath, pkg);
 	}
 
-	const { archive } = managerUI(pkg.version);
+	const { archive } = checkManagerUI(pkg);
 	const spec = `file:../packages/manager-ui/dist/${archive}`;
 	const frontendPath = join(root, 'frontend/package.json');
 	const frontend = await readJson(frontendPath);
@@ -93,7 +99,7 @@ async function main() {
 		frontend.dependencies['manager-ui'] = spec;
 		await writeJson(frontendPath, frontend);
 	}
-	console.log(`manager-ui ${pkg.version} ready for frontend installation.`);
+	console.log(`manager-ui ${pkg.version} (${pkg.buildNumber}) ready for frontend installation.`);
 }
 
 main().catch((error) => {
