@@ -177,11 +177,21 @@
   height: var(--status-capsule-inner-height, 28px);
 }
 
-.status-capsule :is(.ui-capsule-action:not(.ant-btn-dangerous), .ui-capsule-choice):not(
-  :hover, :active, :disabled, [aria-disabled="true"], .ant-select-disabled, .ant-select-focused
-) {
-  border-color: color-mix(in srgb, var(--control-border) 55%, var(--border));
-  background: var(--card);
+@media (hover: none) {
+  .status-capsule :is(.ui-capsule-action:not(.ant-btn-dangerous), .ui-capsule-choice):not(
+    :active, :disabled, [aria-disabled="true"], .ant-select-disabled, .ant-select-focused
+  ) {
+    border-color: color-mix(in srgb, var(--control-border) 55%, var(--border));
+    background: var(--card);
+  }
+}
+@media (hover: hover) {
+  .status-capsule :is(.ui-capsule-action:not(.ant-btn-dangerous), .ui-capsule-choice):not(
+    :hover, :active, :disabled, [aria-disabled="true"], .ant-select-disabled, .ant-select-focused
+  ) {
+    border-color: color-mix(in srgb, var(--control-border) 55%, var(--border));
+    background: var(--card);
+  }
 }
 
 .status-capsule .ant-btn.ui-capsule-action:is(:disabled, [aria-disabled="true"]) {

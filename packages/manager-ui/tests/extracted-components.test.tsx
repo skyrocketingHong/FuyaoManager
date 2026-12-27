@@ -7,7 +7,7 @@ import { ActionButton } from '../src/components/ActionButton';
 import { LoadMore } from '../src/components/LoadMore';
 import { Panel, TablePanel } from '../src/components/Panel';
 import { DataTable } from '../src/components/DataTable';
-import { TextTable } from '../src/components/TableText';
+import { TableText, TextTable } from '../src/components/TableText';
 import { DriverTable } from '../src/components/DriverTable';
 import { PageHeaderProvider, PageTabs, usePageHeader, usePageHeaderContent } from '../src/components/HeaderSlots';
 import { VersionBadge } from '../src/components/VersionBadge';
@@ -174,6 +174,35 @@ describe('HeaderSlots', () => {
 		expect(screen.getByTestId('probe-current').textContent).toBe('筛选 A');
 		fireEvent.click(screen.getByText('hide'));
 		expect(screen.getByTestId('probe-current').textContent).toBe('empty');
+	});
+
+	it('keeps the user scroll position when options are recreated', () => {
+		const content = (value: string) => <div className="topbar-main">
+			<PageTabs value={value} options={[{ label: '一', value: 'a' }, { label: '二', value: 'b' }]} onChange={vi.fn()} />
+		</div>;
+		const { container, rerender } = render(content('a'));
+		const viewport = container.firstElementChild as HTMLElement;
+		Object.defineProperties(viewport, { clientWidth: { value: 120 }, scrollWidth: { value: 320 } });
+		viewport.querySelectorAll('label').forEach(label => {
+			label.getBoundingClientRect = () => new DOMRect(-50, 0, 40, 32);
+		});
+		viewport.scrollLeft = 100;
+		rerender(content('a'));
+		expect(viewport.scrollLeft).toBe(100);
+		rerender(content('b'));
+		expect(viewport.scrollLeft).toBeLessThan(100);
+	});
+
+	it('keeps the full text available for scrolling until dismissed', async () => {
+		render(<TableText full="长内容">摘要</TableText>);
+		const label = screen.getByText('摘要');
+		fireEvent.focus(label);
+		const popup = await screen.findByText('长内容');
+		fireEvent.pointerDown(popup);
+		fireEvent.blur(label, { relatedTarget: popup });
+		expect(popup.closest('.ant-tooltip-hidden')).toBeNull();
+		fireEvent.keyDown(popup, { key: 'Escape' });
+		await vi.waitFor(() => expect(popup.closest('.ant-tooltip-hidden') || !popup.isConnected).toBeTruthy());
 	});
 
 	it('PageTabs calls onChange with selected value', () => {

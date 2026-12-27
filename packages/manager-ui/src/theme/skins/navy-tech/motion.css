@@ -61,8 +61,13 @@
   :scope:not([data-ui-reduced-motion]) .app-shell:not([data-signals-paused], [data-background])::after {
     animation: tech-dial-turn 78s linear infinite;
   }
-  :scope:not([data-ui-reduced-motion]) .ant-btn-primary:not(.ant-btn-dangerous, .safety-action, [disabled], [aria-disabled="true"], .ant-btn-loading):is(:hover, :focus-visible) {
+  :scope:not([data-ui-reduced-motion]) .ant-btn-primary:not(.ant-btn-dangerous, .safety-action, [disabled], [aria-disabled="true"], .ant-btn-loading):focus-visible {
     animation: tech-key-glint 420ms ease-in-out;
+  }
+  @media (hover: hover) {
+    :scope:not([data-ui-reduced-motion]) .ant-btn-primary:not(.ant-btn-dangerous, .safety-action, [disabled], [aria-disabled="true"], .ant-btn-loading):hover {
+      animation: tech-key-glint 420ms ease-in-out;
+    }
   }
   :scope:not([data-ui-reduced-motion]) .numeric-readout-measurement {
     transition: text-shadow 180ms ease-out;
@@ -86,7 +91,10 @@
     transition: opacity 150ms ease-out;
     opacity: .65;
   }
-  :scope[data-ui-skin]:not([data-ui-reduced-motion]) .ant-btn[data-action-button]:is(:hover, :focus-visible)::after { opacity: 1; }
+  :scope[data-ui-skin]:not([data-ui-reduced-motion]) .ant-btn[data-action-button]:focus-visible::after { opacity: 1; }
+  @media (hover: hover) {
+    :scope[data-ui-skin]:not([data-ui-reduced-motion]) .ant-btn[data-action-button]:hover::after { opacity: 1; }
+  }
   :scope[data-ui-skin]:not([data-ui-reduced-motion]) .ant-btn[data-action-button]:active::after { opacity: .25; }
 }
 

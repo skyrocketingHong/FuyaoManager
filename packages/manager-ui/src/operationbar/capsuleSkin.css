@@ -35,8 +35,15 @@
   ) {
     border-radius: 999px;
     corner-shape: round;
-    &:not([data-capsule-stage], :hover, :focus-visible, [aria-expanded="true"]) {
-      border-color: var(--capsule-line);
+    @media (hover: none) {
+      &:not([data-capsule-stage], :focus-visible, [aria-expanded="true"]) {
+        border-color: var(--capsule-line);
+      }
+    }
+    @media (hover: hover) {
+      &:not([data-capsule-stage], :hover, :focus-visible, [aria-expanded="true"]) {
+        border-color: var(--capsule-line);
+      }
     }
   }
   [data-ui-skin] .status-trigger-anchor > .status-trigger:not(:disabled, [aria-disabled="true"], .safety-action, .ant-btn-dangerous) {
@@ -50,18 +57,32 @@
     border-radius: 999px;
     corner-shape: round;
   }
-  [data-ui-skin] .topbar-island .status-capsule .status-trigger:not([data-status-popover-attachment], :disabled):hover,
+  @media (hover: hover) {
+    [data-ui-skin] .topbar-island .status-capsule .status-trigger:not([data-status-popover-attachment], :disabled):hover,
   [data-ui-skin] .status-capsule .ant-btn.ui-capsule-action:not(
-    .ant-btn-dangerous, .safety-action, [data-safety], .ant-btn-loading, :disabled, [aria-disabled="true"]
-  ):hover { background-color: var(--capsule-hover); }
+      .ant-btn-dangerous, .safety-action, [data-safety], .ant-btn-loading, :disabled, [aria-disabled="true"]
+    ):hover { background-color: var(--capsule-hover); }
+  }
   [data-ui-skin] .status-capsule .status-capsule-actions:not(:empty)::before { background: var(--capsule-split); }
-  [data-ui-skin] .status-capsule :is(.ui-capsule-action, .ui-capsule-choice, .ui-capsule-range):not(
-    .ant-btn-dangerous, .safety-action, [data-safety], .ant-btn-loading, .ant-select-disabled,
-    :disabled, [aria-disabled="true"], :hover, :focus-within, :active
-  ) {
-    background: var(--capsule-action);
-    border-color: var(--capsule-line);
-    box-shadow: var(--capsule-rim);
+  @media (hover: none) {
+    [data-ui-skin] .status-capsule :is(.ui-capsule-action, .ui-capsule-choice, .ui-capsule-range):not(
+      .ant-btn-dangerous, .safety-action, [data-safety], .ant-btn-loading, .ant-select-disabled,
+      :disabled, [aria-disabled="true"], :focus-within, :active
+    ) {
+      background: var(--capsule-action);
+      border-color: var(--capsule-line);
+      box-shadow: var(--capsule-rim);
+    }
+  }
+  @media (hover: hover) {
+    [data-ui-skin] .status-capsule :is(.ui-capsule-action, .ui-capsule-choice, .ui-capsule-range):not(
+      .ant-btn-dangerous, .safety-action, [data-safety], .ant-btn-loading, .ant-select-disabled,
+      :disabled, [aria-disabled="true"], :hover, :focus-within, :active
+    ) {
+      background: var(--capsule-action);
+      border-color: var(--capsule-line);
+      box-shadow: var(--capsule-rim);
+    }
   }
   [data-ui-skin] .status-capsule :is(.ui-capsule-action, .ui-capsule-choice) {
     border-radius: var(--status-capsule-inner-radius, 14px);
@@ -110,8 +131,16 @@
   [data-ui-skin] .status-trigger-anchor > .ant-btn.status-trigger:not(
     .status-capsule *, .safety-action, .ant-btn-dangerous, [data-status-popover-attachment],
     :disabled, [aria-disabled="true"], .version-capsule
-  ):is(:hover, [aria-expanded="true"], :focus-visible) {
+  ):is([aria-expanded="true"], :focus-visible) {
     box-shadow: var(--capsule-rim), inset 0 0 0 1px var(--capsule-progress-color, var(--primary));
+  }
+  @media (hover: hover) {
+    [data-ui-skin] .status-trigger-anchor > .ant-btn.status-trigger:not(
+      .status-capsule *, .safety-action, .ant-btn-dangerous, [data-status-popover-attachment],
+      :disabled, [aria-disabled="true"], .version-capsule
+    ):hover {
+      box-shadow: var(--capsule-rim), inset 0 0 0 1px var(--capsule-progress-color, var(--primary));
+    }
   }
 }
 
@@ -127,8 +156,13 @@
     & .status-trigger-anchor > .status-trigger:not(:disabled, [aria-disabled="true"], [data-status-popover-attachment])::after {
       animation: var(--capsule-glint, none);
     }
-    & .status-trigger-anchor > .status-trigger:not(:disabled, [aria-disabled="true"], [data-status-popover-attachment]):is(:hover, :focus-visible)::after {
+    & .status-trigger-anchor > .status-trigger:not(:disabled, [aria-disabled="true"], [data-status-popover-attachment]):focus-visible::after {
       animation: var(--capsule-scan, none);
+    }
+    @media (hover: hover) {
+      & .status-trigger-anchor > .status-trigger:not(:disabled, [aria-disabled="true"], [data-status-popover-attachment]):hover::after {
+        animation: var(--capsule-scan, none);
+      }
     }
   }
   }

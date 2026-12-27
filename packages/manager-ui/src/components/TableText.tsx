@@ -25,6 +25,7 @@ type TextProps = {
 
 function SingleLine({ children, className, kind = "text", full }: TextProps) {
   const label = useRef<HTMLSpanElement>(null);
+  const popup = useRef<HTMLSpanElement>(null);
   const value = String(children);
   const original = full ?? value;
   const [short, setShort] = useState<string>();
@@ -36,6 +37,11 @@ function SingleLine({ children, className, kind = "text", full }: TextProps) {
   const cancel = () => clearTimeout(timer.current);
   const show = () => { cancel(); warmUntil = Infinity; setOpen(true); };
   const hide = () => { cancel(); if (warmUntil === Infinity) warmUntil = performance.now() + 400; setOpen(false); };
+  const inside = (target: EventTarget | null) => target instanceof Node &&
+    (label.current?.contains(target) || popup.current?.closest(".ant-tooltip")?.contains(target));
+  const blur = (event: { relatedTarget: EventTarget | null }) => {
+    if (!inside(event.relatedTarget)) hide();
+  };
   useLayoutEffect(() => {
     const node = label.current;
     if (!node) return;
@@ -57,12 +63,12 @@ function SingleLine({ children, className, kind = "text", full }: TextProps) {
     observer.observe(node);
     if (clipped) {
       parent?.addEventListener("focus", show);
-      parent?.addEventListener("blur", hide);
+      parent?.addEventListener("blur", blur);
     }
     return () => {
       cancel();
       parent?.removeEventListener("focus", show);
-      parent?.removeEventListener("blur", hide);
+      parent?.removeEventListener("blur", blur);
       observer?.unobserve(node);
       onResize.delete(node);
       if (!onResize.size) document.fonts?.removeEventListener("loadingdone", fontsChanged);
@@ -73,7 +79,7 @@ function SingleLine({ children, className, kind = "text", full }: TextProps) {
     if (!open || !clipped) { setOpen(false); return; }
     const dismiss = (event: Event) => {
       if (event instanceof KeyboardEvent && event.key !== "Escape") return;
-      if (event.type === "pointerdown" && event.target instanceof Node && label.current?.contains(event.target)) return;
+      if (event.type === "pointerdown" && inside(event.target)) return;
       hide();
     };
     document.addEventListener("pointerdown", dismiss, true);
@@ -95,7 +101,7 @@ function SingleLine({ children, className, kind = "text", full }: TextProps) {
         event.preventDefault();
       } : undefined}
       data-fit-wrap={short === "" || undefined} aria-label={full && original !== value ? original : undefined}
-      onFocus={clipped ? show : undefined} onBlur={hide}
+      onFocus={clipped ? show : undefined} onBlur={blur}
       onPointerEnter={event => {
         if (!clipped || event.pointerType === "touch") return;
         cancel();
@@ -127,8 +133,7 @@ function SingleLine({ children, className, kind = "text", full }: TextProps) {
   return <Tooltip placement={style?.direction === "rtl" ? "topRight" : "topLeft"} open={open} trigger={[]}
     fresh autoAdjustOverflow motion={{ motionName: "" }}
     styles={{ root: { maxWidth: "min(34rem, calc(100dvw - 16px))" } }}
-    title={<span className="table-text-full" style={{ font: style?.font, direction: style?.direction as "rtl" | "ltr" }}
-      aria-hidden="true">{original}</span>}>{text}</Tooltip>;
+    title={<span ref={popup} tabIndex={-1} onBlur={blur} className="table-text-full" style={{ font: style?.font, direction: style?.direction as "rtl" | "ltr" }}>{original}</span>}>{text}</Tooltip>;
 }
 
 // 只取渲染后的文字。带交互、图标或多行结构的单元格由各列指定可省略的部分。

@@ -22,19 +22,16 @@ export function TunnelMap({
   onPoint?: (id: string) => void;
 }) {
   const gridId = useId();
-  const interactive = Boolean(onPoint);
+  const [compact, setCompact] = useState(false);
   const svgRef = useRef<SVGSVGElement>(null);
-  const [hitSize, setHitSize] = useState(64);
   useEffect(() => {
     const svg = svgRef.current;
-    if (!svg || !interactive) return;
-    const resize = new ResizeObserver(() => {
-      const scale = svg.getScreenCTM()?.a;
-      if (scale && scale > 0) setHitSize(Math.ceil(44 / scale));
-    });
-    resize.observe(svg);
+    const surface = svg?.parentElement;
+    if (!surface) return;
+    const resize = new ResizeObserver(() => setCompact(surface.clientWidth < 640));
+    resize.observe(surface);
     return () => resize.disconnect();
-  }, [interactive]);
+  }, []);
   const [labels, setLabels] = useState<string[]>([]);
   useLayoutEffect(() => {
     const svg = svgRef.current;
@@ -83,7 +80,7 @@ export function TunnelMap({
     " " +
     points.map((p) => "L " + sx(Number(p.x)) + " " + sy(Number(p.y))).join(" ");
   return (
-    <div className="map-surface">
+    <div className="map-surface" data-compact={compact || undefined}>
       <svg
         ref={svgRef}
         className="route-map"
@@ -124,13 +121,7 @@ export function TunnelMap({
           >
             <title>{p.name}</title>
             {onPoint && (
-              <rect
-                x={sx(Number(p.x)) - Math.max(120, hitSize) / 2}
-                y={sy(Number(p.y)) + 12 - Math.max(80, hitSize) / 2}
-                width={Math.max(120, hitSize)}
-                height={Math.max(80, hitSize)}
-                fill="transparent"
-              />
+              <circle cx={sx(Number(p.x))} cy={sy(Number(p.y))} r="30" fill="transparent" />
             )}
             <circle
               cx={sx(Number(p.x))}
@@ -146,7 +137,7 @@ export function TunnelMap({
               data-point-label="" className="route-label"
               fontSize="15"
             >
-              {labels[index] ?? p.name}
+              {compact ? index + 1 : labels[index] ?? p.name}
             </text>
           </g>
         ))}
@@ -164,9 +155,11 @@ export function TunnelMap({
           起点
         </text>
       </svg>
-      {points.some((point, i) => labels[i] && labels[i] !== point.name) && <details className="route-label-key">
+      {(compact && points.length > 0 || points.some((point, i) => labels[i] && labels[i] !== point.name)) && <details className="route-label-key">
         <summary>查看完整点位名称</summary>
-        <ol>{points.map(point => <li key={point.id}>{point.name}</li>)}</ol>
+        <ol>{points.map(point => <li key={point.id}>{onPoint ?
+          <button type="button" aria-pressed={selected === point.id} onClick={() => onPoint(point.id)}>{point.name}</button> :
+          point.name}</li>)}</ol>
       </details>}
     </div>
   );

@@ -29,9 +29,11 @@
   color: var(--foreground);
   background: color-mix(in srgb, var(--primary) 8%, var(--surface, var(--surface-high, var(--card))));
 }
-.data-table .ant-table .ant-table-thead > tr > th.ant-table-column-has-sorters:hover,
-.driver-table > table > thead > tr > th[data-sortable]:hover {
-  background: color-mix(in srgb, var(--primary) 12%, var(--surface, var(--surface-high, var(--card))));
+@media (hover: hover) {
+  .data-table .ant-table .ant-table-thead > tr > th.ant-table-column-has-sorters:hover,
+  .driver-table > table > thead > tr > th[data-sortable]:hover {
+    background: color-mix(in srgb, var(--primary) 12%, var(--surface, var(--surface-high, var(--card))));
+  }
 }
 .data-table :is(th.ant-table-column-has-sorters, [role="region"]):focus-visible,
 .driver-table th[data-sortable] > button:focus-visible {

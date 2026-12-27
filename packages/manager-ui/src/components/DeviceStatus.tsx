@@ -10,7 +10,7 @@ export function DeviceStatusTags({ device, fresh = true, focusable = true }: Dev
   const connection = deviceConnection(device, fresh);
   return (
     <span className="device-status-tags">
-      <Tooltip title={connection.title} trigger={["hover", "focus"]}>
+      <Tooltip title={connection.title} trigger={focusable ? ["hover", "focus"] : ["hover", "click"]}>
         <span tabIndex={focusable ? 0 : undefined}><Tag tone={connection.tone}>{connection.text}</Tag></span>
       </Tooltip>
     </span>

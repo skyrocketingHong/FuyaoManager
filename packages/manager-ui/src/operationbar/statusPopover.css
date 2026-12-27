@@ -236,11 +236,19 @@
 }
 
 .topbar .status-trigger-anchor > .ant-btn.status-trigger[data-status-popover-attachment],
-.topbar .status-trigger-anchor > .ant-btn.status-trigger[data-status-popover-attachment]:is(:hover, :focus-visible) {
+.topbar .status-trigger-anchor > .ant-btn.status-trigger[data-status-popover-attachment]:focus-visible {
   border-color: var(--status-capsule-border, var(--border));
   background: var(--status-capsule-surface, var(--surface-elevated, var(--card)));
   color: var(--foreground);
   box-shadow: none;
+}
+@media (hover: hover) {
+  .topbar .status-trigger-anchor > .ant-btn.status-trigger[data-status-popover-attachment]:hover {
+    border-color: var(--status-capsule-border, var(--border));
+    background: var(--status-capsule-surface, var(--surface-elevated, var(--card)));
+    color: var(--foreground);
+    box-shadow: none;
+  }
 }
 .topbar-island .status-trigger-anchor > .ant-btn.status-trigger[data-status-popover-attachment] {
   border-radius: var(--status-capsule-radius, calc(var(--topbar-control-height, 32px) / 2));

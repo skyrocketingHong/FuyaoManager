@@ -26,8 +26,16 @@
 }
 
 .anchored-menu > .ant-dropdown-menu[data-menu-highlight] :is(
-	.ant-dropdown-menu-item:hover, .ant-dropdown-menu-item-active,
-	.ant-dropdown-menu-submenu-title:hover, .ant-dropdown-menu-submenu-title-active
+	.ant-dropdown-menu-item-active,
+	.ant-dropdown-menu-submenu-title-active
 ):not([aria-disabled='true']) {
 	background-color: transparent;
+}
+@media (hover: hover) {
+  .anchored-menu > .ant-dropdown-menu[data-menu-highlight] :is(
+		.ant-dropdown-menu-item:hover,
+		.ant-dropdown-menu-submenu-title:hover
+  ):not([aria-disabled='true']) {
+		background-color: transparent;
+  }
 }

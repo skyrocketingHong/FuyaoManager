@@ -88,3 +88,22 @@
 .skin-colors { flex-wrap: wrap; }
 .skin-colors > .ant-select { width: 9rem; }
 .skin-swatch > span { width: 14px; height: 14px; border-radius: 50%; border: 1px solid var(--control-border); }
+
+html { -webkit-tap-highlight-color: transparent; }
+
+@media (pointer: coarse) {
+  :is(button, [role="button"], a[href]):not(:disabled, [aria-disabled="true"]):active { opacity: .76; }
+  :root :is(input.ant-input, textarea.ant-input, .ant-input-number-input, .ant-picker-input > input, .ant-select input) {
+    font-size: max(16px, 1em);
+  }
+  .ant-dropdown .ant-dropdown-menu :is(.ant-dropdown-menu-item, .ant-dropdown-menu-submenu-title),
+  .button-row > .ant-btn { min-block-size: 44px; }
+}
+@media (width < 600px), (height < 500px) {
+  .ant-modal-wrap .ant-modal { top: 0; padding-block: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-bottom)); }
+  .ant-modal .ant-modal-footer, .ant-drawer .ant-drawer-footer { overflow-wrap: anywhere; }
+  .ant-modal .ant-modal-footer > .ant-btn { margin-block: var(--space-1, 4px); }
+  .ant-drawer .ant-drawer-content-wrapper { max-inline-size: 100%; max-block-size: 100dvh; }
+  .ant-picker-dropdown .ant-picker-panel-container, .ant-popover .ant-popover-inner,
+  .ant-dropdown .ant-dropdown-menu { max-inline-size: calc(100dvw - 16px); max-block-size: calc(100dvh - 24px); overflow: auto; }
+}

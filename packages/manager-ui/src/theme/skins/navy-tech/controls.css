@@ -17,9 +17,15 @@
       padding: .32em .75em;
     }
     :scope [data-native-field]:disabled::file-selector-button { color: var(--muted-foreground); background: var(--muted); }
-    :scope :is(.ant-btn-icon-only, [data-press-target][draggable="true"]):not(:disabled, [aria-disabled="true"], .ant-btn-dangerous, .safety-action, .status-trigger):is(:hover, :focus-visible) {
+    :scope :is(.ant-btn-icon-only, [data-press-target][draggable="true"]):not(:disabled, [aria-disabled="true"], .ant-btn-dangerous, .safety-action, .status-trigger):focus-visible {
       box-shadow: var(--control-depth);
       background-image: linear-gradient(125deg, var(--tech-halo), transparent 75%);
+    }
+    @media (hover: hover) {
+      :scope :is(.ant-btn-icon-only, [data-press-target][draggable="true"]):not(:disabled, [aria-disabled="true"], .ant-btn-dangerous, .safety-action, .status-trigger):hover {
+        box-shadow: var(--control-depth);
+        background-image: linear-gradient(125deg, var(--tech-halo), transparent 75%);
+      }
     }
     :scope :is(.ant-checkbox-checked,.ant-checkbox-indeterminate,.ant-radio-checked):not(.ant-checkbox-disabled,.ant-radio-disabled) {
       filter: drop-shadow(0 0 4px var(--tech-halo));

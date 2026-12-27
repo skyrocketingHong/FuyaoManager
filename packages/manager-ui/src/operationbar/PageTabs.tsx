@@ -55,6 +55,7 @@ export function PageTabs({ value, options, onChange, disabled, ariaLabel = "้กต้
     };
   }, []);
 
+  const selectedIndex = options.findIndex(option => option.value === value);
   useLayoutEffect(() => {
     const scroll = control.current?.closest<HTMLElement>(".topbar-main") ?? control.current;
     const selected = control.current?.querySelector("input:checked")?.closest("label");
@@ -68,11 +69,18 @@ export function PageTabs({ value, options, onChange, disabled, ariaLabel = "้กต้
     };
     reveal();
     if (!scroll || !selected || typeof ResizeObserver === "undefined") return;
-    const size = new ResizeObserver(reveal);
+    let width = scroll.clientWidth;
+    let itemWidth = selected.offsetWidth;
+    const size = new ResizeObserver(() => {
+      if (width === scroll.clientWidth && itemWidth === selected.offsetWidth) return;
+      width = scroll.clientWidth;
+      itemWidth = selected.offsetWidth;
+      reveal();
+    });
     size.observe(scroll);
     size.observe(selected);
     return () => size.disconnect();
-  }, [value, options]);
+  }, [value, selectedIndex]);
 
   useLayoutEffect(() => {
     const selected = control.current?.querySelector("input:checked")?.closest("label");

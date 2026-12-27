@@ -89,7 +89,10 @@
 .topbar-breadcrumb { min-width: 0; color: var(--foreground); }
 .topbar-breadcrumb .ant-btn { padding-inline: 0; }
 .topbar-breadcrumb .ant-btn-link { color: var(--foreground); }
-.topbar-breadcrumb .ant-btn-link:is(:hover, :focus-visible) { text-decoration: underline; }
+.topbar-breadcrumb .ant-btn-link:focus-visible { text-decoration: underline; }
+@media (hover: hover) {
+  .topbar-breadcrumb .ant-btn-link:hover { text-decoration: underline; }
+}
 .topbar-page-content { display: flex; flex-wrap: nowrap; align-items: center; gap: var(--control-gap); min-width: max-content; flex: 0 0 auto; }
 .topbar-page-content > * { flex-shrink: 0; }
 .operation-custom { display: inline-flex; align-items: center; flex: 0 0 auto; min-width: 0; }
@@ -137,7 +140,9 @@
 }
 .topbar .ant-btn.status-trigger[aria-expanded="true"] { background: var(--accent); border-color: var(--control-border); }
 .topbar-island .ant-btn.status-trigger { border-color: var(--control-border); border-radius: 999px; }
-.topbar-island .ant-btn.status-trigger:hover { background: var(--accent); }
+@media (hover: hover) {
+  .topbar-island .ant-btn.status-trigger:hover { background: var(--accent); }
+}
 .topbar .ant-btn.status-trigger:is([data-capsule-icon-only], [data-capsule-compact]) {
   inline-size: var(--topbar-control-height);
   min-inline-size: var(--topbar-control-height);
@@ -278,13 +283,39 @@
 }
 .control-reset-slot:empty { display: none; }
 .topbar-stops { display: flex; flex: none; align-items: center; gap: var(--control-gap); }
+/* Keep safety controls outside both scrolling regions. */
+@media (width < 992px) {
+  .topbar:has(.topbar-island) {
+    height: auto;
+    min-block-size: var(--topbar-height);
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+  .topbar:has(.topbar-island) > .topbar-scroll {
+    flex: 1 0 100%;
+    order: 1;
+  }
+  .topbar:has(.topbar-island) > .topbar-scroll:has(.topbar-items:empty) { display: none; }
+  .topbar:has(.topbar-island) > .topbar-fixed {
+    flex: 1 1 0;
+    max-inline-size: none;
+    justify-content: flex-end;
+  }
+  .topbar:has(.topbar-island) .topbar-island { flex: 0 1 auto; }
+  .topbar:has(.topbar-island) .topbar-tabs .ant-segmented-item-label { padding-inline: var(--space-2); }
+}
+.topbar-stop-short { display: none; }
 @container operationbar (width < 480px) {
   .topbar .topbar-page-content .operation-search { width: min(180px, 36cqi); min-width: 8em; flex-basis: min(180px, 36cqi); }
-  .topbar .topbar-stops .ant-btn { inline-size: var(--topbar-control-height); padding-inline: 0; }
-  .topbar-stop-label { display: none; }
+  .topbar .topbar-stops .ant-btn { inline-size: auto; padding-inline: var(--space-2); gap: var(--space-1); }
+  .topbar-stop-label:has(+ .topbar-stop-short) { display: none; }
+  .topbar-stop-short { display: inline; white-space: nowrap; }
 }
 @media (pointer: coarse) {
   .topbar .topbar-page-content .operation-search { width: min(180px, 36cqi); min-width: 8em; flex-basis: min(180px, 36cqi); }
+  .topbar:has(.topbar-island) > .topbar-scroll > .topbar-main { padding-block: 2px; }
+  .topbar:has(.topbar-island) .topbar-tabs .ant-segmented-item-label { line-height: 40px; }
+  .topbar:has(.topbar-island) :is(.topbar-page-actions, .topbar-actions) .ant-btn { min-block-size: 44px; }
   .topbar .topbar-stops .ant-btn { min-inline-size: 44px; min-block-size: 44px; }
 }
 .control-target {
@@ -300,10 +331,14 @@
   background: color-mix(in srgb, var(--danger) 12%, var(--card));
   color: var(--danger);
 }
-.ant-btn.safety-action:hover,
 .ant-btn.safety-action:focus-visible,
 .ant-btn.safety-action[aria-pressed="true"] {
   background: color-mix(in srgb, var(--danger) 18%, var(--card));
+}
+@media (hover: hover) {
+  .ant-btn.safety-action:hover {
+    background: color-mix(in srgb, var(--danger) 18%, var(--card));
+  }
 }
 
 .operation-readout { display: inline-grid; white-space: nowrap; font-variant-numeric: tabular-nums; }

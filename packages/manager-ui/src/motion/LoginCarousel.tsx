@@ -46,8 +46,12 @@ export function LoginCarousel<T>({ slides, config, currentSlide, onSlideChange, 
       role="region"
       aria-roledescription="轮播"
       aria-label="登录页主视觉"
-      onMouseEnter={() => { setHovered(true); setExplicitPlayback(false); }}
-      onMouseLeave={() => setHovered(false)}
+      onPointerEnter={event => {
+        if (event.pointerType !== "mouse") return;
+        setHovered(true);
+        setExplicitPlayback(false);
+      }}
+      onPointerLeave={event => { if (event.pointerType === "mouse") setHovered(false); }}
       onFocusCapture={() => { setFocused(true); setExplicitPlayback(false); }}
       onBlurCapture={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) {

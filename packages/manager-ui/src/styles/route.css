@@ -1,7 +1,7 @@
 .map-surface {
   background: var(--canvas);
   min-height: 175px;
-  overflow: hidden;
+  overflow: auto;
 }
 .map-surface > .route-map {
   width: 100%;
@@ -9,6 +9,16 @@
   min-height: 165px;
   max-height: 230px;
 }
+/* Keep a readable map scale even inside a shallow widget. The index stays in the viewport. */
+.map-surface[data-compact] > svg.route-map {
+  min-inline-size: 640px;
+  min-block-size: 240px;
+}
+.route-label-key { position: sticky; inset-inline-start: 0; }
+.route-label-key :is(summary, button) { cursor: pointer; min-block-size: 44px; }
+.route-label-key summary { line-height: 44px; }
+.route-label-key button { text-align: start; overflow-wrap: anywhere; max-inline-size: 100%; }
+.route-label-key button[aria-pressed="true"] { color: var(--primary); font-weight: 600; }
 .route-label-key { padding: var(--space-2); overflow-wrap: anywhere; }
 .route-label-key ol { list-style: decimal; padding-inline-start: 2em; }
 .map-legend {

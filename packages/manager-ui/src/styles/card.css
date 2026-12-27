@@ -154,3 +154,9 @@
   .standard-card-header:has(.standard-card-meta) .standard-card-leading { flex: 1 1 auto; }
   .standard-card-header .standard-card-meta { max-inline-size: 100%; margin-inline-start: auto; flex-wrap: wrap; }
 }
+
+.standard-card-header :is(.topbar-tabs.ant-segmented, .package-header-tabs) {
+  max-inline-size: 100%;
+  overflow-x: auto;
+}
+.standard-card-header .standard-card-version { white-space: normal; overflow-wrap: anywhere; max-inline-size: 100%; }

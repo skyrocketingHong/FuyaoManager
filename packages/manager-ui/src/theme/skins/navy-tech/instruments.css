@@ -26,8 +26,13 @@
     box-shadow: inset 0 -1px var(--tech-hairline);
     color: var(--tech-ink);
   }
-  :scope .data-table .ant-table-tbody > tr:is(.ant-table-row-selected, :hover) > td:first-child {
+  :scope .data-table .ant-table-tbody > tr.ant-table-row-selected > td:first-child {
     box-shadow: inset 3px 0 var(--primary);
+  }
+  @media (hover: hover) {
+    :scope .data-table .ant-table-tbody > tr:hover > td:first-child {
+      box-shadow: inset 3px 0 var(--primary);
+    }
   }
   :scope :is(.ant-modal-container, .ant-popover-container, .ant-select-dropdown, .ant-dropdown-menu, .ant-drawer-section) {
     box-shadow: inset 0 0 0 1px var(--tech-hairline), inset 0 2px var(--panel-highlight), 0 12px 38px rgb(0 5 18 / 52%);
@@ -64,8 +69,10 @@
     & .sidebar-panel { box-shadow: inset -1px 0 var(--tech-hairline), inset -6px 0 16px var(--tech-wash); }
     & .sidebar-selection { border-radius: 2px var(--radius) 2px var(--radius); }
     & .sidebar-group-heading { text-shadow: var(--tech-luminous); }
-    & :is(.panel:not(.panel--media,.panel--control,.panel--map,.table-panel),.standard-card:not(.panel),.table-panel-content):hover {
-      box-shadow: var(--panel-shadow), inset var(--tech-edge-x, 0px) var(--tech-edge-y, 0px) 16px var(--tech-halo);
+    @media (hover: hover) {
+      & :is(.panel:not(.panel--media,.panel--control,.panel--map,.table-panel),.standard-card:not(.panel),.table-panel-content):hover {
+        box-shadow: var(--panel-shadow), inset var(--tech-edge-x, 0px) var(--tech-edge-y, 0px) 16px var(--tech-halo);
+      }
     }
     & .ant-btn-primary:not(.ant-btn-dangerous,.safety-action,.ant-btn-loading,:disabled,[aria-disabled="true"]) {
       box-shadow: inset 0 1px 0 var(--tech-hairline), inset 0 -3px 8px rgb(0 0 0 / 16%), 0 0 11px var(--tech-halo);
