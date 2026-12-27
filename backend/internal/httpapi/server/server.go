@@ -121,6 +121,8 @@ type ContentStore interface {
 	DeletePost(siteID uuid.UUID, rel, expectedDigest string) error
 	GetFriends(siteID uuid.UUID) (content.FriendsDoc, string, error)
 	SaveFriends(siteID uuid.UUID, doc content.FriendsDoc, expectedDigest string) (content.FriendsDoc, string, error)
+	GetPayments(siteID uuid.UUID) ([]content.Payment, string, error)
+	SavePayments(siteID uuid.UUID, rows []content.Payment, expectedDigest string) ([]content.Payment, string, error)
 	GetSocialLinks(siteID uuid.UUID) ([]content.SocialLink, string, error)
 	SaveSocialLinks(siteID uuid.UUID, links []content.SocialLink, expectedDigest string) ([]content.SocialLink, string, error)
 	GetSiteConfig(siteID uuid.UUID) (doc content.SiteConfigDoc, securitySet bool, digest string, err error)

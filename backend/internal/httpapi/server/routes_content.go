@@ -26,6 +26,8 @@ func (a *API) routesSiteContent() []RouteSpec {
 		{http.MethodDelete, "/api/v1/sites/{siteId}/posts/{postPath}", "deletePost", a.requireFullScope(a.withCSRF(a.contentRoute(a.handleDeletePost)))},
 		{http.MethodGet, "/api/v1/sites/{siteId}/content/friends", "getFriends", a.requireFullScope(a.contentRoute(a.handleGetFriends))},
 		{http.MethodPut, "/api/v1/sites/{siteId}/content/friends", "putFriends", a.requireFullScope(a.withCSRF(a.contentRoute(a.handlePutFriends)))},
+		{http.MethodGet, "/api/v1/sites/{siteId}/content/payments", "getPayments", a.requireFullScope(a.contentRoute(a.handleGetPayments))},
+		{http.MethodPut, "/api/v1/sites/{siteId}/content/payments", "putPayments", a.requireFullScope(a.withCSRF(a.contentRoute(a.handlePutPayments)))},
 		{http.MethodGet, "/api/v1/sites/{siteId}/content/social-links", "getSocialLinks", a.requireFullScope(a.contentRoute(a.handleGetSocialLinks))},
 		{http.MethodPut, "/api/v1/sites/{siteId}/content/social-links", "putSocialLinks", a.requireFullScope(a.withCSRF(a.contentRoute(a.handlePutSocialLinks)))},
 		{http.MethodGet, "/api/v1/sites/{siteId}/site-config", "getSiteConfig", a.requireFullScope(a.contentRoute(a.handleGetSiteConfig))},

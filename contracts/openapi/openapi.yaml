@@ -2878,6 +2878,99 @@ paths:
         default:
           $ref: '#/components/responses/Problem'
 
+  /api/v1/sites/{siteId}/content/payments:
+    get:
+      operationId: getPayments
+      tags: [Content]
+      summary: Read the owner-managed contribution channels
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/SiteId'
+      responses:
+        '200':
+          description: The ordered owner-managed contribution channels plus digest.
+          headers:
+            ETag:
+              description: Quoted digest ETag for If-Match saves.
+              schema: { type: string }
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentsEnvelope'
+        '400':
+          $ref: '#/components/responses/InvalidSiteId'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          description: The content store is not configured (`content_unavailable`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+    put:
+      operationId: putPayments
+      tags: [Content]
+      summary: Replace the owner-managed contribution channels
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/SiteId'
+        - $ref: '#/components/parameters/CSRFTokenHeader'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentUpdate'
+      responses:
+        '200':
+          description: The saved channels with the new digest.
+          headers:
+            ETag:
+              description: Quoted digest ETag for the next save.
+              schema: { type: string }
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentsEnvelope'
+        '400':
+          description: Entry validation failed (`validation_error`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '412':
+          description: The channels changed after they were read (`precondition_failed`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '503':
+          description: The content store is not configured (`content_unavailable`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+
   /api/v1/sites/{siteId}/content/social-links:
     get:
       operationId: getSocialLinks
@@ -7946,6 +8039,37 @@ components:
                 $ref: '#/components/schemas/Friend'
         digest:
           type: string
+
+    Payment:
+      type: object
+      required: [name, url, color, icon]
+      properties:
+        uuid: { type: string, format: uuid }
+        name: { type: string }
+        nameZh: { type: string }
+        nameEn: { type: string }
+        description: { type: string }
+        descriptionEn: { type: string }
+        icon: { type: string, pattern: '^[a-zA-Z0-9_-]{1,48}$' }
+        color: { type: string, pattern: '^#[a-fA-F0-9]{6}$' }
+        url: { type: string, description: 'HTTPS or a WeChat wxp link.' }
+        mode: { type: string, enum: [qr, both] }
+        enabled: { type: boolean }
+    PaymentUpdate:
+      type: object
+      required: [payments]
+      properties:
+        payments:
+          type: array
+          items:
+            $ref: '#/components/schemas/Payment'
+    PaymentsEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/PaymentUpdate'
+        - type: object
+          required: [digest]
+          properties:
+            digest: { type: string }
 
     SocialLink:
       type: object

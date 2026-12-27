@@ -236,6 +236,9 @@ func transferIdentities(scope uuid.UUID, kind string, data []byte) ([]byte, erro
 // PublicRecordYAML removes private management keys from a frozen theme
 // input, preserving the exact bytes of files without these keys.
 func PublicRecordYAML(kind string, data []byte) ([]byte, error) {
+	if kind == "payments" {
+		return publicPayments(data)
+	}
 	if !bytes.Contains(data, []byte(privateIdentityKey)) {
 		return data, nil
 	}
