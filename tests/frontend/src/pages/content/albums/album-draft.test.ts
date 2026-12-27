@@ -33,3 +33,10 @@ it('rebases only the managed fields edited locally and keeps incoming photos', (
 		photo('new')
 	]);
 });
+
+it('keeps privacy edits and server location updates independent across reordering', () => {
+ const base={year:2026,photos:[{filename:'a',path:'a.jpg',publication:'precise' as const},{filename:'b',path:'b.jpg'}]};
+ const draft={...base,photos:[base.photos[1],{...base.photos[0],publication:'hidden' as const}]};
+ const incoming={...base,photos:[{...base.photos[0],location:'Harbour'},base.photos[1]]};
+ expect(mergeAlbumDraft(base,draft,incoming).photos[1]).toMatchObject({filename:'a',location:'Harbour',publication:'hidden'});
+});

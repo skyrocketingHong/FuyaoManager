@@ -43,7 +43,8 @@ const photo = {
 	variants: [{ path: '2025/03/a1b2c3d4e5 120.webp', width: 120, height: 80, type: 'image/webp' }]
 };
 function AlbumControls() {
-	return <div>{usePageHeaderContent()?.content}</div>;
+	const header=usePageHeaderContent();
+	return <div>{header?.content}{header?.actions}</div>;
 }
 
 function mount(withControls = false) {
@@ -185,4 +186,24 @@ it('shows the model failure next to the button', async () => {
 	await within(dialog).findByText('No model is configured for the platform.');
 	expect(within(dialog).getByRole('link', { name: 'AI service' }).getAttribute('href')).toBe('/integrations?tab=ai');
 	expect((within(dialog).getByRole('textbox', { name: 'Title' }) as HTMLInputElement).value).toBe('Harbour');
+});
+
+it('edits only selected photos as a draft and keeps unselected fields untouched', async () => {
+ const year={year:2025,photos:[photo,{...photo,filename:'other',title:'Other'}]};
+ vi.mocked(content.getAlbumYear).mockResolvedValue({year,digest:'"year"'});
+ mount(true);
+ fireEvent.click(await screen.findByLabelText('Select Harbour'));
+ fireEvent.click(await screen.findByText('Edit selected (1)'));
+ const batch=within(await screen.findByRole('dialog'));
+ fireEvent.change(batch.getByLabelText('Place name'),{target:{value:'Pier'}});
+ fireEvent.click(batch.getByText('Apply changes'));
+ await waitFor(()=>expect(screen.queryByRole('dialog')).toBeNull());
+ expect(content.putAlbumYear).not.toHaveBeenCalled();
+ expect((screen.getByLabelText('Select Harbour') as HTMLInputElement).checked).toBe(false);
+ vi.mocked(content.putAlbumYear).mockResolvedValue({year,digest:'"next"'});
+ fireEvent.click(screen.getByText('Save'));
+ await waitFor(()=>expect(content.putAlbumYear).toHaveBeenCalledOnce());
+ const [selected, untouched]=vi.mocked(content.putAlbumYear).mock.calls[0][2];
+ expect(selected.location).toBe('Pier');
+ expect(untouched.location).toBeUndefined();
 });

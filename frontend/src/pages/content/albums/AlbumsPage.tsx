@@ -1,5 +1,5 @@
 import ContentImpactAction from '../ContentImpactAction';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type Key } from 'react';
 import { Alert, Button, Empty, Input, Select, Upload, type TableRef } from 'antd';
 import { discardDraftOptions, useConfirmDialog } from '../../../lib/ui/confirmation';
 import { useFeedback } from '../../../lib/ui/feedback';
@@ -10,6 +10,7 @@ import { useTableEditMotion, useTableRowMotion } from 'manager-ui/tables';
 import Icon from '../../../components/icons/Icon';
 import { useContentScope } from '../../../components/ContentScopeProvider';
 import type { ModalMotionOrigin } from '../../../components/useAnchoredModalMotion';
+import { BatchPhotos, galleryMatches, GalleryFiltersButton, type GalleryFilters } from './GalleryTools';
 import AlbumDialogs, { type AlbumDialog } from './AlbumDialogs';
 import { useAlbumUploads } from './AlbumUploads';
 import AlbumPhotos, { type PhotoRemoval } from './AlbumPhotos';
@@ -64,18 +65,13 @@ function AlbumWorkspace({ target, canEdit }: { target?: ContentTarget; canEdit?:
 		{ retainOnError: true }
 	);
 	const tasks = useAdminQuery(
-		useCallback(
-			(signal) => (target ? listMediaTasks(target, signal) : Promise.resolve([])),
-			[target]
-		),
+		useCallback((signal) => (target ? listMediaTasks(target, signal) : Promise.resolve([])), [target]),
 		{ retainOnError: true }
 	);
 	const permissions = useAdminQuery(
 		useCallback(
 			() =>
-				typeof target === 'string' && canEdit === undefined
-					? getSite(target)
-					: Promise.resolve(null),
+				typeof target === 'string' && canEdit === undefined ? getSite(target) : Promise.resolve(null),
 			[target, canEdit]
 		)
 	);
@@ -83,6 +79,22 @@ function AlbumWorkspace({ target, canEdit }: { target?: ContentTarget; canEdit?:
 		canEdit ?? (permissions.data?.role === 'owner' || permissions.data?.role === 'editor');
 	const years = [...new Set(index.data?.index.years ?? [])].sort((a, b) => b - a).map(String);
 	const year = selectedYear(years, params);
+	const [selected, setSelected] = useState<Key[]>([]);
+	const filters: GalleryFilters = {
+		month: params.get('month') ?? undefined,
+		camera: params.get('camera') ?? undefined,
+		lens: params.get('lens') ?? undefined,
+		place: params.get('place') ?? undefined
+	};
+	function changeFilters(next: GalleryFilters) {
+		setSelected([]);
+		setParams({
+			month: next.month || null,
+			camera: next.camera || null,
+			lens: next.lens || null,
+			place: next.place || null
+		});
+	}
 	const photoTable = useRef<TableRef>(null);
 	const captureEdit = useTableEditMotion(photoTable, year);
 
@@ -153,6 +165,7 @@ function AlbumWorkspace({ target, canEdit }: { target?: ContentTarget; canEdit?:
 	}, []);
 	useEffect(() => {
 		setDraft(undefined);
+		setSelected([]);
 		setDialog(null);
 		setDialogOpen(false);
 		setConflict(false);
@@ -165,9 +178,7 @@ function AlbumWorkspace({ target, canEdit }: { target?: ContentTarget; canEdit?:
 	}, [year, loadYear]);
 
 	const task = tasks.data?.[0];
-	const processing = !!tasks.data?.some(
-		({ status }) => status === 'queued' || status === 'running'
-	);
+	const processing = !!tasks.data?.some(({ status }) => status === 'queued' || status === 'running');
 	useEffect(() => {
 		if (processing) needsRefresh.current = true;
 		if (processing && !tasks.loading) {
@@ -204,7 +215,7 @@ function AlbumWorkspace({ target, canEdit }: { target?: ContentTarget; canEdit?:
 
 	const dialogChanged =
 		dialog?.kind === 'photo'
-			? (['title', 'description', 'alt'] as const).some(
+			? (['title', 'description', 'alt', 'publication', 'location'] as const).some(
 					(field) => (dialog.values[field] ?? '') !== (dialog.photo[field] ?? '')
 				)
 			: dialog?.kind === 'settings' &&
@@ -280,7 +291,9 @@ function AlbumWorkspace({ target, canEdit }: { target?: ContentTarget; canEdit?:
 			const data = await putAlbumYear(
 				target,
 				year,
-				local.photos.map(({ uuid, filename, title, description, alt }) => ({
+				local.photos.map(({ uuid, filename, title, description, alt, publication, location }) => ({
+					...(publication && { publication }),
+					...(location !== undefined && { location }),
 					...(uuid && { uuid }),
 					filename,
 					title: title ?? '',
@@ -344,32 +357,40 @@ function AlbumWorkspace({ target, canEdit }: { target?: ContentTarget; canEdit?:
 	const captureRows = useTableRowMotion(photoTable, query, year);
 
 	function updateSearch(value: string, event?: Event) {
+		setSelected([]);
 		captureRows(value.slice(0, 150).trim().toLocaleLowerCase(), event);
 		setParams({ q: value || null }, event !== undefined);
 	}
 
-	const photos =
-		album?.photos.filter(
-			(photo) =>
-				!query ||
-				[photo.filename, photo.title, photo.description].some((field) =>
-					field?.toLocaleLowerCase().includes(query)
-				)
-		) ?? [];
+	const photos = album?.photos.filter((photo) => galleryMatches(photo, filters, query)) ?? [];
+	const visibleKeys = new Set(photos.map((p) => p.uuid ?? p.filename));
+	const activeSelection = selected.filter((key) => visibleKeys.has(String(key)));
 	const cover = album ? validAlbumCover(album) || album.photos[0]?.filename : undefined;
 	// Photos with a recorded position are plotted on the map above the list.
-	const located = photos.filter((photo) => photo.gps?.latitude !== undefined && photo.gps?.longitude !== undefined).length;
+	const located = photos.filter(
+		(photo) => photo.gps?.latitude !== undefined && photo.gps?.longitude !== undefined
+	).length;
 	const openPhoto = (photo: AlbumPhotoEntry, origin?: ModalMotionOrigin) =>
 		openDialog({
 			kind: 'photo',
 			photo,
 			origin,
-			values: { title: photo.title, description: photo.description, alt: photo.alt }
+			values: {
+				title: photo.title,
+				description: photo.description,
+				alt: photo.alt,
+				publication: photo.publication,
+				location: photo.location
+			}
 		});
 	const yearMotion = useAnchoredPickerMotion();
 	const controls = (
 		<div className="album-toolbar">
-			<ContentImpactAction target={target} resource="albums" pendingChanges={dirty || busy || processing || conflict} />
+			<ContentImpactAction
+				target={target}
+				resource="albums"
+				pendingChanges={dirty || busy || processing || conflict}
+			/>
 			{years.length > 0 && (
 				<Select<string>
 					{...yearMotion}
@@ -394,6 +415,25 @@ function AlbumWorkspace({ target, canEdit }: { target?: ContentTarget; canEdit?:
 					onChange={(event) => updateSearch(event.target.value, event.nativeEvent)}
 				/>
 			)}
+			{album && album.photos.length > 0 && (
+				<GalleryFiltersButton photos={album.photos} filters={filters} change={changeFilters} />
+			)}
+			{editable && album && activeSelection.length > 0 && (
+				<BatchPhotos
+					disabled={busy}
+					selected={activeSelection}
+					apply={(patch) => {
+						const ids = new Set(activeSelection);
+						updateAlbum({
+							...album,
+							photos: album.photos.map((photo) =>
+								ids.has(photo.uuid ?? photo.filename) ? { ...photo, ...patch } : photo
+							)
+						});
+						setSelected([]);
+					}}
+				/>
+			)}
 			{album && (
 				<span className="album-count">{t('albums.photoCount', { count: album.photos.length })}</span>
 			)}
@@ -402,6 +442,22 @@ function AlbumWorkspace({ target, canEdit }: { target?: ContentTarget; canEdit?:
 	const actions =
 		editable && target ? (
 			<div className="control-group">
+				{!processing && task?.status !== 'failed' && (
+					<Button
+						disabled={busy || dirty}
+						onClick={() =>
+							void runWrite('retry', async () => {
+								await processAlbums(target);
+								if (mounted.current) {
+									needsRefresh.current = true;
+									tasks.reload();
+								}
+							})
+						}
+					>
+						{t('gallery.rebuild')}
+					</Button>
+				)}
 				<Upload
 					accept="image/jpeg,image/png,image/webp"
 					multiple
@@ -412,20 +468,30 @@ function AlbumWorkspace({ target, canEdit }: { target?: ContentTarget; canEdit?:
 						return Upload.LIST_IGNORE;
 					}}
 				>
-					<Button title={t('albums.drop')} type={dirty ? 'default' : 'primary'} icon={<Icon name="upload" size={16} />} disabled={busy}>
+					<Button
+						title={t('albums.drop')}
+						type={dirty ? 'default' : 'primary'}
+						icon={<Icon name="upload" size={16} />}
+						disabled={busy}
+					>
 						{t('albums.upload')}
 					</Button>
 				</Upload>
-				{album && <Button disabled={busy} onClick={() => openDialog({
-					kind: 'settings', values: { title: album.title ?? '', cover: validAlbumCover(album) }
-				})}>{t('albums.settings')}</Button>}
-				{dirty && (
+				{album && (
 					<Button
-						type="primary"
-						loading={write === 'save'}
-						disabled={busy || conflict}
-						onClick={save}
+						disabled={busy}
+						onClick={() =>
+							openDialog({
+								kind: 'settings',
+								values: { title: album.title ?? '', cover: validAlbumCover(album) }
+							})
+						}
 					>
+						{t('albums.settings')}
+					</Button>
+				)}
+				{dirty && (
+					<Button type="primary" loading={write === 'save'} disabled={busy || conflict} onClick={save}>
 						{t('common.save')}
 					</Button>
 				)}
@@ -512,9 +578,7 @@ function AlbumWorkspace({ target, canEdit }: { target?: ContentTarget; canEdit?:
 					showIcon
 					title={t(error)}
 					description={(index.error ? index.data : saved) && t('common.staleData')}
-					action={
-						<RetryButton onClick={() => (index.error ? index.reload() : void loadYear(year))} />
-					}
+					action={<RetryButton onClick={() => (index.error ? index.reload() : void loadYear(year))} />}
 				/>
 			)}
 			{(!index.data || (year && !album)) && !error && (
@@ -535,14 +599,20 @@ function AlbumWorkspace({ target, canEdit }: { target?: ContentTarget; canEdit?:
 						/>
 					) : photos.length === 0 ? (
 						<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('albums.noResults')}>
-							<Button onClick={() => updateSearch('')}>{t('albums.clearSearch')}</Button>
+							<Button
+								onClick={() =>
+									setParams({ q: null, month: null, camera: null, lens: null, place: null })
+								}
+							>
+								{t('albums.clearSearch')}
+							</Button>
 						</Empty>
 					) : (
 						<>
-							{located > 0 && (
-								<AlbumMap photos={photos} onSelect={openPhoto} />
-							)}
+							{located > 0 && <AlbumMap photos={photos} onSelect={openPhoto} />}
 							<AlbumPhotos
+								selected={activeSelection}
+								onSelect={setSelected}
 								tableRef={photoTable}
 								target={target}
 								photos={photos}

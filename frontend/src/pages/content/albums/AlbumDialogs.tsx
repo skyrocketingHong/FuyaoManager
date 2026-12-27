@@ -1,5 +1,9 @@
+import { PublicationFields, type Visibility } from './GalleryTools';
 import IntegrationLink from '../../../components/IntegrationLink';
-import { useAnchoredModalMotion, type ModalMotionOrigin } from '../../../components/useAnchoredModalMotion';
+import {
+	useAnchoredModalMotion,
+	type ModalMotionOrigin
+} from '../../../components/useAnchoredModalMotion';
 import { Input, Modal, Select } from 'antd';
 import { AlbumThumbnail } from './AlbumThumbnail';
 import { AiAction } from 'manager-ui/buttons';
@@ -10,12 +14,10 @@ import type { ContentTarget } from '../../../lib/api/content';
 import type { AlbumPhotoEntry, AlbumYear } from '../../../lib/api/management';
 import { t } from '../../../lib/i18n/index';
 
-const sharedPhotoParts = [
-	['.album-thumbnail', '.album-photo-detail > .album-thumbnail']
-] as const;
+const sharedPhotoParts = [['.album-thumbnail', '.album-photo-detail > .album-thumbnail']] as const;
 const fadingPhotoParts = '.ant-modal-header, .ant-modal-close, .ant-modal-footer, .album-dialog-fields';
 
-export type PhotoFields = Pick<AlbumPhotoEntry, 'title' | 'description' | 'alt'>;
+export type PhotoFields = Visibility & Pick<AlbumPhotoEntry, 'title' | 'description' | 'alt'>;
 export type AlbumFields = Pick<AlbumYear, 'title' | 'cover'>;
 export type AlbumDialog =
 	| { kind: 'photo'; photo: AlbumPhotoEntry; values: PhotoFields; origin?: ModalMotionOrigin }
@@ -100,7 +102,8 @@ export default function AlbumDialogs({
 	const { photo, values } = dialog;
 	const facts = cameraFacts(photo);
 	const preview = dialog.origin?.surface?.querySelector<HTMLImageElement>('.album-thumbnail img');
-	const previewSrc = preview?.complete && preview.naturalWidth > 0 ? preview.currentSrc || preview.src : undefined;
+	const previewSrc =
+		preview?.complete && preview.naturalWidth > 0 ? preview.currentSrc || preview.src : undefined;
 	const fields = ['title', 'description', 'alt'] as const;
 	const labels = {
 		title: 'albums.fieldTitle',
@@ -127,19 +130,30 @@ export default function AlbumDialogs({
 							{t('albums.id')} <span className="version-text">{photoId(photo)}</span>
 						</span>
 						<span className="version-text">{photo.path}</span>
-						{photo.date && (
-							<time dateTime={photo.date}>{photo.date}</time>
+						{photo.date && <time dateTime={photo.date}>{photo.date}</time>}
+						{(photo.colorProfile || photo.colorSpace) && (
+							<span>
+								{t('gallery.profile')} {photo.colorProfile || photo.colorSpace}
+							</span>
 						)}
 						{photo.width && photo.height && (
-							<span>{photo.width} × {photo.height}</span>
+							<span>
+								{photo.width} × {photo.height}
+							</span>
 						)}
 					</div>
 					{facts.length > 0 && (
 						<dl className="album-photo-properties">
-								{facts.map((fact) => (
+							{facts.map((fact) => (
 								<div key={fact.label}>
 									<dt>{t(`albums.fact.${fact.label}`)}</dt>
-									<dd className={fact.label === 'camera' || fact.label === 'lens' ? undefined : 'album-reading'}>{fact.value}</dd>
+									<dd
+										className={
+											fact.label === 'camera' || fact.label === 'lens' ? undefined : 'album-reading'
+										}
+									>
+										{fact.value}
+									</dd>
 								</div>
 							))}
 						</dl>
@@ -147,19 +161,32 @@ export default function AlbumDialogs({
 					{editable && (
 						<AiAction
 							label={t('ai.describePhoto')}
-							title={<span className="control-group">{t('ai.describeTitle')}<IntegrationLink service="ai" /></span>}
+							title={
+								<span className="control-group">
+									{t('ai.describeTitle')}
+									<IntegrationLink service="ai" />
+								</span>
+							}
 							disabled={busy}
 							run={async () => {
 								const draft = await describePhoto(String(album.year), photo.uuid ?? photo.filename);
 								onChange({
 									...dialog,
 									values: {
+										...values,
 										title: draft.title || values.title,
 										description: draft.description || values.description,
 										alt: draft.alt || values.alt
 									}
 								});
 							}}
+						/>
+					)}
+					{editable && (
+						<PublicationFields
+							value={values}
+							disabled={busy}
+							onChange={(patch) => onChange({ ...dialog, values: { ...values, ...patch } })}
 						/>
 					)}
 					{editable ? (
@@ -173,8 +200,14 @@ export default function AlbumDialogs({
 							return (
 								<label className="field" key={field}>
 									<span className="field-label">{t(labels[field])}</span>
-									{field === 'title' ? <Input {...control} /> : (
-										<Input.TextArea rows={3} classNames={{ textarea: 'auto-grow-field' }} {...control} />
+									{field === 'title' ? (
+										<Input {...control} />
+									) : (
+										<Input.TextArea
+											rows={3}
+											classNames={{ textarea: 'auto-grow-field' }}
+											{...control}
+										/>
 									)}
 								</label>
 							);

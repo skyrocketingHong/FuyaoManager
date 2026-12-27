@@ -4,8 +4,8 @@
  * The photo cell opens the photo; the leading handle and the row menu
  * change the order; cover, detach and delete sit in the row menu.
  */
-import { useMemo, useState, type RefObject } from 'react';
-import { type MenuProps, type TableRef } from 'antd';
+import { useMemo, useState, type Key, type RefObject } from 'react';
+import { Checkbox, type MenuProps, type TableRef } from 'antd';
 import { ReorderFeedback, ReorderHandle, useReorder } from 'manager-ui/buttons';
 import { TablePanel } from 'manager-ui/cards';
 import { AnchoredMenu } from 'manager-ui/forms';
@@ -22,6 +22,8 @@ import { cameraFacts, formatPhotoCoordinates, photoCamera, photoId } from './alb
 export type PhotoRemoval = 'detach' | 'delete';
 
 interface AlbumPhotosProps {
+	selected?: Key[];
+	onSelect?: (keys: Key[]) => void;
 	tableRef: RefObject<TableRef | null>;
 	target: ContentTarget;
 	photos: AlbumPhotoEntry[];
@@ -39,6 +41,8 @@ interface AlbumPhotosProps {
 }
 
 export default function AlbumPhotos({
+	selected,
+	onSelect,
 	tableRef,
 	target,
 	photos,
@@ -58,9 +62,10 @@ export default function AlbumPhotos({
 		compare: (a: AlbumPhotoEntry, b: AlbumPhotoEntry) => number;
 		direction: number;
 	}>();
-	const viewerPhotos = useMemo(() => sort
-		? [...photos].sort((a, b) => sort.direction * sort.compare(a, b))
-		: photos, [photos, sort]);
+	const viewerPhotos = useMemo(
+		() => (sort ? [...photos].sort((a, b) => sort.direction * sort.compare(a, b)) : photos),
+		[photos, sort]
+	);
 	const canDrag = editable && !busy && !sort && photos.length === order.length && order.length > 1;
 	const reorder = useReorder(canDrag, (from, to) => {
 		const item = order[from];
@@ -84,12 +89,15 @@ export default function AlbumPhotos({
 				key: 'order',
 				label: t('albums.changeOrder'),
 				disabled: order.length < 2,
-				children: openActions === photo.filename ? order.map((item, index) => ({
-					key: 'position-' + item.filename,
-					label: t('albums.moveToPosition', { position: index + 1 }),
-					disabled: position === index,
-					onClick: () => onMove(photo.filename, index)
-				})) : []
+				children:
+					openActions === photo.filename
+						? order.map((item, index) => ({
+								key: 'position-' + item.filename,
+								label: t('albums.moveToPosition', { position: index + 1 }),
+								disabled: position === index,
+								onClick: () => onMove(photo.filename, index)
+							}))
+						: []
 			},
 			{ type: 'divider' },
 			{
@@ -113,9 +121,11 @@ export default function AlbumPhotos({
 				placement="bottomRight"
 				disabled={busy}
 				open={open && !busy}
-				onOpenChange={(next) => setOpenActions((current) =>
-					next ? photo.filename : current === photo.filename ? undefined : current
-				)}
+				onOpenChange={(next) =>
+					setOpenActions((current) =>
+						next ? photo.filename : current === photo.filename ? undefined : current
+					)
+				}
 				button={{
 					type: 'text',
 					className: 'album-icon-action',
@@ -126,6 +136,7 @@ export default function AlbumPhotos({
 		);
 	}
 
+	const checks = new Set(selected);
 	const table = (
 		<TablePanel contentRef={reorder.listRef}>
 			<DataTable<AlbumPhotoEntry>
@@ -139,21 +150,67 @@ export default function AlbumPhotos({
 				onChange={(_, __, sorter) => {
 					const active = Array.isArray(sorter) ? sorter[0] : sorter;
 					const compare = active?.column?.sorter;
-					setSort(active?.order && typeof compare === 'function'
-						? { compare, direction: active.order === 'ascend' ? 1 : -1 } : undefined);
+					setSort(
+						active?.order && typeof compare === 'function'
+							? { compare, direction: active.order === 'ascend' ? 1 : -1 }
+							: undefined
+					);
 				}}
 				pagination={false}
 				columns={[
-					...(editable && order.length > 1 ? [{
-						key: 'reorder',
-						title: <span className="sr-only">{t('albums.changeOrder')}</span>,
-						width: 56,
-						fixed: 'start' as const,
-						render: (_: unknown, photo: AlbumPhotoEntry) => canDrag && (
-							<ReorderHandle reorder={reorder} name={name(photo)}
-								index={positions.get(photo.filename)!} total={order.length} />
-						)
-					}] : []),
+					...(editable && order.length > 1
+						? [
+								{
+									key: 'reorder',
+									title: <span className="sr-only">{t('albums.changeOrder')}</span>,
+									width: 56,
+									fixed: 'start' as const,
+									render: (_: unknown, photo: AlbumPhotoEntry) =>
+										canDrag && (
+											<ReorderHandle
+												reorder={reorder}
+												name={name(photo)}
+												index={positions.get(photo.filename)!}
+												total={order.length}
+											/>
+										)
+								}
+							]
+						: []),
+					...(editable && onSelect
+						? [
+								{
+									key: 'selected',
+									width: 44,
+									title: (
+										<Checkbox
+											aria-label={t('gallery.all')}
+											disabled={busy}
+											checked={checks.size === photos.length && photos.length > 0}
+											indeterminate={checks.size > 0 && checks.size < photos.length}
+											onChange={(e) =>
+												onSelect(e.target.checked ? photos.map((p) => p.uuid ?? p.filename) : [])
+											}
+										/>
+									),
+									render: (_: unknown, p: AlbumPhotoEntry) => {
+										const id = p.uuid ?? p.filename;
+										return (
+											<Checkbox
+												aria-label={t('gallery.select', { photo: name(p) })}
+												checked={checks.has(id)}
+												disabled={busy}
+												onChange={(e) =>
+													onSelect(
+														e.target.checked ? [...checks, id] : [...checks].filter((k) => k !== id)
+													)
+												}
+											/>
+										);
+									}
+								}
+							]
+						: []),
 					{
 						title: t('albums.photoColumn'),
 						sorter: (a, b) => compareTableValues(name(a), name(b)),
@@ -164,11 +221,18 @@ export default function AlbumPhotos({
 									type="button"
 									className="album-row-details"
 									onClick={(event) => {
-										const pointer = 'pointerType' in event.nativeEvent ? event.nativeEvent.pointerType : undefined;
+										const pointer =
+											'pointerType' in event.nativeEvent ? event.nativeEvent.pointerType : undefined;
 										onOpen(photo, {
 											trigger: event.currentTarget,
-											surface: event.currentTarget.closest<HTMLElement>('.album-row-photo') ?? undefined,
-											input: event.detail === 0 ? 'keyboard' : pointer && pointer !== 'mouse' ? 'touch' : 'mouse'
+											surface:
+												event.currentTarget.closest<HTMLElement>('.album-row-photo') ?? undefined,
+											input:
+												event.detail === 0
+													? 'keyboard'
+													: pointer && pointer !== 'mouse'
+														? 'touch'
+														: 'mouse'
 										});
 									}}
 									aria-label={t('albums.openPhoto', { photo: name(photo) })}
@@ -177,7 +241,15 @@ export default function AlbumPhotos({
 										<span className="album-photo-title">{photo.title || photo.filename}</span>
 										<span className="album-photo-meta">
 											<span className="version-text">{photoId(photo)}</span>
-											{photo.filename === cover && <StatusTag kind="info">{t('albums.coverTag')}</StatusTag>}
+											{photo.publication && (
+												<StatusTag kind="info">{t(`gallery.${photo.publication}`)}</StatusTag>
+											)}
+											{!photo.variants?.length && (
+												<StatusTag kind="info">{t('gallery.noVariants')}</StatusTag>
+											)}
+											{photo.filename === cover && (
+												<StatusTag kind="info">{t('albums.coverTag')}</StatusTag>
+											)}
 										</span>
 									</span>
 								</button>
@@ -188,15 +260,13 @@ export default function AlbumPhotos({
 						title: t('albums.dateColumn'),
 						dataIndex: 'date',
 						width: 120,
-						render: (date?: string) => (date?.slice(0, 10) || '—')
+						render: (date?: string) => date?.slice(0, 10) || '—'
 					},
 					{
 						title: t('albums.cameraColumn'),
 						sorter: (a, b) => compareTableValues(photoCamera(a), photoCamera(b)),
 						width: 200,
-						render: (_, photo) => (
-							<span className="cell-text">{photoCamera(photo) || '—'}</span>
-						)
+						render: (_, photo) => <span className="cell-text">{photoCamera(photo) || '—'}</span>
 					},
 					{
 						title: t('albums.settingsColumn'),
@@ -207,9 +277,13 @@ export default function AlbumPhotos({
 							);
 							return settings.length ? (
 								<div className="album-reading">
-									{settings.map(({ label, value }) => <div key={label}>{value}</div>)}
+									{settings.map(({ label, value }) => (
+										<div key={label}>{value}</div>
+									))}
 								</div>
-							) : <span className="cell-empty">—</span>;
+							) : (
+								<span className="cell-empty">—</span>
+							);
 						}
 					},
 					{
@@ -227,17 +301,25 @@ export default function AlbumPhotos({
 							);
 						}
 					},
-					...(editable ? [{
-						title: t('admin.actions'),
-						key: 'actions',
-						width: 72,
-						align: 'end' as const,
-						render: (_: unknown, photo: AlbumPhotoEntry) => actions(photo)
-					}] : [])
+					...(editable
+						? [
+								{
+									title: t('admin.actions'),
+									key: 'actions',
+									width: 72,
+									align: 'end' as const,
+									render: (_: unknown, photo: AlbumPhotoEntry) => actions(photo)
+								}
+							]
+						: [])
 				]}
 			/>
 			{canDrag && <ReorderFeedback reorder={reorder} />}
 		</TablePanel>
 	);
-	return <AlbumLightbox photos={viewerPhotos} target={target}>{table}</AlbumLightbox>;
+	return (
+		<AlbumLightbox photos={viewerPhotos} target={target}>
+			{table}
+		</AlbumLightbox>
+	);
 }

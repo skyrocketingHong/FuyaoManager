@@ -14,6 +14,8 @@ export function mergeAlbumDraft(base: AlbumYear, draft: AlbumYear, incoming: Alb
 		if (!original || !edit) continue;
 		fresh.set(name, {
 			...photo,
+			...(edit.publication !== original.publication && { publication: edit.publication }),
+			...(edit.location !== original.location && { location: edit.location }),
 			title: edit.title !== original.title ? edit.title : photo.title,
 			description: edit.description !== original.description ? edit.description : photo.description,
 			alt: edit.alt !== original.alt ? edit.alt : photo.alt
