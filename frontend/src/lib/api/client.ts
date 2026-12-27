@@ -74,6 +74,42 @@ interface RequestOptions {
 	etag?: string;
 	/** Send the body as multipart/form-data (fetch sets the boundary). */
 	multipart?: boolean;
+	onProgress?: (percent: number) => void;
+}
+
+// Fetch does not expose upload progress. Keep headers and response handling in api().
+function upload(
+	path: string, body: FormData, headers: Record<string, string>,
+	progress: (percent: number) => void, signal?: AbortSignal
+): Promise<Response> {
+	return new Promise((resolve, reject) => {
+		signal?.throwIfAborted();
+		const url = new URL(path, location.origin);
+		if (url.origin !== location.origin) throw new TypeError('Expected a same-origin upload');
+		const xhr = new XMLHttpRequest();
+		const abort = () => xhr.abort();
+		xhr.open('POST', url);
+		for (const [key, value] of Object.entries(headers)) xhr.setRequestHeader(key, value);
+		xhr.timeout = 180_000;
+		xhr.upload.onprogress = ({ lengthComputable, loaded, total }) => {
+			if (lengthComputable && total) progress(Math.min(99, Math.floor(loaded * 100 / total)));
+		};
+		xhr.onload = () => {
+			if (xhr.status < 200 || xhr.status > 599 || (xhr.responseURL && xhr.responseURL !== url.href)) {
+				reject(new TypeError('Unexpected upload response'));
+				return;
+			}
+			const etag = xhr.getResponseHeader('ETag');
+			resolve(new Response([204, 205, 304].includes(xhr.status) ? null : xhr.responseText, {
+				status: xhr.status, headers: etag ? { ETag: etag } : {}
+			}));
+		};
+		xhr.onerror = xhr.ontimeout = () => reject(new TypeError('Upload interrupted'));
+		xhr.onabort = () => reject(new DOMException('Upload stopped', 'AbortError'));
+		xhr.onloadend = () => signal?.removeEventListener('abort', abort);
+		signal?.addEventListener('abort', abort, { once: true });
+		xhr.send(body);
+	});
 }
 
 export async function api<T>(
@@ -89,18 +125,20 @@ export async function api<T>(
 		headers['X-CSRF-Token'] = csrfToken;
 	}
 
-	const res = await fetch(path, {
-		method,
-		headers,
-		credentials: 'same-origin',
-		...(opts.signal ? { signal: opts.signal } : {}),
-		body:
-			opts.body !== undefined
-				? opts.multipart
-					? (opts.body as FormData)
-					: JSON.stringify(opts.body)
-				: undefined
-	});
+	const res = opts.onProgress && method === 'POST' && opts.multipart && opts.body instanceof FormData
+		? await upload(path, opts.body, headers, opts.onProgress, opts.signal)
+		: await fetch(path, {
+				method,
+				headers,
+				credentials: 'same-origin',
+				...(opts.signal ? { signal: opts.signal } : {}),
+				body:
+					opts.body !== undefined
+						? opts.multipart
+							? (opts.body as FormData)
+							: JSON.stringify(opts.body)
+						: undefined
+			});
 	const etag = res.headers.get('ETag');
 
 	if (!res.ok) {

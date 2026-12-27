@@ -30,7 +30,7 @@ export interface ThemeDeploymentSelection {
 	themeSelectionRevision: number;
 }
 
-function newRequestId() {
+export function newRequestId() {
 	const bytes = crypto.getRandomValues(new Uint8Array(16));
 	bytes[6] = (bytes[6] & 15) | 64;
 	bytes[8] = (bytes[8] & 63) | 128;

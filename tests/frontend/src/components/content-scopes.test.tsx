@@ -341,8 +341,8 @@ it('shows a first-use empty state and submits multiple selected originals in ord
 	const second = new File(['second'], 'second.jpg', { type: 'image/jpeg' });
 	fireEvent.change(input, { target: { files: [first, second] } });
 	await waitFor(() => expect(content.uploadAlbumPhoto).toHaveBeenCalledTimes(2));
-	expect(content.uploadAlbumPhoto).toHaveBeenNthCalledWith(1, { type: 'platform' }, first);
-	expect(content.uploadAlbumPhoto).toHaveBeenNthCalledWith(2, { type: 'platform' }, second);
+	expect(content.uploadAlbumPhoto).toHaveBeenNthCalledWith(1, { type: 'platform' }, first, expect.objectContaining({ uploadId: expect.any(String), signal: expect.any(AbortSignal), onProgress: expect.any(Function) }));
+	expect(content.uploadAlbumPhoto).toHaveBeenNthCalledWith(2, { type: 'platform' }, second, expect.objectContaining({ uploadId: expect.any(String), signal: expect.any(AbortSignal), onProgress: expect.any(Function) }));
 });
 
 it('validates a city form and saves only after applying its draft', async () => {

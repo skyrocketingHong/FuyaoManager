@@ -1,6 +1,6 @@
 import ContentImpactAction from '../ContentImpactAction';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Button, Empty, Input, Progress, Select, Upload, type TableRef } from 'antd';
+import { Alert, Button, Empty, Input, Select, Upload, type TableRef } from 'antd';
 import { discardDraftOptions, useConfirmDialog } from '../../../lib/ui/confirmation';
 import { useFeedback } from '../../../lib/ui/feedback';
 import { RetryButton } from 'manager-ui/buttons';
@@ -11,6 +11,7 @@ import Icon from '../../../components/icons/Icon';
 import { useContentScope } from '../../../components/ContentScopeProvider';
 import type { ModalMotionOrigin } from '../../../components/useAnchoredModalMotion';
 import AlbumDialogs, { type AlbumDialog } from './AlbumDialogs';
+import { useAlbumUploads } from './AlbumUploads';
 import AlbumPhotos, { type PhotoRemoval } from './AlbumPhotos';
 import AlbumMap from './AlbumMap';
 import { mergeAlbumDraft, validAlbumCover } from './mergeAlbumDraft';
@@ -25,7 +26,6 @@ import {
 	listMediaTasks,
 	processAlbums,
 	putAlbumYear,
-	uploadAlbumPhoto,
 	type AlbumPhotoEntry,
 	type AlbumYear
 } from '../../../lib/api/management';
@@ -36,7 +36,7 @@ import { queryValue, usePageQuery } from '../../../lib/navigation/query';
 import './albums.css';
 
 type AlbumSnapshot = Awaited<ReturnType<typeof getAlbumYear>>;
-type AlbumWrite = 'upload' | 'retry' | 'save' | 'remove' | 'merge';
+type AlbumWrite = 'retry' | 'save' | 'remove' | 'merge';
 
 function selectedYear(years: string[], params: URLSearchParams) {
 	const requested = queryValue(params, 'year');
@@ -96,7 +96,6 @@ function AlbumWorkspace({ target, canEdit }: { target?: ContentTarget; canEdit?:
 	const [confirming, setConfirming] = useState(false);
 	const [dialog, setDialog] = useState<AlbumDialog | null>(null);
 	const [dialogOpen, setDialogOpen] = useState(false);
-	const [progress, setProgress] = useState({ done: 0, total: 0 });
 	const activeRead = useRef<AbortController | undefined>(undefined);
 	const writing = useRef(false);
 	const mounted = useRef(true);
@@ -108,7 +107,12 @@ function AlbumWorkspace({ target, canEdit }: { target?: ContentTarget; canEdit?:
 	const local = draft?.key === year ? draft.album : undefined;
 	const album = local ?? saved?.year;
 	const dirty = !!local;
-	const busy = !!write || (reading === year && !!year);
+	const blocked = !!write || (reading === year && !!year);
+	const uploads = useAlbumUploads(editable ? target : undefined, blocked, () => {
+		needsRefresh.current = true;
+		tasks.reload();
+	});
+	const busy = blocked || uploads.active;
 	const loadYear = useCallback(
 		async (key: string, beforeCommit?: () => void) => {
 			if (!target || !key) return;
@@ -207,7 +211,7 @@ function AlbumWorkspace({ target, canEdit }: { target?: ContentTarget; canEdit?:
 				((dialog.values.title ?? '') !== (album?.title ?? '') ||
 					(dialog.values.cover ?? '') !== (album ? validAlbumCover(album) : ''));
 	useUnsavedGuard(
-		dirty || (dialogOpen && !!dialogChanged) || !!write,
+		dirty || (dialogOpen && !!dialogChanged) || !!write || uploads.active,
 		(from, to) =>
 			from.pathname === to.pathname && selectedYear(years, new URLSearchParams(to.search)) === year
 	);
@@ -229,32 +233,6 @@ function AlbumWorkspace({ target, canEdit }: { target?: ContentTarget; canEdit?:
 			writing.current = false;
 			if (mounted.current) setWrite(null);
 		}
-	}
-
-	function upload(files: File[]) {
-		if (!target || files.length === 0) return;
-		void runWrite('upload', async () => {
-			let accepted = 0;
-			const rejected: string[] = [];
-			setProgress({ done: 0, total: files.length });
-			for (const file of files) {
-				try {
-					await uploadAlbumPhoto(target, file);
-					accepted++;
-				} catch (error) {
-					rejected.push(`${file.name}（${t(apiErrorKey(error) ?? 'error.generic')}）`);
-				}
-				if (!mounted.current) return;
-				setProgress({ done: accepted + rejected.length, total: files.length });
-			}
-			if (accepted > 0) {
-				needsRefresh.current = true;
-				tasks.reload();
-			}
-			if (rejected.length > 0)
-				setWriteError(t('albums.uploadFailed', { files: rejected.join(', ') }));
-			else feedback.success(t('albums.queuedCount', { count: accepted }));
-		});
 	}
 
 	function updateAlbum(next: AlbumYear) {
@@ -399,7 +377,7 @@ function AlbumWorkspace({ target, canEdit }: { target?: ContentTarget; canEdit?:
 					aria-label={t('albums.year')}
 					value={year}
 					options={years.map((item) => ({ label: item, value: item }))}
-					disabled={!!write}
+					disabled={!!write || uploads.active}
 					showSearch={{ optionFilterProp: 'label' }}
 					onChange={(value) => setParams({ year: value })}
 				/>
@@ -430,11 +408,11 @@ function AlbumWorkspace({ target, canEdit }: { target?: ContentTarget; canEdit?:
 					showUploadList={false}
 					disabled={busy}
 					beforeUpload={(file, files) => {
-						if (file === files[0]) upload(files);
+						if (file === files[0]) uploads.add(files);
 						return Upload.LIST_IGNORE;
 					}}
 				>
-					<Button type={dirty ? 'default' : 'primary'} icon={<Icon name="upload" size={16} />} disabled={busy}>
+					<Button title={t('albums.drop')} type={dirty ? 'default' : 'primary'} icon={<Icon name="upload" size={16} />} disabled={busy}>
 						{t('albums.upload')}
 					</Button>
 				</Upload>
@@ -457,7 +435,7 @@ function AlbumWorkspace({ target, canEdit }: { target?: ContentTarget; canEdit?:
 	const error = index.error ?? (yearError?.key === year ? yearError.message : null);
 
 	return (
-		<div className="page-stack album-workspace">
+		<div className="page-stack album-workspace" {...uploads.dropHandlers}>
 			{!header && (
 				<div className="album-toolbar album-toolbar--local">
 					{controls}
@@ -472,13 +450,7 @@ function AlbumWorkspace({ target, canEdit }: { target?: ContentTarget; canEdit?:
 					closable={{ onClose: () => setWriteError('') }}
 				/>
 			)}
-			{write === 'upload' && progress.total > 0 && (
-				<Progress
-					aria-label={t('albums.upload')}
-					percent={Math.round(progress.done / progress.total * 100)}
-					format={() => t('albums.uploadProgress', progress)}
-				/>
-			)}
+			{uploads.panel}
 			{tasks.error && (
 				<Alert
 					type="warning"

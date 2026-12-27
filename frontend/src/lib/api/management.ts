@@ -642,16 +642,26 @@ export async function putAlbumYear(
 /** Uploads one original; the returned task id tracks EXIF/thumbnail processing. */
 export async function uploadAlbumPhoto(
 	siteId: ContentTarget,
-	file: File
+	file: File,
+	options?: { uploadId: string; signal: AbortSignal; onProgress: (percent: number) => void }
 ): Promise<{ path: string; taskId: string }> {
 	const form = new FormData();
 	form.append('file', file);
+	if (options) form.append('uploadId', options.uploadId);
 	const { data } = await api<{ path: string; taskId: string }>(
 		'POST',
 		`${contentResourcePath(siteId, 'albums')}/photos`,
-		{ body: form, multipart: true }
+		{ body: form, multipart: true, signal: options?.signal, onProgress: options?.onProgress }
 	);
 	return data;
+}
+
+export async function getAlbumUpload(siteId: ContentTarget, uploadId: string, signal: AbortSignal) {
+	return (await api<components['schemas']['MediaTaskList']>(
+		'GET',
+		`${contentResourcePath(siteId, 'albums')}/tasks?uploadId=${encodeURIComponent(uploadId)}`,
+		{ signal }
+	)).data;
 }
 
 export async function processAlbums(siteId: ContentTarget): Promise<{ taskId: string }> {
