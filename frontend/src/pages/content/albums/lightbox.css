@@ -115,7 +115,9 @@
 	border-radius: var(--radius);
 	corner-shape: var(--surface-corner-shape);
 }
-.photo-viewer-control:hover { background: color-mix(in srgb, var(--viewer-fg) 12%, var(--viewer-paper)); }
+@media (hover: hover) {
+  .photo-viewer-control:hover { background: color-mix(in srgb, var(--viewer-fg) 12%, var(--viewer-paper)); }
+}
 .photo-viewer-control:focus-visible, .photo-viewer-thumbnails button:focus-visible {
 	outline: 2px solid var(--viewer-fg);
 	outline-offset: 3px;

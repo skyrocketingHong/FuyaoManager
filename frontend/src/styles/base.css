@@ -340,8 +340,13 @@ code,
 	font-size: var(--text-caption);
 	cursor: pointer;
 }
-.auth-motion-toggle:is(:hover, :focus-visible) {
+.auth-motion-toggle:focus-visible {
 	text-decoration: underline;
+}
+@media (hover: hover) {
+  .auth-motion-toggle:hover {
+		text-decoration: underline;
+  }
 }
 @media (min-width: 768px) and (pointer: fine) {
 	.auth-motion-toggle {
