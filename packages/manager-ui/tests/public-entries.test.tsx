@@ -109,3 +109,29 @@ it("renders one ambient field only in Technology and constrains untrusted motion
   expect(view.container.querySelector(".tech-backdrop")).toBeNull();
   expect(document.documentElement.hasAttribute("data-ui-reduced-motion")).toBe(false);
 });
+
+it('keeps the ambient field live when a decoration pauses and honors shell suspension', async () => {
+	const v = platformThemeVariables('dark', undefined, 'navy-tech', null, 'enhanced');
+	const screen = (decoration: boolean, control: boolean) => <PlatformTheme mode="dark" variables={v}>
+		<div className="app-shell" data-signals-paused={control || undefined}>
+			<theme.TechnologyBackdrop />
+			<div data-decoration-stage="" data-available="" data-effects-paused={decoration || undefined} />
+		</div>
+	</PlatformTheme>;
+	const view = render(screen(true, false));
+	const field = view.container.querySelector('.tech-backdrop');
+	const idle = () => document.documentElement.hasAttribute('data-tech-idle');
+	expect(field).not.toBeNull();
+	expect(idle()).toBe(false);
+	view.rerender(screen(false, false));
+	await Promise.resolve();
+	expect(idle()).toBe(false);
+	view.rerender(screen(false, true));
+	await Promise.resolve();
+	expect(idle()).toBe(true);
+	view.rerender(screen(true, false));
+	await Promise.resolve();
+	expect(idle()).toBe(false);
+	expect(view.container.querySelector('.tech-backdrop')).toBe(field);
+	view.unmount();
+});

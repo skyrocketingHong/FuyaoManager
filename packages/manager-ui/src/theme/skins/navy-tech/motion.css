@@ -22,10 +22,10 @@
 }
 @media screen and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   /* Pause both ambient elements together. The dial is bounded to a single 264px layer. */
-  :root:not([data-ui-reduced-motion]) .app-shell:not([data-signals-paused]):not(:has([data-decoration-stage][data-available][data-effects-paused])) .theme-rail-signal {
+  :root:not([data-ui-reduced-motion]) .app-shell:not([data-signals-paused]) .theme-rail-signal {
     animation: manager-tech-signal 4.8s linear infinite;
   }
-  :root:not([data-ui-reduced-motion]) .app-shell:not([data-signals-paused]):not(:has([data-decoration-stage][data-available][data-effects-paused])) .theme-rail-return {
+  :root:not([data-ui-reduced-motion]) .app-shell:not([data-signals-paused]) .theme-rail-return {
     animation-direction: reverse;
     animation-duration: 7.4s;
   }
@@ -56,7 +56,7 @@
     stroke-dasharray: 1;
     animation: tech-preview-line 420ms ease-out;
   }
-  :root:not([data-ui-reduced-motion])[data-ui-skin="navy-tech"] .app-shell:not([data-signals-paused], [data-background]):not(:has([data-decoration-stage][data-available][data-effects-paused]))::after {
+  :root:not([data-ui-reduced-motion])[data-ui-skin="navy-tech"] .app-shell:not([data-signals-paused], [data-background])::after {
     animation: tech-dial-turn 78s linear infinite;
   }
   :root:not([data-ui-reduced-motion])[data-ui-skin="navy-tech"] .ant-btn-primary:not(.ant-btn-dangerous, .safety-action, [disabled], [aria-disabled="true"], .ant-btn-loading):is(:hover, :focus-visible) {

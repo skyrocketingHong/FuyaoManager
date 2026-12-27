@@ -23,7 +23,7 @@ export const TechnologyBackdrop = memo(function TechnologyBackdrop() {
     const shell = node.parentElement!;
     const sync = () => {
       root.toggleAttribute("data-tech-idle", document.hidden || shell.hasAttribute("data-signals-paused")
-        || shell.hasAttribute("data-motion-paused") || !!shell.querySelector("[data-decoration-stage][data-available][data-effects-paused]"));
+        || shell.hasAttribute("data-motion-paused"));
     };
     // Sample a short stretch once, never run a perpetual frame monitor.
     let frame = 0, start = 0, count = 0;
@@ -37,8 +37,8 @@ export const TechnologyBackdrop = memo(function TechnologyBackdrop() {
     else if (typeof requestAnimationFrame === "function" && !root.hasAttribute("data-ui-reduced-motion"))
       frame = requestAnimationFrame(sample);
     const observer = new MutationObserver(sync);
-    observer.observe(shell, { subtree: true, attributes: true,
-      attributeFilter: ["data-signals-paused", "data-motion-paused", "data-effects-paused", "data-available"] });
+    // Only the shell can suspend its skin. Seasonal effects have their own playback state.
+    observer.observe(shell, { attributes: true, attributeFilter: ["data-signals-paused", "data-motion-paused"] });
     document.addEventListener("visibilitychange", sync);
     sync();
     return () => {
