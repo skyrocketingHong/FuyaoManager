@@ -23,12 +23,15 @@ it("reveals only swept pixels, displaces both sides towards the origin and clear
   expect(map.data[at(300) + 1]).toBe(128);
   expect(map.data[at(300) + 2]).toBe(255);
   expect(map.data[at(400) + 2]).toBeLessThan(100);
+  paintWaveField({ ...front, radius: 332 }, style, mask.width, mask.height, mask, map, 1);
+  expect(map.data[at(100)]).toBeLessThan(128);
+  expect(map.data[at(300)]).toBeGreaterThan(128);
   paintWaveField({ ...front, radius: 400 }, style, mask.width, mask.height, mask, map, 0);
   expect(mask.data.every(value => value === 0)).toBe(true);
   expect(Array.from(map.data.slice(0, 4))).toEqual([128, 128, 0, 255]);
 });
 
-it.each(["early", "late", "none"])("keeps the live destination and restores its filter with %s frame mounting", (timing) => {
+it.each(["early", "late", "none", "missing-source"])("keeps the live destination and restores its filter with %s frame mounting", (timing) => {
   vi.stubGlobal("SVGFEDisplacementMapElement", class {});
   const ctx = { createImageData: image, drawImage: vi.fn(), putImageData: vi.fn(), globalCompositeOperation: "" };
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(ctx as unknown as CanvasRenderingContext2D);
@@ -41,7 +44,8 @@ it.each(["early", "late", "none"])("keeps the live destination and restores its 
   if (timing === "early") root.append(frame);
   host.append(canvas);
   document.body.append(root, host);
-  const lens = liveLoginLens(host, canvas, root)!;
+  const source = timing !== "missing-source";
+  const lens = liveLoginLens(host, canvas, root, source)!;
   lens.update(front, style, 800, 600, 1, 1, false);
   const first = root.style.filter;
   expect(first).toContain("grayscale(1) url(");
@@ -49,8 +53,8 @@ it.each(["early", "late", "none"])("keeps the live destination and restores its 
   lens.update({ ...front, radius: 260 }, style, 800, 600, 1, 1, false);
   expect(root.style.filter).toBe(first);
   expect(host.querySelector("feDisplacementMap")?.getAttribute("scale")).toBe("128");
-  expect(ctx.drawImage.mock.calls.map(([item]) => item instanceof HTMLCanvasElement)).toEqual([true,true,true,true]);
-  expect(ctx.globalCompositeOperation).toBe("destination-in");
+  expect(ctx.drawImage.mock.calls.map(([item]) => item instanceof HTMLCanvasElement)).toEqual(source ? [true,true,true,true] : []);
+  expect(ctx.globalCompositeOperation).toBe(source ? "destination-in" : "");
   lens.update({ ...front, radius: 1300 }, style, 800, 600, 1, 0.5, true);
   expect(host.querySelectorAll("canvas")).toHaveLength(1);
   lens.dispose();

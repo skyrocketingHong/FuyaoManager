@@ -34,7 +34,10 @@ export function paintWaveField(
       mask.data[i + 3] = 255 * t * t * (3 - 2 * t);
       if (!map) continue;
       const u = d / (style.lensWidth * (d > 0 ? 0.85 : 1.5));
-      const lift = -energy * style.amplitude * Math.exp(-u * u) / norm;
+      // A short, weaker return lobe follows the crest. Keep edges legible
+      // while the live screen is bending, including thin table rules.
+      const echo = (d + style.lensWidth * 1.55) / (style.lensWidth * .58);
+      const lift = -energy * style.amplitude * (Math.exp(-u * u) - .42 * Math.exp(-echo * echo)) / norm;
       const r = Math.max(1, Math.sqrt(x * x + y * y));
       const pull = gravity * Math.exp(-r / 900) / r;
       const blur = d / (d > 0 ? style.blurAhead : style.blurBehind);
@@ -63,7 +66,7 @@ function destinationLens(host: HTMLElement, root: HTMLElement) {
   const id = "login-wave-" + ++nextFilter;
   const svg = element(host, "svg", { width: "0", height: "0", "aria-hidden": "true" });
   const filter = element(svg, "filter", { id, x: "0", y: "0", width: "100%", height: "100%", "color-interpolation-filters": "sRGB" });
-  const image = element(filter, "feImage", { preserveAspectRatio: "none", result: "field" });
+  const image = element(filter, "feImage", { x: "0%", y: "0%", width: "100%", height: "100%", preserveAspectRatio: "none", result: "field" });
   element(filter, "feFlood", { "flood-color": "#808000", result: "neutral" });
   const merge = element(filter, "feMerge", { result: "map" });
   element(merge, "feMergeNode", { in: "neutral" });
@@ -83,7 +86,7 @@ function destinationLens(host: HTMLElement, root: HTMLElement) {
     update(map: HTMLCanvasElement, scale: number, radius: number) {
       image.setAttribute("href", map.toDataURL());
       displacement.setAttribute("scale", String(2 * range * scale));
-      blur.setAttribute("stdDeviation", String(radius * scale / 2));
+      blur.setAttribute("stdDeviation", String(radius * scale / 5));
       if (!applied) {
         root.style.filter = effect;
         applied = root.style.filter;
@@ -96,14 +99,14 @@ function destinationLens(host: HTMLElement, root: HTMLElement) {
   };
 }
 
-export function liveLoginLens(host: HTMLElement, canvas: HTMLCanvasElement, root?: HTMLElement) {
+export function liveLoginLens(host: HTMLElement, canvas: HTMLCanvasElement, root?: HTMLElement, showSource = true) {
   const layer = document.createElement("canvas");
   const context = layer.getContext?.("2d");
   const field = document.createElement("canvas");
   const pixels = field.getContext?.("2d");
   if (!context || !pixels) return;
   layer.style.cssText = canvas.style.cssText;
-  host.insertBefore(layer, canvas);
+  if (showSource) host.insertBefore(layer, canvas);
   let lens = root && destinationLens(host, root);
   let mask: ImageData;
   let map: ImageData | undefined;
@@ -120,7 +123,7 @@ export function liveLoginLens(host: HTMLElement, canvas: HTMLCanvasElement, root
         map = lens && pixels.createImageData(field.width, field.height);
       }
       paintWaveField(front, style, width, height, mask, map, strength);
-      if (cleared) layer.remove();
+      if (cleared || !showSource) layer.remove();
       else {
         if (!layer.parentNode) host.insertBefore(layer, canvas);
         pixels.putImageData(mask, 0, 0);

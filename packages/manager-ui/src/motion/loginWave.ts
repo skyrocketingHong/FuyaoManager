@@ -23,6 +23,7 @@ type Renderer<S, F> = {
 
 type WaveKit<S, F, P> = {
   defaultStyle(type: "vertical"): S;
+  singlePalette?(color: [number, number, number]): unknown;
   duration(style: S): number;
   newFront(): F;
   waveFront(progress: number, source: Rect, width: number, height: number, style: S, focus: Point | null, out?: F): F;
@@ -256,9 +257,15 @@ export function createLoginWaveEngine<S extends WaveStyle, F extends Front, P ex
   const { WaveRenderer, defaultStyle, duration, makeParticles, newFront, particleAt, rimLumps, smooth, snapshot, waveFront } = kit;
   function createLoginWaveStyle(scale: number): S {
     const style = defaultStyle("vertical");
+    const root = typeof document === "undefined" ? null : document.documentElement;
+    const color = root?.dataset.uiSkin === "navy-tech" ? getComputedStyle(root).getPropertyValue("--primary").trim() : "";
+    const tint = /^#[a-f0-9]{6}$/i.test(color) ? parseInt(color.slice(1), 16) : undefined;
     const rootScale = Math.sqrt(Math.max(scale, 0.25));
     return {
       ...style,
+      ...(tint !== undefined && kit.singlePalette && {
+        palette: kit.singlePalette([tint >> 16, (tint >> 8) & 255, tint & 255]),
+      }),
       // Full-screen viewport edges have square corners so rim glow and hairline hug every edge cleanly.
       cornerRadius: 0,
       hairlineWidth: style.hairlineWidth / rootScale,
@@ -329,35 +336,60 @@ export function createLoginWaveEngine<S extends WaveStyle, F extends Front, P ex
       "max-height": "none",
     };
 
-    const work = snapshot(root, {
-      width,
-      height,
-      scale: viewport.backingScale,
-      background,
-      // Skip before serialization. The renderer would otherwise copy input values.
-      skip: (element) => element.matches(
-        "input,textarea,select,[contenteditable],[role=alert],[data-wave-private],[data-dw-skip],[data-dw-live],iframe,script",
-      ),
-      force: (element) => {
-        const borderFix = zeroBorderStyleOverrides(getComputedStyle(element));
-        if (element.hasAttribute("data-login-text")) return { ...borderFix, opacity: "1", filter: "none" };
-        if (element === root) return borderFix ? { ...borderFix, ...rootForce } : rootForce;
-        return borderFix;
-      },
-      into: options.into,
-    }).then((result) => result.canvas).catch(() => null);
-
-    const timeoutMs = options.timeoutMs ?? defaultCaptureTimeoutMs;
-    if (timeoutMs <= 0) return work;
-
-    let timer = 0;
-    const timeout = new Promise<null>((resolve) => {
-      timer = window.setTimeout(() => resolve(null), timeoutMs);
-    });
+    // Never serialize native controls. A blank sibling reserves
+    // the exact input geometry in the copy, outside the live layout and tab order.
+    const outlines = new Map<Element, Record<string, string>>();
+    const fields = root.querySelectorAll?.<HTMLElement>("input:not([type=hidden]), textarea, select") ?? [];
     try {
-      return await Promise.race([work, timeout]);
+      for (const field of fields) {
+        if (field.closest("[data-wave-private],[data-dw-skip],[role=alert]")) continue;
+        const rect = field.getBoundingClientRect();
+        if (!rect.width || !rect.height) continue;
+        const style = getComputedStyle(field);
+        const box = document.createElement("span");
+        box.setAttribute("aria-hidden", "true");
+        box.style.cssText = "position:fixed;visibility:hidden;pointer-events:none;inset:0 auto auto 0";
+        outlines.set(box, {
+          position: "static", visibility: "visible", display: "inline-block", "box-sizing": "border-box",
+          width: rect.width + "px", height: rect.height + "px", margin: style.margin,
+          border: style.border, "border-radius": style.borderRadius, "background-color": style.backgroundColor,
+          flex: style.flex,
+        });
+        field.before(box);
+      }
+      const work = snapshot(root, {
+        width,
+        height,
+        scale: viewport.backingScale,
+        background,
+        // Skip before serialization. The renderer would otherwise copy input values.
+        skip: (element) => element.matches(
+          "input,textarea,select,[contenteditable],[role=alert],[data-wave-private],[data-dw-skip],[data-dw-live],iframe,script",
+        ),
+        force: (element) => {
+          if (outlines.has(element)) return outlines.get(element);
+          const borderFix = zeroBorderStyleOverrides(getComputedStyle(element));
+          if (element.hasAttribute("data-login-text")) return { ...borderFix, opacity: "1", filter: "none" };
+          if (element === root) return borderFix ? { ...borderFix, ...rootForce } : rootForce;
+          return borderFix;
+        },
+        into: options.into,
+      }).then((result) => result.canvas).catch(() => null);
+
+      const timeoutMs = options.timeoutMs ?? defaultCaptureTimeoutMs;
+      if (timeoutMs <= 0) return await work;
+
+      let timer = 0;
+      const timeout = new Promise<null>((resolve) => {
+        timer = window.setTimeout(() => resolve(null), timeoutMs);
+      });
+      try {
+        return await Promise.race([work, timeout]);
+      } finally {
+        window.clearTimeout(timer);
+      }
     } finally {
-      window.clearTimeout(timer);
+      for (const box of outlines.keys()) box.remove();
     }
   }
 
@@ -508,8 +540,8 @@ export function createLoginWaveEngine<S extends WaveStyle, F extends Front, P ex
           // Choose once per transition, before the first expanding frame.
           mode = revealedReady && canCapture() ? "lens" : "live";
           frame.same = mode === "live";
-          if (mode === "live" && hasContent) {
-            lens = liveLoginLens(host, canvas, destination?.root);
+          if (mode === "live" && (hasContent || destination?.live)) {
+            lens = liveLoginLens(host, canvas, destination?.root, hasContent);
             if (!lens) return finish();
           }
         }
@@ -532,7 +564,7 @@ export function createLoginWaveEngine<S extends WaveStyle, F extends Front, P ex
             // Split the unmodified renderer into a lensed source and a transparent
             // colour pass. Only the source is masked. Trails and particles cross
             // the front and continue over the destination after handoff.
-            if (!front.hasCleared) renderer.render({ ...front, glow: 0, rim: 0 }, style, lumps, noDots, frame);
+            if (hasContent && !front.hasCleared) renderer.render({ ...front, glow: 0, rim: 0 }, style, lumps, noDots, frame);
             lens.update(front, style, geom.vw, geom.vh, geom.scale, strength, front.hasCleared);
           } else {
             lens.dispose();

@@ -36,16 +36,20 @@ export function createLoginTransition(engine: Engine, source: string, destinatio
   function capture({ button, pointer }: Trigger, skipReduced: boolean) {
     const root = button?.closest<HTMLElement>(source);
     if (!button || !root || document.hidden || !window.innerWidth || !window.innerHeight) return;
-    const reducedMotion = Boolean(button.closest("[data-motion-paused]")) || Boolean(window.matchMedia?.(preference).matches);
+    const reducedMotion = Boolean(button.closest("[data-motion-paused], [data-ui-reduced-motion]")) || Boolean(window.matchMedia?.(preference).matches);
     if (reducedMotion && skipReduced) return;
     const viewportWidth = window.innerWidth, viewportHeight = window.innerHeight;
     const origin = resolveLoginWaveOrigin(button.getBoundingClientRect(), pointer, performance.now(), viewportWidth, viewportHeight);
-    // Leave the synchronous activation handler free for WebAuthn.
-    return Promise.resolve().then(async () => {
-      const contentCanvas = await engine.captureViewportSnapshot(root).catch(() => null);
-      return { ...origin, viewportWidth, viewportHeight, contentCanvas,
-        reducedMotion: reducedMotion || root.hasAttribute("data-motion-paused") };
-    });
+    // Never delay a credential request or WebAuthn for a snapshot. Only the
+    // current, still staged wave can consume it before the screen changes.
+    const wave: LoginWave = { ...origin, viewportWidth, viewportHeight, contentCanvas: null, reducedMotion };
+    if (!reducedMotion) {
+      void Promise.resolve().then(() => engine.captureViewportSnapshot(root)).then(canvas => {
+        wave.contentCanvas = canvas;
+        wave.reducedMotion ||= root.hasAttribute("data-motion-paused");
+      }).catch(() => {});
+    }
+    return wave;
   }
 
   function play(wave: LoginWave) {
@@ -81,15 +85,13 @@ export function createLoginTransition(engine: Engine, source: string, destinatio
   // A successful continuation may run after its login component has unmounted.
   function prepareLoginWave(button: HTMLElement | null, pointer: LoginWavePointer | null = null) {
     const current = ++generation;
-    const pending = capture({ button, pointer }, true)?.catch(() => undefined);
-    if (!pending) return;
+    const wave = capture({ button, pointer }, true);
+    if (!wave) return;
     return () => {
-      void pending.then((wave) => {
-        if (!wave || current !== generation || wave.reducedMotion || window.matchMedia?.(preference).matches ||
-            wave.viewportWidth !== window.innerWidth || wave.viewportHeight !== window.innerHeight) return;
-        generation++;
-        play(wave);
-      }).catch(() => {});
+      if (current !== generation || wave.reducedMotion || window.matchMedia?.(preference).matches ||
+          wave.viewportWidth !== window.innerWidth || wave.viewportHeight !== window.innerHeight) return;
+      generation++;
+      play({ ...wave });
     };
   }
 
@@ -116,7 +118,7 @@ export function createLoginTransition(engine: Engine, source: string, destinatio
       const next = staged.current;
       staged.current = undefined;
       stopPrevious?.();
-      if (!disabled && !reset && next && next.id === generation) play(next.wave);
+      if (!disabled && !reset && next && next.id === generation) play({ ...next.wave });
       generation++;
     }, [screen, reset, disabled]);
     return {
@@ -125,7 +127,7 @@ export function createLoginTransition(engine: Engine, source: string, destinatio
         const id = ++generation;
         staged.current = undefined;
         try {
-          const wave = await capture(input, false);
+          const wave = capture(input, false);
           if (!wave || generation !== id) return;
           staged.current = { id, wave };
           return id;
