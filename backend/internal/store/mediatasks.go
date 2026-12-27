@@ -122,11 +122,15 @@ func (s *MediaTaskStore) ListForSite(ctx context.Context, siteID, userID uuid.UU
 	return out, rows.Err()
 }
 
-func (s *MediaTaskStore) ListForContentScope(ctx context.Context, scopeID, userID uuid.UUID) ([]MediaTask, error) {
+func (s *MediaTaskStore) ListForContentScope(ctx context.Context, scopeID, userID uuid.UUID, include ...uuid.UUID) ([]MediaTask, error) {
+	var task uuid.UUID
+	if len(include) > 0 {
+		task = include[0]
+	}
 	rows, err := s.pool.Query(ctx, `SELECT t.id,t.site_id,t.kind,t.status,t.failure,t.requested_by,t.created_at,t.finished_at
  FROM site_media_tasks t JOIN content_scopes c ON c.id=t.site_id JOIN users u ON u.id=$2 AND u.status='active'
  WHERE c.id=$1 AND (c.kind='platform' OR EXISTS (SELECT 1 FROM site_memberships m WHERE m.site_id=c.site_id AND m.user_id=$2))
- ORDER BY t.created_at DESC,t.id LIMIT 50`, scopeID, userID)
+ ORDER BY (t.id=$3) DESC,t.created_at DESC,t.id LIMIT 50`, scopeID, userID, task)
 	if err != nil {
 		return nil, err
 	}

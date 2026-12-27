@@ -249,3 +249,18 @@ func (s *Store) DetachAlbumPhoto(id uuid.UUID, y, f, d string) error {
 	}
 	return t.DetachAlbumPhoto(k, y, f, d)
 }
+
+func (s *Store) UploadOnce(id, actor, key uuid.UUID, r io.Reader, enqueue func() (uuid.UUID, error)) (content.UploadReceipt, error) {
+	t, k, e := s.target(id, "albums", true)
+	if e != nil {
+		return content.UploadReceipt{}, e
+	}
+	return t.UploadOnce(k, actor, key, r, enqueue)
+}
+func (s *Store) AlbumReceipt(id, actor, key uuid.UUID) (content.UploadReceipt, error) {
+	t, k, e := s.target(id, "albums", true)
+	if e != nil {
+		return content.UploadReceipt{}, e
+	}
+	return t.AlbumReceipt(k, actor, key)
+}

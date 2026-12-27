@@ -332,19 +332,31 @@ func setStr(entry map[string]any, key, value string) {
 // relative path. The content type is sniffed from the bytes, never trusted
 // from the client.
 func (s *Store) StoreUpload(siteID uuid.UUID, reader io.Reader, sizeHint int64) (string, error) {
+	data, ext, err := readUpload(reader, sizeHint)
+	if err != nil {
+		return "", err
+	}
+	rel := newUploadPath(ext)
+	if _, err := s.WriteFile(siteID, RootContent, "albums/photos/"+rel, data); err != nil {
+		return "", err
+	}
+	return rel, nil
+}
+
+func readUpload(reader io.Reader, sizeHint int64) ([]byte, string, error) {
 	if sizeHint > maxUploadBytes {
-		return "", ErrTooLarge
+		return nil, "", ErrTooLarge
 	}
 	limited := io.LimitReader(reader, maxUploadBytes+1)
 	data, err := io.ReadAll(limited)
 	if err != nil {
-		return "", err
+		return nil, "", err
 	}
 	if len(data) > maxUploadBytes {
-		return "", ErrTooLarge
+		return nil, "", ErrTooLarge
 	}
 	if len(data) == 0 {
-		return "", errors.New("empty upload")
+		return nil, "", fieldError("file", "empty upload")
 	}
 	contentType := http.DetectContentType(data[:min(512, len(data))])
 	var ext string
@@ -358,18 +370,17 @@ func (s *Store) StoreUpload(siteID uuid.UUID, reader io.Reader, sizeHint int64) 
 	case strings.HasPrefix(contentType, "image/gif"):
 		ext = ".gif"
 	default:
-		return "", fmt.Errorf("unsupported content type %q (jpeg, png, webp allowed)", contentType)
+		return nil, "", fieldError("file", "JPEG, PNG or WebP required")
 	}
 	if ext == ".gif" && !allowedImageExt[ext] {
-		return "", fmt.Errorf("unsupported content type %q", contentType)
+		return nil, "", fieldError("file", "JPEG, PNG or WebP required")
 	}
+	return data, ext, nil
+}
+
+func newUploadPath(ext string) string {
 	now := time.Now().UTC()
-	name := fmt.Sprintf("%s%s", randomHexName(10), ext)
-	rel := fmt.Sprintf("%04d/%02d/%02d/%s", now.Year(), int(now.Month()), now.Day(), name)
-	if _, err := s.WriteFile(siteID, RootContent, "albums/photos/"+rel, data); err != nil {
-		return "", err
-	}
-	return rel, nil
+	return fmt.Sprintf("%04d/%02d/%02d/fy_%s%s", now.Year(), int(now.Month()), now.Day(), randomHexName(10), ext)
 }
 
 func randomHexName(n int) string {

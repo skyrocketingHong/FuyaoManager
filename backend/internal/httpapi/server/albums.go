@@ -3,8 +3,10 @@ package server
 import (
 	"bytes"
 	"errors"
+	"github.com/google/uuid"
 	"net/http"
 	"time"
+	"unicode/utf8"
 
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/content"
 	"github.com/skyrocketingHong/FuyaoManager/backend/internal/httpapi/httprequest"
@@ -76,11 +78,13 @@ type yearEditBody struct {
 	Title  string `json:"title"`
 	Cover  string `json:"cover"`
 	Photos []struct {
-		UUID        string `json:"uuid"`
-		Filename    string `json:"filename"`
-		Title       string `json:"title"`
-		Description string `json:"description"`
-		Alt         string `json:"alt"`
+		UUID        string  `json:"uuid"`
+		Filename    string  `json:"filename"`
+		Title       string  `json:"title"`
+		Description string  `json:"description"`
+		Alt         string  `json:"alt"`
+		Publication *string `json:"publication"`
+		Location    *string `json:"location"`
 	} `json:"photos"`
 }
 
@@ -159,6 +163,20 @@ func (a *API) handlePutAlbumYear(w http.ResponseWriter, r *http.Request, auth st
 			delete(byUUID, photo.UUID)
 			delete(byName, photo.Filename)
 			photo.Title, photo.Description, photo.Alt = edit.Title, edit.Description, edit.Alt
+			if edit.Publication != nil {
+				switch *edit.Publication {
+				case "hidden", "clean", "location", "precise":
+					photo.Publication = *edit.Publication
+				default:
+					return &content.FieldError{Field: "publication", Message: "invalid publication choice"}
+				}
+			}
+			if edit.Location != nil {
+				if utf8.RuneCountInString(*edit.Location) > 160 {
+					return &content.FieldError{Field: "location", Message: "location too long"}
+				}
+				photo.Location = *edit.Location
+			}
 			next = append(next, photo)
 		}
 		doc.Photos = next
@@ -193,12 +211,41 @@ func (a *API) handleUploadAlbumPhoto(w http.ResponseWriter, r *http.Request, aut
 		httprequest.WriteProblem(w, http.StatusBadRequest, "validation_error", "The upload must be a multipart form with one file field.")
 		return
 	}
+	if len(r.MultipartForm.File) != 1 || len(r.MultipartForm.File["file"]) != 1 || len(r.MultipartForm.Value["uploadId"]) > 1 {
+		httprequest.WriteProblem(w, 400, "validation_error", "Expected one file and at most one upload ID.")
+		return
+	}
 	file, _, err := r.FormFile("file")
 	if err != nil {
 		httprequest.WriteProblem(w, http.StatusBadRequest, "validation_error", "The upload must contain a file field named file.")
 		return
 	}
 	defer file.Close()
+	if values := r.MultipartForm.Value["uploadId"]; len(values) == 1 {
+		key, err := uuid.Parse(values[0])
+		if err != nil || key == uuid.Nil || key.String() != values[0] {
+			httprequest.WriteProblem(w, 400, "validation_error", "Invalid upload ID.")
+			return
+		}
+		receipt, err := a.content.UploadOnce(rec.ID, auth.User.ID, key, file, func() (uuid.UUID, error) {
+			task, err := a.enqueueContentMediaTask(r, rec.ID, auth.User.ID)
+			return task.ID, err
+		})
+		if errors.Is(err, store.ErrOperatorForbidden) {
+			httprequest.WriteProblem(w, 403, "forbidden", "Cannot queue album processing.")
+			return
+		}
+		if errors.Is(err, content.ErrTooLarge) {
+			httprequest.WriteProblem(w, 413, "request_too_large", "The upload exceeds the size limit.")
+			return
+		}
+		if err != nil {
+			writeContentError(w, err, "Check the upload receipt before retrying.")
+			return
+		}
+		httprequest.WriteJSON(w, http.StatusAccepted, receipt)
+		return
+	}
 	rel, err := a.content.StoreUpload(rec.ID, file, 0)
 	if err != nil {
 		if errors.Is(err, content.ErrTooLarge) {
@@ -254,7 +301,34 @@ func (a *API) handleListMediaTasks(w http.ResponseWriter, r *http.Request, auth 
 	if !ok {
 		return
 	}
-	tasks, err := a.store.MediaTasks.ListForContentScope(r.Context(), target.ID, auth.User.ID)
+	response := map[string]any{"canEdit": target.CanEdit}
+	var include []uuid.UUID
+	if values, ok := r.URL.Query()["uploadId"]; ok {
+		if len(values) != 1 {
+			httprequest.WriteProblem(w, 400, "validation_error", "Expected one upload ID.")
+			return
+		}
+		key, err := uuid.Parse(values[0])
+		if err != nil || key == uuid.Nil || key.String() != values[0] {
+			httprequest.WriteProblem(w, 400, "validation_error", "Invalid upload ID.")
+			return
+		}
+		if !target.CanEdit {
+			httprequest.WriteProblem(w, 403, "forbidden", "Album editing required.")
+			return
+		}
+		receipt, err := a.content.AlbumReceipt(target.ID, auth.User.ID, key)
+		if err == nil {
+			response["receipt"] = receipt
+			if task, err := uuid.Parse(receipt.TaskID); err == nil {
+				include = append(include, task)
+			}
+		} else if !errors.Is(err, content.ErrNotFound) {
+			writeContentError(w, err, "Failed to read upload receipt.")
+			return
+		}
+	}
+	tasks, err := a.store.MediaTasks.ListForContentScope(r.Context(), target.ID, auth.User.ID, include...)
 	if err != nil {
 		writeSiteLookupError(w, err)
 		return
@@ -273,7 +347,8 @@ func (a *API) handleListMediaTasks(w http.ResponseWriter, r *http.Request, auth 
 		}
 		out = append(out, entry)
 	}
-	httprequest.WriteJSON(w, http.StatusOK, map[string]any{"tasks": out, "canEdit": target.CanEdit})
+	response["tasks"] = out
+	httprequest.WriteJSON(w, http.StatusOK, response)
 }
 
 // handleDeleteAlbumPhoto removes a photo. The default (hard) mode deletes

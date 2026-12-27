@@ -112,9 +112,12 @@ func uploadPhoto(c *tclient, siteID string) (int, string, []byte) {
 	return uploadPhotoAt(c, "/api/v1/sites/"+siteID+"/albums/photos")
 }
 
-func uploadPhotoAt(c *tclient, path string) (int, string, []byte) {
+func uploadPhotoAt(c *tclient, path string, keys ...string) (int, string, []byte) {
 	var buf bytes.Buffer
 	writer := multipart.NewWriter(&buf)
+	for _, key := range keys {
+		_ = writer.WriteField("uploadId", key)
+	}
 	part, _ := writer.CreateFormFile("file", "test.jpeg")
 	_, _ = part.Write(tinyJPEG)
 	_ = writer.Close()
@@ -237,7 +240,9 @@ func TestAlbumUploadProcessEditDelete(t *testing.T) {
 	}
 
 	// Upload one JPEG: accepted, task queued.
-	status, _, raw := uploadPhoto(c, siteID)
+	key := uuid.NewString()
+	endpoint := "/api/v1/sites/" + siteID + "/albums/"
+	status, _, raw := uploadPhotoAt(c, endpoint+"photos", key)
 	if status != http.StatusAccepted {
 		t.Fatalf("upload status = %d body = %s", status, raw)
 	}
@@ -250,6 +255,17 @@ func TestAlbumUploadProcessEditDelete(t *testing.T) {
 		t.Fatalf("accepted = %+v", accepted)
 	}
 
+	status, _, repeat := uploadPhotoAt(c, endpoint+"photos", key)
+	if status != 202 || !bytes.Equal(repeat, raw) {
+		t.Fatalf("replay created another task: %s", repeat)
+	}
+	status, _, receipt := c.do("GET", endpoint+"tasks?uploadId="+key, nil, nil)
+	if status != 200 || !bytes.Contains(receipt, []byte(accepted.Path)) || !bytes.Contains(receipt, []byte(accepted.TaskID)) {
+		t.Fatalf("missing receipt %s", receipt)
+	}
+	if status, _, _ := uploadPhotoAt(c, endpoint+"photos", "bad"); status != 400 {
+		t.Fatalf("bad id: %d", status)
+	}
 	waitForAlbumTasks(t, c, "/api/v1/sites/"+siteID+"/albums/tasks", accepted.TaskID)
 
 	// The index and the current year document carry the photo with variants.

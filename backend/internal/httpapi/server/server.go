@@ -136,6 +136,8 @@ type ContentStore interface {
 	ReadAlbumThumbnail(siteID uuid.UUID, name string) ([]byte, string, error)
 	GetAlbumYear(siteID uuid.UUID, year string) (content.AlbumYear, string, error)
 	SaveAlbumYear(siteID uuid.UUID, year string, expectedDigest string, edit func(*content.AlbumYear) error) (content.AlbumYear, string, error)
+	UploadOnce(id, actor, key uuid.UUID, r io.Reader, enqueue func() (uuid.UUID, error)) (content.UploadReceipt, error)
+	AlbumReceipt(id, actor, key uuid.UUID) (content.UploadReceipt, error)
 	StoreUpload(siteID uuid.UUID, reader io.Reader, sizeHint int64) (string, error)
 	DeleteAlbumPhoto(siteID uuid.UUID, year, filename string, releaseJSONs [][]byte, expectedDigest string) error
 	DetachAlbumPhoto(siteID uuid.UUID, year, filename string, expectedDigest string) error
