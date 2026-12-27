@@ -7,6 +7,17 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the
 product uses the `Y.M.P` version scheme. API and theme-contract versions
 are maintained separately.
 
+## 27.3.0 (2026-12-28)
+
+### Added
+
+- Choose Liquid Glass in the console’s personal preferences. Adjust light and dark materials, refraction, lighting, backgrounds, motion and surface opacity. Compare day and night or review edits against saved settings before applying. Preferences stay in this browser, independent of site themes.
+- The shared `manager-ui` 27.4.0 package adds the Liquid Glass skin and editor, retains number transitions and supports overlay scrollbars with section landmarks.
+
+### Compatibility
+
+- Business and Technology remain available. Refraction depends on browser and graphics support. Basic glass is the fallback, and reduced transparency uses solid surfaces.
+
 ## 27.2.3 (2026-12-28)
 
 ### Added

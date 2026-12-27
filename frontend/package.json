@@ -1,7 +1,7 @@
 {
 	"name": "fuyao-manager-frontend",
 	"private": true,
-	"version": "27.2.3",
+	"version": "27.3.0",
 	"type": "module",
 	"engines": {
 		"node": ">=22.13.0"
@@ -51,5 +51,5 @@
 		"unified": "^11.0.5",
 		"yaml": "^2.9.1"
 	},
-	"buildNumber": "1C97"
+	"buildNumber": "1D1"
 }
