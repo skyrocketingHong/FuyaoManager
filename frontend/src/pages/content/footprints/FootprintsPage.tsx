@@ -21,7 +21,7 @@ import { useContentScope } from '../../../components/ContentScopeProvider';
 import Icon from '../../../components/icons/Icon';
 import {
 	getFootprints, getSite, putFootprints,
-	type FootprintCity, type FootprintPlace, type Site
+	type FootprintsDoc, type FootprintCity, type FootprintPlace, type Site
 } from '../../../lib/api/management';
 import { EditableDoc, replaceAt } from '../../../lib/editing/EditableDoc';
 import { useUnsavedGuard } from '../../../lib/editing/useUnsavedGuard';
@@ -31,6 +31,7 @@ import { isTemporaryReadFailure } from '../../../lib/api/client';
 import { Temporal } from '../../../lib/time/temporal';
 import { discardDraftOptions, useConfirmDialog } from '../../../lib/ui/confirmation';
 import { useFeedback } from '../../../lib/ui/feedback';
+import TravelEditor from './TravelEditor';
 import FootprintEditorDialog from './FootprintEditorDialog';
 
 type Entry = FootprintCity | FootprintPlace;
@@ -100,7 +101,7 @@ export default function FootprintsPage() {
 	const epoch = useRef(0);
 	const tableRef = useRef<TableRef>(null);
 	const captureEdit = useTableEditMotion(tableRef, scope.key);
-	const editor = useMemo(() => new EditableDoc<{ cities: FootprintCity[] }>(), [scope.key]);
+	const editor = useMemo(() => new EditableDoc<FootprintsDoc>(), [scope.key]);
 	const state = useSyncExternalStore(editor.subscribe, editor.getSnapshot);
 	const dirty = editor.isDirty();
 	const document = state.draft ?? state.baseline;
@@ -245,16 +246,16 @@ export default function FootprintsPage() {
 		if (!edit || !editable) return;
 		const { cityIndex, placeIndex, creating, record } = edit;
 		if (creating) captureEdit();
-		editor.mutate(({ cities: current }) => {
+		editor.mutate(({ cities: current, ...rest }) => {
 			if (record.type === 'city') {
 				const next = { ...record, ...fields };
-				return { cities: creating ? [...current, next] : replaceAt(current, cityIndex, next) };
+				return { ...rest, cities: creating ? [...current, next] : replaceAt(current, cityIndex, next) };
 			}
 			const parent = current[cityIndex];
-			if (!parent || placeIndex === undefined) return { cities: current };
+			if (!parent || placeIndex === undefined) return { ...rest, cities: current };
 			const places = parent.places ?? [];
 			const next = { ...record, ...fields };
-			return { cities: replaceAt(current, cityIndex, {
+			return { ...rest, cities: replaceAt(current, cityIndex, {
 				...parent,
 				places: creating ? [...places, next] : replaceAt(places, placeIndex, next)
 			}) };
@@ -281,10 +282,10 @@ export default function FootprintsPage() {
 			okButtonProps: { danger: true },
 			onOk: () => {
 				captureEdit();
-				editor.mutate(({ cities: current }) => {
-					if (placeIndex === undefined) return { cities: current.filter((_, i) => i !== cityIndex) };
+				editor.mutate(({ cities: current, ...rest }) => {
+					if (placeIndex === undefined) return { ...rest, cities: current.filter((_, i) => i !== cityIndex) };
 					const parent = current[cityIndex];
-					return { cities: replaceAt(current, cityIndex, {
+					return { ...rest, cities: replaceAt(current, cityIndex, {
 						...parent,
 						places: parent.places?.filter((_, i) => placeIndex !== i)
 					}) };
@@ -399,6 +400,9 @@ export default function FootprintsPage() {
 			<ContentImpactAction target={target} resource="footprints" pendingChanges={dirty || editDirty || state.saving || state.conflict} />
 			{editable && document && (
 				<>
+					{target && <TravelEditor key={scope.key} target={target} cities={cities}
+						trips={document.trips ?? []} disabled={editBlocked}
+						onChange={(trips) => editor.mutate((current) => ({...current, trips}))} />}
 					<Button type={dirty ? 'default' : 'primary'} disabled={editBlocked} onClick={addCity}
 						icon={<Icon name="plus" size={16} />}>{t('footprints.addCity')}</Button>
 					<Button type={dirty ? 'primary' : 'default'} loading={state.saving} disabled={!dirty || state.conflict} onClick={() => void save()}>

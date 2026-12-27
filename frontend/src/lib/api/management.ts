@@ -39,7 +39,8 @@ export type AlbumYear = components['schemas']['AlbumYearEnvelope']['year'];
 export type MediaTask = components['schemas']['MediaTask'];
 export type FootprintCity = components['schemas']['FootprintCity'];
 export type FootprintPlace = components['schemas']['FootprintPlace'];
-export type FootprintsDoc = { cities: FootprintCity[] };
+export type TravelRecord = components['schemas']['TravelRecord'];
+export type FootprintsDoc = components['schemas']['FootprintsEnvelope']['footprints'];
 
 export function siteRole(site: Site): 'owner' | 'editor' | 'viewer' {
 	return site.role;
