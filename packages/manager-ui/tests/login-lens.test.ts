@@ -40,6 +40,7 @@ it.each(["early", "late", "none", "missing-source"])("keeps the live destination
   const canvas = document.createElement("canvas");
   const root = document.createElement("main");
   const frame = document.createElement("iframe");
+  root.getBoundingClientRect = () => new DOMRect(0, -80, 800, 2400);
   root.style.filter = "grayscale(1)";
   if (timing === "early") root.append(frame);
   host.append(canvas);
@@ -47,6 +48,8 @@ it.each(["early", "late", "none", "missing-source"])("keeps the live destination
   const source = timing !== "missing-source";
   const lens = liveLoginLens(host, canvas, root, source)!;
   lens.update(front, style, 800, 600, 1, 1, false);
+  expect(host.querySelector("feImage")?.getAttribute("height")).toBe("600");
+  expect(host.querySelector("feImage")?.getAttribute("y")).toBe("80");
   const first = root.style.filter;
   expect(first).toContain("grayscale(1) url(");
   if (timing === "late") root.append(frame);

@@ -66,7 +66,7 @@ function destinationLens(host: HTMLElement, root: HTMLElement) {
   const id = "login-wave-" + ++nextFilter;
   const svg = element(host, "svg", { width: "0", height: "0", "aria-hidden": "true" });
   const filter = element(svg, "filter", { id, x: "0", y: "0", width: "100%", height: "100%", "color-interpolation-filters": "sRGB" });
-  const image = element(filter, "feImage", { x: "0%", y: "0%", width: "100%", height: "100%", preserveAspectRatio: "none", result: "field" });
+  const image = element(filter, "feImage", { preserveAspectRatio: "none", result: "field" });
   element(filter, "feFlood", { "flood-color": "#808000", result: "neutral" });
   const merge = element(filter, "feMerge", { result: "map" });
   element(merge, "feMergeNode", { in: "neutral" });
@@ -82,8 +82,20 @@ function destinationLens(host: HTMLElement, root: HTMLElement) {
   const style = getComputedStyle(root).filter;
   const effect = (style && style !== "none" ? style + " " : "") + "url(#" + id + ")";
   let applied: string | undefined;
+  let viewport = "";
   return {
-    update(map: HTMLCanvasElement, scale: number, radius: number) {
+    update(map: HTMLCanvasElement, scale: number, radius: number, width: number, height: number) {
+      // An authenticated shell can grow many screens tall. Map the field to
+      // the viewport in CSS pixels instead of stretching it over the full page.
+      const key = [width, height, window.scrollX, window.scrollY].join("/");
+      if (key !== viewport) {
+        const rect = root.getBoundingClientRect();
+        image.setAttribute("x", String(-rect.left));
+        image.setAttribute("y", String(-rect.top));
+        image.setAttribute("width", String(Math.round(width * scale)));
+        image.setAttribute("height", String(Math.round(height * scale)));
+        viewport = key;
+      }
       image.setAttribute("href", map.toDataURL());
       displacement.setAttribute("scale", String(2 * range * scale));
       blur.setAttribute("stdDeviation", String(radius * scale / 5));
@@ -135,7 +147,7 @@ export function liveLoginLens(host: HTMLElement, canvas: HTMLCanvasElement, root
       if (map && lens) {
         try {
           pixels.putImageData(map, 0, 0);
-          lens.update(field, scale, style.blur);
+          lens.update(field, scale, style.blur, width, height);
         } catch {
           lens.dispose();
           lens = undefined;

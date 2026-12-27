@@ -43,13 +43,13 @@ export function createLoginTransition(engine: Engine, source: string, destinatio
     // Never delay a credential request or WebAuthn for a snapshot. Only the
     // current, still staged wave can consume it before the screen changes.
     const wave: LoginWave = { ...origin, viewportWidth, viewportHeight, contentCanvas: null, reducedMotion };
-    if (!reducedMotion) {
-      void Promise.resolve().then(() => engine.captureViewportSnapshot(root)).then(canvas => {
+    const ready = reducedMotion ? Promise.resolve() : Promise.resolve()
+      .then(() => engine.captureViewportSnapshot(root))
+      .then(canvas => {
         wave.contentCanvas = canvas;
         wave.reducedMotion ||= root.hasAttribute("data-motion-paused");
       }).catch(() => {});
-    }
-    return wave;
+    return { wave, ready };
   }
 
   function play(wave: LoginWave) {
@@ -85,13 +85,16 @@ export function createLoginTransition(engine: Engine, source: string, destinatio
   // A successful continuation may run after its login component has unmounted.
   function prepareLoginWave(button: HTMLElement | null, pointer: LoginWavePointer | null = null) {
     const current = ++generation;
-    const wave = capture({ button, pointer }, true);
-    if (!wave) return;
+    const captureResult = capture({ button, pointer }, true);
+    if (!captureResult) return;
+    const { wave, ready } = captureResult;
     return () => {
-      if (current !== generation || wave.reducedMotion || window.matchMedia?.(preference).matches ||
-          wave.viewportWidth !== window.innerWidth || wave.viewportHeight !== window.innerHeight) return;
-      generation++;
-      play({ ...wave });
+      void ready.then(() => {
+        if (current !== generation || wave.reducedMotion || window.matchMedia?.(preference).matches ||
+            wave.viewportWidth !== window.innerWidth || wave.viewportHeight !== window.innerHeight) return;
+        generation++;
+        play(wave);
+      });
     };
   }
 
@@ -127,7 +130,7 @@ export function createLoginTransition(engine: Engine, source: string, destinatio
         const id = ++generation;
         staged.current = undefined;
         try {
-          const wave = capture(input, false);
+          const wave = capture(input, false)?.wave;
           if (!wave || generation !== id) return;
           staged.current = { id, wave };
           return id;
