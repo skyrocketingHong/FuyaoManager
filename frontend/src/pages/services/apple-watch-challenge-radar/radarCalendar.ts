@@ -4,6 +4,8 @@ export type RadarCalendarEvent = {
 	uid: string;
 	summary: string;
 	description: string;
+	region?: string;
+	workouts: string[];
 	startDate: string;
 	endDate: string;
 };
@@ -23,6 +25,25 @@ function unescapeText(value: string) {
 	);
 }
 
+// Only read the exact labelled fields emitted by Radar. Titles and prose never
+// establish eligibility. The type filter means "mentioned in the raw rule",
+// not that a workout on its own satisfies the challenge.
+function calendarMetadata(description: string) {
+	if (!description.startsWith('挑战：')) return { workouts: [] };
+	const region = /^适用地区：(全球|未知|仅限[^\r\n]+)$/u.exec(description.split('\n', 3)[1] ?? '')?.[1];
+	const raw = /\n\nApple 原始规则：\n([^\n]+)\n\n挑战标识：/u.exec(description)?.[1] ?? '';
+	const ids = raw.matchAll(/(?:^|[ (])workout\.type\s*==\s*(\d+)(?=$|[ )])/gu);
+	return { region, workouts: [...new Set(Array.from(ids, (match) => match[1]))] };
+}
+
+export function eventPeriod(event: RadarCalendarEvent, today: string) {
+	return event.startDate > today ? 'upcoming' : event.endDate < today ? 'ended' : 'ongoing';
+}
+
+export function overlaps(event: RadarCalendarEvent, start: string, end = start) {
+	return event.startDate <= end && event.endDate >= start;
+}
+
 function readEvent(fields: ReadonlyMap<string, string>): RadarCalendarEvent | null {
 	const uid = fields.get('UID');
 	const summary = fields.get('SUMMARY');
@@ -33,10 +54,12 @@ function readEvent(fields: ReadonlyMap<string, string>): RadarCalendarEvent | nu
 	if (rawEnd !== undefined && (!exclusiveEnd || Temporal.PlainDate.compare(start, exclusiveEnd) >= 0)) {
 		return null;
 	}
+	const description = unescapeText(fields.get('DESCRIPTION') ?? '');
 	return {
 		uid: unescapeText(uid),
 		summary: unescapeText(summary),
-		description: unescapeText(fields.get('DESCRIPTION') ?? ''),
+		description,
+		...calendarMetadata(description),
 		startDate: start.toString(),
 		// Radar publishes all-day events; iCalendar DTEND denotes the first day outside the event.
 		endDate: (exclusiveEnd?.subtract({ days: 1 }) ?? start).toString()

@@ -41,3 +41,43 @@
 	white-space: pre-wrap;
 	line-height: 1.6;
 }
+
+.radar-calendar-filters,
+.radar-month-nav {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--control-gap);
+	align-items: center;
+	padding-block: var(--space-2);
+}
+
+.radar-calendar-filters,
+.radar-month {
+	padding-inline: var(--space-5);
+}
+
+.radar-calendar-filters > :is(.ant-select, .ant-picker, .ant-input-affix-wrapper) {
+	flex: 1 1 10rem;
+	min-inline-size: 0;
+}
+
+.radar-month {
+	max-inline-size: 54rem;
+	margin: auto;
+	padding-block-end: var(--space-3);
+}
+
+.radar-month .ant-picker-calendar-date {
+	min-block-size: 2.75rem;
+}
+
+.radar-day-count {
+	display: block;
+	font-size: var(--text-caption);
+	color: var(--primary);
+	font-weight: 600;
+}
+
+.radar-month .ant-picker-cell-selected .radar-day-count {
+	color: inherit;
+}

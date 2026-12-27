@@ -5,6 +5,7 @@ import { App as AntApp, ConfigProvider } from 'antd';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { PageHeaderProvider, usePageHeaderContent } from 'manager-ui/forms';
 import { setLocale } from '../../../../../../frontend/src/lib/i18n/index';
+import { eventPeriod, parseRadarCalendar } from '../../../../../../frontend/src/pages/services/apple-watch-challenge-radar/radarCalendar';
 import RadarServicePage from '../../../../../../frontend/src/pages/services/apple-watch-challenge-radar/RadarServicePage';
 
 const path = '/services/apple-watch-challenge-radar';
@@ -183,4 +184,52 @@ it.each([
 	await screen.findByText(status);
 	fireEvent.click(screen.getByText('View ICS source'));
 	expect((await screen.findByRole('region', { name: `Contents of ${filename}` })).textContent).toBe(text);
+});
+
+it('navigates an authenticated month, includes the last event day and filters by title', async () => {
+	const file = 'all.ics';
+	const calendar = [
+		'BEGIN:VCALENDAR', 'BEGIN:VEVENT', 'UID:a', 'DTSTART;VALUE=DATE:20261230',
+		'DTEND;VALUE=DATE:20270102', 'SUMMARY:Winter challenge',
+		'DESCRIPTION:挑战：Winter\\n适用地区：仅限中国（CN）\\n\\nApple 原始规则：\\nworkout.type == 57\\n\\n挑战标识：a',
+		'END:VEVENT', 'BEGIN:VEVENT', 'UID:b', 'DTSTART;VALUE=DATE:20270102',
+		'SUMMARY:Second day', 'END:VEVENT', 'END:VCALENDAR'
+	].join('\r\n');
+	request.mockImplementation(async (input) => {
+		if (input === endpoint) return Response.json(staged);
+		if (input === `${endpoint}/files?path=${file}`) return Response.json({ path: file, entries: [], text: calendar });
+		throw new Error(`Unexpected request ${input}`);
+	});
+	const router = mount(`?tab=files&path=${file}&view=month&date=2027-01-01`);
+	await screen.findByText('Winter challenge');
+	expect(screen.queryByText('Second day')).toBeNull();
+	expect(screen.getByRole('combobox', { name: 'Region' })).toBeTruthy();
+	expect(screen.getByRole('combobox', { name: 'Workout type in rule' })).toBeTruthy();
+	fireEvent.click(screen.getByLabelText('2027-01-02 · 1 challenge'));
+	await screen.findByText('Second day');
+	expect(screen.queryByText('Winter challenge')).toBeNull();
+	expect(router.state.location.search).toContain('date=2027-01-02');
+	fireEvent.click(screen.getByRole('button', button('Previous month')));
+	await screen.findByText('No matching challenges.');
+	expect(router.state.location.search).toContain('date=2026-12-02');
+	fireEvent.click(screen.getByRole('radio', { name: 'List' }));
+	await screen.findByText('Second day');
+	fireEvent.change(screen.getByLabelText('Search challenges'), { target: { value: 'WINTER' } });
+	expect(screen.getByText('Winter challenge')).toBeTruthy();
+	expect(screen.queryByText('Second day')).toBeNull();
+	expect(request.mock.calls.every(([path]) => path === endpoint || path === `${endpoint}/files?path=${file}`)).toBe(true);
+}, 15000);
+
+it('uses inclusive UTC dates and does not derive eligibility from prose', () => {
+	const [event] = parseRadarCalendar([
+		'BEGIN:VCALENDAR', 'BEGIN:VEVENT', 'UID:test', 'DTSTART;VALUE=DATE:20261231',
+		'DTEND;VALUE=DATE:20270102', 'SUMMARY:US walking',
+		'DESCRIPTION:workout.type == 52\\n适用地区：全球', 'END:VEVENT', 'END:VCALENDAR'
+	].join('\r\n'))!;
+	expect(event.region).toBeUndefined();
+	expect(event.workouts).toEqual([]);
+	expect(eventPeriod(event, '2026-12-30')).toBe('upcoming');
+	expect(eventPeriod(event, '2026-12-31')).toBe('ongoing');
+	expect(eventPeriod(event, '2027-01-01')).toBe('ongoing');
+	expect(eventPeriod(event, '2027-01-02')).toBe('ended');
 });
