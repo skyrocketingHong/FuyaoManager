@@ -7,6 +7,12 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the
 product uses the `Y.M.P` version scheme. API and theme-contract versions
 are maintained separately.
 
+## 27.2.2 (2026-12-27)
+
+- Fix style leakage between nested skins and their popups. Keep input focus, selection and mounted content when changing skins or motion levels.
+- Refine forms, sliders, calendars, tables, feedback and charts in the Technology skin. Appearance settings now show the modes, colors and effects available for the selected skin.
+- Add `SkinScope` and `skinDefinition` in `manager-ui` 27.2.4. Existing control APIs remain compatible. Scoped decorative styles require browser support for CSS `@scope`.
+
 ## 27 (2026-12-24)
 
 - Use the same annual version and build number in the frontend, backend and update packages. Keep CI identifiers for source verification, older updaters and rollback.
