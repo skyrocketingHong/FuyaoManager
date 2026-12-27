@@ -1,4 +1,5 @@
 import { useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
+import { skinDefinition } from 'manager-ui/theme';
 import { Dropdown, Tooltip } from 'antd';
 import { useNavigate } from 'react-router-dom';
 import { i18nSnapshot, setLocale, subscribeI18n, t } from '../../lib/i18n/index';
@@ -74,8 +75,8 @@ export default function AccountMenu({ compact }: { compact: boolean }) {
 					{
 						key: 'theme',
 						icon: <Icon name={dark ? 'sun' : 'moon'} size={16} />,
-						label: skin === 'navy-tech' ? t('appearance.darkOnly') : themeLabel,
-						disabled: skin === 'navy-tech',
+						label: !!skinDefinition(skin).fixedMode ? t('appearance.darkOnly') : themeLabel,
+						disabled: !!skinDefinition(skin).fixedMode,
 						onClick: toggleTheme
 					},
 					{ type: 'divider' },

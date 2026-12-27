@@ -6,7 +6,7 @@
  */
 import { useMemo, useSyncExternalStore, type ReactNode } from 'react';
 import { App as AntApp } from 'antd';
-import { PlatformTheme } from 'manager-ui/theme';
+import { skinDefinition, PlatformTheme } from 'manager-ui/theme';
 import { UiDefaultsProvider, CalendarI18nProvider, type UiDefaults, type CalendarI18n } from 'manager-ui/forms';
 import { createManagerUiDefaults, createManagerCalendarI18n } from '../lib/uiDefaults';
 import { TableMotionScopeContext } from 'manager-ui/tables';
@@ -24,7 +24,7 @@ export default function AppearanceProvider({ children }: { children: ReactNode }
 	const { dark, accent, contentBackground, opacity, skin, skinAccent, effects } = useSyncExternalStore(subscribeTheme, themeSnapshot);
 	const mode = dark ? 'dark' : 'light';
 	const reducedMotion = useReducedMotion();
-	const effectiveAccent = skin === 'navy-tech' ? skinAccent : accent;
+	const effectiveAccent = skinDefinition(skin).accents ? skinAccent : accent;
 	const variables = useMemo(
 		() => appearanceTheme(mode, effectiveAccent, contentBackground, skin, effects).variables,
 		[mode, effectiveAccent, contentBackground, skin, effects]

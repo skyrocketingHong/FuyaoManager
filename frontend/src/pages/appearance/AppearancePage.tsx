@@ -1,7 +1,7 @@
 // Adapted from robot-platform's modules/frontend-appearance/ui/src/AppearancePage.tsx.
 import { useId, useSyncExternalStore } from 'react';
 import { Button, ColorPicker, Segmented, Select, Slider, Switch } from 'antd';
-import { effectLevels, type EffectLevel } from 'manager-ui/theme';
+import { skinDefinition, effectLevels, type EffectLevel } from 'manager-ui/theme';
 import { ActionButton } from 'manager-ui/buttons';
 import { Panel } from 'manager-ui/cards';
 import { SkinPicker, PageTabs, ViewSwitchLabel, usePageHeader } from 'manager-ui/forms';
@@ -84,7 +84,7 @@ export default function AppearancePage() {
 		time.preset === defaultTimePreferences.preset &&
 		time.dateFormat === defaultTimePreferences.dateFormat &&
 		time.dateTimeFormat === defaultTimePreferences.dateTimeFormat;
-	const navyActive = appearance.skin === 'navy-tech';
+	const skinOptions = skinDefinition(appearance.skin);
 	const currentPreset = accentPresets.find((preset) => preset.color === appearance.accent);
 	const reset = (
 		<ActionButton
@@ -136,7 +136,7 @@ export default function AppearancePage() {
 								onChange={(skin) => setAppearance({ skin })} />
 						</div>
 					</div>
-					{navyActive && <div className="appearance-setting">
+					{skinOptions.effects && <div className="appearance-setting">
 						<span className="appearance-setting-label">{t('appearance.effects')}</span>
 						<div className="appearance-setting-controls">
 							<Segmented<EffectLevel> aria-label={t('appearance.effects')} value={appearance.effects ?? 'standard'}
@@ -151,7 +151,7 @@ export default function AppearancePage() {
 						<div className="appearance-setting-controls">
 							<Segmented<ThemeMode>
 								name={modeLabel}
-								disabled={navyActive}
+								disabled={!!skinOptions.fixedMode}
 								aria-labelledby={modeLabel}
 								value={appearance.mode}
 								classNames={{ root: 'appearance-segmented', label: 'appearance-segmented-label', item: 'view-switch-item' }}
@@ -170,10 +170,10 @@ export default function AppearancePage() {
 								]}
 								onChange={(mode) => setAppearance({ mode })}
 							/>
-							{navyActive && <span className="subtle">{t('appearance.darkOnly')}</span>}
+							{skinOptions.fixedMode && <span className="subtle">{t('appearance.darkOnly')}</span>}
 						</div>
 					</div>
-					{!navyActive && <div className="appearance-setting">
+					{!skinOptions.accents && <div className="appearance-setting">
 						<span id={accentLabel} className="appearance-setting-label">{t('appearance.accent')}</span>
 						<div className="appearance-setting-controls">
 							<Select

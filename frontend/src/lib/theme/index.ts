@@ -1,4 +1,4 @@
-import { effectLevel, type EffectLevel, type PlatformSkin } from 'manager-ui/theme';
+import { skinDefinition, effectLevel, type EffectLevel, type PlatformSkin } from 'manager-ui/theme';
 export type ThemeMode = 'light' | 'dark' | 'system';
 export interface AppearancePreferences {
 	mode: ThemeMode;
@@ -55,12 +55,12 @@ export function normalizeAppearance(value: unknown): AppearancePreferences {
 	// The former setting stored the complement of opacity, up to 70%.
 	const legacyTransparency = normalizePercentage(input.transparency);
 	const businessMode = validMode(input.businessMode) ?? validMode(input.mode) ?? defaultAppearance.mode;
-	const tech = input.skin === 'navy-tech';
+	const { fixedMode } = skinDefinition(input.skin);
 	return {
 		...(input.effects !== undefined && { effects: effectLevel(input.effects) }),
-		...(tech && { skin: input.skin, businessMode }),
+		...(fixedMode && { skin: input.skin, businessMode }),
 		...(typeof input.skinAccent === 'string' && /^#[\da-f]{6}$/i.test(input.skinAccent) && { skinAccent: input.skinAccent.toLowerCase() }),
-		mode: tech ? 'dark' : businessMode,
+		mode: fixedMode ?? businessMode,
 		accent:
 			typeof input.accent === 'string' && /^#[\da-f]{6}$/i.test(input.accent)
 				? input.accent.toLowerCase()
@@ -164,5 +164,5 @@ export function resetAppearance(): void {
 	setAppearance({ ...defaultAppearance, skin: undefined, skinAccent: undefined, effects: undefined, businessMode: undefined });
 }
 export function toggleTheme(): void {
-	if (state.skin !== 'navy-tech') setAppearance({ mode: state.dark ? 'light' : 'dark' });
+	if (!skinDefinition(state.skin).fixedMode) setAppearance({ mode: state.dark ? 'light' : 'dark' });
 }
