@@ -14,13 +14,14 @@ export function LoginSurface({ presentation = true, style, stylesheet, children,
   className?: string; presentation?: boolean; style?: CSSProperties; stylesheet?: ReactNode; children: ReactNode;
 }) {
   const { token } = theme.useToken();
+  const ownScene = "managerGlass" in token && token.managerGlass;
   const reduced = useReducedMotion() || token.motion === false || (token.motionBase === 0 && token.motionUnit === 0);
   const [paused, setPaused] = useState(false);
 
   return <LoginMotion.Provider value={{ presentation, reduced, paused, toggle: () => setPaused((value) => !value) }}>
     <main className={className} data-login-motion="" style={style} data-presentation={presentation || undefined} data-motion-paused={paused ? "" : undefined}>
       {stylesheet}
-      {presentation && <LoginAurora moving={!reduced && !paused} />}
+      {presentation && !ownScene && <LoginAurora moving={!reduced && !paused} />}
       {presentation && <TechnologyBackdrop />}
       {children}
     </main>

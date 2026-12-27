@@ -13,3 +13,4 @@ export { UiDefaultsProvider, useUiDefaults, setUiDefaultsFallback } from "../com
 export type { UiDefaults, UiReorderLabels } from "../components/hostDefaults";
 export { NativeField } from "../components/Controls";
 export { SkinPicker } from "../components/SkinPicker";
+export { GlassSettings } from "../theme/settings";

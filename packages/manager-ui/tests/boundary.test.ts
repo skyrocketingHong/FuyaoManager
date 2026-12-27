@@ -14,7 +14,7 @@ function walk(dir: string): string[] {
 describe('package self-containment boundary', () => {
 	it('src files never import outside package src or platform paths', () => {
 		for (const file of walk(join(root, 'src'))) {
-			if (!/\.(ts|tsx|css)$/.test(file)) continue;
+			if (!/\.(ts|tsx|js|css)$/.test(file)) continue;
 			const text = readFileSync(file, 'utf8');
 			expect(text, file).not.toMatch(/from\s+["'][^"']*libraries\/(core|platform|sdk)\//);
 			for (const match of text.matchAll(/from\s+["'](\.[^"']+)["']/g)) {
@@ -53,4 +53,9 @@ it('ships every technology mask inline independently of the host CSS pipeline', 
 		expect(css, file).toContain('data:image/svg+xml;base64,' + readFileSync(join(directory, file)).toString('base64'));
 	}
 	expect(css).not.toMatch(/url\(["']?\.\//);
+});
+
+it('embeds the Glasswork permission notice in standalone renderer builds', () => {
+	const license = readFileSync('licenses/glasswork.txt', 'utf8').trim();
+	expect(readFileSync('dist/theme/skins/liquid-glass/surfaces.js', 'utf8')).toContain(license);
 });

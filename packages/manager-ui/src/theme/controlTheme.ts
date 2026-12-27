@@ -49,10 +49,15 @@ export const selectConfig: ConfigProviderProps["select"] = {
   },
 };
 
+/** Bind the local material in SDKs that already own their ConfigProvider. */
+export function mountThemeMaterial(root: HTMLElement, skin: unknown) {
+  return skinRenderer(skin).mount?.(root);
+}
+
 export function controlTheme(mode: PlatformThemeMode, v: PlatformThemeVariables, cssVar: boolean,
   reducedMotion = skinDefinition(v["--ui-skin"]).effects && v["--ui-effects"] === "static"): ThemeConfig {
   const primary = v["--primary-fill"], selected = v["--accent"], text = v["--primary"];
-  const skin = skinRenderer(v["--ui-skin"]).controls?.(v);
+  const skin = skinRenderer(v["--ui-skin"]).controls?.(v, mode);
   return {
     algorithm: skin?.algorithm ?? (mode === "dark" ? theme.darkAlgorithm : theme.defaultAlgorithm),
     cssVar: cssVar ? {} : undefined,
@@ -100,6 +105,7 @@ export function controlTheme(mode: PlatformThemeMode, v: PlatformThemeVariables,
       borderRadiusSM: 4,
       borderRadiusLG: 12,
       fontFamily,
+      ...skin?.token,
     },
     components: {
       Slider: {
@@ -110,7 +116,7 @@ export function controlTheme(mode: PlatformThemeMode, v: PlatformThemeVariables,
       Layout: { bodyBg: v["--background"], headerBg: v["--card"], siderBg: v["--sidebar-bg"], lightSiderBg: v["--sidebar-bg"] },
       Menu: { itemBg: v["--sidebar-bg"], subMenuItemBg: v["--sidebar-bg"], itemSelectedBg: selected, itemSelectedColor: text, itemHoverBg: v["--muted"] },
       ...skin?.components,
-      Card: { headerBg: v["--card"] },
+      Card: { headerBg: v["--card"], ...skin?.components?.Card },
       Segmented: { trackBg: v["--muted"], itemSelectedBg: selected, itemSelectedColor: text, ...skin?.components?.Segmented },
       Table: { headerBg: v["--surface-high"], borderColor: v["--border"], ...skin?.components?.Table },
       Button: { primaryColor: v["--primary-fill-foreground"], primaryShadow: "none", ...skin?.components?.Button },

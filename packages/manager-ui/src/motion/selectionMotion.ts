@@ -9,6 +9,8 @@ function selectionTransform(from: SelectionRect, to: SelectionRect) {
 export function animateSelection(indicator: HTMLElement, from: SelectionRect, to: SelectionRect, axis: "x" | "y", keyboard: boolean) {
   const view = indicator.ownerDocument.defaultView;
   if (typeof indicator.animate !== "function" || view?.matchMedia("(forced-colors: active)").matches) return;
+  const scope = indicator.closest?.<HTMLElement>("[data-ui-skin]");
+  if (scope?.matches("[data-ui-reduced-motion],[data-glass-still]")) return;
   if (view?.matchMedia(reducedMotion).matches) {
     return indicator.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150, easing: "ease-out" });
   }
@@ -18,7 +20,9 @@ export function animateSelection(indicator: HTMLElement, from: SelectionRect, to
   const horizontal = axis === "x";
   const offset = to[axis] - from[axis];
   const length = horizontal ? to.width : to.height;
-  const stretch = Math.min(Math.abs(offset) * 0.35, length * 0.6);
+  const settings = scope?.style;
+  const amplitude = parseFloat(settings?.getPropertyValue("--selection-stretch") ?? "");
+  const stretch = Math.min(Math.abs(offset) * 0.35, length * (Number.isFinite(amplitude) ? amplitude : 0.6));
   const width = horizontal ? to.width + stretch : to.width * 0.85;
   const height = horizontal ? to.height * 0.85 : to.height + stretch;
   const middle = {
@@ -27,7 +31,8 @@ export function animateSelection(indicator: HTMLElement, from: SelectionRect, to
     width,
     height,
   };
-  const duration = view?.matchMedia(narrowScreen).matches ? 420 : 280;
+  const duration = parseFloat(settings?.getPropertyValue("--selection-duration") ?? "") ||
+    (view?.matchMedia(narrowScreen).matches ? 420 : 280);
   return indicator.animate([
     { transform: selectionTransform(from, to) },
     { transform: selectionTransform(middle, to), offset: 0.46 },

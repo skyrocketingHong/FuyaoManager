@@ -8,8 +8,9 @@ export {
 	DEFAULT_PLATFORM_ACCENT,
 	platformThemeVariableNames,
 	platformSkins, skinDefinition,
+	glassPreferences, type GlassPreferences, normalizeGlass, readGlass, glassNames, glassVariables, glassBounds, type GlassProfile,
 	techAccents, effectLevel, effectLevels
 } from "../theme/appearance";
 export { TechnologyBackdrop } from "../theme/presentation";
 export type { EffectLevel, PlatformThemeMode, PlatformThemeVariables, PlatformSkin } from "../theme/appearance";
-export { controlTheme } from "../theme/controlTheme";
+export { controlTheme, mountThemeMaterial } from "../theme/controlTheme";

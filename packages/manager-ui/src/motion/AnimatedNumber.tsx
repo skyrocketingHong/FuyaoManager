@@ -139,7 +139,7 @@ function MovingNumber({ value, effect, formatter, icon, popIcon = false, onValue
     const changed = prior === effect && goal !== text;
     const forced = window.matchMedia?.("(forced-colors: active)");
     const blocked = () => reduced || document.hidden || !visible.current || forced?.matches ||
-      node.closest("[data-ui-skin]")?.hasAttribute("data-ui-reduced-motion");
+      node.closest("[data-ui-skin]")?.matches("[data-ui-reduced-motion],[data-number-static],[data-glass-still]");
     const finish = () => {
       if (frame !== target || stop.current) present({ frame: target, goal: text });
       stop.current = undefined;

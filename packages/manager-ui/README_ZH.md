@@ -14,7 +14,13 @@
 
 ## 管理界面皮肤
 
-通过 `manager-ui/forms` 的 `SkinPicker` 选择商务或科技。将 `platformThemeVariables(mode, accent, skin, contentTint, effects)` 的结果传给 `PlatformTheme`。商务（`standard`）支持浅色和深色。科技（`navy-tech`）固定深色，宿主锁定深浅模式并单独记住商务偏好。控件主题 `controlTheme` 和局部预览使用同一组变量。主题组件设置根节点的 `.dark` 类、明暗模式及 `data-ui-skin`。隔离文档用 `moduleThemeVariables` 校验完整快照，在本地应用解析后的皮肤。主题通道仅接收内置标识、六位十六进制颜色和受限动效参数。偏好及权限由宿主管理。
+通过 `manager-ui/forms` 的 `SkinPicker` 选择商务、科技或液态玻璃。将 `platformThemeVariables(mode, accent, skin, contentTint, effects)` 的结果传给 `PlatformTheme`。商务（`standard`）支持浅色和深色。科技（`navy-tech`）固定深色，宿主锁定深浅模式并单独记住商务偏好。控件主题 `controlTheme` 和局部预览使用同一组变量。主题组件设置根节点的 `.dark` 类、明暗模式及 `data-ui-skin`。隔离文档用 `moduleThemeVariables` 校验完整快照，在本地应用解析后的皮肤。主题通道仅接收内置标识、六位十六进制颜色、受限动效与材质参数。偏好及权限由宿主管理。
+
+液态玻璃（`liquid-glass`）支持跟随系统、浅色和深色。按需选择通透、轻盈、磨砂、厚玻璃、鲜明预设。切换预设保留着色、背景和动效。可单独编辑两套明暗材质，比较日夜或当前与修改后的效果。确认应用才更新材质。品牌和大屏编辑器中的应用先更新所在表单，仍需保存表单。
+
+折射使用 Glasswork 的边缘位移。Chromium 优先使用 SVG，其他浏览器可在受控的程序背景上使用 WebGL。缺少能力时使用基础玻璃或实色。全屏背景由外壳绘制一次。卡片与设备页不读取父窗口画面，视频、地图和测量图形不参与背景采样。静态、轻量、标准、增强分别控制环境运动、折射与指针光效。减少透明度、强制配色和控制暂停优先。
+
+从 `manager-ui/forms` 引入 `GlassSettings`。把 `normalizeGlass(saved)` 的结果作为 `value`，传入 `mode`、`accent`、`effects` 和 `onApply`。写入失败时让回调抛出异常或返回拒绝的 Promise。宿主通过 `label` 提供翻译。将已保存的 `GlassProfile` 作为 `platformThemeVariables` 第六个参数。引入 `manager-ui/styles/surface-geometry.css`。由宿主保持每份文档一个主题，在局部预览中使用 `SkinScope`。来源及版权见 [NOTICE](NOTICE.md)。
 
 给 `SkinPicker` 传入 `accent` 和 `onAccentChange`，可选冰蓝、青绿、深海蓝、翡翠绿、极光青、星紫、琥珀金、银灰或自定义色。科技配色与商务强调色分开保存。顶栏引入 `manager-ui/operationbar` 的 `ThemeRail`。控制期间外壳设置 `data-signals-paused`。减少动态时保留静态线条。商务色板在 `src/theme/skins/standard/`。科技的色板、控件、图表、顶栏线条、表面与动效在 `src/theme/skins/navy-tech/`。第三方代码出处见[许可说明](NOTICE.md)。
 

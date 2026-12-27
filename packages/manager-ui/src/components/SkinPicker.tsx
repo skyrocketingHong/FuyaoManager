@@ -3,16 +3,16 @@ import { useId } from "react";
 import { ActionButton } from "./ActionButton";
 import { skinDefinition, type techAccents, platformSkins, platformThemeVariables, type PlatformSkin } from "../theme/appearance";
 
-export function SkinPicker({ value = "standard", onChange, accent, onAccentChange, colorLabels, label = "皮肤选择", labels, disabled }: {
+export function SkinPicker({ value = "standard", onChange, accent, onAccentChange, colorLabels, label = "皮肤选择", labels, available = platformSkins, disabled }: {
   accent?: string;
   onAccentChange?: (color: string) => void;
-  colorLabels?: Partial<Record<keyof typeof techAccents | "custom" | "label", string>>;
+  colorLabels?: Partial<Record<keyof typeof techAccents | "rose" | "custom" | "label", string>>;
   value?: PlatformSkin; onChange: (skin: PlatformSkin, recommendedAccent: string) => void; label?: string;
-  labels?: Record<PlatformSkin, string>; disabled?: boolean;
+  labels?: Partial<Record<PlatformSkin, string>>; available?: readonly PlatformSkin[]; disabled?: boolean;
 }) {
   const name = useId();
-  const colors = { ocean: "深海蓝", jade: "翡翠绿", cyan: "极光青", label: "科技配色", blue: "冰蓝", teal: "青绿", violet: "星紫", gold: "琥珀金", silver: "银灰", custom: "自定义配色", ...colorLabels };
   const active = skinDefinition(value);
+  const colors = { rose: "玫瑰", ocean: "深海蓝", jade: "翡翠绿", cyan: "极光青", label: active.glass ? "玻璃配色" : "科技配色", blue: active.glass ? "晶蓝" : "冰蓝", teal: "青绿", violet: "星紫", gold: "琥珀金", silver: "银灰", custom: "自定义配色", ...colorLabels };
   const color = accent ?? active.defaultAccent;
   const entries = Object.entries(active.accents ?? {});
   const swatch = (hex: string, text: string) => <span className="skin-swatch">
@@ -20,7 +20,7 @@ export function SkinPicker({ value = "standard", onChange, accent, onAccentChang
   </span>;
   return <div className="skin-picker"><Segmented<PlatformSkin> name={name} aria-label={label} disabled={disabled} value={value}
     onChange={skin => onChange(skin, skinDefinition(skin).defaultAccent)}
-    options={platformSkins.map(skin => {
+    options={platformSkins.filter(id => available.includes(id)).map(skin => {
       const option = skinDefinition(skin);
       const v = platformThemeVariables(option.fixedMode ?? "light", option.id === value && option.accents ? color : undefined, skin);
       return { value: skin, label: <span className="skin-option" data-preview={skin}>
@@ -33,7 +33,12 @@ export function SkinPicker({ value = "standard", onChange, accent, onAccentChang
           <rect x="31" y="17" width="74" height="32" rx="4" fill={v["--card"]} stroke={v["--border"]} />
           <path d="M32 9h26" stroke={v["--foreground"]} strokeWidth="3" />
           <rect x="85" y="6" width="20" height="7" rx="3" fill={v["--primary-fill"]} />
-          {option.backdrop ? <g fill="none" stroke={v["--primary"]}>
+          {option.glass ? <g>
+            <path d="M30 39Q56 4 107 25V48H30Z" fill={v["--primary"]} opacity=".45" />
+            <circle cx="80" cy="29" r="15" fill="#7ad6d6" />
+            <rect x="36" y="24" width="62" height="17" rx="8.5" stroke="white" fill="white" fillOpacity=".52" />
+            <path d="M44 32h31" stroke={v["--primary"]} strokeWidth="3" strokeLinecap="round" />
+          </g> : option.backdrop ? <g fill="none" stroke={v["--primary"]}>
             <path d="M32 3h18l4 2h26l4-2h21M31 24v-7h12m49 32h13v-8" />
             <path d="M36 29h64M36 39h64M50 20v25M72 20v25M94 20v25" opacity=".18" />
             <path className="skin-preview-trace" pathLength="1" d="M37 41l11-9 13 4 14-11 11 6 13-8" strokeWidth="2" />

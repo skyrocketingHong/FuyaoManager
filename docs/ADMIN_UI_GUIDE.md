@@ -17,7 +17,11 @@ The [console reference](./UI_REFERENCE.md) lists component paths, settings and p
 
 ### Skin and color mode
 
-Choose Business or Technology under Skin. Business follows the system or uses light or dark mode. Technology immediately selects dark mode and locks the color mode control. Returning to Business restores the previous mode. The Business accent is independent of the Technology palette, which supports Ice Blue, Teal, Ocean Blue, Jade, Aurora Cyan, Violet, Amber, Silver or a custom color.
+Choose Business, Technology or Liquid Glass under Skin. Business follows the system or uses light or dark mode. Technology immediately selects dark mode and locks the color mode control. Returning to Business restores the previous mode. The Business accent is independent of the Technology palette, which supports Ice Blue, Teal, Ocean Blue, Jade, Aurora Cyan, Violet, Amber, Silver or a custom color.
+
+Liquid Glass (`liquid-glass`) supports system, light and dark modes. Clear, Feather, Frosted, Thick and Vivid presets keep the chosen tint, background and motion settings. Adjust light and dark materials separately and compare them side by side or against saved values. Apply commits the material edit. In a brand or display editor, apply the material first, then save the enclosing form.
+
+Glasswork displaces the edges of eligible surfaces. Chromium prefers SVG. Other browsers can use WebGL over a procedural scene. CSS glass and opaque surfaces provide fallbacks. Only the shell draws the full-screen scene. Cards and device pages never sample the parent window, video, maps or measurements. Static, Light, Standard and Enhanced control ambient motion, refraction and pointer highlights. Reduced transparency, forced colors and control pauses take precedence.
 
 Technology offers Static, Subtle, Standard (default) and Enhanced motion. Subtle uses a pulsing dot field and header signals. Standard adds circuit traces, a rotating dial and interaction highlights. Enhanced adds particles and a perspective grid. Only the shell draws the full-screen field. Pausing calendar decorations leaves skin effects running. Changing motion intensity leaves the decoration schedule and its pause setting intact. Ambient motion pauses on hidden pages and can scale back on slower devices. Card headings, buttons, status indicators, progress, charts and sign-in use matching SVG details. Effects preserve input, focus outlines, alarm meanings, emergency controls, measurement scales and raw video. Reduced motion keeps details static. Forced colors hide decorative effects.
 

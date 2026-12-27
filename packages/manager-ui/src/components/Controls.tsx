@@ -27,3 +27,4 @@ export function NativeField(props: ComponentPropsWithRef<"input"> & { type: "dat
 }
 export { SkinPicker } from "./SkinPicker";
 export { ThemeRail } from "../theme/presentation";
+export { GlassSettings } from "../theme/settings";

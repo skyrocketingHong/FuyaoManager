@@ -8,7 +8,7 @@ it("keeps test palettes outside the production allowlist", () => {
   const base = skinDefinition("standard");
   const { id, ...defaults } = base;
   const resolve = defineSkins([id, "fixture"] as const, {
-    standard: defaults, "navy-tech": skinDefinition("navy-tech"), fixture: { ...defaults, name: "测试", fixedMode: "light" },
+    standard: defaults, "liquid-glass": skinDefinition("liquid-glass"), "navy-tech": skinDefinition("navy-tech"), fixture: { ...defaults, name: "测试", fixedMode: "light" },
   });
   expect(resolve("fixture").fixedMode).toBe("light");
   expect(skinDefinition("fixture").id).toBe(id);
@@ -26,6 +26,6 @@ it("registers every public visual export once and prohibits private skin depende
   for (const path of readdirSync("src", { recursive: true, encoding: "utf8" })) {
     if (path.startsWith("theme/") || !/\.(tsx?|css)$/.test(path)) continue;
     const code = readFileSync("src/" + path, "utf8");
-    expect(code, path).not.toMatch(/navy-tech|--tech-|theme\/skins\/[^/]+\/(?!surfaces\.css)/);
+    expect(code, path).not.toMatch(/navy-tech|liquid-glass|--(?:lg|tech)-|theme\/skins\/[^/]+\/(?!surfaces\.css)/);
   }
 });

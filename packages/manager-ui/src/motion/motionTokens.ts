@@ -1,3 +1,4 @@
+import { applySkinMotion } from "../theme/skinMotion";
 // One numeric tuple per preset keeps the existing bounded theme channel small.
 const cssSupports = (property: string, value: string) => typeof CSS !== "undefined" && typeof CSS.supports === "function" ? CSS.supports(property, value) : false;
 
@@ -32,6 +33,7 @@ export function parseMotion(kind: Kind, raw: string): Motion {
 }
 export function motion(kind: Kind, style = getComputedStyle(document.documentElement)) {
   const t = parseMotion(kind, style.getPropertyValue("--motion-" + kind));
+  applySkinMotion(kind, style, t);
   if (t.duration <= 120) {
     t.offset = Math.min(t.offset, 4);
     t.scale = Math.max(t.scale, .98);

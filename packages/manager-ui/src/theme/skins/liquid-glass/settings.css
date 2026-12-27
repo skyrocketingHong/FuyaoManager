@@ -1,0 +1,35 @@
+.mui-glass-editor { container: glass-settings / inline-size; min-width: 0; width: 100%; grid-column: 1 / -1; }
+.mui-glass-editor-head, .mui-glass-editor-actions, .mui-glass-sample-line {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 10px;
+}
+.mui-glass-editor-head .ant-select { min-inline-size: 9em; }
+.mui-glass-editor-actions { padding-block-start: 14px; border-top: 1px solid var(--border); }
+.mui-glass-editor-actions > span { flex: 1; color: var(--muted-foreground); min-inline-size: 6em; }
+.mui-glass-editor-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0,1fr); gap: 24px; margin-block: 16px; }
+.mui-glass-field { display: grid; grid-template-columns: minmax(6em, .7fr) minmax(0,1.5fr) 32px; gap: 8px; align-items: center; min-height: 46px; }
+.mui-glass-field > .ant-switch, .mui-glass-field > .ant-btn { justify-self: start; }
+.mui-glass-range { display: grid; grid-template-columns: 1fr 6.6em; align-items: center; gap: 10px; }
+.mui-glass-range .ant-input-number { width: 100%; }
+.mui-glass-sample, .mui-glass-fields, .glass-previews { min-width: 0; }
+.mui-glass-editor small { color: var(--muted-foreground); font-size: .9em; }
+.glass-previews { align-self: start; display: grid; gap: 12px; }
+.glass-previews > .ant-segmented { max-width: 100%; overflow: auto; }
+.mui-glass-comparison { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(226px,100%),1fr)); gap: 12px; }
+.glass-preview { margin-block: 6px; padding: 18px; border-radius: 18px; }
+.glass-preview .glass-scene { border-radius: inherit; }
+.glass-preview-panel { display: grid; gap: 12px; padding: 16px; }
+.glass-preview-panel > * { min-width: 0; }
+.glass-preview-chart { width: 100%; }
+.mui-glass-sample-line { justify-content: space-between; }
+.glass-preview table { text-align: start; font-size: .9em; }
+.glass-preview th { text-align: inherit; color: var(--muted-foreground); }
+@container glass-settings (width < 800px) {
+  .mui-glass-editor-body { grid-template-columns: minmax(0,1fr); gap: 16px; }
+  .mui-glass-fields { max-height: min(46dvh, 420px); overflow: auto; padding: 4px; }
+}
+@container glass-settings (width < 400px) {
+  .mui-glass-field { grid-template-columns: 1fr 36px; padding-block: 6px; }
+  .mui-glass-field > span:first-child { grid-column: 1/-1; }
+  .glass-preview { padding: 10px; }
+  .glass-preview-panel { padding: 12px; }
+}

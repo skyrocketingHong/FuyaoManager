@@ -83,7 +83,11 @@
   .skin-option svg { display: none; }
 }
 
-.skin-picker { display: grid; justify-items: start; gap: 10px; min-width: 0; }
+.skin-picker { display: grid; justify-items: start; gap: 10px; min-width: 0; max-width: 100%; }
+.skin-picker > .ant-segmented { max-width: 100%; min-width: 0; }
+.skin-picker > .ant-segmented .ant-segmented-item { min-width: 0; }
+.skin-picker .skin-option { white-space: normal; overflow-wrap: anywhere; }
+.skin-picker .skin-option svg { max-inline-size: 100%; }
 .skin-colors, .skin-swatch { display: inline-flex; align-items: center; gap: 8px; }
 .skin-colors { flex-wrap: wrap; }
 .skin-colors > .ant-select { width: 9rem; }

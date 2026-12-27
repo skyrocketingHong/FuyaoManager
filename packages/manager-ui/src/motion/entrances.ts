@@ -43,7 +43,7 @@ function category(el: HTMLElement): Kind {
 }
 
 function reveal(el: HTMLElement, kind: Kind, index: number, reduce: boolean, reverse = false, replay = false, inserted = false, t = motion(kind)) {
-  if (el.closest("[data-ui-skin]")?.hasAttribute("data-ui-reduced-motion")) {
+  if (el.closest("[data-ui-skin]")?.matches("[data-ui-reduced-motion],[data-glass-still]")) {
     stop(el);
     return;
   }

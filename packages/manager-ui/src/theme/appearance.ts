@@ -1,5 +1,7 @@
 import { skinDefinition, type PlatformSkin } from "./skins";
 export { platformSkins, techAccents, skinDefinition, DEFAULT_PLATFORM_ACCENT, type PlatformSkin } from "./skins";
+import { type GlassProfile, glassVariables, readGlass, normalizeGlass } from "./skins/liquid-glass/profile";
+export { type GlassProfile, normalizeGlass, glassNames, glassVariables, readGlass, glassBounds } from "./skins/liquid-glass/profile";
 import { motionNames } from "../motion/motionTokens";
 
 export const effectLevels = ["static", "light", "standard", "enhanced"] as const;
@@ -57,7 +59,7 @@ export function readableColor(color: string, background: string, minimum = 4.5):
 
 const hexColor = (value: unknown): value is string => typeof value === "string" && /^#[\da-f]{6}$/i.test(value);
 
-export function platformThemeVariables(mode: PlatformThemeMode, accent?: string, skin: PlatformSkin = "standard", tint?: string | null, effects?: EffectLevel) {
+export function platformThemeVariables(mode: PlatformThemeMode, accent?: string, skin: PlatformSkin = "standard", tint?: string | null, effects?: EffectLevel, glass?: GlassProfile) {
   const definition = skinDefinition(skin);
   const scheme = definition.fixedMode ?? mode;
   const dark = scheme === "dark";
@@ -74,6 +76,7 @@ export function platformThemeVariables(mode: PlatformThemeMode, accent?: string,
   const primary = recommended?.fill ?? readableColor(color, "#ffffff");
   const primaryHover = recommended?.hover ?? readableColor(mixColor(primary, "#ffffff", 0.12), "#ffffff");
   return {
+    ...(definition.glass && glassVariables(glass)),
     "--ui-effects": definition.effects ? effectLevel(effects) : "static",
     "--ui-skin": definition.id,
     "--background": p.background,
@@ -121,7 +124,7 @@ export function moduleThemeVariables(mode: PlatformThemeMode, supplied?: Record<
   // ASVS 2.2.1: only built-in skin and intensity IDs may cross the bridge.
   const definition = skinDefinition(supplied?.["--ui-skin"]);
   const values = { ...(definition.effects || hexColor(primary)
-    ? platformThemeVariables(mode, definition.effects ? undefined : primary, definition.id, null, effectLevel(supplied?.["--ui-effects"]))
+    ? platformThemeVariables(mode, definition.effects ? undefined : primary, definition.id, null, effectLevel(supplied?.["--ui-effects"]), definition.glass ? readGlass(supplied) : undefined)
     : defaultPalettes[mode]) };
   for (const key of platformThemeVariableNames) {
     if (key === "--ui-skin" || key === "--ui-effects") continue;
@@ -133,4 +136,21 @@ export function moduleThemeVariables(mode: PlatformThemeMode, supplied?: Record<
     if (raw && /^[0-9. ]{1,128}$/.test(raw)) Object.assign(values, { [key]: raw });
   }
   return values;
+}
+
+/** Shared preference validation. Storage and the current user's settings stay in each host. */
+export type GlassPreferences = {
+  glass?: GlassProfile;
+  glassMode?: PlatformThemeMode | "system";
+  glassEffects?: EffectLevel;
+  glassAccent?: string;
+};
+export function glassPreferences(input: GlassPreferences): GlassPreferences {
+  const mode = input.glassMode;
+  return {
+    ...(input.glass && typeof input.glass === "object" && { glass: normalizeGlass(input.glass) }),
+    ...((mode === "system" || mode === "dark" || mode === "light") && { glassMode: mode }),
+    ...(hexColor(input.glassAccent) && { glassAccent: input.glassAccent.toLowerCase() }),
+    ...(input.glassEffects !== undefined && { glassEffects: effectLevel(input.glassEffects) }),
+  };
 }

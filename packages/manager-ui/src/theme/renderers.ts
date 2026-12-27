@@ -1,3 +1,5 @@
+import { glassChart, glassControls } from "./skins/liquid-glass/controls";
+import { GlassBackdrop, GlassRail, mountGlass } from "./skins/liquid-glass/surfaces";
 import type { ComponentType } from "react";
 import { ThemeRail } from "./skins/navy-tech/ThemeRail";
 import { TechnologyBackdrop } from "./skins/navy-tech/TechnologyBackdrop";
@@ -9,8 +11,9 @@ import { chartMarks, techSeries, techChart, techChartEnter, techFill } from "./s
 import { trackEdges } from "./skins/navy-tech/edges";
 
 type Renderer = {
-  controls?: (variables: PlatformThemeVariables) => ThemeConfig;
+  controls?: (variables: PlatformThemeVariables, mode: "light" | "dark") => ThemeConfig;
   presentation?: { Rail: ComponentType; Backdrop: ComponentType };
+  mount?: (root: HTMLElement) => void | (() => void);
   trackEdges?: (root: HTMLElement) => void | (() => void);
   chart?: {
     series: (primary: string) => string[];
@@ -23,6 +26,10 @@ type Renderer = {
 
 const renderers: Record<PlatformSkin, Renderer> = {
   standard: {},
+  "liquid-glass": {
+    controls: glassControls, mount: mountGlass, chart: glassChart,
+    presentation: { Rail: GlassRail, Backdrop: GlassBackdrop },
+  },
   "navy-tech": {
     controls: techControls, trackEdges,
     presentation: { Rail: ThemeRail, Backdrop: TechnologyBackdrop },

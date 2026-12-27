@@ -18,3 +18,11 @@ License names in the list above are metadata summaries; the verbatim files in `l
 The login wave uses the host's distortion-waves 0.1.0 renderer and adapts its vertical wave field for compositing live documents. Copyright (c) 2026 Jakub Antalik, [MIT](licenses/distortion-waves.txt).
 
 The Navy Tech header adapts the polyline coordinates of [DataV-React Decoration5](https://github.com/DataV-Team/DataV-React/blob/master/src/components/decoration5/index.js) (source blob c03e085d276a36b074a43ffd7f611a72decca09f). Copyright (c) 2019-present, DataV-Team. [MIT](licenses/datav-react.txt). The responsive SVG, signal timing, markers and integration are modified. The notice travels in the SVG metadata as well.
+
+## Glasswork
+
+The liquid glass skin adapts lens.js, adapt.js, refract.js and the six procedural
+WebGL scenes from [Glasswork](https://github.com/kubai087/glasswork/tree/4f0b6744b898b3a9b98fbd913ab24fdb83c53162)
+by Kubai087, under the [MIT License](licenses/glasswork.txt). The adaptation adds
+resource disposal, frame limits and scoped rendering. No Apple wallpapers,
+external photographs, playground UI or runtime network requests are included.

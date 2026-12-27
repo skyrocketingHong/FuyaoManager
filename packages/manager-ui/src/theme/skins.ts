@@ -1,9 +1,10 @@
+import { glassPalette, glassAccents } from "./skins/liquid-glass/palette";
 import { palettes } from "./skins/standard/palette";
 import { navy, techAccents, techPalette } from "./skins/navy-tech/palette";
 export { palettes, navy, techAccents, techPalette };
 
 export const DEFAULT_PLATFORM_ACCENT = "#1677ff";
-export const platformSkins = ["standard", "navy-tech"] as const;
+export const platformSkins = ["standard", "navy-tech", "liquid-glass"] as const;
 export type PlatformSkin = typeof platformSkins[number];
 type Mode = keyof typeof palettes;
 type SkinDefinition = {
@@ -13,6 +14,7 @@ type SkinDefinition = {
   fixedMode?: Mode;
   effects: boolean;
   backdrop: boolean;
+  glass?: boolean;
   palette: (mode: Mode, accent: string) => typeof palettes[Mode];
   recommended?: Pick<typeof navy, "selected" | "fill" | "hover" | "outline">;
 };
@@ -21,6 +23,10 @@ const skins: Record<PlatformSkin, SkinDefinition> = {
   standard: {
     name: "商务", defaultAccent: DEFAULT_PLATFORM_ACCENT, effects: false, backdrop: false,
     palette: mode => palettes[mode],
+  },
+  "liquid-glass": {
+    name: "液态玻璃", defaultAccent: glassAccents.blue, accents: glassAccents,
+    effects: true, backdrop: true, glass: true, palette: glassPalette,
   },
   "navy-tech": {
     name: "科技", defaultAccent: navy.accent, accents: techAccents, fixedMode: "dark",

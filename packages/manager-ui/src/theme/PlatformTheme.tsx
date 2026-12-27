@@ -7,10 +7,12 @@ import "../styles/overflow-text.css";
 import zhCN from "antd/locale/zh_CN";
 import { type PlatformThemeMode, type PlatformThemeVariables } from "./appearance";
 
-import { controlTheme, selectConfig } from "./controlTheme";
+import { controlTheme, mountThemeMaterial, selectConfig } from "./controlTheme";
 export { selectConfig } from "./controlTheme";
 
 import { skinDefinition } from "./skins";
+import { readGlass } from "./appearance";
+import { useReducedMotion } from "../motion/useReducedMotion";
 import { skinRenderer } from "./renderers";
 
 type ThemeProps = {
@@ -30,15 +32,19 @@ function useSkin({ mode, variables, cssVar = false, reducedMotion }: Pick<ThemeP
   const skin = skinDefinition(variables["--ui-skin"]);
   const intensity = skin.effects ? variables["--ui-effects"] ?? "standard" : undefined;
   const scheme = skin.fixedMode ?? mode;
-  const reduce = !!reducedMotion || intensity === "static";
+  const systemReduced = useReducedMotion();
+  const reduce = !!reducedMotion || intensity === "static" ||
+    !!(skin.glass && (systemReduced || readGlass(variables).reading.reduced));
   const config = useMemo(() => ({
     ...controlTheme(scheme, variables, cssVar, reduce),
     inherit: !local,
   }), [scheme, variables, cssVar, reduce, local]);
   useEffect(() => {
-    if (reduce || intensity === "light") return;
     const root = local ? ref.current : document.documentElement;
-    if (root) return skinRenderer(skin.id).trackEdges?.(root);
+    if (!root) return;
+    const renderer = skinRenderer(skin.id);
+    if (renderer.mount) return mountThemeMaterial(root, skin.id);
+    if (!reduce && intensity !== "light") return renderer.trackEdges?.(root);
   }, [skin.id, reduce, intensity, local]);
   return { ref, scheme, reduce, intensity, skin: skin.id, config };
 }

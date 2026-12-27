@@ -1,0 +1,184 @@
+@import "./motion.css";
+
+.glass-scene, .glass-rail { display: none; }
+@property --lg-x { syntax: "<percentage>"; inherits: false; initial-value: 22%; }
+@property --lg-y { syntax: "<percentage>"; inherits: false; initial-value: 0%; }
+@scope ([data-ui-skin="liquid-glass"]) to ([data-ui-skin]) {
+  @media screen and (forced-colors: none) {
+    :scope {
+      --surface-radius-lg: 20px;
+      --surface-radius-md: 12px;
+      --surface-radius-sm: 7px;
+      --radius-lg: 20px;
+      --radius: 12px;
+      --radius-sm: 7px;
+      --lg-shine: rgb(255 255 255 / calc(var(--lg-rim, 1) * .74));
+      --lg-under: rgb(36 68 110 / .15);
+      --lg-depth-ink: rgb(19 51 92 / calc(.14 * var(--lg-shadow, 1)));
+      --lg-halo: color-mix(in srgb, var(--primary-fill) var(--lg-transmission, 18%), transparent);
+      --panel-shadow: inset 0 var(--lg-width, 1px) var(--lg-shine), inset 0 -1px var(--lg-under),
+        inset 0 0 calc(12px * var(--lg-bevel, 1)) rgb(255 255 255 / .16),
+        0 var(--lg-depth, 12px) calc(var(--lg-depth, 12px) * 2.5) var(--lg-depth-ink);
+      --panel-highlight: var(--lg-shine);
+      --instrument-track: var(--border);
+      --instrument-handle: var(--card);
+      --reading-flash: var(--lg-halo);
+      --presentation-glow: var(--lg-halo);
+      --capsule-face: linear-gradient(var(--lg-angle, 135deg),var(--lg-shine),transparent 42%,var(--lg-halo));
+      --capsule-rim: inset 0 1px var(--lg-shine), inset 0 -1px var(--lg-under), 0 3px 12px var(--lg-depth-ink);
+      --capsule-line: color-mix(in srgb,var(--primary-border) 57%,var(--border));
+      --capsule-action: color-mix(in srgb,var(--card) 85%,transparent);
+      --capsule-hover: var(--accent);
+      --capsule-detail-line: var(--capsule-line);
+      --capsule-detail-edge: var(--lg-halo);
+      --capsule-split: linear-gradient(transparent,var(--control-border),transparent);
+      --lg-scene: radial-gradient(ellipse at 16% 16%,var(--lg-ambient,#96daff),transparent 64%),
+        radial-gradient(ellipse at 80% 80%,color-mix(in srgb,#985cdd 22%,var(--background)),transparent 58%),
+        linear-gradient(115deg,var(--background),var(--canvas));
+    }
+    :scope.dark {
+      --lg-shine: rgb(232 246 255 / calc(var(--lg-rim,1) * .29));
+      --lg-under: rgb(0 0 0 / .38);
+      --lg-depth-ink: rgb(0 6 22 / calc(.36 * var(--lg-shadow, 1)));
+    }
+    :scope :is(.app-shell,.auth-screen,.login-page) { isolation: isolate; }
+    :scope :is(.app-shell,[data-login-motion]) > .glass-scene { position: fixed; }
+    :scope .ant-btn-primary { --glass-lens: ; }
+    :scope .app-shell .app-sider .sidebar-selection,
+    :scope .app-shell .sidebar-navigation:not([data-selection-indicator]) .sidebar-link[aria-current="page"] {
+      background-color: color-mix(in srgb, var(--accent) 76%, var(--card));
+      box-shadow: var(--capsule-rim);
+    }
+    :scope.glass-preview { isolation: isolate; }
+    :scope .glass-scene {
+      display: block;
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      overflow: clip;
+      pointer-events: none;
+      background: var(--lg-scene);
+    }
+    :scope .glass-scene canvas:not([hidden]) {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      opacity: var(--lg-intensity);
+      filter: brightness(var(--lg-exposure)) blur(var(--lg-softness));
+    }
+    :scope .glass-scene canvas:first-child {
+      width: calc(100% + 24px);
+      inset-inline-start: -12px;
+      translate: var(--lg-shift,0) 0;
+      transition: translate 420ms ease-out;
+    }
+    :scope[data-glass-plain] .glass-scene, :scope .app-shell[data-background] > .glass-scene,
+    :scope .delivery-scene { display: none; }
+    :scope .glass-rail {
+      display: block;
+      position: absolute;
+      pointer-events: none;
+      inset: auto 8% 0;
+      height: 1px;
+      background: linear-gradient(90deg, transparent,var(--lg-shine),var(--primary-border),var(--lg-shine),transparent);
+    }
+    :scope :is(.app-shell .app-sider > .ant-layout-sider-children,.app-shell .app-sider,.app-shell .app-main,.shell-content,.app-shell .workspace-surface,.app-shell .shell-main) {
+      background-color: transparent;
+    }
+    :scope > body:has(#app > .module-page-app) { background-color: transparent; }
+    :scope #app > .ant-app.module-card-app {
+      background: color-mix(in srgb, var(--card) calc(100% * max(.62, var(--lg-layer-workspace,.48))), transparent);
+    }
+    :scope .app-sider > .ant-layout-sider-children {
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+    }
+    :scope .app-shell .sidebar-panel { --lg-layer: var(--lg-layer-sidebar); }
+    :scope :is(.app-topbar-region,.topbar-region) {
+      background-color: color-mix(in srgb,var(--lg-tint,var(--card)) calc(var(--lg-layer-toolbar, .5) * 85%),transparent);
+    }
+    :scope :is(.table-panel-content,.ant-table-wrapper) { --lg-layer: var(--lg-layer-table); }
+    :scope :is(.ant-popover-container,.ant-dropdown-menu,.ant-picker-panel-container,.ant-select-dropdown,.ant-modal-container,.ant-drawer-section,.ant-message-notice-content,.ant-notification-notice,.ui-overlay) {
+      --lg-layer: var(--lg-layer-overlay);
+      --lg-min: .72;
+    }
+    :scope :is(.auth-card,.login-form-panel) { --lg-layer: var(--lg-layer-auth); }
+    :scope :is(.workspace-widget-card,.panel--control,.panel--map,.panel--media) { --lg-layer: var(--lg-layer-workspace); }
+    :scope :is(.status-capsule,.version-capsule) { --lg-layer: var(--lg-layer-pill); }
+    :scope :is(.auth-card,.login-form-panel,.sidebar-panel,.status-capsule,.version-capsule,.ant-popover-container,
+      .ant-modal-container,.ant-drawer-section,.ant-select-dropdown,.ant-dropdown-menu,.ant-picker-panel-container,
+      .ant-message-notice-content,.ant-notification-notice,.glass-preview-panel,.panel:not(.table-panel),.ant-card,
+      .standard-card,.ui-overlay,.table-panel-content,.workspace-widget-card) {
+      --glass-lens: ;
+      --lg-weight: max(var(--lg-min,.25), calc(1 - (1 - var(--lg-layer,var(--lg-layer-card,.4))) * (1 - var(--lg-alpha,.58))));
+      --lg-fill: color-mix(in srgb,var(--lg-base,var(--lg-tint,var(--card))) calc(100% * var(--lg-weight)),transparent);
+      --lg-filter: blur(var(--lg-blur, 2px)) saturate(calc(var(--lg-sat,1.6) * var(--lg-keep,1)))
+        contrast(var(--lg-contrast,1)) brightness(var(--lg-brightness,1)) var(--glass-lens,);
+      background-color: var(--lg-fill);
+      background-image: radial-gradient(circle var(--lg-spread,130px) at var(--lg-x,22%) var(--lg-y,0%),rgb(255 255 255 / calc(var(--lg-reflect,.48) * .24)),transparent),
+        linear-gradient(var(--lg-angle,135deg),rgb(255 255 255 / .07),transparent 42%,var(--lg-halo));
+      border-color: color-mix(in srgb, var(--border),var(--lg-shine));
+      box-shadow: var(--panel-shadow);
+      -webkit-backdrop-filter: var(--lg-filter);
+      backdrop-filter: var(--lg-filter);
+      corner-shape: round;
+    }
+    :scope :is(.standard-card,.panel,.ant-card,.ant-modal-container,.auth-card,.login-form-panel,.glass-preview-panel) {
+      border-radius: var(--lg-radius, var(--radius-lg));
+    }
+    :scope[data-glass-render^="svg"] :is(.standard-card,.panel,.ant-card,.auth-card,.login-form-panel,.glass-preview-panel) {
+      corner-shape: superellipse(var(--lg-smoothing));
+    }
+    :scope [data-glass-ink="light"] { --foreground: #f7faff; --muted-foreground: #e0e8f8; color: var(--foreground); }
+    :scope [data-glass-ink="dark"] { --foreground: #101a27; --muted-foreground: #23334b; color: var(--foreground); }
+    :scope [data-glass-ink] :is(.panel-heading,.standard-card-title,.ant-card-head-title,.ant-typography:not(a),.ant-form-item-label > label) { color: var(--foreground); }
+    :scope [data-glass-gpu], :scope :is(.panel,.standard-card,.ant-card) :is(.panel,.standard-card,.ant-card) {
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+      box-shadow: var(--capsule-rim);
+    }
+    :scope :is(.ant-modal-header,.ant-popover-title,.ant-card-head,.ant-table,.ant-table-container,.panel-heading,.ant-collapse) { background: transparent; }
+    :scope :is(.ant-table-tbody .ant-table-cell,.ant-descriptions-item-content,.ant-listy-item,.ant-collapse-content) {
+      background-color: color-mix(in srgb, var(--card) calc(100% * var(--lg-layer-table,.82)),transparent);
+    }
+    :scope .ant-table-thead > tr > th { box-shadow: inset 0 -1px var(--border),inset 0 1px var(--lg-shine); }
+    :scope .ant-table-tbody > tr.ant-table-row-selected > td { background: var(--accent); }
+    :scope :is(.ant-input:not(.ant-input-variantless),.ant-input-number,.ant-input-affix-wrapper,.ant-select-selector,.ant-picker,.ant-upload-drag,.ant-color-picker-trigger) {
+      background-color: color-mix(in srgb,var(--card) calc(100% * max(.5,var(--lg-layer-input,.65))), transparent);
+      box-shadow: inset 0 2px 4px var(--lg-depth-ink),0 1px var(--lg-shine);
+    }
+    :scope :is(.ant-input-affix-wrapper,.ant-input-number) input.ant-input { background: transparent; box-shadow: none; }
+    :scope :is(.ant-input,.ant-input-number,.ant-input-affix-wrapper,.ant-picker,.ant-select):focus-within {
+      outline: 2px solid var(--primary-border); outline-offset: 2px;
+    }
+    :scope :is(.ant-btn:not(.ant-btn-dangerous,.safety-action,.ant-btn-text,.ant-btn-link),.ant-switch,.ant-checkbox-inner,.ant-radio-inner,.ant-tag,.status-tag,.ant-alert,.ant-segmented) {
+      background-image: linear-gradient(160deg,rgb(255 255 255 / .19),transparent 52%,rgb(255 255 255 / .05));
+      box-shadow: var(--capsule-rim);
+    }
+    :scope :is(.ant-btn-primary,.ant-segmented-thumb,.sidebar-selection)[style*="--glass-lens"] { backdrop-filter: var(--glass-lens); }
+    :scope :is(.ant-segmented-thumb,.sidebar-selection,.topbar-tab-indicator,.ant-tabs-ink-bar,.ant-menu-item-selected,.ant-pagination-item-active) {
+      background-image: linear-gradient(155deg,var(--lg-shine),var(--lg-halo) 48%,transparent);
+      box-shadow: var(--capsule-rim);
+    }
+    :scope .ant-slider-handle::after { box-shadow: inset 0 1px var(--lg-shine), 0 0 0 2px var(--primary-border), 0 2px 8px var(--lg-depth-ink); }
+    :scope :is(.manager-progress-bar .ant-progress-track,.battery-gauge-fill,.ant-slider-track,.ant-switch .ant-switch-handle::before) {
+      background-image: linear-gradient(110deg,transparent 20%,rgb(255 255 255 / .4),transparent 80%);
+      box-shadow: var(--capsule-rim);
+    }
+    :scope :is(.platform-chart,.glass-preview-chart) {
+      background: color-mix(in srgb,var(--card) calc(100% * var(--lg-layer-chart,.45)),transparent);
+      border-radius: var(--radius);
+    }
+    :scope .numeric-readout-value { font-variant-numeric: tabular-nums; }
+    :scope .platform-masthead-title { text-shadow: 0 1px 3px var(--lg-depth-ink); }
+    :scope[data-glass-solid] :is([data-glass-ink],.panel,.ant-card,.ui-overlay,.ant-btn-default,.ant-picker,.ant-input,.status-capsule,.version-capsule,.ant-popover-container,.ant-select-dropdown,.ant-modal-container,.ant-drawer-section,.ant-dropdown-menu,.ant-notification-notice,.ant-picker-panel-container,.ant-message-notice-content,.topbar,.ant-table-cell) {
+      background: var(--card); backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: none;
+      color: var(--foreground);
+    }
+    :scope[data-glass-solid] #app > .ant-app.module-card-app { background: var(--card); }
+    :scope[data-glass-solid] .glass-scene { display: none; }
+    :scope[data-glass-contrast] { --muted-foreground: var(--foreground); --border: var(--control-border); }
+    :scope[data-glass-contrast] :focus-visible { outline: 3px solid var(--foreground); outline-offset: 2px; }
+  }
+}
