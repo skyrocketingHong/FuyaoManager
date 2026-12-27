@@ -14,6 +14,7 @@ describe('public theme, motion and operationbar entries', () => {
 		expect(root.StatusPopover).toBe(operationbar.StatusPopover);
 		expect(root.PlatformTheme).toBe(theme.PlatformTheme);
 		expect(root.observeEntrances).toBe(motion.observeEntrances);
+		expect(root.AnimatedNumber).toBe(motion.AnimatedNumber);
 		expect(root.surfaceMotion).toBe(motion.surfaceMotion);
 		expect(operationbar.OperationBarItems).toBeDefined();
 	});

@@ -27,3 +27,5 @@ export { LoginSurface, LoginMotionToggle, LoginSubmitStatus, useLoginMotion, ani
 export { LoginCarousel } from "../motion/LoginCarousel";
 export { createLoginTransition, useLoginButton, type LoginWaveTrigger } from "../motion/loginTransition";
 export { useDecorationMotion } from "../motion/useDecorationMotion";
+
+export { AnimatedNumber, type AnimatedNumberProps, type NumberEffect } from "../motion/AnimatedNumber";

@@ -9,7 +9,7 @@ export const controlFamilies = {
   Overlay: { name: "弹层", controls: ["AnchoredDrawer", "AnchoredMenu", "DialogTitle", "Drawer", "Dropdown", "Modal", "Popconfirm", "Popover", "Tooltip"], states: ["打开", "切换皮肤", "关闭", "焦点恢复"] },
   Feedback: { name: "反馈", controls: ["Alert", "CardLoading", "Empty", "ErrorBoundary", "ErrorFallbackView", "LoadingState", "PageLoading", "RouteErrorView", "Skeleton", "Spin", "StatusTag", "SurfaceState"], states: ["加载", "空数据", "成功", "警告", "失败", "未知"] },
   Chart: { name: "图表", controls: ["PlatformChart"], states: ["折线", "面积", "柱形", "缺测", "缩放", "提示"] },
-  Instrument: { name: "仪表", controls: ["BatteryGauge", "NumericReadout", "Progress", "ProgressBar"], states: ["零值", "变化", "满量程", "未知", "告警"] },
+  Instrument: { name: "仪表", controls: ["AnimatedNumber", "BatteryGauge", "NumericReadout", "Progress", "ProgressBar"], states: ["零值", "变化", "满量程", "未知", "告警"] },
   Capsule: { name: "胶囊", controls: ["StatusCapsule", "StatusPopover", "StatusTriggerEffects", "VersionBadge", "VersionPopover"], states: ["收起", "展开", "附着", "进度", "充电", "暂停"] },
   Presentation: { name: "展示与登录", controls: ["LoginAurora", "LoginCaption", "LoginCarousel", "LoginHeading", "LoginMotionToggle", "LoginSubmitStatus", "LoginSurface", "LoginTitle", "PlatformMasthead", "TechnologyBackdrop", "ThemeRail"], states: ["默认", "长标题", "静态", "轻量", "标准", "增强"] },
 } as const;

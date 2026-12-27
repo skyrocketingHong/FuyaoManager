@@ -56,6 +56,32 @@ export function Example() {
 
 通用组件文案通过 props 传入（如 `LoadingState` 的 `label`、`LoadMore` 的 `labels`、`ReorderHandle` 的 `labels`、`VersionBadge` 的 `tableTitle` 与 `popoverLabel`），包内中文默认值只作未传参兜底；宿主用自己的词典传入中英文文案。
 
+### 数字动效
+
+从 `manager-ui/motion` 或 `manager-ui` 导入 `AnimatedNumber`、`AnimatedNumberProps` 和 `NumberEffect`。组件自动引入样式，沿用所在位置的字体与颜色。保持组件挂载，更新数值型 `value` 即可。传入已有的 `Intl.NumberFormat` 实例，或传 `locale` 和 `format` 格式选项。
+
+```tsx
+import { AnimatedNumber } from "manager-ui/motion";
+
+const price = new Intl.NumberFormat("zh-CN", { style: "currency", currency: "CNY" });
+
+export function Balance({ amount }: { amount: number }) {
+  return <AnimatedNumber value={amount} format={price} effect="odometer" />;
+}
+```
+
+| `effect` | 适用场景 | 调用说明 |
+| --- | --- | --- |
+| `odometer`（默认） | 余额、实时总额 | 仅滚动变化的数位，增加向上，减少向下。 |
+| `count-up` | 报表、统计卡片 | 首次从零开始，后续从当前值过渡。可用 `onValueFrame` 同步柱形或圆环。 |
+| `slide` | 数量和联动总价 | 同步更新两处 `value`。可用 CSS 变量 `--number-slide-height` 指定控件内高。 |
+| `pop` | 点赞、投票 | 传入装饰性 `icon`，本次由用户点击触发时设置 `popIcon`，远端更新时只放大数字。 |
+| `blur-morph` | 缩写、单位切换 | 例如传 `locale="zh-CN" format={{ notation: "compact" }}`，跨万时柔化切换。 |
+| `flip` | 倒计时 | 宿主每秒更新一次。分、秒分别传 `format={{ minimumIntegerDigits: 2 }}`，中间保留冒号。 |
+| `none` | 高频读数、密集列表 | 直接显示等宽数字，不启动动画。 |
+
+除 `count-up` 外，首次显示保持静止。减少动态、强制配色、标签页隐藏或组件离开视口时直接显示目标值。可复制文本和读屏内容始终是格式化后的目标值。动画默认使用 `aria-live="polite"`，倒计时可设为 `"off"`，由宿主播报关键节点。`none` 默认关闭播报。
+
 ### 入口
 
 - 根 `"."` 与分类入口 `"/buttons"`、`"/cards"`、`"/tables"`、`"/indicators"`、`"/forms"`、`"/operationbar"`（`StatusPopover`、`StatusCapsule`、`OperationBarItems`、`useToolbarScroll`、`useStatusCapsuleDensity`）、`"/theme"`（`PlatformTheme`、`selectConfig`、`platformThemeVariables`）与 `"/motion"`（`observeEntrances`、`surfaceMotion`、动效令牌与滚动渐隐函数）（对应 `src/entries/`）。

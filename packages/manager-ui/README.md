@@ -55,6 +55,32 @@ export function Example() {
 
 Components import their own styles (`../styles/*.css`) automatically, so importing a component or subpath also brings its CSS. Set `className="dark"` or `.dark` on your root and use Ant Design `theme.darkAlgorithm` as in your host theme provider; token defaults in `manager-ui/styles.css` use low-specificity `:where(:root)` so host variables win. Pass translated strings via label props (for example `LoadingState` `label`, `LoadMore` `labels`, `ReorderHandle` `labels`, `VersionBadge` `tableTitle` / `popoverLabel`).
 
+### Animated numbers
+
+Import `AnimatedNumber`, `AnimatedNumberProps` and `NumberEffect` from `manager-ui/motion` or `manager-ui`. The component imports its CSS and inherits the surrounding font and color. Keep it mounted and update the numeric `value`. Supply an existing `Intl.NumberFormat` instance or pass `locale` and a `format` options object.
+
+```tsx
+import { AnimatedNumber } from "manager-ui/motion";
+
+const price = new Intl.NumberFormat("zh-CN", { style: "currency", currency: "CNY" });
+
+export function Balance({ amount }: { amount: number }) {
+  return <AnimatedNumber value={amount} format={price} effect="odometer" />;
+}
+```
+
+| `effect` | Use for | Behavior |
+| --- | --- | --- |
+| `odometer` (default) | Balances and live totals | Only changed digits roll, up for increases and down for decreases. |
+| `count-up` | Reports and statistics | Counts from zero on mount and from the current value on updates. Use `onValueFrame` to synchronize a bar or ring. |
+| `slide` | Quantities and related totals | Update both values together. Set the CSS variable `--number-slide-height` to match the control's inner height. |
+| `pop` | Likes and votes | Pass a decorative `icon` and enable `popIcon` for local taps. Remote updates pulse the number alone by default. |
+| `blur-morph` | Compact notation and unit changes | Try `locale="zh-CN" format={{ notation: "compact" }}` when crossing 10,000. |
+| `flip` | Countdowns | Update once per second in the host. Use `format={{ minimumIntegerDigits: 2 }}` for minutes and seconds with a static colon between them. |
+| `none` | Dense lists and high-frequency values | Displays tabular digits without animation. |
+
+Only `count-up` animates on mount. Reduced motion, forced colors, hidden tabs and offscreen updates settle immediately. The copyable and accessible text always contains the formatted target. Animated values default to `aria-live="polite"`. For countdowns use `"off"` and announce milestones in the host. The default for `none` is `"off"`.
+
 ### Entries
 
 - Root `"."` and category entries `"/buttons"`, `"/cards"`, `"/tables"`, `"/indicators"`, `"/forms"`, `"/operationbar"` (`StatusPopover`, `StatusCapsule`, `OperationBarItems`, `useToolbarScroll`, `useStatusCapsuleDensity`), `"/theme"` (`PlatformTheme`, `selectConfig`, `platformThemeVariables`) and `"/motion"` (`observeEntrances`, `surfaceMotion`, motion tokens and scroll fade helpers) (see `src/entries/`).
