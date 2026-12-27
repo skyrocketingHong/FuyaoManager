@@ -56,3 +56,42 @@
     background-repeat: no-repeat;
   }
 }
+
+@media screen and (forced-colors: none) {
+  [data-ui-skin="navy-tech"] {
+    & .topbar { box-shadow: inset 0 -1px var(--tech-hairline), 0 3px 18px var(--tech-wash); }
+    & .sidebar-panel { box-shadow: inset -1px 0 var(--tech-hairline), inset -6px 0 16px var(--tech-wash); }
+    & .sidebar-selection { border-radius: 2px var(--radius) 2px var(--radius); }
+    & .sidebar-group-heading { text-shadow: var(--tech-luminous); }
+    & :is(.panel:not(.panel--media,.panel--control,.panel--map,.table-panel),.standard-card:not(.panel),.table-panel-content):hover {
+      box-shadow: var(--panel-shadow), inset var(--tech-edge-x, 0px) var(--tech-edge-y, 0px) 16px var(--tech-halo);
+    }
+    & .ant-btn-primary:not(.ant-btn-dangerous,.safety-action,.ant-btn-loading,:disabled,[aria-disabled="true"]) {
+      box-shadow: inset 0 1px 0 var(--tech-hairline), inset 0 -3px 8px rgb(0 0 0 / 16%), 0 0 11px var(--tech-halo);
+      &:active { box-shadow: inset 0 0 12px var(--tech-glint); }
+    }
+    & :is(.ant-input-outlined,.ant-input-affix-wrapper,.ant-picker-outlined,.ant-select-outlined):focus-within:not([class*="status-error"],[class*="status-warning"],[aria-invalid="true"]) {
+      box-shadow: inset 3px 0 var(--primary), inset -3px 0 var(--primary), 0 0 9px var(--tech-halo);
+    }
+    & .ant-switch-checked:not(.ant-switch-disabled) { box-shadow: 0 0 10px var(--tech-halo), inset 0 0 0 1px var(--tech-hairline); }
+    & .ant-segmented-thumb { box-shadow: 0 0 11px var(--tech-halo), inset 0 -2px var(--primary); }
+    & .data-table .ant-table-tbody > tr.ant-table-row-selected > td {
+      background-image: linear-gradient(0deg,var(--tech-hairline),transparent 1px),linear-gradient(var(--tech-wash),transparent);
+    }
+    & .numeric-readout-unit { color: var(--muted-foreground); }
+    & .ant-progress-circle:not(.ant-progress-status-exception) { filter: drop-shadow(0 0 4px var(--tech-halo)); }
+    & .manager-progress-bar[data-radial] .ant-progress-body {
+      position: relative;
+      &::after {
+        content: "";
+        position: absolute;
+        inset: -4px;
+        border-radius: 50%;
+        pointer-events: none;
+        background: repeating-conic-gradient(var(--tech-glint) 0 1deg, transparent 1deg 6deg),
+          conic-gradient(transparent 45%, var(--primary) 56%, transparent 56.5%);
+        mask-image: radial-gradient(closest-side, transparent calc(100% - 3px), black calc(100% - 2px));
+      }
+    }
+  }
+}

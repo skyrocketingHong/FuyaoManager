@@ -34,6 +34,17 @@ function fitGroup(parent: Element) {
 /** Keep readings in the same definition list comparable. Never reinterpret formatted device values. */
 export function NumericReadout({ label, value, unit, valueChars }: NumericReadoutProps) {
   const ref = useRef<HTMLElement>(null);
+  const previous = useRef(value);
+  useLayoutEffect(() => {
+    const node = ref.current;
+    const changed = !Object.is(previous.current, value);
+    previous.current = value;
+    if (!changed || value == null || !node?.animate ||
+        !node.closest(':root[data-ui-skin="navy-tech"]:not([data-ui-reduced-motion],[data-tech-idle])') ||
+        !window.matchMedia?.("(prefers-reduced-motion: no-preference) and (forced-colors: none)").matches) return;
+    const pulse = node.animate([{ backgroundColor: "var(--tech-halo)" }, { backgroundColor: "transparent" }], 300);
+    return () => pulse.cancel();
+  }, [value]);
   const [level, setLevel] = useState(0);
   const exact = String(value ?? "—");
   useLayoutEffect(() => {

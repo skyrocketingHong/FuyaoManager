@@ -17,9 +17,9 @@ The [console reference](./UI_REFERENCE.md) lists component paths, settings and p
 
 ### Skin and color mode
 
-Choose Business or Technology under Skin. Business follows the system or uses light or dark mode. Technology immediately selects dark mode and locks the color mode control. Returning to Business restores the previous mode. The Business accent is independent of the Technology palette, which supports Ice Blue, Teal, Violet, Amber, Silver or a custom color.
+Choose Business or Technology under Skin. Business follows the system or uses light or dark mode. Technology immediately selects dark mode and locks the color mode control. Returning to Business restores the previous mode. The Business accent is independent of the Technology palette, which supports Ice Blue, Teal, Ocean Blue, Jade, Aurora Cyan, Violet, Amber, Silver or a custom color.
 
-The Technology background uses a dot field, graduated dial and circuitry. Card headings, buttons, status indicators, progress, charts and sign-in use matching SVG details. Effects preserve input, focus outlines, alarm meanings, emergency controls, measurement scales and raw video. Reduced motion keeps details static. Forced colors hide decorative effects.
+Technology offers Static, Subtle, Standard (default) and Enhanced motion. Subtle uses a pulsing dot field and header signals. Standard adds circuit traces, a rotating dial and interaction highlights. Enhanced adds particles and a perspective grid. Only the shell draws the full-screen field. Ambient motion pauses on hidden pages and can scale back on slower devices. Card headings, buttons, status indicators, progress, charts and sign-in use matching SVG details. Effects preserve input, focus outlines, alarm meanings, emergency controls, measurement scales and raw video. Reduced motion keeps details static. Forced colors hide decorative effects.
 
 ### Type scale, density, and shape
 

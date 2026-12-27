@@ -8,7 +8,8 @@ export {
 	DEFAULT_PLATFORM_ACCENT,
 	platformThemeVariableNames,
 	platformSkins,
-	techAccents
+	techAccents, effectLevel, effectLevels
 } from "../theme/appearance";
-export type { PlatformThemeMode, PlatformThemeVariables, PlatformSkin } from "../theme/appearance";
+export { TechnologyBackdrop } from "../theme/skins/navy-tech/TechnologyBackdrop";
+export type { EffectLevel, PlatformThemeMode, PlatformThemeVariables, PlatformSkin } from "../theme/appearance";
 export { controlTheme } from "../theme/controlTheme";

@@ -247,6 +247,14 @@ describe('sidebar version capsule', () => {
 });
 
 describe('ProgressBar', () => {
+	it('keeps dial values semantic and gives unknown readings no ring', () => {
+		const { container, rerender } = render(<ProgressBar type="dashboard" percent={42} label="进度" />);
+		expect(container.querySelector('[data-radial="dashboard"] [role="progressbar"]')?.getAttribute('aria-valuenow')).toBe('42');
+		rerender(<ProgressBar type="circle" label="进度" />);
+		expect(container.querySelector('[data-radial]')).toBeNull();
+		expect(container.querySelector('progress')?.hasAttribute('value')).toBe(false);
+	});
+
 	it('clamps percent and exposes an accessible label with the library track classes', () => {
 		const { container } = render(<ProgressBar percent={135} label="更新进度" status="active" />);
 		expect(container.querySelector('.manager-progress-bar .ant-progress')).not.toBeNull();

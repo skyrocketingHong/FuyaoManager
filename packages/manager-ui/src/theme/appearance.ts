@@ -2,6 +2,12 @@ import { navy, techPalette, palettes, type PlatformSkin } from "./skins";
 export { platformSkins, techAccents, type PlatformSkin } from "./skins";
 import { motionNames } from "../motion/motionTokens";
 
+export const effectLevels = ["static", "light", "standard", "enhanced"] as const;
+export type EffectLevel = typeof effectLevels[number];
+export function effectLevel(input: unknown): EffectLevel {
+  return effectLevels.find(level => input === level) ?? "standard";
+}
+
 export type PlatformThemeMode = "dark" | "light";
 export const DEFAULT_PLATFORM_ACCENT = "#1677ff";
 
@@ -51,7 +57,7 @@ export function readableColor(color: string, background: string, minimum = 4.5):
 
 const hexColor = (value: unknown): value is string => typeof value === "string" && /^#[\da-f]{6}$/i.test(value);
 
-export function platformThemeVariables(mode: PlatformThemeMode, accent?: string, skin: PlatformSkin = "standard", tint?: string | null) {
+export function platformThemeVariables(mode: PlatformThemeMode, accent?: string, skin: PlatformSkin = "standard", tint?: string | null, effects?: EffectLevel) {
   const tech = skin === "navy-tech";
   const dark = tech || mode === "dark";
   const recommended = tech && (!hexColor(accent) || accent.toLowerCase() === navy.accent);
@@ -67,6 +73,7 @@ export function platformThemeVariables(mode: PlatformThemeMode, accent?: string,
   const primary = recommended ? navy.fill : readableColor(color, "#ffffff");
   const primaryHover = recommended ? navy.hover : readableColor(mixColor(primary, "#ffffff", 0.12), "#ffffff");
   return {
+    "--ui-effects": tech ? effectLevel(effects) : "static",
     "--ui-skin": tech ? "navy-tech" : "standard",
     "--background": p.background,
     "--foreground": p.foreground,
@@ -102,7 +109,7 @@ export function platformThemeVariables(mode: PlatformThemeMode, accent?: string,
 }
 
 type ResolvedTheme = ReturnType<typeof platformThemeVariables>;
-export type PlatformThemeVariables = Omit<ResolvedTheme, "--ui-skin"> & { "--ui-skin"?: string };
+export type PlatformThemeVariables = Omit<ResolvedTheme, "--ui-skin" | "--ui-effects"> & { "--ui-skin"?: string; "--ui-effects"?: EffectLevel };
 const defaultPalettes = {
   dark: platformThemeVariables("dark"),
   light: platformThemeVariables("light"),
@@ -110,12 +117,12 @@ const defaultPalettes = {
 export const platformThemeVariableNames = Object.keys(defaultPalettes.light) as (keyof PlatformThemeVariables)[];
 
 export function moduleThemeVariables(mode: PlatformThemeMode, supplied?: Record<string, string>, primary?: string): PlatformThemeVariables {
-  // ASVS 2.2.1: the only non-color skin value allowed across the theme bridge is a built-in ID.
+  // ASVS 2.2.1: only built-in skin and intensity IDs may cross the bridge.
   const tech = supplied?.["--ui-skin"] === "navy-tech";
-  const values = { ...(tech ? platformThemeVariables(mode, undefined, "navy-tech")
+  const values = { ...(tech ? platformThemeVariables(mode, undefined, "navy-tech", null, effectLevel(supplied?.["--ui-effects"]))
     : hexColor(primary) ? platformThemeVariables(mode, primary) : defaultPalettes[mode]) };
   for (const key of platformThemeVariableNames) {
-    if (key === "--ui-skin") continue;
+    if (key === "--ui-skin" || key === "--ui-effects") continue;
     const value = supplied?.[key];
     if (hexColor(value)) values[key] = value;
   }

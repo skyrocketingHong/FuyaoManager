@@ -67,6 +67,7 @@ it('preserves navy roles across isolated documents and clears overrides on a liv
 
 it('changes surfaces and chart accents while preserving status and text contrast', () => {
 	const colors = Object.values(theme.techAccents);
+	expect(colors).toHaveLength(8);
 	const backgrounds = new Set<string>();
 	for (const color of [...colors, '#ffffff', '#000000', '#ff0000']) {
 		const v = platformThemeVariables('dark', color, 'navy-tech');
@@ -95,4 +96,16 @@ it('uses the plot series identity for the gradient, preserving a custom data col
 	const fill = techFill(colors, 'column', '#0b213e');
 	expect(fill({ curve: 'current' })).toContain('#53d6ff 6%');
 	expect(fill({ curve: 'limit' })).toBe(colors.get('limit'));
+});
+
+it("renders one ambient field only in Technology and constrains untrusted motion levels", () => {
+  const v = theme.platformThemeVariables("dark", undefined, "navy-tech", null, "static");
+  const view = render(<PlatformTheme mode="dark" variables={v}><theme.TechnologyBackdrop /></PlatformTheme>);
+  expect(document.documentElement.hasAttribute("data-ui-reduced-motion")).toBe(true);
+  expect(view.container.querySelectorAll(".tech-dots")).toHaveLength(4);
+  expect(theme.moduleThemeVariables("dark", v)["--ui-effects"]).toBe("static");
+  expect(theme.moduleThemeVariables("dark", { ...v, "--ui-effects": "url(bad)" })["--ui-effects"]).toBe("standard");
+  view.rerender(<PlatformTheme mode="dark" variables={platformThemeVariables("dark")}><theme.TechnologyBackdrop /></PlatformTheme>);
+  expect(view.container.querySelector(".tech-backdrop")).toBeNull();
+  expect(document.documentElement.hasAttribute("data-ui-reduced-motion")).toBe(false);
 });

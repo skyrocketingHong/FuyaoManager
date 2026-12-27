@@ -10,8 +10,15 @@ export const navy = {
 };
 
 export const techAccents = {
-  blue: navy.accent, teal: "#53efd3", violet: "#c3a1ff", gold: "#ffd175", silver: "#d7e1ec",
+  blue: navy.accent, teal: "#53efd3", ocean: "#448cff", jade: "#35d99b",
+  cyan: "#36e4ff", violet: "#c3a1ff", gold: "#ffd175", silver: "#d7e1ec",
 } as const;
+
+const grounds = new Map<string, string>([
+  [techAccents.teal, "#031b1c"], [techAccents.ocean, "#030d24"], [techAccents.jade, "#031a15"],
+  [techAccents.cyan, "#02171e"], [techAccents.violet, "#110b24"], [techAccents.gold, "#1b1207"],
+  [techAccents.silver, "#10151d"],
+]);
 
 // Recolor the surface ramp, keeping relative depth and a dark neutral floor.
 // Status, alarm and measurement colors are deliberately independent.
@@ -22,7 +29,7 @@ export function techPalette(accent: string) {
   const tint = (floor: number, depth: number) => "#" + rgb.map(channel =>
     Math.round(floor + depth * (channel - min) / Math.max(48, span)).toString(16).padStart(2, "0")).join("");
   return {
-    ...navy, background: tint(8, 23), sidebar: tint(11, 30), card: tint(16, 39),
+    ...navy, background: grounds.get(accent) ?? tint(8, 23), sidebar: tint(11, 30), card: tint(16, 39),
     surface: tint(22, 45), elevated: tint(26, 52), muted: tint(31, 56),
     canvas: tint(11, 28), grid: tint(38, 46), stage: tint(5, 16),
     border: tint(47, 56), controlBorder: tint(142, 62),

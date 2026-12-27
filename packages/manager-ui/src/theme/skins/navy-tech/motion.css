@@ -25,6 +25,10 @@
   :root:not([data-ui-reduced-motion]) .app-shell:not([data-signals-paused]):not(:has([data-decoration-stage][data-available][data-effects-paused])) .theme-rail-signal {
     animation: manager-tech-signal 4.8s linear infinite;
   }
+  :root:not([data-ui-reduced-motion]) .app-shell:not([data-signals-paused]):not(:has([data-decoration-stage][data-available][data-effects-paused])) .theme-rail-return {
+    animation-direction: reverse;
+    animation-duration: 7.4s;
+  }
   :root:not([data-ui-reduced-motion])[data-ui-skin="navy-tech"] .standard-card-glass::before {
     content: "";
     position: absolute;
@@ -82,4 +86,60 @@
   }
   :root[data-ui-skin="navy-tech"]:not([data-ui-reduced-motion]) .ant-btn[data-action-button]:is(:hover, :focus-visible)::after { opacity: 1; }
   :root[data-ui-skin="navy-tech"]:not([data-ui-reduced-motion]) .ant-btn[data-action-button]:active::after { opacity: .25; }
+}
+
+@keyframes tech-breathe {
+  0%,100% { opacity: .26; }
+  42% { opacity: .95; }
+  62% { opacity: .44; }
+}
+@keyframes tech-travel { to { stroke-dashoffset: -25; } }
+@keyframes tech-drift {
+  from { opacity: 0; transform: translate(-5%, 3%); }
+  22%, 78% { opacity: .82; }
+  to { opacity: 0; transform: translate(5%, -3%); }
+}
+@keyframes tech-grid-flow { to { background-position: 0 32px, 48px 0; } }
+@keyframes tech-pulse {
+  50% { filter: drop-shadow(0 0 6px var(--tech-glint)); }
+}
+@keyframes tech-wake {
+  from { box-shadow: inset 0 0 0 1px var(--tech-glint), inset 0 0 14px var(--tech-halo); }
+  to { box-shadow: var(--panel-shadow); }
+}
+@keyframes tech-focus {
+  0%, 100% { border-color: var(--tech-hairline); }
+  48% { border-color: var(--tech-glint); }
+}
+@keyframes tech-heading {
+  0%, 100% { text-shadow: var(--tech-luminous); }
+  45% { text-shadow: 0 0 18px var(--tech-glint), 0 0 3px var(--tech-halo); }
+}
+@media screen and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  :root[data-ui-skin="navy-tech"]:not([data-ui-reduced-motion]) {
+    & .tech-dots { animation: tech-breathe 5.9s ease-in-out infinite; }
+    & .tech-dots:nth-child(2) { animation-duration: 4.7s; animation-delay: -1.6s; }
+    & .tech-dots:nth-child(3) { animation-duration: 7.7s; animation-delay: -3.2s; }
+    & .tech-dots:nth-child(4) { animation-duration: 6.5s; animation-delay: -4.5s; }
+    &:not([data-ui-effects="light"], [data-tech-economy]) {
+      & .manager-progress-bar[data-radial] .ant-progress-body::after { animation: tech-dial-turn 38s linear infinite; }
+      & .tech-current { animation: tech-travel 6.7s linear infinite; }
+      & .tech-drift { animation: tech-drift 21s ease-in-out infinite; }
+      & .tech-horizon { animation: tech-grid-flow 46s linear infinite; }
+      & .tech-orbit { animation: tech-dial-turn 61s linear reverse infinite; }
+      & :is(.login-logo, .sidebar-brand img) { animation: tech-pulse 6s ease-in-out infinite; }
+      & :is(.login-heading, .auth-identity) h1 { animation: tech-heading 7s ease-in-out infinite; }
+      & :is(.standard-card:not(.panel), .table-panel-content, .login-form-panel > form):focus-within {
+        animation: tech-focus 4.7s ease-in-out infinite;
+      }
+      & .data-table .ant-table-row-selected > td:first-child { text-shadow: var(--tech-luminous); }
+      & .panel:not(.table-panel, .panel--media, .panel--map, .panel--control):focus-within {
+        animation: tech-wake .36s ease-out;
+      }
+    }
+  }
+  :root[data-tech-idle] :is(.tech-backdrop *, .theme-rail-signal, .sidebar-brand img, .login-logo,
+      .login-heading h1, .auth-identity h1, .login-form-panel > form, .standard-card, .table-panel-content),
+  :root[data-tech-idle] .manager-progress-bar[data-radial] .ant-progress-body::after,
+  :root[data-tech-idle] .app-shell::after { animation-play-state: paused !important; }
 }

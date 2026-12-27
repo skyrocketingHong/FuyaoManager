@@ -152,7 +152,7 @@ export const PlatformChart = memo(function PlatformChart({
     hour: "2-digit", minute: "2-digit", hour12: false,
   }), [longRange]);
   const Chart = charts[type];
-  const motion = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: no-preference)").matches;
+  const motion = token.motion !== false && typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: no-preference)").matches;
   const animation = chartTheme ? { ...transition, enter: techChartEnter[type] } : transition;
   const scaleLabel = relative ? "相对位置（%）" : series[0]?.unit;
   const categories = xAxis === "category";
@@ -171,10 +171,10 @@ export const PlatformChart = memo(function PlatformChart({
         x: categories ? { type: "band" } : { type: "linear", tickCount: compact ? 3 : 6, ...(range && { domain: [range.from, range.until], nice: false }) },
         y: relative ? { domain: [0, 100], nice: false } : { nice: true, zero: type !== "line", tickCount: compact ? 3 : 6 } }}
       {...(chartTheme && type === "column" && { style: { fill, radiusTopLeft: 3, radiusTopRight: 3 } })}
-      {...(chartTheme && type === "area" && { style: { fill, fillOpacity: .45 }, line: { style: { lineWidth: 2 } } })}
+      {...(chartTheme && type === "area" && { style: { fill, fillOpacity: .45 }, line: { style: { lineWidth: 2, shadowColor: token.colorPrimaryText, shadowBlur: 5 } } })}
       {...(type === "line" && {
-        style: { lineWidth: compact ? 1.8 : 2.4, lineJoin: "round" },
-        point: { size: data.length < 48 ? 2.8 : 1.1, style: chartTheme && data.length < 48 ? { lineWidth: 1, stroke: token.colorBgContainer } : { lineWidth: 0 } },
+        style: { lineWidth: compact ? 1.8 : 2.4, lineJoin: "round", ...(chartTheme && !compact && { shadowBlur: 5, shadowColor: token.colorPrimaryText }) },
+        point: { size: data.length < 48 ? 2.8 : 1.1, style: chartTheme && data.length < 48 ? { lineWidth: 1, stroke: token.colorBgContainer, shadowBlur: 4, shadowColor: token.colorPrimaryText } : { lineWidth: 0 } },
       })}
       axis={{ x: { ...(xAxis === "time" && { labelFormatter: (v: number) => axisTime.format(Number(v)) }),
           labelFill: token.colorTextSecondary, labelAutoHide: true },

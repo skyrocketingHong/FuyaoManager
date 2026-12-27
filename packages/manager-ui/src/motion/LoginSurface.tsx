@@ -1,4 +1,6 @@
 import { createContext, useContext, useState, type CSSProperties, type ReactNode } from "react";
+import { TechnologyBackdrop } from "../theme/skins/navy-tech/TechnologyBackdrop";
+import { theme } from "antd";
 import { LoginAurora } from "./LoginAurora";
 import { useReducedMotion } from "./useReducedMotion";
 
@@ -11,13 +13,15 @@ export function useLoginMotion() {
 export function LoginSurface({ presentation = true, style, stylesheet, children, className = "login-page" }: {
   className?: string; presentation?: boolean; style?: CSSProperties; stylesheet?: ReactNode; children: ReactNode;
 }) {
-  const reduced = useReducedMotion();
+  const { token } = theme.useToken();
+  const reduced = useReducedMotion() || token.motion === false;
   const [paused, setPaused] = useState(false);
 
   return <LoginMotion.Provider value={{ presentation, reduced, paused, toggle: () => setPaused((value) => !value) }}>
     <main className={className} data-login-motion="" style={style} data-presentation={presentation || undefined} data-motion-paused={paused ? "" : undefined}>
       {stylesheet}
       {presentation && <LoginAurora moving={!reduced && !paused} />}
+      {presentation && <TechnologyBackdrop />}
       {children}
     </main>
   </LoginMotion.Provider>;

@@ -21,9 +21,33 @@ export function PlatformTheme({ mode, variables, cssVar = false, scrollOverflowT
   extraVariables?: Record<string, string>;
   children: ReactNode;
 }) {
+  const tech = variables["--ui-skin"] === "navy-tech";
+  const intensity = tech ? variables["--ui-effects"] ?? "standard" : undefined;
+  const reduce = reducedMotion || intensity === "static";
   useEffect(() => observeOverflowText(document.body, !scrollOverflowText), [scrollOverflowText]);
-  const config = useMemo(() => { const base = controlTheme(mode, variables, cssVar); return reducedMotion ? { ...base, token: { ...base.token, motion: false } } : base; }, [mode, variables, cssVar, reducedMotion]);
+  const config = useMemo(() => { const base = controlTheme(mode, variables, cssVar); return reduce ? { ...base, token: { ...base.token, motion: false } } : base; }, [mode, variables, cssVar, reduce]);
   useLayoutEffect(observeEntrances, []);
+  useEffect(() => {
+    if (!tech || reduce || intensity === "light" || !window.matchMedia?.("(hover: hover)").matches) return;
+    let pending = 0;
+    function track(event: PointerEvent) {
+      if (pending || event.pointerType !== "mouse" || !(event.target instanceof Element)) return;
+      const card = event.target.closest<HTMLElement>(".standard-card,.panel,.table-panel-content");
+      if (!card || document.documentElement.hasAttribute("data-tech-idle")) return;
+      pending = requestAnimationFrame(() => {
+        pending = 0;
+        const rect = card.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        card.style.setProperty("--tech-edge-x", (4 - 8 * (event.clientX - rect.left) / rect.width).toFixed(1) + "px");
+        card.style.setProperty("--tech-edge-y", (4 - 8 * (event.clientY - rect.top) / rect.height).toFixed(1) + "px");
+      });
+    }
+    document.addEventListener("pointermove", track, { passive: true });
+    return () => {
+      document.removeEventListener("pointermove", track);
+      if (pending) cancelAnimationFrame(pending);
+    };
+  }, [tech, reduce, intensity]);
   const owned = useRef(new Set<string>());
   useLayoutEffect(() => {
     const root = document.documentElement;
@@ -32,13 +56,15 @@ export function PlatformTheme({ mode, variables, cssVar = false, scrollOverflowT
     root.classList.toggle("dark", scheme === "dark");
     root.style.colorScheme = scheme;
     if (root.dataset.uiSkin !== skin) root.dataset.uiSkin = skin;
-    root.toggleAttribute("data-ui-reduced-motion", reducedMotion);
+    root.toggleAttribute("data-ui-reduced-motion", reduce);
+    if (intensity) root.dataset.uiEffects = intensity;
+    else delete root.dataset.uiEffects;
     const next = { ...variables, ...extraVariables };
     for (const name of owned.current) if (!Object.hasOwn(next, name)) root.style.removeProperty(name);
     owned.current = new Set(Object.keys(next));
     for (const [name, value] of Object.entries(next)) {
       if (root.style.getPropertyValue(name) !== value) root.style.setProperty(name, value);
     }
-  }, [mode, variables, extraVariables, reducedMotion]);
+  }, [mode, variables, extraVariables, reduce, intensity]);
   return <ConfigProvider select={selectConfig} locale={locale} theme={config} modal={modal}>{children}{useSelectHints()}</ConfigProvider>;
 }

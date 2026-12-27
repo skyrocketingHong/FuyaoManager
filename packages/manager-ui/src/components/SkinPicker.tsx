@@ -6,12 +6,12 @@ import { DEFAULT_PLATFORM_ACCENT, techAccents, platformSkins, platformThemeVaria
 export function SkinPicker({ value = "standard", onChange, accent, onAccentChange, colorLabels, label = "皮肤选择", labels = { standard: "商务", "navy-tech": "科技" }, disabled }: {
   accent?: string;
   onAccentChange?: (color: string) => void;
-  colorLabels?: Record<keyof typeof techAccents | "custom" | "label", string>;
+  colorLabels?: Partial<Record<keyof typeof techAccents | "custom" | "label", string>>;
   value?: PlatformSkin; onChange: (skin: PlatformSkin, recommendedAccent: string) => void; label?: string;
   labels?: Record<PlatformSkin, string>; disabled?: boolean;
 }) {
   const name = useId();
-  const colors = colorLabels ?? { label: "科技配色", blue: "冰蓝", teal: "青绿", violet: "星紫", gold: "琥珀金", silver: "银灰", custom: "自定义配色" };
+  const colors = { ocean: "深海蓝", jade: "翡翠绿", cyan: "极光青", label: "科技配色", blue: "冰蓝", teal: "青绿", violet: "星紫", gold: "琥珀金", silver: "银灰", custom: "自定义配色", ...colorLabels };
   const color = accent ?? techAccents.blue;
   const entries = Object.entries(techAccents);
   const swatch = (hex: string, text: string) => <span className="skin-swatch">

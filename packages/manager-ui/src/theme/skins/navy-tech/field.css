@@ -74,3 +74,57 @@
   [data-ui-skin="navy-tech"] .shell-main > .workspace-surface > .shell-content { background-color: var(--content-surface); }
   [data-ui-skin="navy-tech"] .app-shell::before, [data-ui-skin="navy-tech"] .app-shell::after { display: none; }
 }
+
+/* A single, non-interactive field between the page ground and the content. */
+.tech-backdrop { display: none; }
+@media screen and (forced-colors: none) and (prefers-contrast: no-preference) {
+  [data-ui-skin="navy-tech"] :is(.app-shell:not([data-background]), [data-login-motion]) > .tech-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    overflow: hidden;
+    color: var(--primary);
+    opacity: .52;
+    pointer-events: none;
+    user-select: none;
+    contain: strict;
+  }
+  [data-ui-skin="navy-tech"] [data-login-motion] > .tech-backdrop { z-index: 0; }
+  .tech-backdrop > svg { width: 100%; height: 100%; }
+  .tech-dots { opacity: .54; }
+  .tech-orbit {
+    position: absolute;
+    width: clamp(350px, 45vw, 760px);
+    aspect-ratio: 1;
+    left: 16%;
+    top: 96%;
+    translate: -50% -50%;
+    border-radius: 50%;
+    background: repeating-conic-gradient(var(--tech-hairline) 0 .4deg, transparent .45deg 3deg),
+      conic-gradient(transparent 12%, var(--tech-glint) 30%, transparent 30.2% 52%, var(--primary) 52.1% 58%, transparent 58.1%);
+    mask-image: radial-gradient(closest-side, transparent 76%, black 76.2% 77%, transparent 77.2% 92%, black 92.2% 96%, transparent 96.3% 99%, black 99.2%);
+  }
+  [data-login-motion] .tech-orbit { left: 31%; top: 54%; }
+  [data-login-motion]:has([data-form-side="left"]) .tech-orbit { left: 69%; }
+  .tech-horizon, .tech-drift { display: none; }
+  :root[data-ui-effects="enhanced"]:not([data-tech-economy]) .tech-drift { display: inline; }
+  :root[data-ui-effects="enhanced"]:not([data-tech-economy]) .tech-horizon {
+    display: block;
+    position: absolute;
+    left: 0;
+    bottom: -10%;
+    width: 100%;
+    height: 34%;
+    mask-image: linear-gradient(transparent, black);
+    background: repeating-linear-gradient(0deg, var(--tech-hairline) 0 1px, transparent 1px 32px),
+      repeating-linear-gradient(90deg, var(--tech-hairline) 0 1px, transparent 1px 48px);
+    transform: perspective(380px) rotateX(59deg) scaleX(1.8);
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root[data-ui-skin="navy-tech"] .tech-backdrop { visibility: hidden; }
+}
+@media (max-width: 760px) {
+  [data-login-motion] .tech-backdrop .tech-orbit { left: 50%; top: 22%; }
+}
