@@ -436,6 +436,7 @@ func (s *BlogStore) exportPosts(ctx context.Context, scope uuid.UUID, root strin
 			return err
 		}
 		inputs.Collections["posts"] = digest
+		inputs.PublishedPosts = make(map[string]content.TripArticle)
 	}
 	if err := os.MkdirAll(root, 0750); err != nil {
 		return err
@@ -505,6 +506,9 @@ func (s *BlogStore) exportPosts(ctx context.Context, scope uuid.UUID, root strin
 			return content.ErrInvalidPath
 		}
 		post.Category = path
+		if inputs != nil && !post.Draft {
+			inputs.PublishedPosts[post.ID] = content.TripArticle{Title: post.Title, Path: strings.Trim(path+"/"+post.Slug, "/")}
+		}
 		categories := make([]string, 0, len(post.Categories))
 		for _, category := range post.Categories {
 			value, ok := paths[category]

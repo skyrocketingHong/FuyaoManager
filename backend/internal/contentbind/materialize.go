@@ -19,7 +19,15 @@ import (
 // Materialize copies the selected sources into one private task directory.
 // Theme prepare may regenerate metadata only in this copy, never the library.
 func Materialize(local, platform *content.Store, id uuid.UUID, sources store.ContentSources, target string) (string, string, string, error) {
-	return materialize(local, platform, id, sources, target, false, nil)
+	root, config, favicon, err := materialize(local, platform, id, sources, target, false, nil)
+	if err != nil {
+		return "", "", "", err
+	}
+	if err := freezeTrips(local, platform, id, sources, root, nil); err != nil {
+		_ = os.RemoveAll(target)
+		return "", "", "", err
+	}
+	return root, config, favicon, nil
 }
 
 func materialize(local, platform *content.Store, id uuid.UUID, sources store.ContentSources, target string, databasePosts bool, mediaPaths map[string]struct{}) (string, string, string, error) {
@@ -83,7 +91,7 @@ func materialize(local, platform *content.Store, id uuid.UUID, sources store.Con
 			}
 		}
 	}
-	for _, kind := range []string{"friends", "footprints"} {
+	for _, kind := range []string{"friends", "payments"} {
 		name := filepath.Join(contentRoot, "data", kind+".yaml")
 		data, err := os.ReadFile(name)
 		if errors.Is(err, os.ErrNotExist) {
@@ -261,4 +269,38 @@ func copyFile(source, target string, keep bool) error {
 		return err
 	}
 	return os.WriteFile(target, data, 0640)
+}
+
+// Resolve relationships against the copied library and this export transaction.
+// No live blog query can change the destination after the snapshot was taken.
+func freezeTrips(local, platform *content.Store, id uuid.UUID, sources store.ContentSources, root string, inputs *store.ContentInputs) error {
+	name := filepath.Join(root, "data", "footprints.yaml")
+	raw, err := os.ReadFile(name)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	var posts map[string]content.TripArticle
+	if inputs != nil {
+		digest, err := content.CollectionDigest(root, "footprints")
+		if err != nil {
+			return err
+		}
+		inputs.Collections["footprints"] = digest
+		posts = inputs.PublishedPosts
+	}
+	placeScope, albumScope, library := id, id, local
+	if sources.Footprints == "platform" {
+		placeScope = content.PlatformScopeID
+	}
+	if sources.Albums == "platform" {
+		albumScope, library = content.PlatformScopeID, platform
+	}
+	public, err := library.ProjectTrips(placeScope, albumScope, raw, root, posts)
+	if err != nil || bytes.Equal(raw, public) {
+		return err
+	}
+	return os.WriteFile(name, public, 0640)
 }

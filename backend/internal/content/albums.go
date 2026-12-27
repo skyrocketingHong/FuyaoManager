@@ -42,21 +42,25 @@ type AlbumCoordinates struct {
 // album indexer reads from the original with exifr; each is absent when the
 // photo carries no such tag.
 type AlbumPhoto struct {
-	UUID        string          `json:"uuid,omitempty"`
-	Filename    string          `json:"filename"`
-	Path        string          `json:"path"`
-	Date        string          `json:"date,omitempty"`
-	GPS         json.RawMessage `json:"gps,omitempty"`
-	CoordType   string          `json:"coordType,omitempty"`
-	Make        string          `json:"make,omitempty"`
-	Model       string          `json:"model,omitempty"`
-	LensModel   string          `json:"lensModel,omitempty"`
-	Width       int             `json:"width,omitempty"`
-	Height      int             `json:"height,omitempty"`
-	Variants    []AlbumVariant  `json:"variants,omitempty"`
-	Title       string          `json:"title,omitempty"`
-	Description string          `json:"description,omitempty"`
-	Alt         string          `json:"alt,omitempty"`
+	Publication  string          `json:"publication,omitempty"`
+	Location     string          `json:"location,omitempty"`
+	ColorSpace   any             `json:"colorSpace,omitempty"`
+	ColorProfile string          `json:"colorProfile,omitempty"`
+	UUID         string          `json:"uuid,omitempty"`
+	Filename     string          `json:"filename"`
+	Path         string          `json:"path"`
+	Date         string          `json:"date,omitempty"`
+	GPS          json.RawMessage `json:"gps,omitempty"`
+	CoordType    string          `json:"coordType,omitempty"`
+	Make         string          `json:"make,omitempty"`
+	Model        string          `json:"model,omitempty"`
+	LensModel    string          `json:"lensModel,omitempty"`
+	Width        int             `json:"width,omitempty"`
+	Height       int             `json:"height,omitempty"`
+	Variants     []AlbumVariant  `json:"variants,omitempty"`
+	Title        string          `json:"title,omitempty"`
+	Description  string          `json:"description,omitempty"`
+	Alt          string          `json:"alt,omitempty"`
 	// Camera settings at capture.
 	FocalLength          *float64        `json:"focalLength,omitempty"`
 	FocalLengthIn35mm    int             `json:"focalLengthIn35mm,omitempty"`
@@ -289,6 +293,8 @@ func (s *Store) saveAlbumYearLocked(siteID uuid.UUID, year string, expectedDiges
 		setStr(entry, "title", photo.Title)
 		setStr(entry, "description", photo.Description)
 		setStr(entry, "alt", photo.Alt)
+		setStr(entry, "publication", photo.Publication)
+		setStr(entry, "location", photo.Location)
 		emitted = append(emitted, entry)
 	}
 	raw["photos"] = emitted

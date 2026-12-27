@@ -90,6 +90,9 @@ func MaterializeWithInputs(ctx context.Context, local, platform *content.Store, 
 	if err != nil {
 		return "", "", "", err
 	}
+	if inputs == nil {
+		inputs = &store.ContentInputs{Collections: map[string]string{}, Posts: map[string]string{}}
+	}
 	if legacy.Posts != nil {
 		directory := filepath.Join(root, "posts")
 		var err error
@@ -102,6 +105,10 @@ func MaterializeWithInputs(ctx context.Context, local, platform *content.Store, 
 			_ = os.RemoveAll(target)
 			return "", "", "", err
 		}
+	}
+	if err := freezeTrips(local, platform, id, sources, root, inputs); err != nil {
+		_ = os.RemoveAll(target)
+		return "", "", "", err
 	}
 	if err := ExportPostMedia(ctx, media, scope, root); err != nil {
 		_ = os.RemoveAll(target)

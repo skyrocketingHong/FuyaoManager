@@ -44,8 +44,10 @@ func (s *BlogStore) GetPostRevision(ctx context.Context, scope, postID, revision
 // ContentInputs describes the editable inputs at materialization time. Posts
 // lists only articles eligible for the theme to publish, by stable post ID.
 type ContentInputs struct {
-	Collections map[string]string `json:"collections"`
-	Posts       map[string]string `json:"posts"`
+	// Only used while resolving trip links, never stored in revision receipts.
+	PublishedPosts map[string]content.TripArticle `json:"-"`
+	Collections    map[string]string              `json:"collections"`
+	Posts          map[string]string              `json:"posts"`
 }
 
 func (s *Store) RecordBuildContentInputs(ctx context.Context, buildID uuid.UUID, inputs ContentInputs) error {

@@ -350,6 +350,9 @@ func runServe(ctx context.Context) error {
 				}
 			}
 			for _, resource := range []string{"albums", "friends", "footprints"} {
+				if _, captured := inputs.Collections[resource]; captured {
+					continue
+				}
 				digest, err := content.CollectionDigest(contentRoot, resource)
 				if err != nil {
 					return "", "", "", err
