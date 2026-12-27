@@ -3779,6 +3779,10 @@ export interface components {
             finishedAt?: string;
         };
         MediaTaskList: {
+            receipt?: {
+                path: string;
+                taskId?: string;
+            };
             tasks: components["schemas"]["MediaTask"][];
         };
         AlbumPhotoEntry: {
@@ -3788,6 +3792,11 @@ export interface components {
              */
             uuid?: string;
             filename: string;
+            /** @enum {string} */
+            publication?: "hidden" | "clean" | "location" | "precise";
+            location?: string;
+            colorSpace?: string;
+            colorProfile?: string;
             path: string;
             date?: string;
             coordType?: string;
@@ -3838,6 +3847,9 @@ export interface components {
                 uuid?: string;
                 /** @description Legacy media filename. */
                 filename?: string;
+                /** @enum {string} */
+                publication?: "hidden" | "clean" | "location" | "precise";
+                location?: string;
                 title?: string;
                 description?: string;
                 alt?: string;
@@ -3870,6 +3882,25 @@ export interface components {
             lng: number;
             lat: number;
         };
+        FootprintVisit: {
+            date: string;
+            description?: string;
+        };
+        TravelRecord: {
+            id: string;
+            title: components["schemas"]["FootprintName"];
+            /** Format: date */
+            start: string;
+            /** Format: date */
+            end: string;
+            description?: string;
+            published: boolean;
+            /** Format: uuid */
+            cover?: string;
+            places: string[];
+            photos: string[];
+            posts: string[];
+        };
         FootprintPlace: {
             /**
              * Format: uuid
@@ -3881,6 +3912,8 @@ export interface components {
             coordinates: components["schemas"]["FootprintCoordinates"];
             /** @enum {string} */
             type: "spot";
+            category?: string;
+            visits?: components["schemas"]["FootprintVisit"][];
             visitDate: string;
             description?: string;
         };
@@ -3896,12 +3929,15 @@ export interface components {
             /** @enum {string} */
             type: "city";
             adcode?: string;
+            category?: string;
+            visits?: components["schemas"]["FootprintVisit"][];
             visitDate: string;
             description?: string;
             places?: components["schemas"]["FootprintPlace"][];
         };
         FootprintsEnvelope: {
             footprints: {
+                trips?: components["schemas"]["TravelRecord"][];
                 cities: components["schemas"]["FootprintCity"][];
             };
             digest: string;
@@ -7725,6 +7761,11 @@ export interface operations {
         requestBody: {
             content: {
                 "multipart/form-data": {
+                    /**
+                     * Format: uuid
+                     * @description Optional idempotency key scoped to this actor and album library. Reuse only with identical bytes.
+                     */
+                    uploadId?: string;
                     /** Format: binary */
                     file: string;
                 };
@@ -7806,7 +7847,10 @@ export interface operations {
     };
     listMediaTasks: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Look up the current actor's upload receipt in this library. */
+                uploadId?: string;
+            };
             header?: never;
             path: {
                 /** @description Site UUID. */
@@ -9652,6 +9696,11 @@ export interface operations {
         requestBody: {
             content: {
                 "multipart/form-data": {
+                    /**
+                     * Format: uuid
+                     * @description Optional idempotency key scoped to this actor and album library. Reuse only with identical bytes.
+                     */
+                    uploadId?: string;
                     /** Format: binary */
                     file: string;
                 };
@@ -9730,7 +9779,10 @@ export interface operations {
     };
     platformListMediaTasks: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Look up the current actor's upload receipt in this library. */
+                uploadId?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;

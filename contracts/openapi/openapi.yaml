@@ -3204,6 +3204,10 @@ paths:
               type: object
               required: [file]
               properties:
+                uploadId:
+                  type: string
+                  format: uuid
+                  description: Optional idempotency key scoped to this actor and album library. Reuse only with identical bytes.
                 file:
                   type: string
                   format: binary
@@ -3280,6 +3284,10 @@ paths:
         - sessionCookie: []
       parameters:
         - $ref: '#/components/parameters/SiteId'
+        - in: query
+          name: uploadId
+          description: Look up the current actor's upload receipt in this library.
+          schema: { type: string, format: uuid }
       responses:
         '200':
           description: Recent tasks with statuses and failure reasons.
@@ -5119,6 +5127,10 @@ paths:
               type: object
               required: [file]
               properties:
+                uploadId:
+                  type: string
+                  format: uuid
+                  description: Optional idempotency key scoped to this actor and album library. Reuse only with identical bytes.
                 file:
                   type: string
                   format: binary
@@ -5194,6 +5206,11 @@ paths:
       summary: Manage content/albums/tasks in the platform library
       security:
         - sessionCookie: []
+      parameters:
+        - in: query
+          name: uploadId
+          description: Look up the current actor's upload receipt in this library.
+          schema: { type: string, format: uuid }
       responses:
         '200':
           description: Recent tasks with statuses and failure reasons.
@@ -8137,6 +8154,12 @@ components:
       type: object
       required: [tasks]
       properties:
+        receipt:
+          type: object
+          required: [path]
+          properties:
+            path: { type: string }
+            taskId: { type: string }
         tasks:
           type: array
           items:
@@ -8151,6 +8174,10 @@ components:
           format: uuid
           description: Platform-issued record identity. Echo when editing an existing record.
         filename: { type: string }
+        publication: { type: string, enum: [hidden, clean, location, precise] }
+        location: { type: string, maxLength: 160 }
+        colorSpace: { type: string }
+        colorProfile: { type: string }
         path: { type: string }
         date: { type: string }
         coordType: { type: string }
@@ -8204,6 +8231,8 @@ components:
                 properties:
                   uuid: { type: string, format: uuid }
                   filename: { type: string, description: Legacy media filename. }
+                  publication: { type: string, enum: [hidden, clean, location, precise] }
+                  location: { type: string, maxLength: 160 }
                   title: { type: string }
                   description: { type: string }
                   alt: { type: string }
@@ -8261,6 +8290,34 @@ components:
         lng: { type: number }
         lat: { type: number }
 
+    FootprintVisit:
+      type: object
+      required: [date]
+      properties:
+        date: { type: string, pattern: '^[0-9]{8}$' }
+        description: { type: string }
+    TravelRecord:
+      type: object
+      required: [id, title, start, end, published, places, photos, posts]
+      properties:
+        id: { type: string, pattern: '^[a-z0-9_-]{1,64}$' }
+        title:
+          $ref: '#/components/schemas/FootprintName'
+        start: { type: string, format: date }
+        end: { type: string, format: date }
+        description: { type: string }
+        published: { type: boolean }
+        cover: { type: string, format: uuid }
+        places:
+          type: array
+          items: { type: string, format: uuid }
+        photos:
+          type: array
+          items: { type: string, format: uuid }
+        posts:
+          type: array
+          items: { type: string, format: uuid }
+
     FootprintPlace:
       type: object
       required: [id, name, coordinates, type, visitDate]
@@ -8275,6 +8332,11 @@ components:
         coordinates:
           $ref: '#/components/schemas/FootprintCoordinates'
         type: { type: string, enum: [spot] }
+        category: { type: string }
+        visits:
+          type: array
+          items:
+            $ref: '#/components/schemas/FootprintVisit'
         visitDate: { type: string, pattern: '^\\d{8}$' }
         description: { type: string }
 
@@ -8293,6 +8355,11 @@ components:
           $ref: '#/components/schemas/FootprintCoordinates'
         type: { type: string, enum: [city] }
         adcode: { type: string }
+        category: { type: string }
+        visits:
+          type: array
+          items:
+            $ref: '#/components/schemas/FootprintVisit'
         visitDate: { type: string, pattern: '^\\d{8}$' }
         description: { type: string }
         places:
@@ -8308,6 +8375,10 @@ components:
           type: object
           required: [cities]
           properties:
+            trips:
+              type: array
+              items:
+                $ref: '#/components/schemas/TravelRecord'
             cities:
               type: array
               items:
