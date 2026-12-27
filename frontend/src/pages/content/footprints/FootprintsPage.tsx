@@ -6,13 +6,13 @@
  * optional AMap picker (the site's own browser key); the picker reports
  * key/whitelist problems accurately instead of pretending the map works.
  * Stored coordinates are GCJ-02 — exactly what the theme's AMap view
- * consumes, so no conversion happens anywhere.
+ * consumes. Only explicit WGS-84 imports require conversion.
  */
 import ContentImpactAction from '../ContentImpactAction';
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type Key } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type Key, type HTMLAttributes } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Alert, Button, Empty, type TableProps, type TableRef } from 'antd';
-import { RetryButton } from 'manager-ui/buttons';
+import { Alert, Button, Empty, Input, type TableProps, type TableRef } from 'antd';
+import { ReorderFeedback, ReorderHandle, RetryButton, useReorder } from 'manager-ui/buttons';
 import { TablePanel } from 'manager-ui/cards';
 import { AnchoredMenu, usePageHeader } from 'manager-ui/forms';
 import { PageLoading } from 'manager-ui/indicators';
@@ -32,10 +32,10 @@ import { Temporal } from '../../../lib/time/temporal';
 import { discardDraftOptions, useConfirmDialog } from '../../../lib/ui/confirmation';
 import { useFeedback } from '../../../lib/ui/feedback';
 import TravelEditor from './TravelEditor';
-import FootprintEditorDialog from './FootprintEditorDialog';
+import FootprintEditorDialog, { type FootprintFields as EntryFields } from './FootprintEditorDialog';
 
 type Entry = FootprintCity | FootprintPlace;
-type EntryFields = Pick<Entry, 'id' | 'name' | 'visitDate' | 'coordinates' | 'description'>;
+
 type Edit = {
 	record: Entry;
 	cityIndex: number;
@@ -84,6 +84,24 @@ function toTree(cities: FootprintCity[]): CityNode[] {
 	}));
 }
 
+function moved<T>(values: T[], from: number, to: number) {
+	if (from === to || !values[from] || !values[to]) return values;
+	const result = [...values];
+	result.splice(to, 0, ...result.splice(from, 1));
+	return result;
+}
+
+function searchTree(tree: CityNode[], needle: string) {
+	if (!needle) return tree;
+	const matches = ({ entry }: FootprintNode) => [entry.id, entry.name.zh, entry.name.en, entry.category, entry.description]
+		.some((value) => value?.toLowerCase().includes(needle));
+	return tree.flatMap((city) => {
+		if (matches(city)) return [city];
+		const children = city.children.filter(matches);
+		return children.length ? [{ ...city, children }] : [];
+	});
+}
+
 export default function FootprintsPage() {
 	const { siteId } = useParams<{ siteId: string }>();
 	const scope = useContentScope();
@@ -106,9 +124,25 @@ export default function FootprintsPage() {
 	const dirty = editor.isDirty();
 	const document = state.draft ?? state.baseline;
 	const cities = document?.cities ?? [];
-	const tree = useMemo(() => toTree(cities), [cities]);
+	const [search, setSearch] = useState('');
+	const [sorted, setSorted] = useState(false);
+	const needle = search.trim().toLowerCase();
+	const tree = useMemo(() => searchTree(toTree(cities), needle), [cities, needle]);
 	const editable = scope.canEdit ?? (site?.role === 'owner' || site?.role === 'editor');
-	const editBlocked = state.saving || state.conflict;
+	const editBlocked = state.saving || state.conflict || state.loading;
+	const canMove = !!editable && !editBlocked && !sorted && !needle;
+	const reorder = useReorder(canMove, (from, to, group) => {
+		if (!canMove) return;
+		editor.mutate((current) => {
+			if (group === 'cities') return { ...current, cities: moved(current.cities, from, to) };
+			const index = current.cities.findIndex((city) => cityKey(city) === group);
+			const city = current.cities[index];
+			if (!city?.places) return current;
+			return { ...current, cities: replaceAt(current.cities, index, {
+				...city, places: moved(city.places, from, to)
+			}) };
+		});
+	});
 	useUnsavedGuard(dirty || editDirty || state.saving);
 
 	const load = useCallback(async () => {
@@ -136,6 +170,9 @@ export default function FootprintsPage() {
 
 	useEffect(() => {
 		setSite(null);
+		setSearch('');
+		setSorted(false);
+		openedOnce.current = false;
 		setExpandedKeys([]);
 		setEdit(null);
 		setEditOpen(false);
@@ -163,7 +200,7 @@ export default function FootprintsPage() {
 
 	async function save() {
 		const { loading, saving } = editor.getSnapshot();
-		if (!target || saving || loading || !editor.isDirty()) return;
+		if (!target || !editable || state.conflict || saving || loading || !editor.isDirty()) return;
 		const snapshot = editor.beginSave();
 		if (!snapshot) return;
 		const request = epoch.current;
@@ -242,9 +279,17 @@ export default function FootprintsPage() {
 		});
 	}
 
-	function apply(fields: EntryFields) {
-		if (!edit || !editable) return;
+	async function apply(fields: EntryFields) {
+		if (!edit || !editable || editBlocked) return;
 		const { cityIndex, placeIndex, creating, record } = edit;
+		const siblings = record.type === 'city' ? cities : cities[cityIndex].places ?? [];
+		if (siblings.some((entry) => entry !== record && entry.name.zh.trim() === fields.name.zh.trim()
+			&& entry.coordinates.lng === fields.coordinates.lng && entry.coordinates.lat === fields.coordinates.lat)) {
+			const request = epoch.current;
+			if (!await confirmDialog({ title: t('footprints.similar'), content: t('footprints.similarHint') })
+				|| request !== epoch.current) return;
+		}
+		setSearch('');
 		if (creating) captureEdit();
 		editor.mutate(({ cities: current, ...rest }) => {
 			if (record.type === 'city') {
@@ -347,6 +392,15 @@ export default function FootprintsPage() {
 	}
 
 	const columns: NonNullable<TableProps<FootprintNode>['columns']> = [
+		...(editable ? [{
+			key: 'reorder', title: <span className="sr-only">{t('reorder.column')}</span>,
+			width: 84, fixed: 'start' as const, align: 'center' as const,
+			render: (_: unknown, node: FootprintNode) => {
+				const total = node.kind === 'city' ? cities.length : cities[node.cityIndex].places?.length ?? 0;
+				return canMove && total > 1 && <ReorderHandle reorder={reorder} name={entryName(node.entry)}
+					index={node.kind === 'city' ? node.cityIndex : node.placeIndex} total={total} />;
+			}
+		}] : []),
 		{
 			key: 'name-zh',
 			title: t('footprints.fieldNameZh'),
@@ -369,7 +423,17 @@ export default function FootprintsPage() {
 			title: t('footprints.visitDate'),
 			width: 132,
 			sorter: (a, b) => compareTableValues(a.entry.visitDate, b.entry.visitDate),
-			render: (_, node) => <time dateTime={entryDate(node.entry)}>{entryDate(node.entry)}</time>
+			render: (_, { entry }) => <>
+				<time dateTime={entryDate(entry)}>{entryDate(entry)}</time>
+				{!!entry.visits?.length && <details>
+					<summary>{t('footprints.visitCount', { count: entry.visits.length + 1 })}</summary>
+					{entry.visits.map((visit) => <div key={visit.date}>{visit.date} {visit.description}</div>)}
+				</details>}
+			</>
+		},
+		{
+			key: 'category', title: t('footprints.category'), width: 115,
+			render: (_, node) => text(node.entry.category)
 		},
 		{
 			key: 'coordinates',
@@ -397,6 +461,8 @@ export default function FootprintsPage() {
 
 	const actions = (
 		<div className="control-group">
+			{!!cities.length && <Input allowClear aria-label={t('footprints.search')} placeholder={t('footprints.search')}
+				value={search} onChange={(event) => setSearch(event.target.value)} />}
 			<ContentImpactAction target={target} resource="footprints" pendingChanges={dirty || editDirty || state.saving || state.conflict} />
 			{editable && document && (
 				<>
@@ -441,22 +507,25 @@ export default function FootprintsPage() {
 				<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('footprints.empty')} />
 			)}
 			{document && cities.length > 0 && (
-				<TablePanel className="footprints-table">
+				<TablePanel className="footprints-table" contentRef={reorder.listRef}>
 					<DataTable<FootprintNode>
 						tableRef={tableRef}
 						scrollLabel={t('nav.footprints')}
 						rowKey={(node) => node.key}
 						dataSource={tree}
 						columns={columns}
-						scroll={{ x: 860 }}
+						scroll={{ x: 1060 }}
+						onChange={(_, __, sorter) => setSorted((Array.isArray(sorter) ? sorter : [sorter]).some((item) => !!item.order))}
 						pagination={false}
 						expandable={{
-							expandedRowKeys: expandedKeys,
+							expandedRowKeys: needle ? tree.map((node) => node.key) : expandedKeys,
 							onExpandedRowsChange: (keys) => setExpandedKeys([...keys]),
 							indentSize: 20
 						}}
-						rowClassName={(node) => (node.kind === 'city' ? 'footprint-city-row' : 'footprint-place-row')}
+						rowClassName={(node) => 'reorder-item ' + (node.kind === 'city' ? 'footprint-city-row' : 'footprint-place-row')}
+						onRow={(node) => ({ 'data-reorder-group': node.kind === 'city' ? 'cities' : cityKey(cities[node.cityIndex]) } as HTMLAttributes<HTMLElement>)}
 					/>
+					<ReorderFeedback reorder={reorder} />
 				</TablePanel>
 			)}
 			{edit && <FootprintEditorDialog

@@ -3,11 +3,17 @@ import { Button, Form, Input, InputNumber, Modal } from 'antd';
 import AMapFrame from '../../../components/AMapFrame';
 import { ContentMapKey } from '../../../components/ContentScopeProvider';
 import { surfaceEasing, surfaceFrame } from '../../../lib/ui/anchorMotion';
+import { validCalendarDate } from '../../../lib/time/index';
 import Icon from '../../../components/icons/Icon';
 import { t } from '../../../lib/i18n/index';
 import type { FootprintCity, FootprintPlace } from '../../../lib/api/management';
 
-type FootprintFields = Pick<FootprintCity | FootprintPlace, 'id' | 'name' | 'visitDate' | 'coordinates' | 'description'>;
+export type FootprintFields = Pick<FootprintCity | FootprintPlace, 'id' | 'name' | 'visitDate' | 'coordinates' | 'description' | 'category' | 'visits'>;
+
+function dateRule(_: unknown, value: string) {
+	const date = String(value ?? '').replace(/^(\d{4})(\d{2})(\d{2})$/, '$1-$2-$3');
+	return validCalendarDate(date) ? Promise.resolve() : Promise.reject(new Error(t('footprints.dateInvalid')));
+}
 
 export default function FootprintEditorDialog({
 	open,
@@ -115,7 +121,7 @@ export default function FootprintEditorDialog({
 				scrollToFirstError={{ focus: true }}
 				validateTrigger="onBlur"
 				onValuesChange={() => onDirty(true)}
-				onFinish={onApply}
+				onFinish={(fields) => onApply({ ...fields, visits: fields.visits ?? [] })}
 			>
 				<div className="footprint-fields">
 					<Form.Item name={['name', 'zh']} label={t('footprints.fieldNameZh')} rules={[{ required: true, whitespace: true }]}>
@@ -124,7 +130,7 @@ export default function FootprintEditorDialog({
 					<Form.Item name={['name', 'en']} label={t('footprints.fieldNameEn')} rules={[{ required: true, whitespace: true }]}>
 						<Input />
 					</Form.Item>
-					<Form.Item name="visitDate" label={t('footprints.fieldDate')} rules={[{ required: true, pattern: /^\d{8}$/, message: t('footprints.dateInvalid') }]}>
+					<Form.Item name="visitDate" label={t('footprints.fieldDate')} rules={[{ required: true, validator: dateRule }]}>
 						<Input inputMode="numeric" maxLength={8} />
 					</Form.Item>
 					<Form.Item name="id" label={t('footprints.fieldId')} rules={[
@@ -174,6 +180,31 @@ export default function FootprintEditorDialog({
 						)}</ContentMapKey>
 					</section>
 				)}
+				<Form.Item name="category" label={t('footprints.category')} className="footprint-description">
+					<Input />
+				</Form.Item>
+				<Form.List name="visits" rules={[{
+					validator: async (_, values: FootprintFields['visits']) => {
+						const dates = [form.getFieldValue('visitDate'), ...(values ?? []).map((visit) => visit?.date)];
+						if (dates.length !== new Set(dates).size) throw new Error(t('footprints.duplicateVisit'));
+					}
+				}]}>
+					{(visits, { add, remove }, { errors }) => <>
+						{visits.map(({ key, name }) => (
+							<div className="footprint-fields" key={key}>
+								<Form.Item name={[name, 'date']} label={t('footprints.returnDate')} rules={[{ required: true, validator: dateRule }]}>
+									<Input inputMode="numeric" maxLength={8} />
+								</Form.Item>
+								<Form.Item name={[name, 'description']} label={t('footprints.description')}>
+									<Input />
+								</Form.Item>
+								<Button type="text" danger onClick={() => remove(name)}>{t('footprints.removeVisit')}</Button>
+							</div>
+						))}
+						<Form.ErrorList errors={errors} />
+						<Button onClick={() => add({ date: '' })}>{t('footprints.addVisit')}</Button>
+					</>}
+				</Form.List>
 				<Form.Item name="description" label={t('footprints.description')} className="footprint-description">
 					<Input.TextArea rows={3} classNames={{ textarea: 'auto-grow-field' }} />
 				</Form.Item>
