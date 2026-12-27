@@ -26,6 +26,8 @@ export default function FootprintTransfer({ current, disabled, onDirty, onClose,
 	const preview = useMemo(() => datum && rows.length ? previewLocations(current, rows, datum) : null, [current, rows, datum]);
 	const owners = new Map(current.cities.map((city) => [city.id, city.name.zh]));
 	for (const row of rows) if (row.type === 'city' && row.id) owners.set(row.id, row.name.zh);
+	const parentOptions = [...owners].map(([value, name]) => ({ value, label: name + ' · ' + value }));
+	const parentRows = new Set(rows.map((row) => row.parentRow));
 	const stats = { added: 0, updated: 0, skipped: 0, conflict: 0 };
 	for (const change of preview?.changes ?? []) stats[change.status]++;
 	const blocked = disabled || busy || !preview || preview.tooLarge || !!stats.conflict || !(stats.added + stats.updated);
@@ -39,7 +41,11 @@ export default function FootprintTransfer({ current, disabled, onDirty, onClose,
 		onDirty(false);
 		try {
 			if (source.size > maxFileBytes) throw new Error('Input exceeds the server limit');
-			const data = parseLocations(await source.text());
+			const text = await source.text();
+			// A navigation or loss of edit access unmounts the file input. Never
+			// mark the next scope dirty on an old file-read callback.
+			if (!file.current) return;
+			const data = parseLocations(text);
 			if (!data.length) throw new Error('Empty file');
 			setRows(data);
 			onDirty(true);
@@ -102,12 +108,12 @@ export default function FootprintTransfer({ current, disabled, onDirty, onClose,
 							value={row.name[lang]} onChange={(e) => update(row.index, { name: { ...row.name, [lang]: e.target.value } })} />) },
 					{ key: 'type', title: t('footprints.kind'), width: 185, render: (_, row) => <>
 						<Select style={{ width: '100%' }} aria-label={t('footprints.kind')} value={row.type}
-							disabled={row.parentRow != null || rows.some((child) => child.parentRow === row.index)}
+							disabled={row.parentRow != null || parentRows.has(row.index)}
 							options={(['city','spot'] as const).map((value) => ({ value, label: t(`footprints.${value}`) }))}
 							onChange={(type) => update(row.index, { type })} />
 						{row.type === 'spot' && <Select style={{ width: '100%' }} placeholder={t('footprints.parent')} aria-label={t('footprints.parent')}
 							value={row.parentRow == null ? row.parent || undefined : rows[row.parentRow].id || undefined}
-							disabled={row.parentRow != null} options={[...owners].map(([value, name]) => ({ value, label: name + ' · ' + value }))}
+							disabled={row.parentRow != null} options={parentOptions}
 							onChange={(parent) => update(row.index, { parent })} />}
 					</> },
 					{ key: 'date', title: t('footprints.visitDate'), width: 165, render: (_, row) => <>
