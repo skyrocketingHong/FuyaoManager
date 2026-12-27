@@ -43,6 +43,10 @@ function category(el: HTMLElement): Kind {
 }
 
 function reveal(el: HTMLElement, kind: Kind, index: number, reduce: boolean, reverse = false, replay = false, inserted = false, t = motion(kind)) {
+  if (el.closest("[data-ui-skin]")?.hasAttribute("data-ui-reduced-motion")) {
+    stop(el);
+    return;
+  }
   const { duration, easing } = timing(kind, t);
   const delay = reduce ? 0 : kind === "list" ? stagger(index, t) + (inserted ? duration * .38 : 0) : kind === "toolbar" ? 0 : t.stagger * t.speed;
   const previous = !replay && moving.get(el)?.length ? getComputedStyle(el) : undefined;

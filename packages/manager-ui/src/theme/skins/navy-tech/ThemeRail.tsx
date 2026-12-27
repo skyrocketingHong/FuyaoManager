@@ -1,5 +1,3 @@
-import { theme } from "antd";
-
 // Adapted from DataV-React Decoration5 (DataV-Team, MIT). Keep the license in compiled host assets.
 const notice = `The MIT License (MIT)
 
@@ -25,8 +23,6 @@ THE SOFTWARE.`;
 const circuit = "0,2 180,2 200,4 250,4 270,6 720,6 750,4 800,4 820,2 1000,2";
 
 export function ThemeRail() {
-  const { token } = theme.useToken();
-  if (!("managerSkin" in token) || token.managerSkin !== "navy-tech") return null;
   return <svg className="theme-rail" viewBox="0 0 1000 10" preserveAspectRatio="none" fill="none"
     aria-hidden="true" focusable="false" stroke="currentColor">
     <metadata>{notice}</metadata>

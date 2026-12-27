@@ -1,4 +1,3 @@
-import { theme } from "antd";
 import { memo, useEffect, useRef } from "react";
 
 // Four interleaved point clouds. Each group moves as one layer, independently
@@ -13,12 +12,10 @@ const circuit = "M-10 148H130l38 38h96l56 56h150m-90 0 28-28h84M1260 506h-208l-6
 
 // Mounted only by full-page hosts. Never install an ambient renderer in cards.
 export const TechnologyBackdrop = memo(function TechnologyBackdrop() {
-  const { token } = theme.useToken();
-  const active = "managerSkin" in token && token.managerSkin === "navy-tech";
   const field = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const node = field.current;
-    if (!active || !node) return;
+    if (!node) return;
     const root = node.closest<HTMLElement>("[data-ui-skin]") ?? document.documentElement;
     const shell = node.parentElement!;
     const sync = () => {
@@ -48,8 +45,7 @@ export const TechnologyBackdrop = memo(function TechnologyBackdrop() {
       document.removeEventListener("visibilitychange", sync);
       root.removeAttribute("data-tech-idle");
     };
-  }, [active]);
-  if (!active) return null;
+  }, []);
   return <div ref={field} className="tech-backdrop" aria-hidden="true">
     <svg viewBox="0 0 1200 700" preserveAspectRatio="xMidYMid slice" focusable="false" fill="currentColor">
       {clouds.map((points, i) => <g key={i} className="tech-dots">{points}</g>)}

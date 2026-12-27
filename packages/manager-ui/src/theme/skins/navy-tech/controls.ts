@@ -1,3 +1,4 @@
+import type { ControlFamily } from "../../families";
 import { theme, type ThemeConfig } from "antd";
 import type { PlatformThemeVariables } from "../../appearance";
 
@@ -9,14 +10,8 @@ export function techControls(v: PlatformThemeVariables): ThemeConfig {
   const fill = v["--primary-fill"], hover = v["--primary-fill-hover"], border = v["--primary-border"];
   const choice = { colorPrimary: fill, colorPrimaryHover: hover, colorPrimaryBorder: border };
   const overlay = { colorBgElevated: v["--surface-elevated"], colorBorderSecondary: edge };
-  return {
-    // Preserve explicit foregrounds after Ant's seed-to-dark palette transform.
-    algorithm: [theme.darkAlgorithm, (seed, mapped) => ({
-      ...(mapped ?? theme.darkAlgorithm(seed)), managerSkin: "navy-tech",
-      colorPrimary: v["--primary-fill"], colorLink: v["--primary"], colorInfo: v["--status-info"],
-      colorSuccess: v["--good"], colorError: v["--danger"], colorWarning: v["--warning"],
-    })],
-    components: {
+  const families = {
+    Input: {
       Input: { ...field, activeBg: canvas, addonBg: high },
       InputNumber: { ...field, activeBg: canvas, handleBg: high, handleHoverColor: accent, handleBorderColor: edge },
       Checkbox: choice,
@@ -35,23 +30,46 @@ export function techControls(v: PlatformThemeVariables): ThemeConfig {
       ColorPicker: overlay,
       Upload: { actionsColor: accent },
       Form: { labelColor: v["--foreground"], labelRequiredMarkColor: v["--danger"] },
+      Switch: { colorPrimary: v["--primary-fill"], colorPrimaryHover: v["--primary-fill-hover"] },
+    },
+    Navigation: {
       Pagination: { itemActiveBg: selected, itemActiveColor: accent, itemActiveColorHover: accent, itemBg: canvas },
       Breadcrumb: { lastItemColor: v["--foreground"], linkHoverColor: accent },
       Steps: { ...choice, navArrowColor: border },
+      Segmented: { trackBg: v["--canvas"], itemSelectedBg: v["--accent"], itemSelectedColor: accent },
+      Tabs: { inkBarColor: accent, itemSelectedColor: accent, itemHoverColor: accent },
+    },
+    Data: {
       Timeline: { dotBg: canvas, tailColor: edge },
-      Collapse: { headerBg: high, contentBg: v["--card"] },
       Descriptions: { labelBg: high, labelColor: v["--muted-foreground"], contentColor: v["--foreground"] },
+      Table: { headerColor: v["--foreground"], headerSplitColor: edge, rowHoverBg: v["--surface-high"], rowSelectedBg: v["--accent"], rowSelectedHoverBg: v["--muted"] },
+    },
+    Surface: {
+      Collapse: { headerBg: high, contentBg: v["--card"] },
+    },
+    Overlay: {
       Drawer: overlay, Modal: overlay, Dropdown: overlay, Popover: overlay, Popconfirm: overlay,
       Tooltip: { colorBgSpotlight: high, colorTextLightSolid: v["--foreground"] },
+    },
+    Feedback: {
       Message: { contentBg: v["--surface-elevated"] }, Notification: overlay,
       Skeleton: { gradientFromColor: canvas, gradientToColor: v["--muted"] },
       Spin: { colorPrimary: accent }, Empty: { colorTextDescription: v["--muted-foreground"] },
-      Segmented: { trackBg: v["--canvas"], itemSelectedBg: v["--accent"], itemSelectedColor: accent },
-      Tabs: { inkBarColor: accent, itemSelectedColor: accent, itemHoverColor: accent },
-      Switch: { colorPrimary: v["--primary-fill"], colorPrimaryHover: v["--primary-fill-hover"] },
+    },
+    Instrument: {
       Progress: { defaultColor: accent, remainingColor: v["--canvas"] },
-      Table: { headerColor: v["--foreground"], headerSplitColor: edge, rowHoverBg: v["--surface-high"], rowSelectedBg: v["--accent"], rowSelectedHoverBg: v["--muted"] },
+    },
+    Action: {
       Button: { primaryShadow: "inset 0 0 0 1px " + v["--primary-border"] },
     },
+  } satisfies Partial<Record<ControlFamily, ThemeConfig["components"]>>;
+  return {
+    // Preserve explicit foregrounds after Ant's seed-to-dark palette transform.
+    algorithm: [theme.darkAlgorithm, (seed, mapped) => ({
+      ...(mapped ?? theme.darkAlgorithm(seed)), managerSkin: "navy-tech",
+      colorPrimary: v["--primary-fill"], colorLink: v["--primary"], colorInfo: v["--status-info"],
+      colorSuccess: v["--good"], colorError: v["--danger"], colorWarning: v["--warning"],
+    })],
+    components: Object.assign({}, ...Object.values(families)),
   };
 }

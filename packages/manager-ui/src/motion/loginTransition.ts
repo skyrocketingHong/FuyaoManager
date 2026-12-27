@@ -36,7 +36,8 @@ export function createLoginTransition(engine: Engine, source: string, destinatio
   function capture({ button, pointer }: Trigger, skipReduced: boolean) {
     const root = button?.closest<HTMLElement>(source);
     if (!button || !root || document.hidden || !window.innerWidth || !window.innerHeight) return;
-    const reducedMotion = Boolean(button.closest("[data-motion-paused], [data-ui-reduced-motion]")) || Boolean(window.matchMedia?.(preference).matches);
+    const reducedMotion = Boolean(root.hasAttribute("data-motion-paused") ||
+      button.closest("[data-ui-skin]")?.hasAttribute("data-ui-reduced-motion")) || Boolean(window.matchMedia?.(preference).matches);
     if (reducedMotion && skipReduced) return;
     const viewportWidth = window.innerWidth, viewportHeight = window.innerHeight;
     const origin = resolveLoginWaveOrigin(button.getBoundingClientRect(), pointer, performance.now(), viewportWidth, viewportHeight);

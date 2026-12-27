@@ -22,7 +22,7 @@ export function SkinPicker({ value = "standard", onChange, accent, onAccentChang
     onChange={skin => onChange(skin, skinDefinition(skin).defaultAccent)}
     options={platformSkins.map(skin => {
       const option = skinDefinition(skin);
-      const v = platformThemeVariables(option.fixedMode ?? "light", option.id === value ? color : undefined, skin);
+      const v = platformThemeVariables(option.fixedMode ?? "light", option.id === value && option.accents ? color : undefined, skin);
       return { value: skin, label: <span className="skin-option" data-preview={skin}>
         <svg viewBox="0 0 110 54" width="110" height="54" aria-hidden="true" focusable="false">
           <rect width="110" height="54" rx="6" fill={v["--background"]} />

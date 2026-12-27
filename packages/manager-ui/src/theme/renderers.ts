@@ -1,3 +1,6 @@
+import type { ComponentType } from "react";
+import { ThemeRail } from "./skins/navy-tech/ThemeRail";
+import { TechnologyBackdrop } from "./skins/navy-tech/TechnologyBackdrop";
 import type { GlobalToken, ThemeConfig } from "antd";
 import type { PlatformThemeVariables } from "./appearance";
 import { skinDefinition, type PlatformSkin } from "./skins";
@@ -7,6 +10,7 @@ import { trackEdges } from "./skins/navy-tech/edges";
 
 type Renderer = {
   controls?: (variables: PlatformThemeVariables) => ThemeConfig;
+  presentation?: { Rail: ComponentType; Backdrop: ComponentType };
   trackEdges?: (root: HTMLElement) => void | (() => void);
   chart?: {
     series: (primary: string) => string[];
@@ -21,6 +25,7 @@ const renderers: Record<PlatformSkin, Renderer> = {
   standard: {},
   "navy-tech": {
     controls: techControls, trackEdges,
+    presentation: { Rail: ThemeRail, Backdrop: TechnologyBackdrop },
     chart: { series: techSeries, theme: techChart, enter: techChartEnter, fill: techFill, marks: chartMarks },
   },
 };
