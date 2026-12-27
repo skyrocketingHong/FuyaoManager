@@ -9,7 +9,7 @@
  * consumes. Only explicit WGS-84 imports require conversion.
  */
 import ContentImpactAction from '../ContentImpactAction';
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type Key, type HTMLAttributes } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type Key, type HTMLAttributes } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Alert, Button, Empty, Input, type TableProps, type TableRef } from 'antd';
 import { ReorderFeedback, ReorderHandle, RetryButton, useReorder } from 'manager-ui/buttons';
@@ -33,6 +33,8 @@ import { discardDraftOptions, useConfirmDialog } from '../../../lib/ui/confirmat
 import { useFeedback } from '../../../lib/ui/feedback';
 import TravelEditor from './TravelEditor';
 import FootprintEditorDialog, { type FootprintFields as EntryFields } from './FootprintEditorDialog';
+
+const FootprintTransfer = lazy(() => import('./FootprintTransfer'));
 
 type Entry = FootprintCity | FootprintPlace;
 
@@ -115,6 +117,7 @@ export default function FootprintsPage() {
 	const [expandedKeys, setExpandedKeys] = useState<Key[]>([]);
 	const [edit, setEdit] = useState<Edit | null>(null);
 	const [editOpen, setEditOpen] = useState(false);
+	const [exchange, setExchange] = useState(false);
 	const [editDirty, setEditDirty] = useState(false);
 	const epoch = useRef(0);
 	const tableRef = useRef<TableRef>(null);
@@ -170,6 +173,7 @@ export default function FootprintsPage() {
 
 	useEffect(() => {
 		setSite(null);
+		setExchange(false);
 		setSearch('');
 		setSorted(false);
 		openedOnce.current = false;
@@ -466,6 +470,7 @@ export default function FootprintsPage() {
 			<ContentImpactAction target={target} resource="footprints" pendingChanges={dirty || editDirty || state.saving || state.conflict} />
 			{editable && document && (
 				<>
+					<Button disabled={editBlocked} onClick={() => setExchange(true)}>{t('footprints.io')}</Button>
 					{target && <TravelEditor key={scope.key} target={target} cities={cities}
 						trips={document.trips ?? []} disabled={editBlocked}
 						onChange={(trips) => editor.mutate((current) => ({...current, trips}))} />}
@@ -528,6 +533,18 @@ export default function FootprintsPage() {
 					<ReorderFeedback reorder={reorder} />
 				</TablePanel>
 			)}
+			{exchange && editable && document && <Suspense fallback={<PageLoading spec="section" />}>
+				<FootprintTransfer key={scope.key} current={document} disabled={editBlocked} onDirty={setEditDirty}
+					onClose={() => { setExchange(false); setEditDirty(false); }}
+					onApply={(draft) => {
+						if (editBlocked || !editable) return;
+						setSearch('');
+						editor.setDraft(draft);
+						setExpandedKeys(draft.cities.map(cityKey));
+						setExchange(false);
+						setEditDirty(false);
+					}} />
+			</Suspense>}
 			{edit && <FootprintEditorDialog
 				open={editOpen}
 				record={edit.record}
