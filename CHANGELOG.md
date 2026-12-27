@@ -7,6 +7,18 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the
 product uses the `Y.M.P` version scheme. API and theme-contract versions
 are maintained separately.
 
+## 27.2.3 (2026-12-28)
+
+### Added
+
+- Edit Fuyao Homepage glass settings under Deployments → Theme. Preview a draft locally, compare it with the original and build a full-site preview. Older themes retain their existing editors.
+- Upload photos in batches, edit visibility and check upload receipts. Import places, record trips and repeat visits, and link photos and posts. Site owners can manage contribution channels.
+- Browse the private challenge calendar by month, date and rule.
+
+### Fixed
+
+- Exclude private trip references and album information from frozen builds. Prevent stale reads from overwriting drafts when the content source changes.
+
 ## 27.2.2 (2026-12-27)
 
 - Fix style leakage between nested skins and their popups. Keep input focus, selection and mounted content when changing skins or motion levels.
