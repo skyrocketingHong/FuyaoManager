@@ -51,6 +51,22 @@ Only site.yaml, content.yaml, favicon and the posts/data/albums/images/wp-conten
 
 Program release directories, platform data, website releases and root-sealed serving trees have different lifecycles. Retain database/configuration backups and the previous serving configuration during migration. Existing public-data and legacy services can continue independently; website edits use the new platform authority after publication.
 
-## The album list
+## Albums and publication privacy
 
-The album page has one view, the list. Each row shows the thumbnail with the title and the photo's ID (the file name the indexer gave it), the date taken, the camera, the settings (aperture, shutter, ISO, focal length with its 35mm equivalent) and the position in degrees, minutes and seconds; the photo dialog lists the lens, altitude and the rest. Photos with a position are plotted on a map above the list, converted from WGS-84 to GCJ-02, and a marker opens its photo. The EXIF is read by the theme's album indexer in the media task and written to the year metadata; the console only reads those fields.
+Drop or select JPEG, PNG or WebP files up to 40 MiB each. The queue sends two at a time and checks the name, size and modification time for duplicates. Processing continues after the server accepts a file. Reloading the tab checks receipts for the current account and library. Files are not persisted in the browser. Reselect files that never reached the server. Retry indexing for stored files, or rebuild the index and thumbnails if derivatives are missing.
+
+The manager indexes camera settings and WGS-84 coordinates. The map converts positions to GCJ-02 for display. Filter by month, camera, lens and place name, then select photos to edit descriptions, location labels or visibility together. Apply changes and save the draft. Publishing is separate. Clear filters and column sorting before dragging photos into a different order.
+
+New uploads hide location by default. You can share only a place name, include precise coordinates or exclude a photo from future builds. A build processes these images in its private copy, removing EXIF, XMP and IPTC while preserving approved capture fields, orientation and color profiles. JPEG copies use high-quality re-encoding. Convert multi-frame, high bit depth or unsupported formats to conventional still images first. Originals, legacy photos without a new policy and previous releases stay unchanged. Review text in the image itself and in captions for private details.
+
+## Places and trips
+
+Manage cities, places, categories and return visits in the location editor. For legacy `locations.json` or `footprints.yaml`, select the coordinate system, supply missing names and parent cities, resolve conflicts and review the preview. Apply changes and save. Exports include portable location fields only, excluding private identities and trip references. Import and export use [yaml 2.9.1](../frontend/public/licenses/yaml.txt) (ISC).
+
+Save new places before opening Trips. Enter both names and dates, add stops in order, filter photos by UTC capture date, set their order and cover, and link articles that are not drafts. New trips start private. To include one in a future build, select the visibility option, apply and save. Removing a trip leaves the linked content intact. Each build resolves available records in its chosen libraries. Check broken links after a source change.
+
+## Contributions and challenge calendars
+
+Only the site owner can view and edit contribution channels in site settings. Enable, reorder and save channels before building a preview. Disabled channels, internal IDs and unrecognized management fields stay out of newly built sites. The console neither processes payments nor confirms receipt.
+
+Administrators can select an enabled Apple Watch Challenge Radar feed in companion services, then switch between list and calendar views. Filter by name, date, status and the regions or workout IDs identified in the file. The preview retains the six-file ICS allowlist and adds no public page or file permissions.

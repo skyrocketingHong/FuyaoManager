@@ -27,6 +27,8 @@ Themes are external projects connected through versioned contracts. The first th
 ## Features
 
 - **Shared platform content and per-site workspaces**: Manage blogs, albums, travel footprints, and friend links in a shared platform library or keep separate content per site. Blog posts support Markdown preview, generated tables of contents, categories, tags, and managed media; albums extract EXIF metadata and generate thumbnails automatically.
+- **Photo privacy and trips**. Upload several photos, choose what location information to publish and link saved places to photos and articles. Site owners manage contribution channels in site settings. See [content workspaces](docs/CONTENT_WORKSPACES.md).
+- **Private challenge calendar**. Administrators can search existing Apple Watch Challenge Radar feeds and browse each month in the console. This view adds no public route.
 - **External theme registry and isolated builds**: Register local themes from the server or install trusted GitHub theme repositories from the console. Each build freezes a snapshot of the selected content and runs inside a task-private copy without modifying the registered theme source.
 - **Private previews, publishing, and rollback**: Spin up a temporary token-gated preview for any completed build before going live. Releases are immutable and switched atomically; you can roll back to previous releases or clean up unneeded build outputs at any time.
 - **Managed Caddy routing and site takeover**: Render and apply Caddy configuration from platform state to control public or private site access. Existing static sites on the server can be brought under management while keeping their routing rules, with optional daily Cloudflare traffic snapshots.
