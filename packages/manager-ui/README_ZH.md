@@ -28,6 +28,8 @@
 
 在操作栏上方单独放置 `manager-ui/operationbar` 的 `<PlatformMasthead title={name} />`。展示屏使用 `variant="display"`。标题以所在容器为基准居中，侧翼优先缩短。可用 `--platform-title-height` 设置最小行高，宿主将实测的标题和操作栏总高度写入 `--topbar-region-height`，为正文和胶囊详情留出空间。
 
+传入可选的 `start`、`end` 和双行文字 `caption={[date, lunar]}` 后，标题两侧等宽。两端通过 `--masthead-content-height` 取得与标题一致的内容高度。容器宽度不超过 900px 时起始端应使用紧凑图标，800px 时隐藏双行文字，560px 时收起末端。
+
 操作栏的 `StatusCapsule` 和 `StatusPopover` 共享圆端轮廓和面板接缝。组合胶囊内联按钮、选择器、滑条及活动文字分别使用 `ui-capsule-action`、`ui-capsule-choice`、`ui-capsule-range` 和 `ui-capsule-live`。静态保留进度弧线，轻量保留短反馈，标准增加追光和扫光，增强增加端部呼吸。右上角暂停只控制季节、节日和节气装饰。
 
 ## 统一控件

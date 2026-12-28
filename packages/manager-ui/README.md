@@ -28,6 +28,8 @@ Mount `TechnologyBackdrop` from `manager-ui/theme` once in the shell. `LoginSurf
 
 Place `<PlatformMasthead title={name} />` from `manager-ui/operationbar` in a separate row above the toolbar. Use `variant="display"` on presentation screens. The title stays centered as its decorative wings narrow first. Set the minimum row height with `--platform-title-height` and supply the measured height of both rows through `--topbar-region-height` for workspace and popover clearance.
 
+Pass optional `start`, `end` and a two-line `caption={[date, lunar]}` for symmetric side tracks. Size their contents with `--masthead-content-height`. Use a compact start icon at container widths up to 900px. The caption hides at 800px and the end slot at 560px.
+
 Toolbar `StatusCapsule` and `StatusPopover` share rounded ends and continuous panel joints. Use `ui-capsule-action`, `ui-capsule-choice`, `ui-capsule-range` and `ui-capsule-live` for inline buttons, selectors, ranges and activity text. Static retains the measured progress arc. Subtle adds short feedback, Standard adds progress tracing and hover light, and Enhanced adds a slow end-cap glow. The top-right pause control affects seasonal and holiday decorations only.
 
 ## Shared controls

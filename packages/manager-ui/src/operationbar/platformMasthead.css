@@ -1,6 +1,7 @@
 /* Put appearance values on each skin scope so embedded previews can differ from the host. */
 [data-ui-skin] {
   --masthead-height: 44px;
+  --masthead-standard-content: 28px;
   --masthead-type: clamp(1.25rem, 1rem + .62cqi, 1.625rem);
   --masthead-space: .035em;
   --masthead-wing-length: 12rem;
@@ -110,4 +111,88 @@
     &:not([data-tech-economy]) .masthead-return { animation: var(--masthead-return, none); }
   }
   }
+}
+
+/* Both tracks reserve the same space, so neither the clock nor a longer date moves the title. */
+.platform-masthead .platform-masthead-content[data-aligned] {
+  --masthead-content-height: var(--masthead-standard-content, 28px);
+  --masthead-side: calc(8.25 * var(--masthead-content-height));
+  display: grid;
+  grid-template-columns: var(--masthead-side) minmax(0, 1fr) var(--masthead-side);
+  padding-inline: 12px;
+}
+.platform-masthead[data-variant="display"] .platform-masthead-content[data-aligned] {
+  --masthead-content-height: 40px;
+}
+.masthead-start, .masthead-center, .masthead-end {
+  display: flex;
+  align-items: center;
+  min-inline-size: 0;
+}
+.masthead-start { gap: 12px; }
+.masthead-end { justify-content: end; }
+.masthead-center { justify-content: center; }
+.masthead-center .platform-masthead-title {
+  font-size: var(--masthead-content-height);
+  line-height: var(--masthead-content-height);
+  padding: 4px clamp(4px, 1.5cqi, 24px);
+}
+.masthead-center [data-ink] {
+  position: relative;
+  top: var(--ink-offset, 0px);
+  font-size: calc(var(--masthead-content-height) * var(--ink-scale, 1));
+  vertical-align: top;
+}
+.masthead-caption {
+  display: grid;
+  height: var(--masthead-content-height);
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  min-inline-size: 0;
+  white-space: nowrap;
+  color: var(--foreground);
+  font-variant-numeric: tabular-nums;
+}
+.masthead-caption [data-ink] {
+  position: relative;
+  line-height: calc(var(--masthead-content-height) / 2);
+  font-size: calc(var(--masthead-content-height) / 2);
+  font-weight: 600;
+}
+.masthead-caption [data-ink="top"] { top: calc(var(--ink-offset, .46em) - var(--masthead-content-height) / 4); }
+.masthead-caption [data-ink="bottom"] {
+  top: calc(var(--ink-offset, -.46em) + var(--masthead-content-height) / 4);
+  font-size: max(12px, calc(var(--masthead-content-height) * .43));
+  font-weight: 400;
+  color: var(--muted-foreground);
+}
+@container masthead (max-width: 1320px) {
+  .masthead-start { gap: 8px; }
+  .masthead-center .platform-masthead-title { padding-inline: 6px; }
+  .platform-masthead[data-variant="display"] .platform-masthead-content[data-aligned] {
+    --masthead-content-height: 32px;
+    --masthead-height: 52px;
+  }
+}
+@container masthead (max-width: 1100px) {
+  .platform-masthead[data-variant] .platform-masthead-content[data-aligned] {
+    --masthead-content-height: 26px;
+    --masthead-height: 36px;
+    --masthead-space: .02em;
+  }
+}
+@media (max-height: 640px) {
+  .platform-masthead[data-variant] .platform-masthead-content[data-aligned] {
+    --masthead-content-height: 26px;
+    --masthead-height: 36px;
+  }
+}
+@container masthead (max-width: 900px) {
+  .platform-masthead .platform-masthead-content[data-aligned] { --masthead-side: calc(6 * var(--masthead-content-height)); }
+}
+@container masthead (max-width: 800px) {
+  .masthead-caption { display: none; }
+}
+@container masthead (max-width: 560px) {
+  .platform-masthead .platform-masthead-content[data-aligned] { --masthead-side: 44px; }
+  .masthead-end { display: none; }
 }

@@ -95,3 +95,6 @@
 }
 /* Ant Design's click wave inserts a holder before the label. */
 .sidebar-version--compact .version-capsule > span:not(.version-text) { display: none; }
+
+/* Preserve round ends and fit the two-line version in a 44px rail button. */
+.sidebar-panel[data-compact] .sidebar-version .version-capsule { padding-inline: 2px; }

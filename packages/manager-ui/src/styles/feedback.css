@@ -63,3 +63,4 @@
   /* 低于 antd 弹层基线（1000），避免遮挡下拉与弹窗 */
   z-index: 990;
 }
+.sidebar-panel[data-compact] .edition-badge { padding-inline: 2px; }

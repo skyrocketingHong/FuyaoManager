@@ -147,6 +147,15 @@ it("preserves the complete accessible platform name for normal and display masth
 	view.rerender(<root.PlatformMasthead variant="display" title={longTitle} />);
 	expect(view.getByText(longTitle).title).toBe(longTitle);
 	expect(view.container.querySelector('[data-variant="display"]')).not.toBeNull();
+	expect(view.container.querySelector("[data-aligned]")).toBeNull();
+	view.rerender(<root.PlatformMasthead title={title} start={<a href="/">Brand</a>}
+		caption={["December 28", "Monday"]} end={<time>14:32:56</time>} />);
+	expect(view.container.textContent).toBe("BrandDecember 28Monday" + title + "14:32:56");
+	const brand = view.getByRole("link");
+	view.rerender(<root.PlatformMasthead title={title} start={<a href="/">Brand</a>}
+		caption={["December 29", "Tuesday"]} end={<time>00:00:00</time>} />);
+	expect(view.getByRole("link")).toBe(brand);
+	expect(view.getByText("Tuesday")).toBeTruthy();
 	view.unmount();
 });
 

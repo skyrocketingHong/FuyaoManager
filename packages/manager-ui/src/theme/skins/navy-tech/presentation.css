@@ -31,6 +31,7 @@
 @media screen and (forced-colors: none) {
   :is(:root, .ui-skin-scope)[data-ui-skin="navy-tech"] {
     --masthead-height: 52px;
+    --masthead-standard-content: 32px;
     --masthead-type: clamp(1.375rem, 1rem + .95cqi, 2rem);
     --masthead-space: .085em;
     --masthead-wing-length: 42rem;
