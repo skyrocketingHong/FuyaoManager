@@ -34,6 +34,7 @@
 }
 .ui-overlay-heading {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   padding: 6px 10px;
@@ -43,11 +44,9 @@
   flex: none;
 }
 .ui-overlay-heading > strong {
-  flex: 1;
+  flex: 1 1 min-content;
   min-inline-size: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 .ui-overlay-heading > .ant-btn { color: inherit; flex: none; }
 .ui-overlay-content { overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }

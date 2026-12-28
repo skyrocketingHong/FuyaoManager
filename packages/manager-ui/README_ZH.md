@@ -146,3 +146,4 @@ npm run pack    # 干净构建并生成 dist/manager-ui-<版本>.tgz
 从 `manager-ui/theme` 引入 `PlatformTheme`、`SkinScope`、`platformThemeVariables` 和 `skinDefinition`。每个文档由一个 PlatformTheme 管理。并排预览或独立展示使用 `<SkinScope mode="light" variables={platformThemeVariables("light", accent, skin, null, effects)}>…</SkinScope>`。局部弹层跟随触发器，作用域不写入个人偏好。设置页根据待编辑皮肤的 fixedMode、accents 和 effects 展示选项。
 
 控件保留原有交互、键盘、焦点与回执语义。颜色和动效由共享包按最近的皮肤作用域提供。新增控件同步登记到 `theme/families.ts` 并补充组件展示。运行 `npm run ui:test` 检查导出和嵌套。另行人工核对弹层、窄屏、对比度、减少动态和强制配色。
+短属性使用 `DeviceFacts` 或 `dl.ui-facts`，每项用一个 `div` 包含 `dt` 和 `dd`。组宽达到 22rem 和 36rem 时分别排两列和三列，`ui-pairs` 最多两列，`ui-full` 独占一行。表单用 `ui-fields`，无框区块用 `ui-sections`，等高面板用 `ui-equal-card`。页脚和行操作用 `ui-footer` 和 `ui-row-actions`，页脚起始项用 `ui-leading`。数值列在列定义传 `className="ui-number"`。

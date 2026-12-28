@@ -103,3 +103,23 @@
 .panel--info .kv, .panel--telemetry .kv { margin: 0; }
 .panel .ant-table-cell { overflow-wrap: anywhere; }
 .stack { display: flex; flex-direction: column; gap: var(--grid-gap); min-width: 0; }
+/* A section in a panel shares its parent's surface. */
+.ui-sections > section {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.ui-sections > section > header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--control-gap);
+  margin-block-end: var(--space-2);
+}
+.panel.ui-equal-card { display: flex; flex-direction: column; block-size: 100%; }
+.panel.ui-equal-card > .panel-card-body, .panel.ui-equal-card > .panel-card-body > .panel-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-inline-size: 0;
+}

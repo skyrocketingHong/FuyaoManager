@@ -46,3 +46,9 @@
   .data-table .ant-table .ant-table-thead > tr > th.ant-table-column-has-sorters { height: 44px; }
   .driver-table th[data-sortable] > button { min-height: 44px; }
 }
+.data-table .ant-table-cell.ui-number, .driver-table .ui-number {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.data-table .ui-number .ant-table-column-sorters { justify-content: flex-end; }
+.data-table .ui-number .ant-table-column-title { flex: 0 1 auto; }

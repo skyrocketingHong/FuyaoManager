@@ -3,6 +3,7 @@ import type { TableColumnsType } from "antd";
 import { DataTable } from "./DataTable";
 import { VersionText } from "./VersionText";
 import { useListExpansion } from "./useListExpansion";
+import "../styles/control-groups.css";
 import "../styles/log-table.css";
 import "../styles/log-record.css";
 
@@ -10,10 +11,10 @@ export function LogDetails({ fields, original }: {
   fields: [string, string | number | undefined][];
   original?: string;
 }) {
-  return <dl className="log-record-detail">
+  return <dl className="log-record-detail ui-facts ui-pairs">
     {fields.filter(([, value]) => value !== undefined && value !== "").map(([label, value]) =>
       <div key={label}><dt>{label}</dt><dd><VersionText>{value}</VersionText></dd></div>)}
-    {original && <div><dt>记录原文</dt><dd className="log-record-original">{original}</dd></div>}
+    {original && <div className="ui-full"><dt>记录原文</dt><dd className="log-record-original">{original}</dd></div>}
   </dl>;
 }
 

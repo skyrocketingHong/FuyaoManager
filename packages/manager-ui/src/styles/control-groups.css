@@ -111,3 +111,51 @@ html { -webkit-tap-highlight-color: transparent; }
   .ant-picker-dropdown .ant-picker-panel-container, .ant-popover .ant-popover-inner,
   .ant-dropdown .ant-dropdown-menu { max-inline-size: calc(100dvw - 16px); max-block-size: calc(100dvh - 24px); overflow: auto; }
 }
+/* A group owns its available width, including inside drawers and embedded cards. */
+.ui-sections {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--space-5, 16px);
+  align-content: start;
+}
+dl.device-facts.ui-facts, .ui-facts, .ui-fields {
+  container: field-group / inline-size;
+  contain-intrinsic-inline-size: 22rem;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  min-inline-size: 0;
+  margin: 0;
+  gap: var(--space-2, 8px) var(--space-4, 12px);
+  align-items: start;
+}
+:is(.ui-facts, .ui-fields) > * {
+  grid-column: 1 / -1;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.ui-facts > div > dt {
+  margin: 0 0 var(--space-1, 4px);
+  color: var(--ui-secondary, var(--muted-foreground));
+  font-size: var(--text-caption, 12px);
+}
+.ui-facts > div > dd { margin: 0; font-variant-numeric: tabular-nums; }
+@container field-group (inline-size >= 22rem) {
+  :is(.ui-facts, .ui-fields) > :not(.ui-full):not(:only-child) { grid-column: span 3; }
+}
+@container field-group (inline-size >= 36rem) {
+  .ui-facts:not(.ui-pairs) > :not(.ui-full):not(:only-child) { grid-column: span 2; }
+}
+.ui-footer, .ui-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--control-gap, 8px);
+  min-inline-size: 0;
+}
+.ui-footer { margin-block-start: auto; padding-block-start: var(--space-4, 12px); }
+.ui-footer > .ui-leading { margin-inline-end: auto; min-inline-size: 0; overflow-wrap: anywhere; }
+.ui-footer > *, .ui-row-actions > * { max-inline-size: 100%; }
+@media (pointer: coarse) {
+  :is(.ui-row-actions, .ui-footer) [data-action-button] { min-block-size: 44px; min-inline-size: 44px; }
+}

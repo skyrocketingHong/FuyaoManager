@@ -1,3 +1,5 @@
+import { DeviceFacts } from "../src/components/DeviceFacts";
+import { LogDetails } from "../src/components/LogTable";
 import { EventList } from "../src/components/EventList";
 import { readFileSync } from 'node:fs';
 import { createRef, useState } from 'react';
@@ -336,4 +338,12 @@ it('sorts the complete local data before paging and clamps a shorter result', ()
   expect(cell()).toBe('10/0');
   rerender(table(rows.slice(1)));
   expect(cell()).toBe('4/1');
+});
+it('keeps facts paired and the source log intact in a full row', () => {
+	const { container } = render(<>
+		<DeviceFacts items={[["主机", "控制站"], ["读数", 0]]} />
+		<LogDetails fields={[["序号", 0], ["任务", undefined]]} original={"第一行\n第二行"} />
+	</>);
+	expect(container.querySelectorAll("dl.ui-facts > div > dt + dd")).toHaveLength(4);
+	expect(container.querySelector(".ui-full dd")?.textContent).toBe("第一行\n第二行");
 });
