@@ -130,25 +130,27 @@ it("limits icon feedback to local pops and settles immediately on hide", () => {
 
 it("skips offscreen changes and honors the nearest reduced motion setting", () => {
   clock();
+  let target: Element;
   let visible: (entries: Partial<IntersectionObserverEntry>[]) => void;
   vi.stubGlobal("IntersectionObserver", class {
     constructor(callback: typeof visible) { visible = callback; }
-    observe() {}
+    observe(node: Element) { target = node; }
+    unobserve() {}
     disconnect() {}
   });
   const face = (value: number, reduced = false) => <div data-ui-skin="standard" data-ui-reduced-motion={reduced ? "" : undefined}>
     <AnimatedNumber value={value} />
   </div>;
   const view = render(face(1));
-  act(() => visible([{ isIntersecting: false }]));
+  act(() => visible([{ target, isIntersecting: false }]));
   view.rerender(face(2));
-  act(() => visible([{ isIntersecting: true }]));
+  act(() => visible([{ target, isIntersecting: true }]));
   expect(vi.getTimerCount()).toBe(0);
   view.rerender(face(3, true));
   expect(vi.getTimerCount()).toBe(0);
   view.rerender(face(4));
   expect(vi.getTimerCount()).toBe(1);
-  act(() => visible([{ isIntersecting: false }]));
+  act(() => visible([{ target, isIntersecting: false }]));
   expect(vi.getTimerCount()).toBe(0);
   expect(view.container.querySelector(".mn-row")?.textContent).toBe("4");
 });

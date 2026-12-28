@@ -38,7 +38,7 @@
 		"distortion-waves": "0.1.0",
 		"fuyao-decorations": "file:vendor/fuyao-decorations-27.4.1.tgz",
 		"github-slugger": "^2.0.0",
-		"manager-ui": "file:../packages/manager-ui/dist/manager-ui-27.5.1.tgz",
+		"manager-ui": "file:../packages/manager-ui/dist/manager-ui-27.5.2.tgz",
 		"mdast-util-to-string": "^4.0.0",
 		"react": "^19.2.8",
 		"react-dom": "^19.2.8",
@@ -51,5 +51,5 @@
 		"unified": "^11.0.5",
 		"yaml": "^2.9.1"
 	},
-	"buildNumber": "1D91"
+	"buildNumber": "1D92"
 }

@@ -99,3 +99,15 @@
   min-height: var(--number-slide-height, 0px);
 }
 .mn-layer { display: grid; align-content: center; }
+
+.mn-native .mn-half[hidden] { display: none; }
+.manager-number[data-effect="odometer"] .mn-native .mn-cell[data-numeric] {
+  display: inline-block;
+  font-variant-numeric: tabular-nums;
+  inline-size: 1ch;
+  block-size: 1em;
+  line-height: 1;
+  overflow: clip;
+  text-align: center;
+}
+.mn-strip { display: block; white-space: pre; line-height: 1; }

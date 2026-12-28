@@ -103,7 +103,7 @@
   42% { opacity: .95; }
   62% { opacity: .44; }
 }
-@keyframes tech-travel { to { stroke-dashoffset: -25; } }
+@keyframes tech-travel { from { transform: translateX(-44px); } to { transform: translateX(100%); } }
 @keyframes tech-drift {
   from { opacity: 0; transform: translate(-5%, 3%); }
   22%, 78% { opacity: .82; }

@@ -146,3 +146,5 @@ Import `PlatformTheme`, `SkinScope`, `platformThemeVariables` and `skinDefinitio
 
 Controls own keyboard, focus and interaction semantics. The closest skin supplies materials and motion. Register visual exports in `theme/families.ts` and add catalog examples. Run `npm run ui:test` for exports and nesting. Review overlays, narrow layouts, contrast, reduced motion and forced colors visually.
 Use `DeviceFacts` or `dl.ui-facts` with a `div` around each `dt` and `dd`. Groups switch to two and three columns at 22rem and 36rem. Use `ui-pairs` to cap at two and `ui-full` for full rows. Use `ui-fields` for forms, `ui-sections` for unboxed groups, and `ui-equal-card` for equal-height panels. Use `ui-footer` with optional `ui-leading` and `ui-row-actions` for actions. Set `className="ui-number"` on numeric columns.
+
+Clock cells follow the active skin. Visible flip and odometer readings reuse digit nodes and the document animation timeline. Offscreen readings settle immediately. Chart updates preserve gaps and skip unchanged series.

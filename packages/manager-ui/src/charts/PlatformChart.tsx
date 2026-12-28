@@ -105,7 +105,7 @@ export function zoomRange(range: ChartRange, delta: number, position: number,
 const charts = { line: Line, area: Area, column: Column };
 const transition = {
   enter: { type: "fadeIn", duration: 100, easing: "ease-out" },
-  update: { type: "morphing", duration: 150, easing: "ease-out" },
+  update: { type: "morphing", duration: 260, easing: "ease-out" },
   exit: { type: "fadeOut", duration: 80, easing: "ease-in" },
 } as const;
 
@@ -159,6 +159,13 @@ export const PlatformChart = memo(function PlatformChart({
   const animation = chart ? { ...transition, enter: chart.enter[type] } : transition;
   const scaleLabel = relative ? "相对位置（%）" : series[0]?.unit;
   const categories = xAxis === "category";
+  const ticks = useMemo(() => {
+    if (!categories) return undefined;
+    const values = [...new Set(data.map(point => point.time))];
+    const count = compact ? 4 : 7;
+    return values.length <= count ? values : Array.from({ length: count }, (_, i) =>
+      values[Math.round(i * (values.length - 1) / (count - 1))]);
+  }, [data, categories, compact]);
   return <div className="platform-chart" role="group" aria-label={label} tabIndex={onZoom ? 0 : undefined}
     onDoubleClick={onReset} onKeyDown={event => {
       if (event.ctrlKey || event.metaKey || !onZoom) return;
@@ -171,7 +178,7 @@ export const PlatformChart = memo(function PlatformChart({
       data={data} xField="time" yField="level" colorField="curve"
       {...(type === "column" ? { group: series.length > 1 } : { seriesField: "segment" })}
       scale={{ color: { domain: series.map(line => line.id), range: seriesColors },
-        x: categories ? { type: "band" } : { type: "linear", tickCount: compact ? 3 : 6, ...(range && { domain: [range.from, range.until], nice: false }) },
+        x: categories ? { type: "band", ticks } : { type: "linear", tickCount: compact ? 3 : 6, ...(range && { domain: [range.from, range.until], nice: false }) },
         y: relative ? { domain: [0, 100], nice: false } : { nice: true, zero: type !== "line", tickCount: compact ? 3 : 6 } }}
       {...(marks && type === "column" && { style: { fill, ...marks.column } })}
       {...(marks && type === "area" && { style: { fill, ...marks.area }, line: { style: { lineWidth: 2, ...marks.line } } })}
@@ -180,7 +187,7 @@ export const PlatformChart = memo(function PlatformChart({
         point: { size: data.length < 48 ? 2.8 : 1.1, style: marks && data.length < 48 ? marks.point : { lineWidth: 0 } },
       })}
       axis={{ x: { ...(xAxis === "time" && { labelFormatter: (v: number) => axisTime.format(Number(v)) }),
-          labelFill: token.colorTextSecondary, labelAutoHide: true },
+          labelFill: token.colorTextSecondary, labelAutoRotate: false, labelAutoHide: true },
         y: { title: compact ? false : scaleLabel, titleFill: token.colorTextSecondary, labelFill: token.colorTextSecondary,
           gridStroke: token.colorBorderSecondary, gridLineDash: [3, 4] } }}
       annotations={gaps.length ? [{ type: "line", data: gaps, encode: { x: "time", y: "level", series: "gap" },
@@ -190,4 +197,17 @@ export const PlatformChart = memo(function PlatformChart({
         items: [(d: typeof data[number]) => ({ name: d.title, value: text(d.raw ?? formatValue(d.value)) + " " + d.unit })] }} /> :
       <p className="subtle" role="status">暂无有效数据。</p>}
   </div>;
+}, (a, b) => {
+  if (a.label !== b.label || a.type !== b.type || a.xAxis !== b.xAxis || a.relative !== b.relative ||
+      a.compact !== b.compact || a.connectGaps !== b.connectGaps || a.formatValue !== b.formatValue ||
+      a.onZoom !== b.onZoom || a.onReset !== b.onReset || a.range?.from !== b.range?.from || a.range?.until !== b.range?.until) return false;
+  return a.series === b.series || a.series.length === b.series.length && a.series.every((s, i) => {
+    const t = b.series[i];
+    return s === t || s.id === t.id && s.title === t.title && s.unit === t.unit && s.color === t.color &&
+      s.min === t.min && s.max === t.max && s.points.length === t.points.length &&
+      s.points.every((p, j) => {
+        const q = t.points[j];
+        return p === q || p.at === q.at && p.value === q.value && p.raw === q.raw && p.segmentStart === q.segmentStart;
+      });
+  });
 });

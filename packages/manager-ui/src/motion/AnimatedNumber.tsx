@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { localizedDigits, numberCells, numberTransition, type Cell, type NumberEffect, type NumberFrame } from "./numberMotion";
 import { useReducedMotion } from "./useReducedMotion";
+import { digitStrip, observeReading } from "./digitStrip";
 import "./animated-number.css";
 
 export type { NumberEffect } from "./numberMotion";
@@ -90,7 +91,39 @@ export function AnimatedNumber(props: AnimatedNumberProps) {
       <span aria-live={props["aria-live"] ?? "off"} aria-atomic="true">{formatter.format(value)}</span>
     </span>;
   }
+  if ((effect === "flip" || effect === "odometer") && typeof HTMLElement !== "undefined" &&
+      typeof HTMLElement.prototype.animate === "function" && typeof document.timeline?.currentTime === "number" && !props.popIcon) {
+    return <NativeNumber key={effect} {...props} effect={effect} formatter={formatter} />;
+  }
   return <MovingNumber {...props} effect={effect} formatter={formatter} />;
+}
+
+function NativeNumber({ value, formatter, effect, icon, className, style, "aria-live": live = "polite" }:
+  AnimatedNumberProps & { effect: "flip" | "odometer"; formatter: Intl.NumberFormat }) {
+  const row = useRef<HTMLSpanElement>(null);
+  const visible = useRef(typeof IntersectionObserver !== "function");
+  const strip = useRef<ReturnType<typeof digitStrip>>(undefined);
+  const digits = useMemo(() => localizedDigits(formatter), [formatter]);
+  const reduced = useReducedMotion();
+  useLayoutEffect(() => {
+    const node = row.current!;
+    const model = strip.current = digitStrip(node, effect === "flip");
+    const release = observeReading(node, on => { visible.current = on; if (!on) model.settle(); });
+    const pause = () => { if (document.hidden) model.settle(); };
+    document.addEventListener("visibilitychange", pause);
+    return () => { release(); model.destroy(); document.removeEventListener("visibilitychange", pause); };
+  }, [effect]);
+  useLayoutEffect(() => {
+    const scope = row.current?.closest("[data-ui-skin]");
+    const enabled = !reduced && !document.hidden && visible.current && !window.matchMedia?.("(forced-colors: active)").matches &&
+      !scope?.matches('[data-ui-effects="static"],[data-ui-reduced-motion],[data-number-static],[data-glass-still]');
+    strip.current?.update(numberCells(value, formatter, digits, effect), value, digits, enabled);
+  }, [value, formatter, digits, effect, reduced]);
+  return <span className={["manager-number", className].filter(Boolean).join(" ")} style={style} data-effect={effect}>
+    {icon && <span className="mn-icon" aria-hidden="true">{icon}</span>}
+    <span className="mn-value"><span className="mn-plain" aria-live={live} aria-atomic="true">{formatter.format(value)}</span>
+      <span className="mn-row mn-native" aria-hidden="true" ref={row} /></span>
+  </span>;
 }
 
 function MovingNumber({ value, effect, formatter, icon, popIcon = false, onValueFrame,
@@ -115,14 +148,10 @@ function MovingNumber({ value, effect, formatter, icon, popIcon = false, onValue
   useLayoutEffect(() => { notify.current = onValueFrame; });
   useLayoutEffect(() => {
     const hide = () => { if (document.hidden) stop.current?.(); };
-    const observer = typeof IntersectionObserver === "function" ? new IntersectionObserver(([entry]) => {
-      visible.current = entry.isIntersecting;
-      if (!visible.current) stop.current?.();
-    }) : undefined;
-    observer?.observe(root.current!);
+    const release = observeReading(root.current!, on => { visible.current = on; if (!on) stop.current?.(); });
     document.addEventListener("visibilitychange", hide);
     return () => {
-      observer?.disconnect();
+      release();
       document.removeEventListener("visibilitychange", hide);
       stop.current = undefined;
       previous.current = undefined;

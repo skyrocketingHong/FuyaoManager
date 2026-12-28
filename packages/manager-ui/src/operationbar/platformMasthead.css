@@ -196,3 +196,8 @@
   .platform-masthead .platform-masthead-content[data-aligned] { --masthead-side: 44px; }
   .masthead-end { display: none; }
 }
+
+/* A display can supply an explicit title budget independent of the side rails. */
+.platform-masthead[data-variant="display"] .platform-masthead-title {
+  font-size: var(--display-title-size, var(--masthead-type));
+}

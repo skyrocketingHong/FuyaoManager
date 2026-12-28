@@ -54,3 +54,12 @@
   --danger: #ff9ca4;
   --status-info: #80b3ff;
 }
+
+@scope ([data-ui-skin="standard"]) to ([data-ui-skin]) {
+@media (forced-colors: none) {
+  :scope .mn-card {
+    --mn-face: light-dark(#253346, #e7ecf5);
+    color: light-dark(white, #152235);
+  }
+}
+}
