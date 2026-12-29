@@ -15,14 +15,27 @@
 .glass-previews { align-self: start; display: grid; gap: 12px; }
 .glass-previews > .ant-segmented { max-width: 100%; overflow: auto; }
 .mui-glass-comparison { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(226px,100%),1fr)); gap: 12px; }
-.glass-preview { margin-block: 6px; padding: 18px; border-radius: 18px; }
-.glass-preview .glass-scene { border-radius: inherit; }
+.glass-preview {
+  --preview-inset: 14px;
+  margin-block: 6px;
+  padding: var(--preview-inset);
+  border-radius: calc(var(--surface-radius-lg,20px) + var(--preview-inset));
+  corner-shape: var(--surface-corner-shape);
+}
+.glass-preview .glass-scene { border-radius: inherit; corner-shape: inherit; }
 .glass-preview-panel { display: grid; gap: 12px; padding: 16px; }
 .glass-preview-panel > * { min-width: 0; }
-.glass-preview-chart { width: 100%; }
+.glass-preview-reading { display: grid; gap: 6px; }
+.glass-preview-reading .mui-glass-sample-line { align-items: baseline; }
+.glass-preview-reading strong { font-size: 1.8em; line-height: 1.2; font-weight: 600; }
+.glass-preview-chart { width: 100%; color: var(--primary); margin-block-start: 6px; }
 .mui-glass-sample-line { justify-content: space-between; }
-.glass-preview table { text-align: start; font-size: .9em; }
-.glass-preview th { text-align: inherit; color: var(--muted-foreground); }
+.mui-glass-sample-line label { display: inline-flex; align-items: center; gap: 8px; }
+.glass-preview table { text-align: start; border-collapse: collapse; }
+.glass-preview :is(td,th) { padding-block: 4px; padding-inline: 0; }
+.glass-preview th { text-align: inherit; font-weight: 500; color: var(--muted-foreground); }
+.glass-preview :is(td,th):last-child { text-align: end; }
+.glass-preview tbody { border-block-start: 1px solid var(--lg-rule,var(--border)); }
 @container glass-settings (width < 800px) {
   .mui-glass-editor-body { grid-template-columns: minmax(0,1fr); gap: 16px; }
   .mui-glass-fields { max-height: min(46dvh, 420px); overflow: auto; padding: 4px; }
@@ -30,6 +43,6 @@
 @container glass-settings (width < 400px) {
   .mui-glass-field { grid-template-columns: 1fr 36px; padding-block: 6px; }
   .mui-glass-field > span:first-child { grid-column: 1/-1; }
-  .glass-preview { padding: 10px; }
+  .glass-preview { --preview-inset: 10px; }
   .glass-preview-panel { padding: 12px; }
 }

@@ -1,58 +1,109 @@
-@keyframes glass-shift {
-  from { background-position: 150% 0; }
-  to { background-position: -50% 0; }
-}
+@property --lg-thumb-hold { syntax: "<number>"; inherits: true; initial-value: 0; }
+@property --lg-thumb-tail { syntax: "<number>"; inherits: true; initial-value: 0; }
+
 @keyframes glass-arrive {
   from { opacity: .45; }
 }
 @keyframes glass-stretch {
   from, to { scale: 1 1; }
-  45% { scale: var(--lg-stretch) .97; }
+  45% { scale: var(--lg-stretch) calc(1.5 - var(--lg-stretch) * .5); }
 }
+
 @scope ([data-ui-skin="liquid-glass"]) to ([data-ui-skin]) {
   @media screen and (forced-colors: none) and (prefers-reduced-motion: no-preference) {
+    /* Keep shell transitions such as the sidebar width in the host's cascade. */
+    :where(:scope:not([data-glass-still],[data-ui-reduced-motion],[data-ui-effects="static"])) [data-glass-ink] {
+      transition: --lg-x var(--lg-lag) ease-out, --lg-y var(--lg-lag) ease-out,
+        box-shadow var(--lg-fast) ease, background-color 300ms ease, border-color 200ms ease;
+    }
     :scope:not([data-glass-still],[data-ui-reduced-motion],[data-ui-effects="static"]) {
       --lg-spring-curve: cubic-bezier(.23,.65,.3,var(--lg-spring,1.26));
       --lg-fast: calc(var(--lg-pace,1) * 150ms);
+      --lg-touch: calc(var(--lg-pace,1) * 90ms);
+      --lg-settle: calc(var(--lg-pace,1) * 240ms);
       --motion-fold: calc(var(--lg-pace,1) * var(--lg-capsule,400ms));
       --motion-unfold-exit: calc(var(--motion-fold) * .75);
       --motion-out: var(--lg-spring-curve);
       & .glass-scene { animation: glass-arrive 450ms ease-in-out; }
-      & :is(.sidebar-panel,.standard-card,.panel,.login-form-panel,.auth-card,.glass-preview-panel,.ant-card) {
-        transition: --lg-x var(--lg-lag) ease-out, --lg-y var(--lg-lag) ease-out,
-          box-shadow var(--lg-fast) ease, background-color 300ms ease, border-color 200ms ease;
+
+      /* The workbench owns the drag transform, including its release velocity. */
+      & .workspace-layout-item:is([data-workbench-dragging],:has(.workspace-layout-handle[aria-pressed="true"])) {
+        border-radius: var(--lg-radius, var(--surface-radius-lg));
+        box-shadow: 0 0 0 1px var(--primary-border), 0 16px 32px var(--lg-depth-ink);
       }
-      & :is(.ant-btn,.ant-switch,.ant-slider-handle):not(:disabled,.ant-btn-dangerous,.safety-action,[aria-disabled="true"]) {
-        transition: scale var(--lg-fast) var(--lg-spring-curve), background-color var(--lg-fast) ease, box-shadow var(--lg-fast) ease;
-        &:active { scale: var(--lg-press,.97); }
+
+      @media (hover: hover) {
+        & .ant-card-hoverable:not([aria-disabled="true"],.panel--control,.panel--media,.panel--map) {
+          transition: translate var(--lg-fast) ease-out;
+          &:hover { translate: 0 -2px; }
+        }
       }
-      & .ant-slider-handle:active { scale: 1.18; }
-      & .ant-switch:active .ant-switch-handle { scale: var(--lg-stretch) .95; }
-      & .ant-switch-handle { transition: scale var(--lg-fast) var(--lg-spring-curve), inset-inline-start 250ms var(--lg-spring-curve); }
-      & .ant-segmented-thumb, & .topbar-tab-indicator, & .sidebar-selection {
+
+      & :is(.ant-btn,.ant-switch):not(
+        :disabled,[aria-disabled="true"],.ant-btn-dangerous,.ant-btn-color-danger,.safety-action,[data-safety],
+        .ant-btn-loading,.ant-switch-loading,.status-trigger,.ui-overlay-action,[data-motion-immediate],
+        :is(.panel--control,.panel--media,.panel--map,.ui-immersive,.ui-overlay,[data-safety],[data-motion-immediate]) *
+      ) {
+        transition: scale var(--lg-settle) var(--lg-spring-curve),
+          background-color var(--lg-fast) ease, box-shadow var(--lg-fast) ease;
+        @media (hover: hover) {
+          &:hover {
+            background-image: radial-gradient(circle at var(--lg-x) var(--lg-y),
+              rgb(255 255 255 / calc(.28 * var(--lg-reflect,.48))), transparent 68%);
+          }
+        }
+        &:active {
+          opacity: 1;
+          scale: var(--lg-press,1.03);
+          box-shadow: inset 0 0 0 1px var(--lg-shine), inset 0 2px 5px rgb(255 255 255 / .18);
+          transition-duration: var(--lg-touch);
+          transition-timing-function: ease-out;
+        }
+        &:is(.ant-btn-primary,.ui-capsule-action):active { transform: none; }
+        & .ant-switch-handle::before { transition: scale var(--lg-settle) var(--lg-spring-curve); }
+        &:active .ant-switch-handle::before { scale: var(--lg-stretch) 1; transition-duration: var(--lg-touch); }
+      }
+
+      /* Only the painted lens stretches. Ant keeps the hit target, value and track synchronous. */
+      & .ant-slider:not(.ant-slider-disabled)
+        .ant-slider-handle:not(.ant-slider-handle-disabled,[aria-disabled="true"],
+          :is(.panel--control,.panel--media,.panel--map,.ui-immersive,.ui-overlay,[data-safety],[data-motion-immediate]) *) {
+        --lg-thumb-hold: 0;
+        --lg-swell: calc(var(--lg-thumb-hold) * (var(--lg-stretch,1.06) - 1));
+        --lg-cross: calc(1 + var(--lg-thumb-hold) * (var(--lg-press,1.03) - 1));
+        --lg-length: calc(var(--lg-cross) + var(--lg-swell) + max(var(--lg-trail,0), -1 * var(--lg-trail,0)));
+        --lg-offset: calc(-50% * var(--lg-trail,0));
+        transition: --lg-thumb-hold var(--lg-settle) var(--lg-spring-curve), --lg-thumb-tail 120ms ease-out;
+        &:is(:active,.ant-slider-handle-dragging) {
+          --lg-thumb-hold: 1;
+          transition-duration: var(--lg-touch), 120ms;
+        }
+        /* The lag behind the normalized value follows drag speed and decays at rest.
+           Engines without typed attr() keep the axial press and release. */
+        @supports (opacity: attr(aria-valuenow type(<number>), 0)) {
+          --lg-head: calc((attr(aria-valuenow type(<number>), 0) - attr(aria-valuemin type(<number>), 0)) /
+            max(.000001, attr(aria-valuemax type(<number>), 1) - attr(aria-valuemin type(<number>), 0)));
+          --lg-thumb-tail: var(--lg-head);
+          --lg-trail: calc(var(--lg-swell) * 3 * var(--lg-axis,1) * clamp(-1, (var(--lg-head) - var(--lg-thumb-tail)) * 8, 1));
+          /* rc-slider positions reversed horizontal and upward values from right and bottom. */
+          &:is([style*="right:"],[style*="bottom:"]) { --lg-axis: -1; }
+        }
+        &::after { pointer-events: none; scale: var(--lg-length) var(--lg-cross); translate: var(--lg-offset) 0; }
+        &[aria-orientation="vertical"]::after { scale: var(--lg-cross) var(--lg-length); translate: 0 var(--lg-offset); }
+      }
+
+      /* PageTabs and sidebar selection already stretch from their current frame. */
+      & .ant-segmented-thumb {
         transition-duration: calc(var(--lg-nav,300ms) * var(--lg-pace,1));
-      }
-      & .ant-segmented-thumb, & [data-moving-selection] > .topbar-tab-indicator {
         animation: glass-stretch calc(var(--lg-nav,300ms) * var(--lg-pace,1)) ease-in-out;
       }
       &:not([data-progress-static]) :is(.manager-progress-bar .ant-progress-track,.battery-gauge-fill) {
-        background-size: 220% 100%;
-        animation: glass-shift 2.8s ease-in-out infinite;
-      }
-      &[data-ui-effects="enhanced"] .glass-rail {
-        background-size: 210% 100%;
-        animation: glass-shift 6s ease-in-out infinite;
-      }
-      @media (hover: hover) {
-        & :is(.standard-card,.panel:not(.panel--media,.panel--control),.glass-preview-panel):hover {
-          box-shadow: var(--panel-shadow),inset 0 0 0 1px var(--lg-shine);
-        }
-        & .ant-btn:not(.ant-btn-dangerous,.safety-action,:disabled,[aria-disabled="true"]):hover {
-          background-image: radial-gradient(circle at var(--lg-x) var(--lg-y),rgb(255 255 255 / .21),transparent 65%);
-        }
+        transition-duration: var(--lg-settle);
+        transition-timing-function: ease-in-out;
       }
     }
   }
-  :scope[data-glass-still] :is(.status-capsule-extension,.ant-progress-track,.sidebar-selection,.ant-switch-handle),
-  :scope[data-progress-static] .ant-progress-track { transition: none; }
+  :scope .manager-progress-bar .ant-progress-status-active .ant-progress-track::after { animation: none; }
+  :scope[data-glass-still] :is(.status-capsule-extension,.sidebar-selection,.ant-switch-handle,.ant-segmented-thumb),
+  :scope:is([data-glass-still],[data-progress-static]) :is(.ant-progress-track,.battery-gauge-fill) { transition: none; }
 }

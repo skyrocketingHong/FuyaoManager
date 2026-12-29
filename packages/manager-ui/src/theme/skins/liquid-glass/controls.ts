@@ -22,7 +22,7 @@ export function glassControls(v: PlatformThemeVariables, mode: "light" | "dark")
         colorWarning: v["--warning"],
       }),
     ],
-    token: { borderRadius: 12, borderRadiusSM: 7, borderRadiusLG: 18 },
+    token: { borderRadius: 12, borderRadiusSM: 7, borderRadiusLG: 20 },
     components: {
       Card: { headerBg: "transparent" },
       Layout: {
@@ -51,7 +51,7 @@ export function glassControls(v: PlatformThemeVariables, mode: "light" | "dark")
       Skeleton: { gradientFromColor: v["--muted"], gradientToColor: v["--surface-high"] },
       Progress: { defaultColor: v["--primary-fill"], remainingColor: v["--border"] },
       Switch: { handleShadow: "0 1px 5px #00163340, inset 0 1px 1px #fff" },
-      Button: { primaryShadow: "inset 0 1px #ffffff73, 0 3px 9px #00286021" },
+      Button: { defaultShadow: "none", primaryShadow: "none" },
     },
   };
 }
@@ -73,8 +73,8 @@ export const glassChart = {
   fill: gradientFill,
   marks: (token: GlobalToken) => ({
     column: { radiusTopLeft: 7, radiusTopRight: 7 },
-    area: { fillOpacity: 0.38 },
-    line: { shadowColor: token.colorPrimaryText, shadowBlur: 2 },
-    point: { lineWidth: 2, stroke: token.colorBgElevated, shadowBlur: 3, shadowColor: token.colorPrimaryText },
+    area: { fillOpacity: 0.22 },
+    line: { shadowColor: "transparent", shadowBlur: 0 },
+    point: { lineWidth: 2, stroke: token.colorBgElevated, shadowColor: "transparent", shadowBlur: 0 },
   }),
 };

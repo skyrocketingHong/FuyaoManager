@@ -59,6 +59,10 @@ function Preview({
 }: Omit<Props, "onApply"> & { caption: string }) {
   const [status, setStatus] = useState("");
   const [tab, setTab] = useState(0);
+  const charge = tab ? 31 : 76;
+  const curve = tab
+    ? "M0 12L31 9L50 22L92 16L132 28L157 23L178 32L210 37"
+    : "M0 39L31 17L50 29L92 7L132 21L157 13L178 20L210 4";
   const host = useRef<HTMLDivElement>(null);
   const vars = useMemo(
     () => platformThemeVariables(mode, accent, "liquid-glass", null, effects, value),
@@ -98,21 +102,18 @@ function Preview({
             onChange={setTab}
             options={options([t("sample"), t("alert")])}
           />
-          <Input aria-label={t("sampleInput")} placeholder={t("sampleInput")} allowClear />
-          <div className="mui-glass-sample-line">
-            <span>{t("battery")}</span>
-            <Switch defaultChecked aria-label={t("battery")} />
+          <div className="glass-preview-reading">
+            <div className="mui-glass-sample-line">
+              <span>{t("battery")}</span>
+              <strong>{charge}%</strong>
+            </div>
+            <ProgressBar label={t("battery")} percent={charge} status={tab ? "exception" : "normal"} />
+            <svg viewBox="0 0 210 46" className="glass-preview-chart" aria-hidden="true">
+              <path fill="currentColor" fillOpacity=".12" d={curve + "V46H0Z"} />
+              <path fill="none" stroke="currentColor" strokeWidth="2" vectorEffect="non-scaling-stroke" d={curve} />
+            </svg>
           </div>
-          <ProgressBar label={t("battery")} percent={tab ? 31 : 76} showInfo />
-          <svg viewBox="0 0 210 46" className="glass-preview-chart" aria-hidden="true">
-            <path fill="var(--accent)" d="M0 39L31 17L50 29L92 7L132 21L157 13L178 20L210 4V46H0Z" />
-            <path
-              fill="none"
-              stroke="var(--primary)"
-              strokeWidth="2"
-              d="M0 39L31 17L50 29L92 7L132 21L157 13L178 20L210 4"
-            />
-          </svg>
+          <Input aria-label={t("sampleInput")} placeholder={t("sampleInput")} allowClear />
           <table>
             <thead>
               <tr>
@@ -127,9 +128,15 @@ function Preview({
               </tr>
             </tbody>
           </table>
-          <Popover trigger="click" content={t("previewMessage")}>
-            <Button type="primary">{t("details")}</Button>
-          </Popover>
+          <div className="mui-glass-sample-line">
+            <label>
+              <Switch defaultChecked aria-label={t("alert")} />
+              {t("alert")}
+            </label>
+            <Popover trigger="click" content={t("previewMessage")}>
+              <Button type="primary">{t("details")}</Button>
+            </Popover>
+          </div>
         </section>
       </SkinScope>
       {backend && (

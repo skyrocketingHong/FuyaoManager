@@ -42,11 +42,20 @@ export function GlassRail() {
   );
 }
 
-const plates =
-  ".auth-card,.login-form-panel,.sidebar-panel,.status-capsule,.ant-popover-container,.ant-modal-container,.ant-drawer-section,.ant-select-dropdown,.ant-dropdown-menu,.glass-preview-panel,.panel:not(.panel--control,.panel--media,.panel--map),.standard-card:not(.panel),.table-panel-content";
-const extra = ".ant-btn-primary:not(.ant-btn-dangerous,.safety-action),.ant-segmented-thumb,.sidebar-selection";
-const interactive = plates + ",.ant-btn:not(.ant-btn-dangerous,.safety-action),.ant-segmented-item";
+// Only surfaces that float independently need a sample, a lens and pointer light.
+// The host wraps its toolbar and masthead together. The console has just a toolbar.
+const chrome = ".sidebar-panel,.app-topbar-region,.shell-main > .topbar";
+const floating = ".auth-card,.login-form-panel,.glass-preview-panel,.workspace-widget-card,.ant-card-hoverable";
+const popups =
+  ".ant-popover-container,.ant-modal-container,.ant-drawer-section,.ant-select-dropdown,.ant-dropdown-menu,.ant-picker-panel-container";
+const plates = [chrome, floating, popups].join(",");
+const excluded =
+  "[inert],.safety-action,.ant-btn-dangerous,.ant-btn-color-danger,[data-safety],.topbar-stops,.panel--control,.panel--media,.panel--map,.ui-immersive,.ui-overlay";
+const extra = ".ant-btn-primary,.ant-segmented-thumb,.sidebar-selection";
+const interactive = plates + ",.ant-btn,.ant-segmented-item";
 const owned = (node: Element, root: HTMLElement) => node.closest("[data-ui-skin]") === root;
+const eligible = (node: Element, root: HTMLElement) =>
+  owned(node, root) && !node.closest(excluded) && !node.matches(":disabled,[aria-disabled=true],.ant-btn-loading");
 const put = (el: HTMLElement, name: string, value: string | number) => {
   if (el.style.getPropertyValue(name) !== String(value)) el.style.setProperty(name, String(value));
 };
@@ -98,6 +107,7 @@ export function mountGlass(root: HTMLElement) {
     "(prefers-reduced-motion: reduce)",
     "(prefers-reduced-transparency: reduce)",
     "(forced-colors: active)",
+    "(prefers-contrast: more)",
   ].map((query) => window.matchMedia?.(query));
   const refresh = () => {
     const next = [...root.querySelectorAll<HTMLElement>(".glass-scene")].find(
@@ -170,7 +180,7 @@ function usableTint(value: number, dark: boolean) {
 function render(
   root: HTMLElement,
   field: HTMLElement | undefined,
-  [reduced, opaque, forced]: boolean[],
+  [reduced, opaque, forced, contrast]: boolean[],
   scenes: ReturnType<typeof sceneCache>,
 ) {
   const config = readGlass(
@@ -180,7 +190,11 @@ function render(
   const shell = field?.parentElement;
   const dark = root.classList.contains("dark");
   const login = shell?.matches(".login-page,.auth-screen");
-  const solid = !!(opaque || forced || reading.opaque || reading.highContrast);
+  const css =
+    typeof CSS !== "undefined" &&
+    (CSS.supports?.("backdrop-filter", "blur(1px)") || CSS.supports?.("-webkit-backdrop-filter", "blur(1px)"));
+  const highContrast = !!(reading.highContrast || contrast);
+  const solid = !!(!css || opaque || forced || reading.opaque || highContrast);
   const still =
     reduced ||
     forced ||
@@ -218,7 +232,7 @@ function render(
     transmission: lightSource.transmission + "%",
     radius: optics.autoRadius ? "var(--radius-lg)" : optics.radius + "px",
     smoothing: optics.smoothing / 100,
-    press: 1 - motion.press / 100,
+    press: 1 + motion.press / 100,
     stretch: 1 + motion.stretch / 100,
     spring: 1 + motion.bounce / 150,
     pace: 100 / motion.pace,
@@ -245,16 +259,12 @@ function render(
   put(root, "--selection-duration", (motion.navigation * 100) / motion.pace);
   put(root, "--selection-stretch", motion.stretch / 20);
   root.toggleAttribute("data-glass-solid", solid);
-  root.toggleAttribute("data-glass-contrast", !!reading.highContrast);
+  root.toggleAttribute("data-glass-contrast", highContrast);
   root.toggleAttribute("data-glass-still", still);
   root.toggleAttribute("data-number-static", !motion.numbers);
   root.toggleAttribute("data-progress-static", !motion.progress);
   root.toggleAttribute("data-glass-plain", !active);
-  const css =
-    typeof CSS !== "undefined" &&
-    (CSS.supports?.("backdrop-filter", "blur(1px)") || CSS.supports?.("-webkit-backdrop-filter", "blur(1px)"));
-  const fallback = solid || !css ? "solid" : "css";
-  if (!css) root.setAttribute("data-glass-solid", "");
+  const fallback = solid ? "solid" : "css";
   let backend = "";
   const report = (kind: string) => {
     const status = [
@@ -271,6 +281,7 @@ function render(
     root.dataset.glassRender = status;
     root.dispatchEvent(new CustomEvent("glassrender", { detail: status, bubbles: true }));
   };
+  const selector = optics.all && !economy ? plates + "," + extra : plates;
   const states = new Map<HTMLElement, Plate>();
   let regions: Region[] = [];
   let animation: ReturnType<typeof createScene> = null;
@@ -282,6 +293,7 @@ function render(
     start = 0,
     frames = 0;
   const dispose = (node: HTMLElement, plate: Plate) => {
+    resize?.unobserve(node);
     plate.lens?.destroy();
     for (const key of ["--lg-base", "--lg-alpha", "--lg-keep"]) node.style.removeProperty(key);
     delete node.dataset.glassGpu;
@@ -306,16 +318,13 @@ function render(
   function measure() {
     raf = 0;
     if (document.hidden) return;
+    if (hovered && (!hovered.isConnected || !eligible(hovered, root))) release();
     const bounds = canvas?.getBoundingClientRect();
-    const nodes = new Set<HTMLElement>();
-    const selector = optics.all && !economy ? plates + "," + extra : plates;
+    const nodes = new Map<HTMLElement, DOMRect>();
     for (const node of root.querySelectorAll<HTMLElement>(selector)) {
-      if (
-        !owned(node, root) ||
-        node.closest("[inert]") ||
-        (node.parentElement?.closest(plates) && !node.matches(extra))
-      )
-        continue;
+      if (!eligible(node, root)) continue;
+      const parent = node.parentElement?.closest(plates);
+      if (parent && owned(parent, root) && !node.matches(popups)) continue;
       const box = node.getBoundingClientRect();
       if (
         box.width < 30 ||
@@ -326,18 +335,21 @@ function render(
         box.left > innerWidth
       )
         continue;
-      nodes.add(node);
+      nodes.set(node, box);
       if (nodes.size >= 32) break;
     }
     for (const [node, plate] of states) if (!nodes.has(node)) dispose(node, plate);
     regions = [];
     let lenses = 0;
-    for (const node of nodes) {
-      const plate: Plate = states.get(node) ?? {};
-      states.set(node, plate);
-      const box = node.getBoundingClientRect();
+    for (const [node, box] of nodes) {
+      let plate = states.get(node);
+      if (!plate) {
+        plate = {};
+        states.set(node, plate);
+        resize?.observe(node);
+      }
       const geometry = { x: box.x - (bounds?.x ?? 0), y: box.y - (bounds?.y ?? 0), w: box.width, h: box.height };
-      const sample = reader?.sample(geometry);
+      const sample = node.matches(popups) ? null : reader?.sample(geometry);
       const ink = solid
         ? dark
           ? "light"
@@ -359,7 +371,9 @@ function render(
       const baseColor = usableTint(material.tint, ink === "light");
       const rgb = parseInt(baseColor.slice(1), 16);
       const level = luma([rgb >> 16, (rgb >> 8) & 255, rgb & 255]);
-      const floor = sample ? tintFloor(sample.luminance, sample.texture, ink, level) : 0.6;
+      // A portal or embedded document may cover content the wallpaper sampler
+      // cannot see. Keep a reading tint even when the user chooses clear glass.
+      const floor = sample ? tintFloor(sample.luminance, sample.texture, ink, level) : 0.68;
       put(node, "--lg-base", baseColor);
       put(node, "--lg-alpha", solid ? 1 : Math.min(1, Math.max(floor, amount)).toFixed(3));
       put(node, "--lg-keep", tone.saturate.toFixed(2));
@@ -378,12 +392,7 @@ function render(
         plate.lens.destroy();
         plate.lens = undefined;
       }
-      const draw =
-        !!gpu &&
-        lens &&
-        !!sample &&
-        regions.length < 8 &&
-        !node.closest(".ant-modal-root,.ant-drawer,.ant-popover,.ant-select-dropdown");
+      const draw = !!gpu && lens && !!sample && regions.length < 8;
       node.toggleAttribute("data-glass-gpu", draw);
       if (draw) {
         const radius = parseFloat(getComputedStyle(node).borderTopLeftRadius) || 0;
@@ -393,18 +402,21 @@ function render(
           rim: Math.min(optics.rim, Math.min(box.width, box.height) / 3.5),
           edge: optics.dynamic && hovered === node ? Math.min(2.5, optics.edge / 85) : optics.edge / 100,
           power: optics.power / 100,
-          blur: base.blur,
-          saturate: base.saturation / 100,
-          contrast: base.contrast / 100,
-          brightness: base.brightness / 100,
+          blur: material.blur,
+          saturate: material.saturation / 100,
+          contrast: material.contrast / 100,
+          brightness: material.brightness / 100,
           keep: tone.saturate,
           dispersion: optics.dispersion / 100,
         });
       }
     }
     if (!gpu || !regions.length)
-      report(lenses && [...nodes].some((n) => n.style.getPropertyValue("--glass-lens")) ? "svg" : fallback);
-    if (gpu && animation) drawGpu();
+      report(lenses && [...nodes.keys()].some((n) => n.style.getPropertyValue("--glass-lens")) ? "svg" : fallback);
+    if (gpu && composite) {
+      composite.hidden = !regions.length;
+      if (regions.length) drawGpu();
+    }
   }
   function drawGpu() {
     try {
@@ -445,7 +457,7 @@ function render(
   };
   const visibility = () => {
     start = frames = 0;
-    if (document.hidden) release();
+    if (document.hidden) leave();
     schedule();
   };
   if (active && canvas && quality.hardware && !solid && typeof ResizeObserver !== "undefined") {
@@ -464,7 +476,7 @@ function render(
         reader = sampler();
         if (hardware && optics.lens && !svg) {
           gpu = createRefraction(composite, { source: () => ({ el: canvas }), surfaces: () => regions });
-          composite.hidden = !gpu;
+          composite.hidden = true;
         }
       }
     } catch {
@@ -497,7 +509,7 @@ function render(
   function follow(event: PointerEvent) {
     if (event.pointerType !== "mouse" || !(event.target instanceof Element)) return;
     const node = event.target.closest<HTMLElement>(interactive);
-    if (!node?.isConnected || !owned(node, root)) {
+    if (!node?.isConnected || !eligible(node, root) || event.target.closest(excluded)) {
       release();
       return;
     }
@@ -525,16 +537,22 @@ function render(
   root.addEventListener("glasslensready", schedule);
   const changes = new MutationObserver((records) => {
     if (
-      records.some((record) =>
-        [...record.removedNodes, ...record.addedNodes].some(
-          (n) =>
-            n instanceof HTMLElement && (n.matches(plates + "," + extra) || n.querySelector(plates + "," + extra)),
-        ),
+      records.some(
+        (record) =>
+          record.type === "attributes" ||
+          [...record.removedNodes, ...record.addedNodes].some(
+            (n) => n instanceof HTMLElement && (n.matches(selector) || n.querySelector(selector)),
+          ),
       )
     )
       schedule();
   });
-  changes.observe(root, { childList: true, subtree: true });
+  changes.observe(root, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ["inert", "disabled", "aria-disabled"],
+  });
   const resize = typeof ResizeObserver === "function" ? new ResizeObserver(schedule) : null;
   resize?.observe(root);
   if (!still && !economy) {

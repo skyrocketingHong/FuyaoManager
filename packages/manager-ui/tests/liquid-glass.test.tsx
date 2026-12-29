@@ -123,3 +123,66 @@ it("uses the upstream optics and contrast calculation without a browser GPU", as
   expect(pickInk(0.49, "dark")).toBe("dark");
   expect(tintFloor(0.95, 0.3, "light", 0.08)).toBeGreaterThan(0.4);
 });
+
+it("assigns one lens per floating group and leaves content, nested scopes and safety controls alone", async () => {
+  const { mountGlass } = await import("../src/theme/skins/liquid-glass/surfaces");
+  const { container } = render(
+    <div data-ui-skin="liquid-glass" data-ui-effects="standard">
+      <div className="app-topbar-region">
+        <header className="topbar">
+          <span className="status-capsule" />
+          <button className="ant-btn-primary" />
+        </header>
+      </div>
+      <div className="panel standard-card">
+        <div className="table-panel-content" />
+        <div className="panel" />
+      </div>
+      <div className="sidebar-panel" />
+      <div className="workspace-widget-card" />
+      <div className="workspace-widget-card panel--media" />
+      <div className="panel--control"><button className="ant-btn-primary" /></div>
+      <button className="ant-btn-primary safety-action" />
+      <div data-ui-skin="standard"><div className="auth-card" /></div>
+    </div>,
+  );
+  const root = container.firstElementChild as HTMLElement;
+  const vars = glassVariables(normalizeGlass({ optics: { all: 1 }, quality: { adaptive: 0 } }));
+  for (const [name, value] of Object.entries(vars)) root.style.setProperty(name, value);
+  for (const child of root.querySelectorAll("*"))
+    vi.spyOn(child, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 240, 120));
+  const measured = () => [...root.querySelectorAll("[data-glass-ink]")].map((node) => node.className);
+  const stop = mountGlass(root);
+  try {
+    await waitFor(() => expect(measured()).toEqual(["app-topbar-region", "sidebar-panel", "workspace-widget-card"]));
+    expect(root.querySelectorAll('[style*="--lg-alpha"]')).toHaveLength(3);
+    const bar = root.querySelector(".app-topbar-region")!;
+    bar.setAttribute("inert", "");
+    await waitFor(() => expect(measured()).toEqual(["sidebar-panel", "workspace-widget-card"]));
+    bar.removeAttribute("inert");
+    await waitFor(() => expect(measured()).toContain("app-topbar-region"));
+  } finally {
+    stop();
+  }
+  expect(measured()).toEqual([]);
+  expect(root.querySelector('[style*="--lg-alpha"]')).toBeNull();
+});
+
+it("honors increased system contrast even with transparent materials enabled", async () => {
+  const { mountGlass } = await import("../src/theme/skins/liquid-glass/surfaces");
+  const match = window.matchMedia;
+  const mock = vi.spyOn(window, "matchMedia").mockImplementation((query) => ({
+    ...match(query),
+    matches: query === "(prefers-contrast: more)",
+  }));
+  const root = document.createElement("div");
+  const stop = mountGlass(root);
+  try {
+    expect(root.hasAttribute("data-glass-contrast")).toBe(true);
+    expect(root.hasAttribute("data-glass-solid")).toBe(true);
+    expect(root.dataset.glassRender).toMatch(/^solid\//);
+  } finally {
+    stop();
+    mock.mockRestore();
+  }
+});
