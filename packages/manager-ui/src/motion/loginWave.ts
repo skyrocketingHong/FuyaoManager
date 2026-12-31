@@ -62,6 +62,7 @@ export type LoginWaveDestination = {
 const handoffDurationSec = 0.16;
 const crossfadeDurationMs = 200;
 const destinationCaptureDeadlineMs = 200;
+const liveContentWaitMs = 1000;
 const destinationRefreshIntervalMs = 180;
 const maxDestinationRefreshes = 2;
 
@@ -481,6 +482,7 @@ export function createLoginWaveEngine<S extends WaveStyle, F extends Front, P ex
     let mode: "lens" | "live" | null = null;
     let progress = 0;
     let start = -1;
+    let launchDeadline = 0;
     const hasContent = Boolean(wave.contentCanvas);
     // Without the outgoing frame, anticipation would leave the live page fully
     // visible for half a second before the wave starts moving.
@@ -530,12 +532,20 @@ export function createLoginWaveEngine<S extends WaveStyle, F extends Front, P ex
       if (closed || !renderer) return;
       if (renderer.lost) return finish();
       try {
-        if (start < 0) start = now;
+        if (start < 0) {
+          start = now;
+          launchDeadline = now + style.anticipation * 1000 + liveContentWaitMs;
+        }
         const durationMs = milestones.total * 1000;
         progress = clamp(initialProgress() + (now - start) / durationMs, 0, 1);
         if (progress >= 1) return finish();
-        // Hold the anticipation pose while the bounded first capture is still in flight.
-        if (!mode && !revealedReady && revealedBusy && progress > milestones.launchAt) {
+        // Keep the sanitized login frame in place while the live page mounts.
+        // Never hold a transparent overlay or stall on an unavailable page.
+        const waiting = !mode && progress > milestones.launchAt && (
+          !revealedReady && revealedBusy ||
+          hasContent && destination?.live && now < launchDeadline && destination.isSettled?.(destination.root) === false
+        );
+        if (waiting) {
           progress = milestones.launchAt;
           start = now - progress * durationMs;
         }

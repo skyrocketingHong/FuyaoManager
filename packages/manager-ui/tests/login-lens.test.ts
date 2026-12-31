@@ -31,8 +31,13 @@ it("reveals only swept pixels, displaces both sides towards the origin and clear
   expect(Array.from(map.data.slice(0, 4))).toEqual([128, 128, 0, 255]);
 });
 
-it.each(["early", "late", "none", "missing-source"])("keeps the live destination and restores its filter with %s frame mounting", (timing) => {
+it.each(["early", "late", "none", "missing-source", "backdrop"])("keeps the live destination and restores its filter with %s frame mounting", (timing) => {
   vi.stubGlobal("SVGFEDisplacementMapElement", class {});
+  const backdrop = timing === "backdrop";
+  if (backdrop) {
+    vi.stubGlobal("CSS", { supports: () => true });
+    vi.stubGlobal("navigator", { userAgent: "Chrome/140" });
+  }
   const ctx = { createImageData: image, drawImage: vi.fn(), putImageData: vi.fn(), globalCompositeOperation: "" };
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(ctx as unknown as CanvasRenderingContext2D);
   vi.spyOn(HTMLCanvasElement.prototype, "toDataURL").mockReturnValue("data:image/png;base64,AA==");
@@ -42,16 +47,21 @@ it.each(["early", "late", "none", "missing-source"])("keeps the live destination
   const frame = document.createElement("iframe");
   root.getBoundingClientRect = () => new DOMRect(0, -80, 800, 2400);
   root.style.filter = "grayscale(1)";
-  if (timing === "early") root.append(frame);
+  if (timing === "early" || backdrop) root.append(frame);
   host.append(canvas);
   document.body.append(root, host);
   const source = timing !== "missing-source";
   const lens = liveLoginLens(host, canvas, root, source)!;
   lens.update(front, style, 800, 600, 1, 1, false);
   expect(host.querySelector("feImage")?.getAttribute("height")).toBe("600");
-  expect(host.querySelector("feImage")?.getAttribute("y")).toBe("80");
+  expect(host.querySelector("feImage")?.getAttribute("y")).toBe(backdrop ? "0" : "80");
   const first = root.style.filter;
-  expect(first).toContain("grayscale(1) url(");
+  if (backdrop) {
+    expect(first).toBe("grayscale(1)");
+    expect(host.style.backdropFilter).toContain("url(");
+  } else {
+    expect(first).toContain("grayscale(1) url(");
+  }
   if (timing === "late") root.append(frame);
   lens.update({ ...front, radius: 260 }, style, 800, 600, 1, 1, false);
   expect(root.style.filter).toBe(first);
@@ -62,5 +72,6 @@ it.each(["early", "late", "none", "missing-source"])("keeps the live destination
   expect(host.querySelectorAll("canvas")).toHaveLength(1);
   lens.dispose();
   expect(root.style.filter).toBe("grayscale(1)");
+  expect(host.style.backdropFilter || "").toBe("");
   expect(host.querySelector("svg")).toBeNull();
 });

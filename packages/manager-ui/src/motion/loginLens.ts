@@ -1,3 +1,5 @@
+import { isLensSupported } from "../theme/skins/liquid-glass/glasswork/lens.js";
+
 // Vertical field adapted from distortion-waves 0.1.0 (MIT, see NOTICE.md).
 // Coordinates are in the renderer's points. Only synthetic geometry leaves this
 // function. Neither the workspace nor its isolated frames are read into JS.
@@ -78,8 +80,13 @@ function destinationLens(host: HTMLElement, root: HTMLElement) {
   const displacement = element(filter, "feDisplacementMap", {
     in: "screen", in2: "map", xChannelSelector: "R", yChannelSelector: "G",
   });
-  const previous = root.style.filter;
-  const style = getComputedStyle(root).filter;
+  // Chromium composites sandboxed frames outside an ancestor's SVG filter.
+  // The overlay sees the entire viewport, including those frame surfaces.
+  const backdrop = isLensSupported();
+  const target = backdrop ? host : root;
+  const property = backdrop ? "backdropFilter" : "filter";
+  const previous = target.style[property];
+  const style = getComputedStyle(target)[property];
   const effect = (style && style !== "none" ? style + " " : "") + "url(#" + id + ")";
   let applied: string | undefined;
   let viewport = "";
@@ -89,7 +96,7 @@ function destinationLens(host: HTMLElement, root: HTMLElement) {
       // the viewport in CSS pixels instead of stretching it over the full page.
       const key = [width, height, window.scrollX, window.scrollY].join("/");
       if (key !== viewport) {
-        const rect = root.getBoundingClientRect();
+        const rect = target.getBoundingClientRect();
         image.setAttribute("x", String(-rect.left));
         image.setAttribute("y", String(-rect.top));
         image.setAttribute("width", String(Math.round(width * scale)));
@@ -100,12 +107,12 @@ function destinationLens(host: HTMLElement, root: HTMLElement) {
       displacement.setAttribute("scale", String(2 * range * scale));
       blur.setAttribute("stdDeviation", String(radius * scale / 5));
       if (!applied) {
-        root.style.filter = effect;
-        applied = root.style.filter;
+        target.style[property] = effect;
+        applied = target.style[property];
       }
     },
     dispose() {
-      if (applied && root.style.filter === applied) root.style.filter = previous;
+      if (applied && target.style[property] === applied) target.style[property] = previous;
       svg.remove();
     },
   };
