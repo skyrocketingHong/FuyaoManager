@@ -336,13 +336,13 @@ export function createLoginWaveEngine<S extends WaveStyle, F extends Front, P ex
       "max-height": "none",
     };
 
-    // Never serialize native controls. A blank sibling reserves
-    // the exact input geometry in the copy, outside the live layout and tab order.
+    // Keep the space occupied by controls and feedback without copying their
+    // contents. Otherwise the submit button jumps away from the wave origin.
     const outlines = new Map<Element, Record<string, string>>();
-    const fields = root.querySelectorAll?.<HTMLElement>("input:not([type=hidden]), textarea, select") ?? [];
+    const fields = root.querySelectorAll?.<HTMLElement>("input:not([type=hidden]), textarea, select, [role=alert]") ?? [];
     try {
       for (const field of fields) {
-        if (field.closest("[data-wave-private],[data-dw-skip],[role=alert]")) continue;
+        if (field.closest("[data-wave-private],[data-dw-skip]") || field.parentElement?.closest("[role=alert]")) continue;
         const rect = field.getBoundingClientRect();
         if (!rect.width || !rect.height) continue;
         const style = getComputedStyle(field);
@@ -350,7 +350,8 @@ export function createLoginWaveEngine<S extends WaveStyle, F extends Front, P ex
         box.setAttribute("aria-hidden", "true");
         box.style.cssText = "position:fixed;visibility:hidden;pointer-events:none;inset:0 auto auto 0";
         outlines.set(box, {
-          position: "static", visibility: "visible", display: "inline-block", "box-sizing": "border-box",
+          position: "static", visibility: "visible", display: style.display, "box-sizing": "border-box",
+          "vertical-align": "middle",
           width: rect.width + "px", height: rect.height + "px", margin: style.margin,
           border: style.border, "border-radius": style.borderRadius, "background-color": style.backgroundColor,
           flex: style.flex,
@@ -481,6 +482,9 @@ export function createLoginWaveEngine<S extends WaveStyle, F extends Front, P ex
     let progress = 0;
     let start = -1;
     const hasContent = Boolean(wave.contentCanvas);
+    // Without the outgoing frame, anticipation would leave the live page fully
+    // visible for half a second before the wave starts moving.
+    const initialProgress = () => !hasContent && destination?.live ? milestones.launchAt : 0;
 
     // An isolated document cannot be rasterized from its parent. Never cover
     // the live module with an empty rectangle from a snapshot of its shell.
@@ -528,7 +532,7 @@ export function createLoginWaveEngine<S extends WaveStyle, F extends Front, P ex
       try {
         if (start < 0) start = now;
         const durationMs = milestones.total * 1000;
-        progress = clamp((now - start) / durationMs, 0, 1);
+        progress = clamp(initialProgress() + (now - start) / durationMs, 0, 1);
         if (progress >= 1) return finish();
         // Hold the anticipation pose while the bounded first capture is still in flight.
         if (!mode && !revealedReady && revealedBusy && progress > milestones.launchAt) {
@@ -617,7 +621,7 @@ export function createLoginWaveEngine<S extends WaveStyle, F extends Front, P ex
       if (wave.contentCanvas) renderer.setScreen(wave.contentCanvas, geom!.vw, geom!.vh, style!.blur, "content");
       frame.floor = frame.gain = hasContent ? 1 : 0;
       // Paint synchronously so that the first frame cannot flash the destination.
-      waveFront(0, sourcePt!, geom!.vw, geom!.vh, style!, focusPt!, front);
+      waveFront(initialProgress(), sourcePt!, geom!.vw, geom!.vh, style!, focusPt!, front);
       renderer.render(front, style!, rimLumps(0, geom!.vw, geom!.vh, style!.cornerRadius, style!.rimPulse), dots, frame);
       if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: "instant" });
       canvas.addEventListener("webglcontextlost", finish);

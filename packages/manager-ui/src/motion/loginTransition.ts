@@ -5,6 +5,7 @@ import { isEntranceAnimation } from "./entrances";
 type Engine = Pick<ReturnType<typeof createLoginWaveEngine>, "play" | "captureViewportSnapshot">;
 type Trigger = { button: HTMLElement | null; pointer: LoginWavePointer | null };
 export type LoginWaveTrigger = {
+  /** Start alongside authentication. Await before committing the successful screen. */
   prepare: (input: Trigger) => Promise<number | undefined>;
   discard: (token: number | undefined) => void;
 };
@@ -122,7 +123,7 @@ export function createLoginTransition(engine: Engine, source: string, destinatio
       const next = staged.current;
       staged.current = undefined;
       stopPrevious?.();
-      if (!disabled && !reset && next && next.id === generation) play({ ...next.wave });
+      if (!disabled && !reset && next && next.id === generation) play(next.wave);
       generation++;
     }, [screen, reset, disabled]);
     return {
@@ -131,9 +132,11 @@ export function createLoginTransition(engine: Engine, source: string, destinatio
         const id = ++generation;
         staged.current = undefined;
         try {
-          const wave = capture(input, false)?.wave;
-          if (!wave || generation !== id) return;
-          staged.current = { id, wave };
+          const result = capture(input, false);
+          if (!result) return;
+          await result.ready;
+          if (generation !== id) return;
+          staged.current = { id, wave: result.wave };
           return id;
         } catch { return; }
       },

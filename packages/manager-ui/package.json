@@ -1,9 +1,9 @@
 {
 	"name": "manager-ui",
-	"version": "27.6.0",
+	"version": "27.6.1",
 	"buildTrain": "1G",
-	"build": 1,
-	"buildNumber": "1G1",
+	"build": 2,
+	"buildNumber": "1G2",
 	"private": true,
 	"license": "UNLICENSED",
 	"type": "module",
