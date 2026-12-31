@@ -27,6 +27,9 @@ export function LoginCarousel<T>({ slides, config, currentSlide, onSlideChange, 
   const [hidden, setHidden] = useState(() => typeof document !== "undefined" && document.hidden);
   const multiple = slides.length > 1;
   const autoplay = config?.autoplay ?? true;
+  // Ant Design's react-slick 2.0 adds 50 ms to the timer. Keep the
+  // configured interval measured from one slide change to the next.
+  const autoplaySpeed = Math.max(1, (config?.intervalMs ?? 800) - 50);
   const playing = autoplay && !motionPaused && carouselShouldAdvance({
     count: slides.length, paused, explicitPlayback, hovered, focused, hidden, reducedMotion,
   });
@@ -78,7 +81,7 @@ export function LoginCarousel<T>({ slides, config, currentSlide, onSlideChange, 
         arrows={multiple}
         dots={multiple}
         autoplay={playing ? { dotDuration: true } : false}
-        autoplaySpeed={config?.intervalMs ?? 5200}
+        autoplaySpeed={autoplaySpeed}
         pauseOnHover={false}
         effect="fade"
         speed={reducedMotion || motionPaused ? 0 : 160}
