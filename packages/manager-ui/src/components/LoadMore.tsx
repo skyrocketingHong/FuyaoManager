@@ -1,6 +1,7 @@
 import { createContext, useContext, useLayoutEffect, useRef } from "react";
 import { useUiDefaults } from "./hostDefaults";
-import { Button, Spin } from "antd";
+import { SkeletonBody } from "./loadingSkeleton";
+import { Button } from "antd";
 import "../styles/load-more.css";
 
 export type LoadMoreControls = {
@@ -41,7 +42,7 @@ export function LoadMore({ active, loading, onLoad, rows, labels }: LoadMoreProp
     <div className="table-load-more" role="status" aria-live="polite" ref={footer} tabIndex={-1}>
       {loading ? (
         <>
-          <Spin size="small" aria-hidden="true" />
+          <SkeletonBody skeleton="tag" />
           <span className="sr-only">{mergedLabels.loading ?? "正在加载"}</span>
         </>
       ) : active ? (

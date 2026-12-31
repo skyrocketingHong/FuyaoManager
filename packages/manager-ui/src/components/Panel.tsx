@@ -11,6 +11,17 @@ import { ChevronDown, ChevronUp } from "lucide-react";
 import { ActionButton } from "./ActionButton";
 
 export type CardVariant = "info" | "telemetry" | "media" | "map" | "control" | "table" | "form";
+function panelSkeleton(variant?: CardVariant) {
+  switch (variant) {
+    case "media":
+    case "map": return "media";
+    case "table": return "table";
+    case "form":
+    case "control": return "form";
+    default: return "facts";
+  }
+}
+
 export type PanelLayout = "standard" | "classic" | "overlay";
 
 type PanelProps = StandardCardHeaderProps & {
@@ -67,10 +78,10 @@ function mergeRefs<T>(...refs: Array<Ref<T> | undefined>) {
   };
 }
 
-function ClassicPanel({ title, tags, actions, flush = false, loading, loadingLabel, className, children }: PanelProps) {
+function ClassicPanel({ variant, title, tags, actions, flush = false, loading, loadingLabel, className, children }: PanelProps) {
   const titleId = useId();
   const body = loading
-    ? <LoadingState variant="section" label={loadingLabel ?? "正在加载"} className="page-loading page-loading--section" />
+    ? <LoadingState skeleton={panelSkeleton(variant)} variant="section" label={loadingLabel ?? "正在加载"} className="page-loading page-loading--section" />
     : children;
   return (
     <Card
@@ -133,7 +144,7 @@ function OverlayPanel({ title, tags, actions, children, className, disclosure, l
         aria-expanded={open} icon={open ? <ChevronUp size={16} /> : <ChevronDown size={16} />} onClick={disclosure.toggle} />}
     </header>
     <div className="ui-overlay-content" id={bodyId} hidden={!open}>
-      {open && (loading ? <LoadingState variant="section" label={loadingLabel} /> : children)}
+      {open && (loading ? <LoadingState skeleton={panelSkeleton(variant)} variant="section" label={loadingLabel} /> : children)}
     </div>
   </section>;
 }
@@ -147,7 +158,7 @@ export function Panel(props: PanelProps) {
   const flushBody = flush ?? true;
   return (
     <StandardCard ref={ref} className={clsx("panel", `panel--${variant}`, className)}
-      data-card-template={variant} flush={flushBody} loading={loading} loadingLabel={loadingLabel ?? defaults.labels?.loading} role={role ?? (heading.title ? "region" : undefined)} {...heading}>
+      data-card-template={variant} flush={flushBody} loading={loading} loadingSkeleton={panelSkeleton(variant)} loadingLabel={loadingLabel ?? defaults.labels?.loading} role={role ?? (heading.title ? "region" : undefined)} {...heading}>
       {children}
     </StandardCard>
   );

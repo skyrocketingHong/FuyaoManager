@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Button, Modal, Select, Tag } from "antd";
+import { LoadingState } from "./LoadingState";
 import { TableText } from "./TableText";
 import { InlineMeta } from "./InlineMeta";
 import { OptionItem } from "./OptionItem";
@@ -15,6 +16,10 @@ export function CiBuildSelect({ label = "CI 构建", entries, value, loading, di
 }) {
   const id = useId();
   const current = entries.find(entry => entry.value === value);
+  if (loading && disabled && !entries.length && !error) return <div className="field">
+    <span>{label}</span>
+    <LoadingState variant="section" skeleton="field" />
+  </div>;
   return <div className="field">
     <label htmlFor={id}>{label}</label>
     <Select id={id} style={{ width: "100%" }} placeholder="选择构建" value={value} loading={loading} disabled={disabled}

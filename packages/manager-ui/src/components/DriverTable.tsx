@@ -1,5 +1,6 @@
 import { useState, type Key, type ReactNode } from "react";
 import { Pagination, Spin } from "antd";
+import { LoadingState } from "./LoadingState";
 import { tableCellText } from "./TableText";
 import { indexedSorter } from "./tableSort";
 import "../styles/driver-table.css";
@@ -40,7 +41,7 @@ export function DriverTable<Row>({ rows, columns, rowKey, label, empty, loading 
   const limit = pageSize && Number.isSafeInteger(pageSize) && pageSize > 0 ? pageSize : 0;
   const current = limit ? Math.min(page, Math.max(1, Math.ceil(records.length / limit))) : 1;
   const visible = limit ? records.slice((current - 1) * limit, current * limit) : records;
-  return <Spin spinning={loading}>
+  return <Spin spinning={loading && rows.length > 0}>
     <div className={`driver-table data-table ${className}`.trim()} role="region" aria-label={label} tabIndex={0}>
       <table aria-label={label} style={{ minWidth }}>
         <thead><tr>{headers.map(({ key, title, width, compare }) => {
@@ -56,7 +57,7 @@ export function DriverTable<Row>({ rows, columns, rowKey, label, empty, loading 
           {columns.map(column => <td key={column.key}>{tableCellText(
             column.render(column.dataIndex === undefined ? undefined : row[column.dataIndex], row, index),
           )}</td>)}
-        </tr>) : <tr><td colSpan={columns.length} className="driver-table-empty">{empty}</td></tr>}</tbody>
+        </tr>) : <tr><td colSpan={columns.length} className="driver-table-empty">{loading ? <LoadingState variant="section" skeleton="table" columns={columns.length} /> : empty}</td></tr>}</tbody>
       </table>
     </div>
     {limit > 0 && records.length > limit && <Pagination size="small" current={current} total={records.length}

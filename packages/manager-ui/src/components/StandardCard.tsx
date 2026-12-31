@@ -1,7 +1,7 @@
 import { useId, type ReactNode, type Ref } from "react";
 import { Card, ConfigProvider, type CardProps } from "antd";
 import { TableText } from "./TableText";
-import { CardLoading } from "./LoadingState";
+import { CardLoading, type LoadingSkeleton } from "./LoadingState";
 import "../styles/card.css";
 
 export type StandardCardHeaderProps = {
@@ -40,9 +40,10 @@ type StandardCardProps = Omit<CardProps, "title" | "extra" | "actions" | "loadin
   flush?: boolean;
   loading?: boolean;
   loadingLabel?: string;
+  loadingSkeleton?: LoadingSkeleton;
 };
 
-export function StandardCard({ title, actions, tags, version, children, className, footerActions, flush, loading, loadingLabel, ref, ...props }: StandardCardProps) {
+export function StandardCard({ title, actions, tags, version, children, className, footerActions, flush, loading, loadingLabel, loadingSkeleton = "facts", ref, ...props }: StandardCardProps) {
   const titleId = useId();
   return <Card {...props} ref={ref} className={["standard-card", loading && "standard-card--loading", className].filter(Boolean).join(" ")}
     classNames={context => {
@@ -51,7 +52,7 @@ export function StandardCard({ title, actions, tags, version, children, classNam
     }}
     actions={footerActions} aria-labelledby={props["aria-labelledby"] ?? (title && !props["aria-label"] ? titleId : undefined)}>
     <StandardCardHeader title={title} actions={actions} tags={tags} version={version} titleId={titleId} />
-    {loading ? <CardLoading label={loadingLabel} /> :
+    {loading ? <CardLoading label={loadingLabel} skeleton={loadingSkeleton} /> :
       flush ? children : <div className="standard-card-content">{children}</div>}
   </Card>;
 }

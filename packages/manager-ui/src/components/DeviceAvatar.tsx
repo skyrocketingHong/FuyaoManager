@@ -1,6 +1,7 @@
 "use client";
 import { Cpu } from "lucide-react";
 import { useState, type ReactNode } from "react";
+import { SkeletonBody } from "./loadingSkeleton";
 import { Image } from "./NextImage";
 export function DeviceAvatar({
   model,
@@ -21,18 +22,20 @@ export function DeviceAvatar({
   return (
     <span className="device-avatar" style={{ width: size, height: size }}>
       {imageUrl && imageUrl !== failedImage ? (
-        <Image
-          key={imageUrl}
-          unoptimized
-          loading="lazy"
-          src={imageUrl}
-          alt={decorative ? "" : model || "设备图片"}
-          draggable={false}
-          onError={() => setFailedImage(imageUrl)}
-        />
+        <AvatarImage key={imageUrl} src={imageUrl} alt={decorative ? "" : model || "设备图片"}
+          onError={() => setFailedImage(imageUrl)} />
       ) : (
         fallback ?? <Cpu size={iconSize} aria-hidden="true" />
       )}
     </span>
   );
+}
+
+function AvatarImage({ src, alt, onError }: { src: string; alt: string; onError: () => void }) {
+  const [ready, setReady] = useState(false);
+  return <>
+    {!ready && <SkeletonBody skeleton="avatar" />}
+    <Image unoptimized loading="lazy" src={src} alt={alt} draggable={false}
+      onLoad={() => setReady(true)} onError={onError} />
+  </>;
 }

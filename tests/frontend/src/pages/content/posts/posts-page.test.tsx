@@ -477,11 +477,14 @@ describe('PostsPage', () => {
 		expect(pagesCss).toMatch(/\.table-load-more\s*\{[^}]*block-size:\s*40px/);
 		expect(pagesCss).not.toMatch(/\.table-load-more\s*\{[^}]*\bmargin/);
 		fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
-		await waitFor(() => expect(footer.querySelector('.ant-spin')).not.toBeNull());
+		await waitFor(() => expect(footer.querySelector('.loading-skeleton')).not.toBeNull());
+		expect(footer.getAttribute('role')).toBe('status');
+		expect(footer.textContent?.trim()).toBeTruthy();
+		expect(screen.getByText('Post 19')).toBeDefined();
 		expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
 		await act(async () => finishBatch({ posts: [{ ...samplePost, path: 'tech/20.md', title: 'Post 20' }], total: 21 }));
 		expect(screen.getByText('Post 20')).toBeDefined();
-		expect(footer.querySelector('.ant-spin')).toBeNull();
+		expect(footer.querySelector('.loading-skeleton')).toBeNull();
 		expect(footer.textContent).toContain('All 21 loaded');
 		expect(management.listPosts).toHaveBeenLastCalledWith(ownerSite.siteId, '', 2, 20);
 		expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();

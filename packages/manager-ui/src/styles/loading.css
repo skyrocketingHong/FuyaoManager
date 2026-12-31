@@ -19,3 +19,95 @@
 @media (prefers-reduced-motion: reduce) {
   .loading-state .ant-spin-dot, .loading-state .ant-spin-dot-item { animation: none !important; }
 }
+
+.loading-state[data-skeleton] {
+  position: relative;
+  padding: 0;
+  gap: 0;
+  min-block-size: 0;
+  pointer-events: none;
+}
+.loading-state[data-skeleton] > .loading-state-label {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.loading-skeleton {
+  box-sizing: border-box;
+  display: grid;
+  inline-size: 100%;
+  min-inline-size: 0;
+  gap: var(--space-3, 10px);
+  overflow: clip;
+}
+.loading-skeleton-row { display: flex; align-items: center; min-inline-size: 0; gap: var(--space-2, 8px); }
+.loading-skeleton:is([data-layout="facts"], [data-layout="form"], [data-layout="cards"]) { padding: var(--space-4, 12px); }
+.loading-skeleton[data-layout="cards"] { grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); }
+.loading-skeleton[data-layout="cards"] .loading-skeleton-row {
+  padding: var(--space-5, 16px);
+  border-radius: var(--surface-radius-lg, 20px);
+  background: var(--card);
+  min-block-size: 6rem;
+}
+.loading-skeleton[data-layout="table"] { gap: 0; }
+.loading-skeleton[data-layout="table"] .loading-skeleton-row {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0,1fr);
+  min-block-size: 2.3rem;
+  padding-inline: var(--space-2, 8px);
+  gap: 0;
+}
+.loading-state--fill[data-skeleton] .loading-skeleton[data-layout="media"] { block-size: 100%; }
+.loading-shape {
+  display: block;
+  min-inline-size: 0;
+  inline-size: min(60%, 12em);
+  block-size: 1em;
+  border-radius: var(--surface-radius-sm, 6px);
+  background-color: var(--ui-line, var(--muted, #e9eef5));
+}
+.loading-shape[data-shape="short"] { inline-size: min(40%, 7em); }
+.loading-shape[data-shape="field"] { inline-size: 100%; block-size: 2rem; }
+.loading-shape[data-shape="tag"] { inline-size: 3.5em; block-size: 1.5em; }
+.loading-shape[data-shape="rail"] { inline-size: 100%; block-size: 6px; }
+.loading-shape:is([data-shape="avatar"], [data-shape="circle"], [data-shape="dashboard"]) {
+  aspect-ratio: 1;
+  inline-size: min(100%, 6.25rem);
+  block-size: auto;
+  border-radius: 50%;
+  mask: radial-gradient(circle, transparent 61%, black 62%);
+}
+.loading-shape[data-shape="dashboard"] { clip-path: polygon(0 0,100% 0,100% 100%,87% 100%,50% 50%,13% 100%,0 100%); }
+.loading-shape[data-shape="avatar"] { inline-size: 2rem; mask: none; }
+.loading-shape[data-shape="media"] { inline-size: 100%; block-size: 100%; min-block-size: 9.375rem; }
+@media (prefers-reduced-motion: no-preference) {
+  .loading-skeleton:where([data-motion="shimmer"], [data-motion="wave"]) .loading-shape {
+    background-image: linear-gradient(100deg, transparent 34%, color-mix(in srgb, var(--card, white) 70%, transparent) 50%, transparent 66%);
+    background-size: 300% 100%;
+    background-attachment: fixed;
+    animation: loading-sweep 1.9s ease-in-out infinite;
+  }
+  .loading-skeleton:where([data-motion="wave"]) .loading-shape {
+    background-image: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--foreground, currentColor) 10%, transparent) 50%, transparent 70%);
+    animation-duration: 1.4s;
+  }
+  .loading-skeleton[data-motion="pulse"] { animation: loading-pulse 1.7s ease-in-out infinite; }
+}
+:is([data-ui-reduced-motion],[data-ui-effects="static"]) .loading-skeleton,
+:is([data-ui-reduced-motion],[data-ui-effects="static"]) .loading-shape { animation: none; background-image: none; }
+@media (forced-colors: active) {
+  .loading-skeleton[data-motion] { animation: none; }
+  .loading-skeleton .loading-shape { background: GrayText; forced-color-adjust: none; animation: none; }
+}
+@keyframes loading-sweep { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@keyframes loading-pulse { 50% { opacity: .55; } }
+.device-avatar > .loading-skeleton, .table-load-more > .loading-skeleton { justify-items: center; }
+.device-avatar > .loading-skeleton { place-items: center; position: absolute; inset: 0; }
+.device-avatar:has(> .loading-skeleton) { position: relative; }
+.device-avatar > .loading-skeleton + img { opacity: 0; }
+.loading-skeleton:is([data-layout="avatar"], [data-layout="tag"]) .loading-skeleton-row { justify-content: center; }
+.loading-skeleton[data-layout="avatar"] .loading-shape { max-inline-size: 100%; max-block-size: 100%; }

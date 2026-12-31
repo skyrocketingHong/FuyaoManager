@@ -1,5 +1,6 @@
 import { Table, Tooltip, type TableColumnsType, type TableProps, type TableRef } from "antd";
-import { cloneElement, Fragment, isValidElement, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from "react";
+import { cloneElement, Fragment, isValidElement, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode, type Ref } from "react";
+import { LoadingState } from "./LoadingState";
 import { fitIdentifier } from "./textFit";
 import { sortableColumns } from "./tableSort";
 import "../styles/table-text.css";
@@ -182,7 +183,13 @@ export function TextTable<Row extends object>({ ref, textWrap, columns, manualSo
   manualSorting?: boolean;
 }) {
   const resolved = columns && !manualSorting ? sortableColumns(columns) : columns;
-  return <Table<Row> ref={ref} size="small" {...props} tableLayout={props.tableLayout ?? "fixed"}
+  // Pending data must never reach row keys, renderers, sorters or selection callbacks.
+  const empty = props.locale?.emptyText;
+  const placeholder = isValidElement<ComponentProps<typeof LoadingState>>(empty) && empty.type === LoadingState;
+  const pending = !props.dataSource?.length && (props.loading === true || placeholder);
+  const locale = pending ? { ...props.locale, emptyText: <LoadingState variant="section"
+    columns={columns?.filter(column => !column.hidden).length} skeleton="table" {...(placeholder ? empty.props : {})} /> } : props.locale;
+  return <Table<Row> ref={ref} size="small" {...props} locale={locale} loading={pending ? false : props.loading} tableLayout={props.tableLayout ?? "fixed"}
     sortDirections={props.sortDirections ?? ["ascend", "descend"]}
     columns={resolved && textColumns(resolved, { wrap: textWrap })}
     className={["data-table", className].filter(Boolean).join(" ")} />;

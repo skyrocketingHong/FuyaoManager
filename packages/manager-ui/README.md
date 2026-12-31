@@ -71,6 +71,12 @@ export function Example() {
 
 Components import their own styles (`../styles/*.css`) automatically, so importing a component or subpath also brings its CSS. Set `className="dark"` or `.dark` on your root and use Ant Design `theme.darkAlgorithm` as in your host theme provider; token defaults in `manager-ui/styles.css` use low-specificity `:where(:root)` so host variables win. Pass translated strings via label props (for example `LoadingState` `label`, `LoadMore` `labels`, `ReorderHandle` `labels`, `VersionBadge` `tableTitle` / `popoverLabel`).
 
+### Pending content
+
+Use `<LoadingState variant="section" skeleton="table" columns={4} />` only while the first request is pending. Keep known labels and controls outside the placeholder. Keep usable rows during refresh and render empty, failure and retry states separately. Without `skeleton`, the original spinner remains available.
+
+`PageLoading` and `CardLoading` accept the same layouts. Choose `facts`, `form`, `cards`, `table`, a single `LoadingShape`, or rows such as `skeleton={[["avatar", "text"], ["short"]]}`. Motion defaults to `shimmer`. The other choices are `pulse`, `wave` and `still`. Reduced motion and static themes disable animation. Supply a translated `label` for the status announcement.
+
 ### Animated numbers
 
 Import `AnimatedNumber`, `AnimatedNumberProps` and `NumberEffect` from `manager-ui/motion` or `manager-ui`. The component imports its CSS and inherits the surrounding font and color. Keep it mounted and update the numeric `value`. Supply an existing `Intl.NumberFormat` instance or pass `locale` and a `format` options object.

@@ -72,6 +72,12 @@ export function Example() {
 
 通用组件文案通过 props 传入（如 `LoadingState` 的 `label`、`LoadMore` 的 `labels`、`ReorderHandle` 的 `labels`、`VersionBadge` 的 `tableTitle` 与 `popoverLabel`），包内中文默认值只作未传参兜底；宿主用自己的词典传入中英文文案。
 
+### 数据加载
+
+首次请求尚未返回时可用 `<LoadingState variant="section" skeleton="table" columns={4} />`。已知标签和可用操作留在占位区外。刷新时保留可用记录，空结果、失败和重试分别显示。不传 `skeleton` 时沿用原加载指示。
+
+`PageLoading` 和 `CardLoading` 支持相同布局。可选 `facts`、`form`、`cards`、`table`、单个 `LoadingShape`，也可按行组合，例如 `skeleton={[["avatar", "text"], ["short"]]}`。动效默认 `shimmer`，另可选 `pulse`、`wave` 和 `still`。系统减少动态或静态主题会关闭动效。用 `label` 传入本地化的加载提示，供读屏软件播报。
+
 ### 数字动效
 
 从 `manager-ui/motion` 或 `manager-ui` 导入 `AnimatedNumber`、`AnimatedNumberProps` 和 `NumberEffect`。组件自动引入样式，沿用所在位置的字体与颜色。保持组件挂载，更新数值型 `value` 即可。传入已有的 `Intl.NumberFormat` 实例，或传 `locale` 和 `format` 格式选项。

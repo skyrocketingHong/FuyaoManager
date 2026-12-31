@@ -23,11 +23,11 @@ export function DeviceCapabilityPanel({ title, device, fresh = true, variant = "
   children?: ReactNode;
   className?: string;
 }) {
-  return <Panel title={title} variant={variant} className={className} actions={headerActions} version={version} loading={loading && !actions} tags={device || tags ? <>
+  return <Panel title={title} variant={variant} className={className} actions={headerActions} version={version} tags={device || tags ? <>
     {device && <DeviceStatusTags device={device} fresh={fresh} />}{tags}
   </> : undefined}>
     {actions}
-    {loading ? <CardLoading />
+    {loading ? <CardLoading skeleton={variant === "media" || variant === "map" ? "media" : variant === "table" ? "table" : "form"} />
       : error ? <SurfaceState kind="warning" title={error} />
       : empty ? <SurfaceState kind="empty" title={empty} />
       : children}
