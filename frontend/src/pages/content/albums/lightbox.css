@@ -1,9 +1,20 @@
+/* Mirror the visible perimeter on the document while the portal is open.
+   The compact viewer fills its frame, the wide viewer exposes the surround. */
+:is(.photo-viewer, :root:has(.photo-viewer > .photo-viewer-frame[data-open])) {
+	--viewer-surround: #d6d6d6;
+	--viewer-panel: #fff;
+}
+:is(.photo-viewer[data-tone='dark'], :root:has(.photo-viewer[data-tone='dark'] > .photo-viewer-frame[data-open])) {
+	--viewer-surround: #131313;
+	--viewer-panel: #151515;
+}
+:root:has(.photo-viewer > .photo-viewer-frame[data-open]) {
+	background-color: var(--viewer-surround);
+}
 .photo-viewer {
 	--viewer-fg: #171717;
 	--viewer-muted: #606060;
-	--viewer-surround: #d6d6d6;
 	--viewer-paper: #f1f1f1;
-	--viewer-panel: #fff;
 	--viewer-control: rgb(0 0 0 / 6%);
 	--viewer-line: rgb(0 0 0 / 15%);
 	--viewer-shadow: rgb(39 38 35 / 32%);
@@ -15,9 +26,7 @@
 .photo-viewer[data-tone='dark'] {
 	--viewer-fg: #f5f5f5;
 	--viewer-muted: #b3b3b3;
-	--viewer-surround: #131313;
 	--viewer-paper: #0c0c0c;
-	--viewer-panel: #151515;
 	--viewer-control: rgb(255 255 255 / 7%);
 	--viewer-line: rgb(255 255 255 / 13%);
 	--viewer-shadow: rgb(0 0 0 / 70%);
@@ -27,6 +36,9 @@
 .photo-viewer-backdrop, .photo-viewer-frame {
 	position: fixed;
 	z-index: 2000;
+}
+:root:has(.app-shell) .photo-viewer > :is(.photo-viewer-backdrop, .photo-viewer-frame) {
+	position: absolute;
 }
 .photo-viewer-backdrop {
 	inset: 0;
@@ -261,6 +273,9 @@
 }
 
 @media (max-width: 700px) {
+	:root:has(.photo-viewer > .photo-viewer-frame[data-open]) {
+		background-color: var(--viewer-panel);
+	}
 	.photo-viewer {
 		--viewer-inset: max(16px, env(safe-area-inset-left), env(safe-area-inset-right));
 		--viewer-thumb: clamp(35px, 9.6vw, 48px);

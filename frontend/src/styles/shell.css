@@ -8,8 +8,57 @@
 	--workspace-top-inset: var(--scroll-edge-depth);
 	--workspace-motion: 300ms;
 	--workspace-enter: 16px;
+	--sidebar-scrim: var(--foreground) 12%;
+}
+/* The shell owns the viewport and only its panes scroll. Anchor body portals
+   to that same box, leaving inline drawers and standalone pages alone. */
+:root:has(.app-shell) {
+	--dialog-scrim: black 45%;
+	--shell-background: var(--content-surface, var(--background, Canvas));
+	background-color: color-mix(in srgb, var(--active-scrim, transparent 0%), var(--shell-background));
+}
+:root:has(.app-shell) body {
+	position: relative;
+}
+:root:has(.app-shell) body > div > .ant-modal-root > .ant-modal-mask,
+:root:has(.app-shell) body > div > .ant-drawer:not(.ant-drawer-inline) {
+	position: absolute;
+}
+/* rc-dialog enables its focus trap only for a fixed wrap. Keep that scrollport
+   and its own click target. The centered layout already uses ::before. */
+:root:has(.app-shell) body > div > .ant-modal-root > .ant-modal-wrap {
+	visibility: hidden;
+}
+:root:has(.app-shell) body > div > .ant-modal-root > .ant-modal-wrap > .ant-modal {
+	visibility: visible;
+}
+:root:has(.app-shell) body > div > .ant-modal-root > .ant-modal-wrap::after {
+	content: '';
+	visibility: visible;
+	position: absolute;
+	inset: 0;
+	z-index: -1;
+}
+:root:has(.app-shell) body > div > .ant-modal-root > .ant-modal-mask,
+:root:has(.app-shell) body > div > .ant-drawer:not(.ant-drawer-inline) > .ant-drawer-mask {
+	background-color: color-mix(in srgb, var(--dialog-scrim), transparent);
+}
+:root:has(.app-shell[data-sidebar-overlay]) {
+	--active-scrim: var(--sidebar-scrim);
+}
+:root:has(.app-shell):has(
+	body > div > .ant-modal-root > .ant-modal-mask:not(.ant-modal-mask-hidden, .ant-fade-leave),
+	body > div > .ant-drawer-open:not(.ant-drawer-inline) > .ant-drawer-mask
+) {
+	--active-scrim: var(--dialog-scrim);
+}
+@media (prefers-reduced-motion: no-preference) {
+	:root:has(.app-shell):not([data-ui-reduced-motion]) {
+		transition: background-color var(--motion-mid) linear;
+	}
 }
 .app-shell.ant-layout {
+	position: relative;
 	--sidebar-expanded-width: 208px;
 	--sidebar-rail-width: 52px;
 	--sidebar-width: var(--sidebar-expanded-width);
@@ -97,10 +146,12 @@
 		inline-size: var(--sidebar-expanded-width);
 	}
 	.sidebar-backdrop {
-		position: fixed;
-		inset: 0;
+		position: absolute;
+		inset: 0 0 auto;
+		height: 100vh;
+		height: 100dvh;
 		z-index: 2;
-		background: color-mix(in srgb, var(--foreground) 12%, transparent);
+		background: color-mix(in srgb, var(--sidebar-scrim), transparent);
 	}
 	.app-shell[data-sidebar-overlay] .topbar-navigation {
 		z-index: 3;
@@ -243,7 +294,7 @@
 }
 .platform-decoration-background,
 .platform-decoration-stage {
-	position: fixed;
+	position: absolute;
 	inset: 0;
 	pointer-events: none;
 }

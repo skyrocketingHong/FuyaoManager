@@ -1,8 +1,8 @@
 /* Only the controls scroll. The bar fills the width left by the sidebar. */
 .topbar {
 	--field-min-height: var(--topbar-control-height);
-	position: sticky;
-	top: 0;
+	/* The workspace scrolls in a sibling. The bar never needs to stick. */
+	position: relative;
 	z-index: 30;
 	display: flex;
 	/* The controls rest on the bar's bottom edge: the gap they leave to the
