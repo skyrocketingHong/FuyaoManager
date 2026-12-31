@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { localizedDigits, numberCells, numberTransition, type Cell, type NumberEffect, type NumberFrame } from "./numberMotion";
+import { localizedDigits, numberCells, numberDuration, numberTransition, type Cell, type NumberEffect, type NumberFrame } from "./numberMotion";
 import { useReducedMotion } from "./useReducedMotion";
 import { digitStrip, observeReading } from "./digitStrip";
 import "./animated-number.css";
@@ -19,6 +19,8 @@ export type AnimatedNumberProps = {
   className?: string;
   style?: CSSProperties;
 };
+
+const still = '[data-ui-effects="static"],[data-ui-reduced-motion],[data-number-static],[data-glass-still]';
 
 type Tick = (time: number) => void;
 const active = new Set<Tick>();
@@ -105,20 +107,21 @@ function NativeNumber({ value, formatter, effect, icon, className, style, "aria-
   const strip = useRef<ReturnType<typeof digitStrip>>(undefined);
   const digits = useMemo(() => localizedDigits(formatter), [formatter]);
   const reduced = useReducedMotion();
+  const duration = numberDuration(effect, className);
   useLayoutEffect(() => {
     const node = row.current!;
-    const model = strip.current = digitStrip(node, effect === "flip");
+    const model = strip.current = digitStrip(node, effect === "flip", duration);
     const release = observeReading(node, on => { visible.current = on; if (!on) model.settle(); });
     const pause = () => { if (document.hidden) model.settle(); };
     document.addEventListener("visibilitychange", pause);
     return () => { release(); model.destroy(); document.removeEventListener("visibilitychange", pause); };
-  }, [effect]);
+  }, [effect, duration]);
   useLayoutEffect(() => {
     const scope = row.current?.closest("[data-ui-skin]");
     const enabled = !reduced && !document.hidden && visible.current && !window.matchMedia?.("(forced-colors: active)").matches &&
-      !scope?.matches('[data-ui-effects="static"],[data-ui-reduced-motion],[data-number-static],[data-glass-still]');
+      !scope?.matches(still);
     strip.current?.update(numberCells(value, formatter, digits, effect), value, digits, enabled);
-  }, [value, formatter, digits, effect, reduced]);
+  }, [value, formatter, digits, effect, duration, reduced]);
   return <span className={["manager-number", className].filter(Boolean).join(" ")} style={style} data-effect={effect}>
     {icon && <span className="mn-icon" aria-hidden="true">{icon}</span>}
     <span className="mn-value"><span className="mn-plain" aria-live={live} aria-atomic="true">{formatter.format(value)}</span>
@@ -144,6 +147,7 @@ function MovingNumber({ value, effect, formatter, icon, popIcon = false, onValue
   const notify = useRef(onValueFrame);
   const previous = useRef<NumberEffect>(undefined);
   const reduced = useReducedMotion();
+  const duration = numberDuration(effect, className);
 
   useLayoutEffect(() => { notify.current = onValueFrame; });
   useLayoutEffect(() => {
@@ -168,7 +172,7 @@ function MovingNumber({ value, effect, formatter, icon, popIcon = false, onValue
     const changed = prior === effect && goal !== text;
     const forced = window.matchMedia?.("(forced-colors: active)");
     const blocked = () => reduced || document.hidden || !visible.current || forced?.matches ||
-      node.closest("[data-ui-skin]")?.matches("[data-ui-reduced-motion],[data-number-static],[data-glass-still]");
+      node.closest("[data-ui-skin]")?.matches(still);
     const finish = () => {
       if (frame !== target || stop.current) present({ frame: target, goal: text });
       stop.current = undefined;
@@ -182,7 +186,7 @@ function MovingNumber({ value, effect, formatter, icon, popIcon = false, onValue
 
     const end = measure(target, probe.current ?? row.current!);
     const start = first ? { value: 0, cells: [{ ...end.cells[0], text: formatter.format(0) }] } : measure(frame, row.current!);
-    const at = numberTransition(start, end, effect, formatter, popIcon && !!icon);
+    const at = numberTransition(start, end, effect, formatter, popIcon && !!icon, duration);
     const began = performance.now();
     const tick = (time: number) => {
       const next = at(Math.max(0, time - began));
@@ -197,7 +201,7 @@ function MovingNumber({ value, effect, formatter, icon, popIcon = false, onValue
     stop.current = () => { cancel(); finish(); };
     tick(began);
     return cancel;
-  }, [text, value, effect, reduced]);
+  }, [text, value, effect, duration, reduced]);
 
   const cells = (items: Cell[], scale?: number) => items.map(cell =>
     <span className="mn-cell" key={cell.key} style={{

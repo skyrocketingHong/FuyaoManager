@@ -98,8 +98,10 @@ export function Balance({ amount }: { amount: number }) {
 | `slide` | Quantities and related totals | Update both values together. Set the CSS variable `--number-slide-height` to match the control's inner height. |
 | `pop` | Likes and votes | Pass a decorative `icon` and enable `popIcon` for local taps. Remote updates pulse the number alone by default. |
 | `blur-morph` | Compact notation and unit changes | Try `locale="zh-CN" format={{ notation: "compact" }}` when crossing 10,000. |
-| `flip` | Countdowns | Update once per second in the host. Use `format={{ minimumIntegerDigits: 2 }}` for minutes and seconds with a static colon between them. |
+| `flip` | Clocks and countdowns | Update once per second in the host. Use `format={{ minimumIntegerDigits: 2 }}` for minutes and seconds with a static colon between them. |
 | `none` | Dense lists and high-frequency values | Displays tabular digits without animation. |
+
+For a wall clock, give each hour, minute and second pair `effect="flip" className="manager-clock" aria-live="off"`. Each digit uses the active skin and light or dark palette. A flip takes 320 ms. Other flip counters keep their original surfaces and 560 ms timing.
 
 Only `count-up` animates on mount. Reduced motion, forced colors, hidden tabs and offscreen updates settle immediately. The copyable and accessible text always contains the formatted target. Animated values default to `aria-live="polite"`. For countdowns use `"off"` and announce milestones in the host. The default for `none` is `"off"`.
 

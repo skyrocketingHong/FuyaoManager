@@ -3,6 +3,10 @@ const durations = {
 };
 export type NumberEffect = keyof typeof durations;
 
+export function numberDuration(effect: NumberEffect, className?: string) {
+  return effect === "flip" && className?.split(/\s+/).includes("manager-clock") ? 320 : durations[effect];
+}
+
 const stagger = 45;
 const outlineDuration = 600;
 const clamp = (x: number) => Math.max(0, Math.min(x, 1));
@@ -139,8 +143,7 @@ function popScale(t: number, initial: number) {
 }
 
 export function numberTransition(from: NumberFrame, to: NumberFrame, effect: NumberEffect,
-  format: Intl.NumberFormat, popIcon: boolean) {
-  const duration = durations[effect];
+  format: Intl.NumberFormat, popIcon: boolean, duration = durations[effect]) {
   const pairs = align(from.cells, to.cells);
   const direction = to.value >= from.value ? 1 : -1;
   const lowest = Math.min(0, ...pairs.map(({ a, b }) => (b ?? a)!.place ?? 0));

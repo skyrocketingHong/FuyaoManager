@@ -1,4 +1,4 @@
-import type { Cell } from "./numberMotion";
+import { numberDuration, type Cell } from "./numberMotion";
 
 // One observation per visible reading, shared by clocks, counters and charts.
 const observed = new Map<Element, (visible: boolean) => void>();
@@ -30,7 +30,7 @@ type Wheel = {
 const wrap = (n: number) => (n % 10 + 10) % 10;
 
 // Only the visual row is imperative. React owns the live text used by assistive technology.
-export function digitStrip(row: HTMLElement, flip: boolean) {
+export function digitStrip(row: HTMLElement, flip: boolean, duration = numberDuration(flip ? "flip" : "odometer")) {
   const wheels = new Map<string, Wheel>();
   let spare: Wheel | undefined;
   let previous: number | undefined;
@@ -100,8 +100,9 @@ export function digitStrip(row: HTMLElement, flip: boolean) {
         lowerLeaf.textContent = cell.text;
         upperLeaf.hidden = lowerLeaf.hidden = false;
         const fold = (angle: number) => ({ transform: `perspective(300px) rotateX(${angle}deg)`, opacity: 1 - Math.abs(angle) / 175 });
-        animate(w, upperLeaf, [fold(0), fold(-90)], { duration: 280, easing: "ease-in", fill: "both" });
-        animate(w, lowerLeaf, [fold(90), fold(0)], { duration: 280, delay: 280, easing: "ease-out", fill: "both" });
+        const half = duration / 2;
+        animate(w, upperLeaf, [fold(0), fold(-90)], { duration: half, easing: "ease-in", fill: "both" });
+        animate(w, lowerLeaf, [fold(90), fold(0)], { duration: half, delay: half, easing: "ease-out", fill: "both" });
       } else if (from !== undefined) {
         const to = from + direction * wrap(direction * (cell.digit - from));
         const first = Math.floor(Math.min(from, to)) - 1;
@@ -111,7 +112,7 @@ export function digitStrip(row: HTMLElement, flip: boolean) {
         w.node.replaceChildren(strip);
         const translate = (n: number) => ({ transform: `translateY(${first - n}em)` });
         const animation = animate(w, strip, [translate(from), translate(to)],
-          { duration: 700, delay, fill: "both", easing: "cubic-bezier(.2,0,0,1)" });
+          { duration, delay, fill: "both", easing: "cubic-bezier(.2,0,0,1)" });
         w.travel = { from, to, animation };
       }
       const tail = w.animations.at(-1);

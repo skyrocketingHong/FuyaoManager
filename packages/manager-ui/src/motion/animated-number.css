@@ -91,6 +91,35 @@
   background: linear-gradient(to right, #161616 7%, transparent 7% 93%, #161616 93%),
     linear-gradient(transparent 33%, rgb(0 0 0 / 75%) 33% 67%, transparent 67%);
 }
+/* A time readout keeps the same cell metrics as a counter. The moving
+   leaves stay opaque even where the resting surface transmits light. */
+@media (forced-colors: none) {
+  .manager-number.manager-clock {
+    & .mn-card {
+      --mn-face: var(--clock-face, var(--card, Canvas));
+      color: var(--clock-ink, var(--foreground, CanvasText));
+      font-weight: 600;
+      border-radius: var(--clock-radius, 6px);
+      outline: 1px solid var(--clock-rim, var(--border, GrayText));
+      outline-offset: -1px;
+      box-shadow: var(--clock-shadow, 0 1px var(--border, GrayText), 0 2px 3px rgb(0 0 0 / 8%));
+      text-shadow: none;
+    }
+    & .mn-top {
+      border-radius: var(--clock-radius, 6px) var(--clock-radius, 6px) 0 0;
+      background: linear-gradient(var(--clock-sheen, rgb(255 255 255 / 6%)), transparent);
+    }
+    & .mn-bottom {
+      border-radius: 0 0 var(--clock-radius, 6px) var(--clock-radius, 6px);
+      background: rgb(0 0 0 / 3%);
+    }
+    & .mn-leaf { background-color: var(--card, Canvas); }
+    & .mn-card::after {
+      height: 1px;
+      background: color-mix(in srgb, currentColor 10%, transparent);
+    }
+  }
+}
 @media (forced-colors: active) {
   .mn-card { color: CanvasText; background: Canvas; box-shadow: none; }
   .mn-card::after { display: none; }

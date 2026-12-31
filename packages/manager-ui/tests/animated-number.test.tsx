@@ -107,6 +107,44 @@ it("turns only changed cards and keeps only the latest number in the live region
   expect(vi.getTimerCount()).toBe(0);
 });
 
+it.each(["frame", "native"])("shortens only clock flips and settles static %s readings", renderer => {
+  const advance = clock();
+  const animate = vi.spyOn(Element.prototype, "animate");
+  const timeline = Object.getOwnPropertyDescriptor(document, "timeline");
+  Object.defineProperty(document, "timeline", {
+    configurable: true, value: renderer === "native" ? { currentTime: 0 } : undefined,
+  });
+  try {
+    const face = (value: number, effects = "standard") => <div data-ui-skin="navy-tech" data-ui-effects={effects}>
+      <AnimatedNumber value={value} effect="flip" className="seconds manager-clock" aria-live="off" />
+      <AnimatedNumber value={value} effect="flip" />
+    </div>;
+    const view = render(face(1));
+    view.rerender(face(2));
+    if (renderer === "native") {
+      expect(animate.mock.calls.map(([, timing]) => timing)).toMatchObject([
+        { duration: 160 }, { duration: 160, delay: 160 },
+        { duration: 280 }, { duration: 280, delay: 280 },
+      ]);
+    } else {
+      advance(304);
+      expect(view.container.querySelectorAll(".mn-leaf")).toHaveLength(4);
+      advance(16);
+      expect(view.container.querySelector(".manager-clock .mn-leaf")).toBeNull();
+      expect(view.container.querySelectorAll(".mn-leaf")).toHaveLength(2);
+    }
+    animate.mockClear();
+    view.rerender(face(3, "static"));
+    expect(animate).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
+    expect(view.container.querySelector(".mn-leaf:not([hidden])")).toBeNull();
+    expect(view.container.querySelector(".manager-clock .mn-top")?.textContent).toBe("3");
+  } finally {
+    if (timeline) Object.defineProperty(document, "timeline", timeline);
+    else Reflect.deleteProperty(document, "timeline");
+  }
+});
+
 it("limits icon feedback to local pops and settles immediately on hide", () => {
   const advance = clock();
   const face = (value: number, local = false) =>

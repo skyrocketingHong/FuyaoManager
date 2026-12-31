@@ -99,8 +99,10 @@ export function Balance({ amount }: { amount: number }) {
 | `slide` | 数量和联动总价 | 同步更新两处 `value`。可用 CSS 变量 `--number-slide-height` 指定控件内高。 |
 | `pop` | 点赞、投票 | 传入装饰性 `icon`，本次由用户点击触发时设置 `popIcon`，远端更新时只放大数字。 |
 | `blur-morph` | 缩写、单位切换 | 例如传 `locale="zh-CN" format={{ notation: "compact" }}`，跨万时柔化切换。 |
-| `flip` | 倒计时 | 宿主每秒更新一次。分、秒分别传 `format={{ minimumIntegerDigits: 2 }}`，中间保留冒号。 |
+| `flip` | 时钟、倒计时 | 宿主每秒更新一次。分、秒分别传 `format={{ minimumIntegerDigits: 2 }}`，中间保留冒号。 |
 | `none` | 高频读数、密集列表 | 直接显示等宽数字，不启动动画。 |
+
+显示时钟时，给时、分、秒三组数字分别设置 `effect="flip" className="manager-clock" aria-live="off"`。翻牌使用当前皮肤和明暗模式的配色，每次翻动用时 320 毫秒。其他翻牌计数器保持原有样式和 560 毫秒时长。
 
 除 `count-up` 外，首次显示保持静止。减少动态、强制配色、标签页隐藏或组件离开视口时直接显示目标值。可复制文本和读屏内容始终是格式化后的目标值。动画默认使用 `aria-live="polite"`，倒计时可设为 `"off"`，由宿主播报关键节点。`none` 默认关闭播报。
 

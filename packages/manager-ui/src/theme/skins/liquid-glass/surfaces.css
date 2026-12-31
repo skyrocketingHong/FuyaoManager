@@ -291,6 +291,13 @@
 
 @scope ([data-ui-skin="liquid-glass"]) to ([data-ui-skin]) {
 @media (forced-colors: none) {
+  :scope .manager-clock {
+    --clock-face: var(--lg-paper);
+    --clock-radius: 8px;
+    --clock-rim: var(--lg-rule);
+    --clock-sheen: color-mix(in srgb, var(--lg-shine) 20%, transparent);
+    --clock-shadow: var(--lg-edge);
+  }
   :scope .mn-card {
     --mn-face: color-mix(in srgb, var(--card) 85%, transparent);
     color: var(--foreground);

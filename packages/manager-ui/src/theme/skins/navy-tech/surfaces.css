@@ -133,6 +133,14 @@
 
 @scope ([data-ui-skin="navy-tech"]) to ([data-ui-skin]) {
 @media (forced-colors: none) {
+  :scope .manager-clock {
+    --clock-face: var(--card);
+    --clock-ink: var(--primary);
+    --clock-radius: 4px;
+    --clock-rim: var(--tech-hairline);
+    --clock-sheen: var(--tech-wash);
+    --clock-shadow: 0 1px var(--border), 0 0 6px var(--tech-wash);
+  }
   :scope .mn-card {
     --mn-face: color-mix(in srgb, var(--primary) 10%, var(--card));
     color: var(--primary);
