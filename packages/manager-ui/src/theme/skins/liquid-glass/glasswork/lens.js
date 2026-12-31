@@ -24,6 +24,9 @@
  * resizes only moves its tiles.
  */
 
+import { isLensSupported } from "../../../backdropLens";
+export { isLensSupported };
+
 export const LENS_DEFAULTS = {
   // The widest the rim gets, in CSS pixels. Small surfaces narrow it to a
   // third and a half of their short side, so they keep a flat middle.
@@ -56,14 +59,6 @@ const LENS_MIN_PX = 32;
 const SETTLE_MS = 140;
 
 const SVG = 'http://www.w3.org/2000/svg';
-
-// Only Chromium draws url() in backdrop-filter. Firefox parses it and draws
-// nothing; Safari (and every browser on iOS) draws none of it either.
-export function isLensSupported() {
-  if (typeof CSS === 'undefined' || !CSS.supports?.('backdrop-filter', 'url(#a)')) return false;
-  const ua = navigator.userAgent;
-  return /Chrome\//.test(ua) && !/Firefox\//.test(ua);
-}
 
 // The superellipse exponent of a computed CSS corner-shape. round is a
 // circle and squircle is superellipse(2); anything else reads as round.

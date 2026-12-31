@@ -1,4 +1,4 @@
-import { isLensSupported } from "../theme/skins/liquid-glass/glasswork/lens.js";
+import { isLensSupported } from "../theme/backdropLens";
 
 // Vertical field adapted from distortion-waves 0.1.0 (MIT, see NOTICE.md).
 // Coordinates are in the renderer's points. Only synthetic geometry leaves this
